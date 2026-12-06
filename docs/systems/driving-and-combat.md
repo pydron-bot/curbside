@@ -44,6 +44,26 @@ costs 3 HP per m/s of vertical speed over 10. NPC bullets do 8 to the
 player (6 beyond 14 m) and 45% of that to cars, so 4★ chases are
 survivable, and spread 60% wider at a running target.
 
+**PIT** (`systems/physics.ts` `collideVehicles`, `entities/vehicle.ts`
+`spin`, `systems/pit.ts`). A car-on-car impulse off a car's middle turns it
+(half a rigid rod's yaw kick, ≤ 6 rad/s). A sideways shove on the rear
+quarter (contact behind 35% of the body's reach) of ≥ 0.9 m/s knocks the
+tyres loose: `VehicleState.spin` = Δv / 2.4 (≤ 1), reported on the contact
+as `spinA`/`spinB`. While spun the wheel fades out (response × (1 − spin)²),
+the rear grips at 1.5, engine and brakes pull 35%, yaw decays at 0.6/s, and
+a car still rolling forward swings its tail on round (1.1 rad/s² per m/s of
+slip, as if at 18 m/s at least) so it swaps ends; spin recovers at 0.7/s
+(4× once nearly stopped). Contact friction (yaw × 0.7 per contact step) only
+damps a car that's still gripping. Sims: a sedan PIT at 10–26 m/s turns the
+victim 140–180°, the PIT car carries on; a shove on the middle or a queue
+bump doesn't spin; a sedan can't PIT a bus. Traffic left facing backwards is
+back in its lane in ~3 s. Scoring: a hit by the player's car (both ≥ 8 m/s,
+spin ≥ 0.5) is watched until the victim has turned 1.2 rad, then pays
+PIT MANOEUVRE (250, +250 a police car, once a car per 4 s; scanner topic
+`pit`); a spin the tyres catch first pays nothing. Spun out yourself isn't
+a DRIFT. Police PIT from 3★ (pursuit mode `pit`, [*Heat*](heat.md)); one
+that spins the player says `pitted` on the scanner.
+
 **The player** (`game/player.ts`): body armour (0–100) soaks every hit
 first and is lost on death; health creeps back to 40 at 4/s after 6 s
 unhurt. Crates: health +50, armour +50, ammo (half a clip for each gun

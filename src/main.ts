@@ -24,6 +24,7 @@ import {
   driverDoorPosition,
   forwardSpeed,
   isBike,
+  isPoliceArchetype,
   lateralSpeed,
   lerpAngle,
   slideOnSide,
@@ -97,6 +98,7 @@ import {
   type CarContact,
 } from './systems/physics';
 import { Score, rammed, smashCredit, type Award } from './systems/score';
+import { PIT_COP_BONUS, PIT_MIN_SPIN, PitCredit } from './systems/pit';
 import { fullRateDriver, holdAi, nearJunction, vehicleObstacles, type Obstacle } from './systems/traffic';
 import type { PauseReason } from './ui/pauseOverlay';
 import { loadBest } from './ui/scoreHud';
@@ -467,6 +469,9 @@ const award = (a: Award | null) => {
 };
 /** Sim time each vehicle last earned a near miss, so one pass scores once. */
 const nearMissAt = new Map<Vehicle, number>();
+const pitCredit = new PitCredit<Vehicle>();
+const pitSpun: Vehicle[] = [];
+const simOf = (v: Vehicle) => v.sim;
 let simTime = 0;
 
 // Smoke grenades' clouds: Combat pours them, the police can't see through them.
@@ -1073,6 +1078,16 @@ function simulate(dt: number) {
         // A hit isn't a near miss.
         nearMissAt.set(a === driving ? b : a, simTime);
       }
+      if (involvesPlayer) {
+        // A PIT: the player's car knocked the other's tail loose at speed; or a police car's PIT spun the player.
+        const other = a === driving ? b : a;
+        const otherSpin = (a === driving ? contact.spinB : contact.spinA) ?? 0;
+        const ownSpin = (a === driving ? contact.spinA : contact.spinB) ?? 0;
+        pitCredit.hit(other, other.sim, otherSpin, forwardSpeed(other.sim), speed(driving!.sim), simTime);
+        if (ownSpin >= PIT_MIN_SPIN && other.pursuit?.mode === 'pit' && (other.police || isPoliceArchetype(other.archetype))) {
+          events.emit({ type: 'street', what: 'pitted', x: contact.x, z: contact.z });
+        }
+      }
     }
   }
   prof.end(P_CARPAIRS);
@@ -1080,6 +1095,14 @@ function simulate(dt: number) {
 
   // --- Stunt scoring ---
   simTime += dt;
+  // A car the player PIT-ed that has now spun round: PIT MANOEUVRE (more for a police car).
+  if (!hold) {
+    for (const v of pitCredit.step(simOf, simTime, pitSpun)) {
+      const cop = v.police || isPoliceArchetype(v.archetype);
+      award(score.award('pit', cop ? PIT_COP_BONUS : 0));
+      if (cop) events.emit({ type: 'street', what: 'pit', x: v.sim.x, z: v.sim.z });
+    }
+  }
   signals.step(dt);
   if (!hold) score.step(dt);
   if (driving) {
@@ -1095,7 +1118,8 @@ function simulate(dt: number) {
   } else if (!hold) stunts.cancel(); // thrown out mid-air (the car blew up): that jump is void (held: it waits in the air)
   if (driving && !driving.damage.wrecked && !driving.sim.airborne) {
     const ds = driving.sim;
-    const slip = Math.abs(lateralSpeed(ds));
+    // Spun out by a hit (a PIT) isn't a drift.
+    const slip = ds.spin > 0 ? 0 : Math.abs(lateralSpeed(ds));
     award(score.drift(slip, speed(ds), dt));
     if (slip > 3.5 && speed(ds) > 8) nitro.add(NITRO_DRIFT * dt);
     if (speed(ds) > NEAR_MISS_SPEED) {

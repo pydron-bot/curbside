@@ -16,6 +16,9 @@
  * There's a vertical axis too, for ramps: airborne cars fly ballistic with no
  * grip or steering until they land. Burst tyres (a stinger, systems/stinger.ts)
  * cut the top speed, power, brakes and grip and pull the car to one side.
+ * A hard shove on the rear quarter (a PIT: systems/physics.ts collideVehicles)
+ * knocks the tyres loose (`spin`): the wheel barely answers and the car
+ * slews round, swapping ends if it's still rolling forward, until they bite.
  */
 
 import { len2 } from '../core/len';
@@ -89,6 +92,11 @@ export interface VehicleState {
   /** Seconds left of a launch (after a burnout), with extra acceleration. */
   launchTime: number;
   /**
+   * 0..1, knocked loose by a hit on the rear quarter (a PIT): the steering
+   * fades out and the car slews round on what yaw it was given (SPIN_*).
+   */
+  spin: number;
+  /**
    * Collision shape (circles along the body). Set from the archetype when a
    * car is built or restyled; left out (a standard car) by createVehicleState,
    * so Object.assign(sim, createVehicleState(...)) keeps the car's own.
@@ -137,6 +145,7 @@ export function copyVehicleState(dst: VehicleState, src: VehicleState): void {
   dst.slide = src.slide;
   dst.burnout = src.burnout;
   dst.launchTime = src.launchTime;
+  dst.spin = src.spin;
   dst.body = src.body;
 }
 
@@ -516,9 +525,24 @@ export const FLAT_GRIP = 0.5;
 export const FLAT_LAT = 0.4;
 export const FLAT_SCRUB = 7;
 export const FLAT_PULL = 0.45;
+/**
+ * Spun out (VehicleState.spin 1): the rear grips like this (the car skids
+ * sideways), the yaw it was given dies away at SPIN_YAW_DAMP per s, a car
+ * still rolling forward with its tail out swings further round at
+ * SPIN_SWAP rad/s² per m/s of sideways speed (as if at SPIN_SWAP_SPEED at
+ * least, so a town-speed PIT still swaps ends), and the engine and brakes
+ * only pull SPIN_POWER of their share; the tyres bite again at SPIN_RECOVER per s (four
+ * times as fast once it's nearly stopped).
+ */
+export const SPIN_GRIP = 1.5;
+const SPIN_YAW_DAMP = 0.6;
+const SPIN_SWAP = 1.1;
+const SPIN_SWAP_SPEED = 18;
+const SPIN_POWER = 0.35;
+export const SPIN_RECOVER = 0.7;
 
 export function createVehicleState(x = 0, z = 0, heading = Math.PI): VehicleState {
-  return { x, z, heading, vx: 0, vz: 0, yawRate: 0, y: 0, vy: 0, airborne: false, slide: 0, burnout: 0, launchTime: 0 };
+  return { x, z, heading, vx: 0, vz: 0, yawRate: 0, y: 0, vy: 0, airborne: false, slide: 0, burnout: 0, launchTime: 0, spin: 0 };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -565,7 +589,8 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
   const steer = clamp(c.steer, -1, 1);
   const boost = c.boost === true && throttle > 0;
   const flat = tyres?.flat ?? 0;
-  const brakeDecel = spec.brakeDecel * (1 - FLAT_BRAKE * flat);
+  const spin = s.spin;
+  const brakeDecel = spec.brakeDecel * (1 - FLAT_BRAKE * flat) * (1 - (1 - SPIN_POWER) * spin);
 
   const fx = Math.sin(s.heading);
   const fz = Math.cos(s.heading);
@@ -589,7 +614,8 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
 
   // --- Longitudinal ---
   const top = terminalSpeed(spec, boost) * (1 - FLAT_TOP * flat);
-  const accel = spec.accel * (boost ? BOOST_ACCEL : 1) * (s.launchTime > 0 ? (spec.launch ?? LAUNCH_ACCEL) : 1) * (1 - FLAT_ACCEL * flat);
+  const accel =
+    spec.accel * (boost ? BOOST_ACCEL : 1) * (s.launchTime > 0 ? (spec.launch ?? LAUNCH_ACCEL) : 1) * (1 - FLAT_ACCEL * flat) * (1 - (1 - SPIN_POWER) * spin);
   const limit = taperLimit(accel, top, spec.drag);
   if (burning) {
     // The brakes hold the car while the rear wheels spin.
@@ -626,7 +652,8 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
   }
 
   // --- Lateral grip: bleed off sideways slip ---
-  const grip = (c.handbrake ? spec.handbrakeGrip : spec.grip + (spec.driftGrip - spec.grip) * s.slide) * (1 - FLAT_GRIP * flat);
+  let grip = (c.handbrake ? spec.handbrakeGrip : spec.grip + (spec.driftGrip - spec.grip) * s.slide) * (1 - FLAT_GRIP * flat);
+  if (spin > 0) grip += (Math.min(grip, SPIN_GRIP) - grip) * spin;
   const vL0 = vL;
   vL *= Math.exp(-grip * dt);
   // A power slide carries part of the speed the tyres scrub sideways into forward speed.
@@ -653,13 +680,28 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
     if (want > cap) {
       targetYaw = Math.sign(targetYaw) * cap;
       // Asking for more than the tyres give: they scrub (understeer costs speed).
-      if (s.slide < 0.5) vF = decay(vF, SCRUB * Math.min(1, want / cap - 1) * dt);
+      if (s.slide < 0.5 && spin < 0.5) vF = decay(vF, SCRUB * Math.min(1, want / cap - 1) * dt);
     }
     response *= 1 + 0.4 * s.slide;
     // Burst tyres drag the nose to one side once it's rolling (the wheel has to hold it).
     if (flat > 0) targetYaw += (tyres?.pull ?? 0) * FLAT_PULL * flat * lowSpeedFactor * direction;
   }
-  s.yawRate += (targetYaw - s.yawRate) * Math.min(1, response * dt);
+  if (spin > 0) {
+    // Spun out: the wheel fades out, the yaw the hit gave carries and dies
+    // slowly, and while it's still going forward the loose tail swings on
+    // round past sideways (a PIT ends facing the wrong way, not wobbling).
+    const hold = 1 - spin;
+    s.yawRate += (targetYaw - s.yawRate) * Math.min(1, response * hold * hold * dt);
+    s.yawRate -= s.yawRate * SPIN_YAW_DAMP * spin * dt;
+    if (vF > 0) {
+      const sp = Math.max(1, len2(vF, vL0));
+      s.yawRate -= SPIN_SWAP * spin * (vL0 / sp) * Math.max(sp, SPIN_SWAP_SPEED) * dt;
+    }
+    const rate = SPIN_RECOVER * (absF < 3 && Math.abs(vL) < 3 ? 4 : 1);
+    s.spin = Math.max(0, spin - rate * dt);
+  } else {
+    s.yawRate += (targetYaw - s.yawRate) * Math.min(1, response * dt);
+  }
   s.heading = wrapAngle(s.heading + s.yawRate * dt);
 
   // Rebuild world velocity from the *pre-rotation* axes: the body turns but

@@ -41,7 +41,8 @@ fresh call, from all round mid-chase, so outrunning them can work). Sight:
 each car sees you within 20 m, or 62 m with a clear line past buildings
 (officers 15 / 40 m), checked 4×/s per unit (one ray per car) and shared
 over the radio. Units 210 m from the last sighting out of view, or wedged
-for good, recycle and a fresh one comes. 1–2★ follow and box you in; from 3★ they ram and PIT, and every
+for good, recycle and a fresh one comes. 1–2★ follow and box you in; from 3★ they ram and PIT (a PIT
+spins your car out: [*PIT*](driving-and-combat.md)), and every
 25 s at speed a roadblock (2–3 cars across the road 120–170 m ahead,
 mid-block, officers behind them) goes up; from 4★ passengers shoot at your
 car (every ~2 s within 20 m); 5★ adds the helicopter

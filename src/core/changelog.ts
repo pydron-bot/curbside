@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.34.0',
+    date: '2026-12-06',
+    title: 'Tail Out',
+    notes: [
+      'PIT manoeuvres work: nudge the back corner of a moving car sideways and its rear tyres let go, so it spins round instead of just sliding over. Spin one out properly for PIT MANOEUVRE (250, and 250 more for a police car).',
+      'From 3 stars the police PIT you too, and now it lands: get tapped on a back corner and your car slews round for a second or so before the tyres bite again. Keep your rear quarters away from them.',
+      'Car-on-car hits off a car\'s middle now turn it, so T-bones and side-swipes push cars round as well as along.',
+    ],
+  },
+  {
     version: '0.33.0',
     date: '2026-11-10',
     title: 'Kerb Removal Order',

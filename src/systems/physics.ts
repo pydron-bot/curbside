@@ -31,6 +31,19 @@ const GLANCE_MAX = 0.64;
 /** Yaw kick per radian of glancing angle, rad/s: the car turns parallel rather than grinding. */
 const GLANCE_ALIGN = 7;
 const CAR_RESTITUTION = 0.35;
+/**
+ * Car-on-car hits turn the cars too: an impulse off a car's middle gives it
+ * this share of a rigid body's yaw kick (the tyres soak up the rest), at most
+ * MAX_TWIST rad/s. A sideways shove behind REAR_SHARE of a car's reach (its
+ * rear quarter: a PIT) also knocks its tyres loose (VehicleState.spin) in
+ * proportion to the sideways speed it was given, full at SPIN_FULL_DV m/s,
+ * none under SPIN_MIN_DV (a nudge in a queue).
+ */
+const TWIST = 0.5;
+const MAX_TWIST = 6;
+const REAR_SHARE = 0.35;
+export const SPIN_FULL_DV = 2.4;
+export const SPIN_MIN_DV = 0.9;
 /** Cars this high above the road (ramps, jumps) pass over other cars, m. */
 export const CLEARANCE = 1.1;
 
@@ -42,13 +55,17 @@ export interface Point {
 /**
  * Where two cars touched, plus what damage needs: the contact normal (from b
  * toward a) and how much of the closing speed each car brought (pre-impulse,
- * m/s along the normal; the rammer brings most of it).
+ * m/s along the normal; the rammer brings most of it). `spinA` / `spinB`:
+ * how loose this hit knocked each car's tyres (0..1, 0 if it didn't: a PIT
+ * shows as the victim's spin).
  */
 export interface CarContact extends Point {
   nx: number;
   nz: number;
   closingA: number;
   closingB: number;
+  spinA?: number;
+  spinB?: number;
 }
 
 const scratchA: Point[] = [];
@@ -239,30 +256,62 @@ export function collideVehicles(a: VehicleState, b: VehicleState, contact?: Poin
       const closingA = -(a.vx * dx + a.vz * dz);
       const closingB = b.vx * dx + b.vz * dz;
       const vrel = -(closingA + closingB);
-      if (contact) {
-        contact.x = (p.x + q.x) / 2;
-        contact.z = (p.z + q.z) / 2;
-        if ('nx' in contact) {
-          contact.nx = dx;
-          contact.nz = dz;
-          contact.closingA = closingA;
-          contact.closingB = closingB;
-        }
-      }
+      const cx = (p.x + q.x) / 2;
+      const cz = (p.z + q.z) / 2;
+      let spinA = 0;
+      let spinB = 0;
       if (vrel < 0) {
         const j = (-(1 + CAR_RESTITUTION) * vrel) / (ia + ib);
         a.vx += j * ia * dx;
         a.vz += j * ia * dz;
         b.vx -= j * ib * dx;
         b.vz -= j * ib * dz;
-        a.yawRate *= 0.7;
-        b.yawRate *= 0.7;
+        // Contact friction steadies a car that's gripping; one already knocked loose keeps its spin.
+        if (a.spin === 0) a.yawRate *= 0.7;
+        if (b.spin === 0) b.yawRate *= 0.7;
+        spinA = twist(a, bodyA, cx, cz, j * ia * dx, j * ia * dz);
+        spinB = twist(b, bodyB, cx, cz, -j * ib * dx, -j * ib * dz);
         impact = Math.max(impact, -vrel);
+      }
+      if (contact) {
+        contact.x = cx;
+        contact.z = cz;
+        if ('nx' in contact) {
+          contact.nx = dx;
+          contact.nz = dz;
+          contact.closingA = closingA;
+          contact.closingB = closingB;
+          contact.spinA = spinA;
+          contact.spinB = spinB;
+        }
       }
       return impact; // one contact pair per step is enough to separate
     }
   }
   return impact;
+}
+
+/**
+ * Turn car `s` for a velocity change (dvx, dvz) it took at (cx, cz): the
+ * moment of the shove about its middle (a rod as long as its body), and a
+ * sideways shove on its rear quarter knocks the tyres loose. Returns the
+ * spin it was given (0 if none).
+ */
+function twist(s: VehicleState, body: CarBody, cx: number, cz: number, dvx: number, dvz: number): number {
+  const rx = cx - s.x;
+  const rz = cz - s.z;
+  // A +yaw step moves a point at r along (r.z, -r.x) (the nose swings left).
+  const k2 = (body.reach * body.reach) / 3;
+  const kick = (TWIST * (dvx * rz - dvz * rx)) / k2;
+  s.yawRate = Math.max(-MAX_TWIST, Math.min(MAX_TWIST, s.yawRate + kick));
+  const fx = Math.sin(s.heading);
+  const fz = Math.cos(s.heading);
+  if (rx * fx + rz * fz > -REAR_SHARE * body.reach) return 0;
+  const side = Math.abs(dvx * fz - dvz * fx);
+  if (side < SPIN_MIN_DV) return 0;
+  const spin = Math.min(1, side / SPIN_FULL_DV);
+  s.spin = Math.max(s.spin, spin);
+  return spin;
 }
 
 export function collidePedStatic(p: PedState, grid: StaticGrid): number {

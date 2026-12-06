@@ -56,6 +56,8 @@ export type StreetTopic =
   | 'vanNicked'
   | 'noise'
   | 'spiked'
+  | 'pit'
+  | 'pitted'
   | 'smoke';
 
 /** The player's own: a star up, a district crossed or a car switched while wanted, and how it ended. */
@@ -211,6 +213,8 @@ export const TOPICS: Readonly<Record<ScannerTopic, TopicSpec>> = {
   vanNicked: { priority: 2, cooldown: 90, lines: ["ICE CREAM VAN NICKED IN {place}. QUEUE IN PURSUIT."] },
   noise: { priority: 1, cooldown: 90, lines: ['NOISE COMPLAINT IN {place}. SOME CLOWN WITH AN AIR HORN.', 'NOISE COMPLAINT, {place}. FOOTBALL FAN, PROBABLY.'] },
   spiked: { priority: 3, cooldown: 60, lines: ['UNIT DOWN TO ITS RIMS IN {place}. SUSPECT HAS A STINGER.', "STINGER ACROSS THE ROAD IN {place}. AND IT ISN'T OURS."] },
+  pit: { priority: 3, cooldown: 60, lines: ["UNIT SPUN OUT IN {place}. THAT'S OUR MOVE.", "UNIT PITTED IN {place}. SUSPECT'S BEEN WATCHING US."] },
+  pitted: { priority: 3, cooldown: 60, lines: ['PIT ON THE SUSPECT IN {place}. TEXTBOOK.', 'SUSPECT SPUN OUT IN {place}. MOVE IN.'] },
   smoke: { priority: 3, cooldown: 60, lines: ['SMOKE ON THE STREET IN {place}. UNITS, NO VISUAL.', 'THICK SMOKE IN {place}. NOT A FIRE, APPARENTLY.'] },
   // The player's own (wanted lines: WANTED_LINES by stars).
   wanted: { priority: 4, cooldown: 0, lines: [] },
@@ -261,6 +265,8 @@ export const STREET_TOPICS: Readonly<Partial<Record<StreetWhat, StreetTopic>>> =
   vanNicked: 'vanNicked',
   noise: 'noise',
   spiked: 'spiked',
+  pit: 'pit',
+  pitted: 'pitted',
   smoke: 'smoke',
 };
 

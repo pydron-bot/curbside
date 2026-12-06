@@ -355,6 +355,9 @@ export type StreetWhat =
   | 'noise'
   // The player's stinger (W3-B) burst a police car's tyres.
   | 'spiked'
+  // A PIT (systems/pit.ts): the player spun out a police car; a police car spun out the player.
+  | 'pit'
+  | 'pitted'
   // The player's smoke grenade (W3-B) started pouring: the scanner's smoke report.
   | 'smoke';
 

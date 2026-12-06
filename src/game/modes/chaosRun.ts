@@ -88,6 +88,8 @@ export function categoryOf(kind: ScoreKind): ChaosCategory {
     case 'noRespect':
     // A chain set off (systems/mess.ts): the smash that started it.
     case 'domino':
+    // Spinning a car out (systems/pit.ts): car on car.
+    case 'pit':
       return 'smash';
     // Gatecrashing (V2-12): a race won is driving, a van driven off a theft.
     case 'raceCrasher':
