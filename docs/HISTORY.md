@@ -901,3 +901,16 @@ most this.
   timer 90 s, ALARM CALL's target 2,000, Todd's in-car lines cut to fit the
   phone's subtitle. Shipped with the diggers as works-yellow pickups
   (`DIGGER`): no digger to drive yet, and no Blender in that session.
+- **0.34.0 (2026-12-06), PIT manoeuvres.** From a player's report that the
+  back wheels didn't let go on a PIT: car-on-car hits only pushed cars
+  apart and damped their yaw, so the police's existing `pit` mode never
+  landed either. Added the yaw kick from an off-centre impulse and the
+  `spin` state (physics in `entities/vehicle.ts`, the trigger in
+  `systems/physics.ts`), scoring that waits for the victim to really turn
+  (`systems/pit.ts`), and scanner lines both ways. Tuned with scratch sims
+  of `stepVehicle`/`collideVehicles` (10–26 m/s), then in the real game:
+  a car the player kept leaning on only stayed spinning once contact
+  friction stopped damping a car already loose; the brakes were scaled with the
+  spin so a braking victim still swaps ends. A 3★ chase A/B against 0.33.0
+  (`tools/tune/heat.mjs --tough`, 12 chases) saw police PITs spin the
+  player 4 times and no harsher outcomes.

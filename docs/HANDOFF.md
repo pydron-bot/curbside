@@ -6,9 +6,9 @@ its notes to [HISTORY.md](HISTORY.md) and drop it here. How each system works
 is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 `src/core/changelog.ts`.
 
-## Where it is (2026-11-10)
+## Where it is (2026-12-06)
 
-- **Live:** **0.33.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.34.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -20,7 +20,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   checks it: tests, types, GLB contracts, smoke test) and merges to `main` to
   deploy. Old stream branches are kept on GitHub; everything shipped is in
   `main`'s history.
-- **0.34.0 (branch `pit-maneuver`):** PIT manoeuvres, from a player's
+- **0.34.0:** PIT manoeuvres, from a player's
   request ("the back wheels don't lose grip when you try a PIT"). A shove on
   a car's rear quarter knocks its tyres loose and it spins round; the player
   scores PIT MANOEUVRE, and the police PITs (from 3★) now land on the player
