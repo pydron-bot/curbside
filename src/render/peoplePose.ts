@@ -179,7 +179,7 @@ function poseCrowdPed(c: CrowdPed, dt: number, alpha: number, view: Rect | null)
   const shooting = a.mode === 'shoot' && a.cough <= 0;
   m.hold(shooting ? (c.gun ?? 'pistol') : null, shooting);
   // A phone held up to call or film: the one-handed aim with nothing in the hand.
-  if (c.phone && !shooting) m.armed = 'one';
+  if ((c.phone || c.agent.onPhone) && !shooting) m.armed = 'one';
   // Crouched in fear, or (an officer, a fighter stopped in smoke) doubled over coughing.
   m.cowering = (a.cower > 0 && a.mode === 'flee') || (a.cough > 0 && a.mode !== 'flee' && a.mode !== 'down');
   m.followStagger(a.stagger);

@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.35.0',
+    date: '2026-12-06',
+    title: 'Walk Signal',
+    notes: [
+      'People wait at the kerb to cross: for their green at traffic lights, for a gap in traffic everywhere else. A crowd at the corner steps off one after another, not all at once.',
+      'Drivers wait for people in the road instead of eventually ploughing on through them, and give anyone crossing a wider berth.',
+      'Queues pull away from a green in a ripple: each driver takes their own moment to react.',
+      'Some people are bolder than others: fed up with waiting, a few cross against the light when it looks clear, and some jaywalk straight over mid-block.',
+      'People stop on the pavement now and then to check their phone or look in a shop window.',
+    ],
+  },
+  {
     version: '0.34.0',
     date: '2026-12-06',
     title: 'Tail Out',

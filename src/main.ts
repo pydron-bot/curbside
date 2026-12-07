@@ -67,7 +67,7 @@ import { createRenderer } from './render/post';
 import { getQuality, setQualityTier } from './render/quality';
 import { VehicleModels } from './render/vehicleModels';
 import { charVehicle, restoreVehicleLook } from './render/vehicleLooks';
-import { fullRatePed, knockDown, provoke, resumeWalking, scare, spawnPed, stepCrowdPed, type Target } from './systems/crowd';
+import { fullRatePed, knockDown, pedObstacleWidth, provoke, resumeWalking, scare, spawnPed, stepCrowdPed, type Target } from './systems/crowd';
 import { LOD_FAR, LOD_NEAR, SimLod, newSimClock } from './systems/simLod';
 import { holdsFire } from './systems/police';
 import { WEAPONS, WEAPON_ORDER, type WeaponKind } from './systems/weapons';
@@ -949,7 +949,7 @@ function simulate(dt: number) {
   if (!driving && !attract.active) addObstacle(player.ped.x, player.ped.z, 0.4, true);
   for (let i = 0; i < population.crowd.length; i++) {
     const c = population.crowd[i];
-    addObstacle(c.agent.s.x, c.agent.s.z, 0.4);
+    addObstacle(c.agent.s.x, c.agent.s.z, pedObstacleWidth(c.agent));
   }
   prof.end(P_OBSTACLES);
 
@@ -1007,7 +1007,7 @@ function simulate(dt: number) {
     if (pedDt === 0) continue;
     // Someone a city scene set on someone else (a scuffle, a suspect and the officers) fights them, not the player.
     const own = cityLife.targetFor(c);
-    const event = stepCrowdPed(c.agent, vehicleStates, rand, pedDt, own ?? target);
+    const event = stepCrowdPed(c.agent, vehicleStates, rand, pedDt, own ?? target, signals);
     if (event?.kind === 'struck') pedHitByCar(c, driving !== null && event.car === driving.sim ? driving : null);
     else if (event?.kind === 'punch') {
       if (own) cityLife.punch(c);

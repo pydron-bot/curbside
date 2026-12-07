@@ -26,7 +26,8 @@ describe('crowd', () => {
       const before = { x: p.s.x, z: p.s.z };
       stepCrowdPed(p, [], rand, DT);
       collidePedStatic(p.s, grid);
-      if (Math.hypot(p.s.x - before.x, p.s.z - before.z) < 1e-4) stuckFrames++;
+      // Standing still on purpose (a pause, at the kerb) isn't stuck.
+      if (Math.hypot(p.s.x - before.x, p.s.z - before.z) < 1e-4 && !p.pause && !p.kerb) stuckFrames++;
       blocks.add(`${p.bx},${p.bz}`);
     }
     expect(blocks.size).toBeGreaterThan(2);
