@@ -301,13 +301,13 @@ and every new program is compiled behind the current frame.
   Monte Carlo (`tests/junctionTurns.test.ts`: 4 cars an approach, random
   turns, 40 runs with and without a long vehicle per queue) went from 49 and
   107 contacts to none, everyone through within three light cycles.
-  Drivers who have stood still for 1.5 s or more (a red, the car ahead)
-  take a beat of their own (0.25–1.15 s, hashed from their cruise speed:
-  no draw) before moving off, so a queue pulls away in a ripple; a driver
-  giving way for a gap goes the moment it comes. Someone on foot in the
-  lane never trips the gridlock breaker: drivers wait for people.
-- **People crossing** (`systems/crowd.ts` `atKerb` / `roadClear` /
-  `jaywalk`, tested in `tests/crossings.test.ts`): a walker who picks a
+  Drivers whose trait has no pull-off beat of its own ([*City drivers*](city-drivers.md):
+  the cautious and distracted have theirs) take a short one after standing
+  still 1.5 s or more (a red, the car ahead): 0.25–1.15 s, hashed from
+  their cruise speed (no draw), so a queue pulls away in a ripple; a driver
+  giving way for a gap goes the moment it comes. Someone on foot (or a dog)
+  in the lane never trips the gridlock breaker: drivers wait for them.
+- **People crossing** (`systems/crowd.ts` `atKerb` / `roadClear`, tested in `tests/crossings.test.ts`): a walker who picks a
   crossing steps up to the kerb (each to their own spot along it), faces
   over and waits. At lights they go on the parallel road's green with more
   than 4 s of it left (`TrafficSignals.greenLeft`), and only if nothing
@@ -319,12 +319,13 @@ and every new program is compiled behind the current frame.
   into its lane. Over a pedestrian street there's nothing to wait for. Each
   ped's traits come from a hash of their pace (no extra draws): the bold
   fifth cross against a red once their patience (6–24 s) runs out, if
-  there's a real gap, and now and then jaywalk straight over mid-block
-  (not round merged blocks or onto pedestrian streets). Anyone held up
+  there's a real gap (mid-block jaywalking is a passer-by scene:
+  [*City life: passers-by*](city-pedestrians.md)). Anyone held up
   far too long by a car sat on the crossing gives up and walks on round the
-  block. Walkers also stop now and then on the pavement for 2–7 s, on
-  their phone (the one-handed pose, `CrowdPed.phone` or `agent.onPhone`) or
-  looking in a window. The soak test (24 peds round a busy signalled
+  block. Walkers also stop now and then on the pavement for 2–7 s to look
+  in a window (not joggers). A scene borrowing someone drops their crossing
+  or pause (`dropWalkPlans`), and nobody out on a crossing is borrowed
+  (`passer`). The soak test (24 peds round a busy signalled
   junction with respawning traffic, 12 seeds × 90 s) checks nobody is
   struck, only the bold cross against the light, and both get through.
 - **Pickups, tokens, debris**: pickups are the pickups.glb models (drawn

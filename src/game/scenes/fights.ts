@@ -14,7 +14,7 @@
  */
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import { scare } from '../../systems/crowd';
-import { barges, planFight, type FightPlan } from '../../systems/streetPeople';
+import { BUMP_SPEED, barges, planFight, type FightPlan } from '../../systems/streetPeople';
 import type { CrowdPed } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { labelMembers, type LabelSink } from '../debugLabels';
@@ -52,6 +52,8 @@ export class Fights implements Scene {
   readonly fights: Fight[] = [];
   private scan = 0;
   private readonly spare: Gathering[] = [];
+  /** The player bumped into `c` and no scuffle came of it (`hard`: barged at a run): scenes/reactions.ts answers. */
+  bumped: ((c: CrowdPed, hard: boolean) => void) | null = null;
 
   constructor(private readonly life: SceneCtx) {
     life.clock.define('fight', { every: [20, 45], cap: 2, first: 20, range: SHOW_RANGE, hold: BUSY, pace: WANTED_PACE });
@@ -69,7 +71,7 @@ export class Fights implements Scene {
     const life = this.life;
     if ((this.scan -= dt) <= 0) {
       this.scan = 0.2;
-      if (life.live && life.due('fight', this.fights.length)) this.lookForBarges();
+      if (life.live) this.lookForBarges(life.due('fight', this.fights.length));
     }
     for (let i = this.fights.length - 1; i >= 0; i--) {
       const f = this.fights[i];
@@ -112,6 +114,13 @@ export class Fights implements Scene {
   queueJump(jumper: CrowdPed, front: CrowdPed): boolean {
     if (!this.life.due('fight', this.fights.length)) return false;
     this.start(front, jumper);
+    return true;
+  }
+
+  /** An argument on the pavement comes to blows (scenes/chats.ts, which has let both go): the shove-off, then fists. False if it can't kick off now. */
+  argument(a: CrowdPed, b: CrowdPed): boolean {
+    if (!this.life.due('fight', this.fights.length)) return false;
+    this.start(a, b).plan.backsDown = false;
     return true;
   }
 
@@ -254,8 +263,14 @@ export class Fights implements Scene {
     this.spare.push(f.ring);
   }
 
-  /** Someone running barges a passer-by near the player (a ped fleeing, or the player sprinting through). */
-  private lookForBarges(): void {
+  /**
+   * Someone running barges a passer-by near the player (a ped fleeing, or
+   * the player sprinting through), when a scuffle is `due`. The player
+   * bumping into someone with no scuffle coming of it (at a walk, nobody
+   * beside them, or none due) goes to `bumped` (scenes/reactions.ts: a
+   * shove back or an OI!).
+   */
+  private lookForBarges(due: boolean): void {
     const life = this.life;
     const crowd = life.d.population.crowd;
     const p = life.d.player;
@@ -264,15 +279,26 @@ export class Fights implements Scene {
       const b = crowd[j];
       if (!free(b) || life.distance(b.agent.s.x, b.agent.s.z) > SHOW_RANGE) continue;
       const bs = b.agent.s;
+      const hard = onFoot && barges(p.ped.x, p.ped.z, p.ped.vx, p.ped.vz, bs.x, bs.z);
       // The player barging through: they stumble into whoever's next to them, and it kicks off between those two.
-      if (onFoot && barges(p.ped.x, p.ped.z, p.ped.vx, p.ped.vz, bs.x, bs.z)) {
+      if (hard && due) {
         const c = this.nextTo(b, 1.6);
-        if (!c) continue;
-        this.stumble(b, p.ped.vx, p.ped.vz);
-        if (life.d.rand() < 0.7) this.start(c, b);
-        else life.clock.defer('fight', life.now, 4);
-        return;
+        if (c) {
+          this.stumble(b, p.ped.vx, p.ped.vz);
+          if (life.d.rand() < 0.7) this.start(c, b);
+          else {
+            life.clock.defer('fight', life.now, 4);
+            this.bumped?.(b, true);
+          }
+          return;
+        }
       }
+      if (hard || (onFoot && this.bumped && barges(p.ped.x, p.ped.z, p.ped.vx, p.ped.vz, bs.x, bs.z, BUMP_SPEED))) {
+        if (hard) this.stumble(b, p.ped.vx, p.ped.vz);
+        this.bumped?.(b, hard);
+        continue;
+      }
+      if (!due) continue;
       for (let i = 0; i < crowd.length; i++) {
         const a = crowd[i];
         const as = a.agent.s;

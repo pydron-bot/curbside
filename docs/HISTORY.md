@@ -914,3 +914,17 @@ most this.
   spin so a braking victim still swaps ends. A 3★ chase A/B against 0.33.0
   (`tools/tune/heat.mjs --tough`, 12 chases) saw police PITs spin the
   player 4 times and no harsher outcomes.
+- **0.36.0 (2026-12-07), Walk Signal.** Ported from the Cityscape
+  three.js demo's crossing etiquette (its `PedNet`): crowd walkers wait at
+  the kerb (`atKerb`, `roadClear`, `TrafficSignals.greenLeft`), traits from
+  a hash of their pace so no test's draws shifted, drivers' pull-off ripple
+  from a hash of their cruise. Built on a branch while 0.35.0 (city life)
+  landed; on merging, the branch's own mid-block jaywalking and phone
+  pauses were dropped for 0.35.0's Jaywalkers and PhoneZombies scenes,
+  and the ripple limited to traits without their own beat. The first soak
+  run (`tests/crossings.test.ts`) had 12 peds struck: stragglers stepping
+  into a lane in front of a car pulling away on its green, fixed by drivers
+  seeing a ped out on the road as 1.9 m wide (`pedObstacleWidth`); the
+  ripple's first cut re-fired on every creep up a queue (broke a honk test)
+  and on left-turners leaving a give-way (stranded two cars in the junction
+  Monte Carlo), hence the 1.5 s stand-still and give-way exclusions.

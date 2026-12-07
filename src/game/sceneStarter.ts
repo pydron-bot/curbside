@@ -53,6 +53,18 @@ export type SceneId =
   | 'hydrant'
   | 'conga'
   | 'filmShoot'
+  | 'roadRage'
+  | 'breakdown'
+  | 'chat'
+  | 'argue'
+  | 'jaywalk'
+  | 'phoneZombie'
+  | 'jogger'
+  | 'photo'
+  | 'shoplift'
+  | 'dogWalk'
+  | 'dogBolt'
+  | 'delivery'
   | 'rain';
 
 /** The TEST menu's scene buttons, in order. */
@@ -82,6 +94,18 @@ export const SCENES: ReadonlyArray<readonly [SceneId, string]> = [
   ['hydrant', 'BURST HYDRANT'],
   ['conga', 'CONGA LINE'],
   ['filmShoot', 'FILM SHOOT'],
+  ['roadRage', 'ROAD RAGE'],
+  ['breakdown', 'BREAKDOWN'],
+  ['chat', 'PAVEMENT CHAT'],
+  ['argue', 'ARGUMENT'],
+  ['jaywalk', 'JAYWALKER'],
+  ['phoneZombie', 'ON THEIR PHONE'],
+  ['jogger', 'JOGGER'],
+  ['photo', 'PHOTO OF A FLASH CAR'],
+  ['shoplift', 'SHOPLIFTER'],
+  ['dogWalk', 'DOG WALKER'],
+  ['dogBolt', 'RUNAWAY DOG'],
+  ['delivery', 'DELIVERY RIDER'],
   ['rain', 'RAIN CROWD'],
 ];
 
@@ -113,6 +137,21 @@ export const SCENE_KINDS: Readonly<Record<Exclude<SceneId, 'rain'>, string>> = {
   hydrant: 'hydrant',
   conga: 'conga',
   filmShoot: 'filmShoot',
+  // City drivers: each clock kind is the scene's id.
+  roadRage: 'roadRage',
+  breakdown: 'breakdown',
+  // The passers-by (scenes/chats.ts, jaywalkers.ts, walkers.ts, reactions.ts).
+  chat: 'chat',
+  argue: 'argue',
+  jaywalk: 'jaywalk',
+  phoneZombie: 'phone',
+  jogger: 'jog',
+  photo: 'photo',
+  // The street events (V2 W3).
+  shoplift: 'shoplift',
+  dogWalk: 'dogWalk',
+  dogBolt: 'dogBolt',
+  delivery: 'delivery',
 };
 
 /** People scenes with a force() of their own, by the scene's `kind`. */
@@ -130,6 +169,17 @@ const PEOPLE_KIND: Partial<Record<SceneId, string>> = {
   hydrant: 'hydrant',
   conga: 'conga',
   filmShoot: 'filmShoot',
+  roadRage: 'roadRage',
+  breakdown: 'breakdown',
+  // The passers-by: each scene's `kind`.
+  chat: 'chats',
+  argue: 'arguments',
+  jaywalk: 'jaywalkers',
+  phoneZombie: 'phones',
+  jogger: 'joggers',
+  photo: 'reactions',
+  shoplift: 'shoplift',
+  delivery: 'delivery',
 };
 
 /** The fire's car goes up this far off: clear of the 9 m blast, and on a phone often still on screen, m. */
@@ -216,6 +266,10 @@ export class SceneStarter {
         return this.done(life.dogs.force(), 'A STRAY DOG', 'NO DOG (TOO MANY, OR NO PAVEMENT)');
       case 'dogChase':
         return this.done(life.dogs.chaseRunner() !== null, 'DOGS AFTER A RUNNER', 'NO RUNNER (NOBODY ON THE PAVEMENT NEAR)');
+      case 'dogWalk':
+        return this.done(life.dogWalks.force(), 'A DOG WALKER', 'NO WALKER (TOO MANY DOGS, OR NOBODY ON THE PAVEMENT)');
+      case 'dogBolt':
+        return this.done(life.dogWalks.bolt(), 'A DOG SLIPS ITS LEAD', 'NO DOG WALKER NEAR');
       case 'rain':
         return 'RAIN';
       default: {

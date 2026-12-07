@@ -44,6 +44,7 @@ import { RACES, formatRaceTime } from './modes/races';
 import { SHOP_ITEMS, TOUGH_SKIN_HEALTH, canBuy, sprayPrice } from './modes/shop';
 import { TaxiMode } from './modes/taxiMode';
 import { ServiceMode } from './modes/serviceMode';
+import { DeliveryMode } from './modes/deliveryMode';
 import { PERKS, PERK_RANKS, levelFor, pendingLevels, rankOf } from './cred';
 import { CredKeeper } from './credKeeper';
 import { BUST_FINE } from './heat';
@@ -86,6 +87,8 @@ export class ProgressDirector implements ModeCtx {
   readonly taxi: TaxiMode;
   /** Borrowed Blues: duty pay for the hose and the tow side job, Vex's tow contracts. */
   readonly service: ServiceMode;
+  /** The player's delivery (W3-C): the card, the clock and the door. */
+  readonly delivery: DeliveryMode;
   readonly missions: MissionMode;
   /** The live cold open (V2-07). */
   readonly opening: OpeningMode;
@@ -146,6 +149,7 @@ export class ProgressDirector implements ModeCtx {
     this.taxi = new TaxiMode(this);
     this.missions = new MissionMode(this, this.exports.docks, this.dialogue);
     this.service = new ServiceMode(this, d.tools ?? null, this.dialogue);
+    this.delivery = new DeliveryMode(this, d.deliveries ?? null);
     pruneSave(this.progress.data, { missions: this.missions.missions.map((m) => m.id) });
     this.opening = new OpeningMode(this, this.missions);
     this.sideOpen = sideModesOpen(this.progress.data);
@@ -156,7 +160,7 @@ export class ProgressDirector implements ModeCtx {
     this.cred = new CredKeeper(this, () => this.chaos.active || this.races.running);
     // Card owners first: a running mode claims the activity card before a passive one.
     // The opening before the missions: it starts its job, and sees the player get in before the job does.
-    this.modes = [this.chaos, this.frenzies, this.races, this.opening, this.missions, this.taxi, this.service, this.exports, this.packages, this.gangs, this.area];
+    this.modes = [this.chaos, this.frenzies, this.races, this.opening, this.missions, this.taxi, this.service, this.delivery, this.exports, this.packages, this.gangs, this.area];
 
     // --- Title, pause and settings ---
     this.titleCash = document.createElement('div');

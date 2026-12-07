@@ -145,6 +145,8 @@ import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
 import { CityLifeLook } from './render/cityLifeLook';
 import { incidentsLook } from './render/incidentsLook';
+import { driversLook } from './render/driversLook';
+import { cityEventsLook } from './render/cityEventsLook';
 import { CityMood } from './game/cityMood';
 import { atmosphereLook } from './render/atmosphereLook';
 import { peopleLook } from './render/peopleLook';
@@ -604,6 +606,7 @@ const cityLife = new CityLife({
   adopt: (v, aboard) => heat.adopt(v, aboard),
   award: (kind) => award(score.award(kind)),
   throwRider: (v) => throwRider(v, 8),
+  solid: (x, z, r) => collision.touches(x, z, r),
   // A scene's consequence started through the TEST menu's starter (V2-10: a crash's tow, the alarm by the shots).
   follow: (id, x, z, cause) => testTools.starter.follow(id, x, z, cause),
   knockHydrant: (x, z, range) => {
@@ -634,6 +637,8 @@ cityLook.add(toolsLook(cityLife));
 cityLook.add(new RaceLook(cityLife.races));
 cityLook.add(new RoadsideLook(cityLife.accidents, cityLife.doubleParking));
 cityLook.add(incidentsLook(cityLife));
+cityLook.add(driversLook(cityLife));
+cityLook.add(cityEventsLook(cityLife));
 // The city scenes' particles, on the sim's clock.
 frameSystems.add('cityLook', 'sim', (dt, f) => cityLook.update(dt, f.view));
 // Everyone's place, pose and clip each frame (and the player ducking into cars, cheering wins).
@@ -951,6 +956,7 @@ function simulate(dt: number) {
     const c = population.crowd[i];
     addObstacle(c.agent.s.x, c.agent.s.z, pedObstacleWidth(c.agent));
   }
+  cityLife.dogWalks.obstacles(addObstacle);
   prof.end(P_OBSTACLES);
 
   for (let i = 0; i < vehicles.length; i++) {
@@ -1718,6 +1724,7 @@ const progress = new ProgressDirector({
   scene,
   pinned: activityCars,
   tools: cityLife.tools,
+  deliveries: cityLife.deliveries,
   playing: () => !attract.active,
   enterTitle: () => enterTitle(),
 });

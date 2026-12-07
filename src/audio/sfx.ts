@@ -1700,3 +1700,70 @@ export function squelch(v: Voice, syllables: number): void {
     perc(pg.gain, end + off, 0.07, 0.002, 0.018);
   }
 }
+
+// --- Passers-by (game/scenes/chats.ts, jaywalkers.ts, walkers.ts, reactions.ts) ---
+
+/** One shouted vowel glide: a buzz through two formants sliding from (f1a, f2a) to (f1b, f2b). */
+function shoutVowel(v: Voice, at: number, len: number, pitch: number, f1a: number, f2a: number, f1b: number, f2b: number, peak: number): void {
+  const o = v.osc('sawtooth', pitch, at, at + len + 0.05);
+  sweep(o.frequency, at, pitch * 1.12, pitch * 0.92, len);
+  const f1 = v.filter('bandpass', f1a, 4);
+  const f2 = v.filter('bandpass', f2a, 5);
+  sweep(f1.frequency, at + len * 0.3, f1a, f1b, len * 0.6);
+  sweep(f2.frequency, at + len * 0.3, f2a, f2b, len * 0.6);
+  const g = v.gain();
+  o.connect(f1);
+  o.connect(f2);
+  f1.connect(g);
+  f2.connect(g);
+  g.connect(v.input);
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(peak, at + 0.025);
+  g.gain.setValueAtTime(peak, at + len * 0.7);
+  g.gain.linearRampToValueAtTime(0, at + len);
+}
+
+/** OI!: a short shouted "o" gliding up into "i". */
+export function oi(v: Voice): void {
+  shoutVowel(v, v.t, rnd(0.22, 0.3), rnd(170, 240), 560, 900, 330, 2300, 0.5);
+}
+
+/** Raised voices in an argument: three or four clipped shouted syllables, each a different vowel. */
+export function rant(v: Voice): void {
+  const n = Math.random() < 0.5 ? 3 : 4;
+  const pitch = rnd(150, 230);
+  let at = v.t;
+  for (let i = 0; i < n; i++) {
+    const len = rnd(0.09, 0.16);
+    const f1 = rnd(380, 760);
+    const f2 = rnd(900, 2200);
+    shoutVowel(v, at, len, pitch * vary(0.08), f1, f2, f1 * vary(0.15), f2 * vary(0.15), 0.32);
+    at += len + rnd(0.03, 0.08);
+  }
+}
+
+/** A flat hand on a car's bonnet: a hollow sheet-metal thud. */
+export function bonnetSlap(v: Voice): void {
+  const t = v.t;
+  noiseHit(v, v.bank.white, t, 'lowpass', 1400, 0.8, 0.7, 0.001, 0.018);
+  thump(v, t, 150, 85, 0.06, 0.8, 0.05);
+  // The panel's ring.
+  const o = v.osc('triangle', 310 * vary(0.06), t, t + 0.3);
+  const g = v.gain();
+  v.chain(o, g, v.input);
+  perc(g.gain, t, 0.12, 0.002, 0.06);
+}
+
+/** Someone walking into a lamppost or another person: a dull knock. */
+export function clonk(v: Voice): void {
+  const t = v.t;
+  thump(v, t, 210 * vary(0.1), 120, 0.04, 0.45, 0.03, 'triangle');
+  noiseHit(v, v.bank.brown, t, 'lowpass', 900, 0.8, 0.4, 0.002, 0.025);
+}
+
+/** A phone camera's shutter: two quick clicks. */
+export function shutter(v: Voice): void {
+  const t = v.t;
+  noiseHit(v, v.bank.white, t, 'highpass', 3200, 0.8, 0.35, 0.0005, 0.006);
+  noiseHit(v, v.bank.white, t + 0.07, 'bandpass', 2400, 1.2, 0.28, 0.0005, 0.008);
+}

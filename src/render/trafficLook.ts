@@ -135,7 +135,7 @@ export class RoadsideLook implements CityLookPart {
 }
 
 /** Four amber blinkers at the corners of `v`. */
-function hazards(glows: GlowSprites, view: Rect, v: Vehicle): void {
+export function hazards(glows: GlowSprites, view: Rect, v: Vehicle): void {
   const s = v.sim;
   if (!v.mesh.root.visible || !near(view, s.x, s.z, 4)) return;
   const fx = Math.sin(s.heading);

@@ -6,9 +6,9 @@ its notes to [HISTORY.md](HISTORY.md) and drop it here. How each system works
 is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 `src/core/changelog.ts`.
 
-## Where it is (2026-12-06)
+## Where it is (2026-12-07)
 
-- **Live:** **0.34.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.36.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -20,6 +20,28 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   checks it: tests, types, GLB contracts, smoke test) and merges to `main` to
   deploy. Old stream branches are kept on GitHub; everything shipped is in
   `main`'s history.
+- **0.36.0:** people wait at the kerb to cross (their green at lights, a
+  gap elsewhere, a reaction ripple stepping off), drivers wait for people
+  in the road rather than pushing through, everyone pulls away from a
+  green in a ripple, and the bold cross against a red when they're fed up
+  ([world.md](systems/world.md) *People crossing*). Ported from the
+  Cityscape demo. **Ask the owner** whether corners feel too crowded with
+  people waiting, and whether the pull-away ripple slows traffic too much.
+- **0.35.0:** city life, at
+  the owner's request ("more pedestrian interactions, driver traits, random
+  things happening"): driver traits, NPC road rage and breakdowns
+  ([city-drivers.md](systems/city-drivers.md)); passers-by who chat, argue,
+  jaywalk, jog, stare at their phones and react to the player
+  ([city-pedestrians.md](systems/city-pedestrians.md)); a shoplifter, dog
+  walkers and a runaway dog, and the W3-C delivery rush
+  ([city-scenes.md](systems/city-scenes.md) *Street events*); and the owner's
+  "PIT spins cars a bit too easily" (an off-centre shunt, a car stood at
+  the lights, a light lean or a one-tap flick no longer spin:
+  [driving-and-combat.md](systems/driving-and-combat.md) *PIT*). Built as three
+  streams, reviewed together and smoke-tested. **Ask the owner** how busy
+  the pavements feel on the phone (chats every 4–10 s, an argument every
+  30–70 s), and whether a faster car clipping a rear corner should still
+  PIT.
 - **0.34.0:** PIT manoeuvres, from a player's
   request ("the back wheels don't lose grip when you try a PIT"). A shove on
   a car's rear quarter knocks its tyres loose and it spins round; the player

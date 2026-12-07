@@ -250,7 +250,8 @@ export class Heat {
       ai.mood = 'calm';
       rerouteAi(ai, v.sim, rand);
     }
-    const c = driveAi(ai, v.sim, obstacles, rand, dt, this.deps.signals);
+    // Ordinary traffic: driven the way its driver is (systems/driverTraits.ts).
+    const c = driveAi(ai, v.sim, obstacles, rand, dt, this.deps.signals, true);
     if (ai.honk > 0) {
       this.deps.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;

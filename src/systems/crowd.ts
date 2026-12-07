@@ -98,6 +98,10 @@ export interface PedAgent {
   suspect?: boolean;
   /** In 'arrest' mode, walks to the goal rather than running (a warden marching on a busker). */
   march?: boolean;
+  /** A jogger (scenes/walkers.ts): goes round the loop at a run, `pace` of the run speed. */
+  jog?: boolean;
+  /** The car they last leapt clear of (dodge): scenes/reactions.ts reads it to shake a fist at the player's. */
+  dodged?: VehicleState | null;
   /**
    * Waiting at the kerb to cross (systems/crowd.ts, *Crossing the road*): 0
    * not, 1 over a north-south road, 2 over an east-west one; the block and
@@ -110,16 +114,10 @@ export interface PedAgent {
   kerbCorner?: number;
   kerbWait?: number;
   kerbGo?: number;
-  /** Out on the road (over a crossing, or jaywalking): walks briskly, never stops for a pause. */
+  /** Out on the road over a crossing: walks briskly, and drivers give them a wider berth. */
   crossing?: boolean;
-  /** Jaywalking: straight over to this point first, then on to the corner. */
-  wp?: boolean;
-  wpX?: number;
-  wpZ?: number;
-  /** Seconds left stood still on the pavement (a look at their phone, a shop window)... */
+  /** Seconds left stood still on the pavement, looking in a shop window. */
   pause?: number;
-  /** ...on their phone meanwhile (drawn in the one-handed pose). */
-  onPhone?: boolean;
 }
 
 /** Hit points everyone starts with. */
@@ -143,8 +141,8 @@ export const COP_SPEC: PedSpec = { ...NPC_SPEC, runSpeed: 5 };
 /** Officers fire less often than an armed civilian, but from further. */
 const COP_SHOOT_EVERY = 1.5;
 const COP_SHOOT_RANGE = 24;
-/** An officer this close to their goal stops running, m. */
-const ARREST_STOP = 0.6;
+/** An officer (anyone a scene walks somewhere) this close to their goal stops, m. */
+export const ARREST_STOP = 0.6;
 export const PUNCH_REACH = 1.3;
 const PUNCH_EVERY = 1.0;
 const SHOOT_EVERY = 1.1;
@@ -161,7 +159,8 @@ const CROSS_CHANCE = 0.3;
  * traffic's green with time left to get over; elsewhere for a gap. Then a
  * reaction beat of their own before stepping off, so a crowd at the kerb
  * goes in a ripple, not as one. The bold few cross against the light once
- * their patience runs out, if it's clear, and sometimes jaywalk mid-block.
+ * their patience runs out, if it's clear (mid-block jaywalking is a city
+ * scene: game/scenes/jaywalkers.ts).
  * Everyone's traits come from a hash of their pace (no extra draws).
  */
 /** Stand this far toward the road from the walking line, m (just short of the kerb). */
@@ -176,10 +175,8 @@ const GREEN_GAP_SECONDS = 1.5;
 const ON_CROSSING = 3.2;
 /** Out on the road: at least this pace (×walkSpeed), and a fifth quicker than their stroll. */
 const CROSS_PACE = 0.72;
-/** Bold enough (trait above this) to cross against the light, and to jaywalk. */
+/** Bold enough (trait above this) to cross against the light. */
 const BOLD = 0.8;
-/** Chance per second a jaywalker cuts straight over mid-block (when it's clear). */
-const JAYWALK_RATE = 0.025;
 /** Chance per second of stopping on the pavement for a bit. */
 const PAUSE_RATE = 0.015;
 
@@ -564,25 +561,11 @@ export function stepCrowdPed(
   // Stood a moment on the pavement.
   if (p.pause && p.pause > 0) {
     p.pause = Math.max(0, p.pause - dt);
-    if (p.pause === 0) p.onPhone = false;
     stepPedestrian(p.s, move(0, 0, false), NPC_SPEC, dt);
     return null;
   }
   let pace = p.pace;
-  if (p.crossing) pace = Math.max(pace * 1.2, CROSS_PACE);
-  // Jaywalking: straight over first.
-  if (p.wp) {
-    const wx = p.wpX! - p.s.x;
-    const wz = p.wpZ! - p.s.z;
-    const wd = Math.sqrt(wx * wx + wz * wz);
-    if (wd < 0.8) {
-      p.wp = false;
-      p.crossing = false;
-    } else {
-      stepPedestrian(p.s, move((wx / wd) * pace, (-wz / wd) * pace, false), NPC_SPEC, dt);
-      return null;
-    }
-  }
+  if (p.crossing && !p.jog) pace = Math.max(pace * 1.2, CROSS_PACE);
   cornerPoint(p.bx, p.bz, p.corner, cornerAt);
   if (roadRules().streets) strollCorner(p, cornerAt);
   const dx = cornerAt.x - p.s.x;
@@ -593,29 +576,23 @@ export function stepCrowdPed(
     arriveAtCorner(p, rand);
     return null;
   }
-  if (!p.crossing && p.role === 'civilian' && d > 3) {
-    if (rand() < dt * PAUSE_RATE) {
-      startPause(p, rand);
-      return null;
-    }
-    if (boldness(p) > BOLD && d > 14 && rand() < dt * JAYWALK_RATE && jaywalk(p, vehicles)) return null;
+  if (!p.crossing && p.role === 'civilian' && !p.jog && d > 3 && rand() < dt * PAUSE_RATE) {
+    startPause(p, rand);
+    return null;
   }
-  stepPedestrian(p.s, move((dx / d) * pace, (-dz / d) * pace, false), NPC_SPEC, dt);
+  stepPedestrian(p.s, move((dx / d) * pace, (-dz / d) * pace, p.jog === true), NPC_SPEC, dt);
   return null;
 }
 
-/** Stop on the pavement for a few seconds: on their phone, or a look in the window (facing the block). */
+/** Stop on the pavement for a few seconds for a look in a shop window (facing the block). */
 function startPause(p: PedAgent, rand: () => number): void {
   p.pause = 2 + rand() * 5;
-  p.onPhone = rand() < 0.6;
-  if (!p.onPhone) {
-    const cx = -HALF_EXTENT + (p.bx + 0.5) * BLOCK_SIZE;
-    const cz = -HALF_EXTENT + (p.bz + 0.5) * BLOCK_SIZE;
-    // Squared to the building line: the block's middle along whichever axis is further off.
-    const ax = cx - p.s.x;
-    const az = cz - p.s.z;
-    p.s.heading = Math.abs(ax) > Math.abs(az) ? Math.atan2(Math.sign(ax), 0) : Math.atan2(0, Math.sign(az));
-  }
+  const cx = -HALF_EXTENT + (p.bx + 0.5) * BLOCK_SIZE;
+  const cz = -HALF_EXTENT + (p.bz + 0.5) * BLOCK_SIZE;
+  // Squared to the building line: the block's middle along whichever axis is further off.
+  const ax = cx - p.s.x;
+  const az = cz - p.s.z;
+  p.s.heading = Math.abs(ax) > Math.abs(az) ? Math.atan2(Math.sign(ax), 0) : Math.atan2(0, Math.sign(az));
 }
 
 /**
@@ -709,40 +686,6 @@ function atKerb(p: PedAgent, vehicles: VehicleState[], dt: number, signals?: Sig
   p.corner = p.kerbCorner!;
   p.kerb = 0;
   p.crossing = true;
-}
-
-/**
- * Cut straight over the road mid-block (a bold ped, when it's clear): to the
- * pavement opposite, then on round that block the same way they were going.
- * False when it isn't on (a merged block, a pedestrian street, the city's
- * edge, traffic).
- */
-function jaywalk(p: PedAgent, vehicles: VehicleState[]): boolean {
-  const rules = roadRules();
-  if (rules.merges.length > 0) return false;
-  // The side being walked: from corner e to e + 1 (0 north, 1 east, 2 south, 3 west).
-  const e = p.clockwise ? (p.corner + 3) & 3 : p.corner;
-  const n = BLOCKS_PER_SIDE / 2;
-  if (rules.streets && rules.sideStreet(p.bx - n, p.bz - n, e) !== STREET_ROAD) return false;
-  const nbx = p.bx + (e === 1 ? 1 : e === 3 ? -1 : 0);
-  const nbz = p.bz + (e === 2 ? 1 : e === 0 ? -1 : 0);
-  if (nbx < 0 || nbx >= BLOCKS_PER_SIDE || nbz < 0 || nbz >= BLOCKS_PER_SIDE) return false;
-  const x0 = -HALF_EXTENT + p.bx * BLOCK_SIZE;
-  const z0 = -HALF_EXTENT + p.bz * BLOCK_SIZE;
-  const ew = e === 1 || e === 3;
-  // The road's middle line, and the point opposite on the far pavement.
-  const road = ew ? x0 + (e === 1 ? BLOCK_SIZE : 0) : z0 + (e === 2 ? BLOCK_SIZE : 0);
-  if (!roadClear(vehicles, ew ? 1 : 2, road, ew ? p.s.z : p.s.x, GAP_SECONDS)) return false;
-  p.wp = true;
-  p.wpX = ew ? 2 * road - p.s.x : p.s.x;
-  p.wpZ = ew ? p.s.z : 2 * road - p.s.z;
-  p.crossing = true;
-  p.bx = nbx;
-  p.bz = nbz;
-  // Mirrored over the road: the same way along it is the other way round the new block.
-  p.corner = ew ? [1, 0, 3, 2][p.corner] : [3, 2, 1, 0][p.corner];
-  p.clockwise = !p.clockwise;
-  return true;
 }
 
 /** Reused stick input for officers (they step every frame; no garbage). */
@@ -845,6 +788,7 @@ function dodge(p: PedAgent, v: VehicleState, sp: number) {
   p.timer = 1.5;
   p.fleeX = fz * side;
   p.fleeZ = -fx * side;
+  p.dodged = v;
 }
 
 /**
@@ -866,6 +810,13 @@ export function fullRatePed(p: PedAgent): boolean {
   );
 }
 
+/** Forget any crossing or pause in hand (a scene borrowing them steers them itself). */
+export function dropWalkPlans(p: PedAgent): void {
+  p.kerb = 0;
+  p.crossing = false;
+  p.pause = 0;
+}
+
 /** Calm down and head back to the sidewalk loop. */
 export function resumeWalking(p: PedAgent) {
   const { bx, bz } = blockAt(p.s.x, p.s.z);
@@ -885,11 +836,7 @@ export function resumeWalking(p: PedAgent) {
   p.corner = best;
   p.mode = 'walk';
   p.cower = 0;
-  p.kerb = 0;
-  p.crossing = false;
-  p.wp = false;
-  p.pause = 0;
-  p.onPhone = false;
+  dropWalkPlans(p);
 }
 
 /** At a corner: maybe cross to the neighbouring block, else carry on round. */

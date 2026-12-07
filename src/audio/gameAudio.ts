@@ -788,6 +788,11 @@ export class GameAudio {
       // Gatecrashing (V2-12): a racer leans on the horn as you pull in; the van's music dragged to a stop.
       case 'raceJoin':
         return this.horn(e.x, e.z, 0.6);
+      // City drivers: a long lean on the horn as the row starts; a broken-down car's radiator letting go (a hiss).
+      case 'roadRage':
+        return this.horn(e.x, e.z, 0.9);
+      case 'breakdown':
+        return this.oneShot('door', e, FALLOFF.near, 0.5, 0.25, sfx.spray);
       case 'vanNicked':
         return this.oneShot('ambient', e, FALLOFF.punch, 0.55, 0.15, sfx.recordScratch);
       // The incidents (V2).
@@ -809,6 +814,26 @@ export class GameAudio {
       case 'pyro':
         // The staged blast: the real thing's sound, a little held back.
         return this.oneShot('explosion', e, FALLOFF.explosion, 0.5, 0.35, (v) => sfx.explosion(v, 0.3));
+      // Passers-by: voices close to, a slap on a bonnet, a knock, a shutter.
+      case 'shout':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.15, sfx.oi);
+      case 'argue':
+        return this.oneShot('ambient', e, FALLOFF.near, 0.4, 0.15, sfx.rant);
+      case 'slap':
+        return this.oneShot('impact', e, FALLOFF.punch, 0.6, 0.15, sfx.bonnetSlap);
+      case 'bump':
+        return this.oneShot('impact', e, FALLOFF.near, 0.45, 0.1, sfx.clonk);
+      case 'photo':
+        return this.oneShot('ambient', e, FALLOFF.near, 0.35, 0.1, sfx.shutter);
+      // City events (W3-C): the shop door flung open; a dog off its lead, caught, home (barks); the food hitting the road.
+      case 'shoplift':
+        return this.oneShot('door', e, FALLOFF.near, 0.6, 0.2, (v) => sfx.door(v, true));
+      case 'dogLoose':
+      case 'dogCaught':
+      case 'dogHome':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.25, sfx.bark);
+      case 'dinnerSpill':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.2, (v) => sfx.bodyFall(v, 0));
       default:
         // Sirens are continuous (StreetLife); the rest is heard through what it causes (shots, crashes, horns).
         return;

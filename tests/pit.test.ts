@@ -96,6 +96,37 @@ describe('PIT manoeuvre', () => {
     expect(Math.abs(b.heading)).toBeLessThan(0.05);
   });
 
+  /** Car `a` (heading `ah`, speed `va`, steering `sa` for `st` s) runs into `b` (heading 0, speed `vb`); how far `b` turned. */
+  function bump(ax: number, az: number, ah: number, va: number, vb: number, sa = 0, st = 0): number {
+    const b = createVehicleState(0, 0, 0);
+    b.vz = vb;
+    const a = createVehicleState(ax, az, ah);
+    a.vx = Math.sin(ah) * va;
+    a.vz = Math.cos(ah) * va;
+    const c = contact();
+    let turn = 0;
+    for (let t = 0; t < 3; t += DT) {
+      stepVehicle(a, { throttle: 0.6, steer: t < st ? sa : 0, handbrake: false }, SEDAN, DT);
+      stepVehicle(b, cruise(vb > 0 ? 0.6 : 0), SEDAN, DT);
+      collideVehicles(a, b, c);
+      turn = Math.max(turn, Math.abs(wrapAngle(b.heading)));
+    }
+    return turn;
+  }
+
+  it('an off-centre rear-end is a shunt, not a PIT', () => {
+    for (const offset of [0.6, 1.2, 1.6]) for (const faster of [5, 10]) expect(bump(offset, -5.5, 0, 10 + faster, 10)).toBeLessThan(0.3);
+  });
+
+  it('a car stood still is shoved, not spun round', () => {
+    for (const v of [4, 7, 12]) expect(bump(4, -1.8, -Math.PI / 2, v, 0)).toBeLessThan(0.5);
+    expect(bump(1.4, -5.5, 0, 8, 0)).toBeLessThan(0.3);
+  });
+
+  it('a light lean on the rear quarter does not spin it', () => {
+    for (const v of [11, 16, 22]) expect(bump(2.3, -2.6, 0, v, v, 0.3, 0.25)).toBeLessThan(0.5);
+  });
+
   it("a sedan can't PIT a bus", () => {
     const r = pit(18, 0.35, 3, 1, VEHICLE_SPECS.bus.mass);
     expect(r.maxTurn).toBeLessThan(0.6);

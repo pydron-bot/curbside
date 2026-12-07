@@ -8,13 +8,14 @@ import type { PropModels } from './propModels';
  * program of their own. A model of the same name in props.glb wins
  * (docs/BLENDER_TODO.md has the contract): `dog` standing, `dog_stride`
  * mid-stride (the look swaps the two for a trot), `umbrella` open over
- * someone's head. Surfaces named `paint` take the instance's tint (the
+ * someone's head, `dog_lead` a 1 m strap along +Z (stretched hand to collar). Surfaces named `paint` take the instance's tint (the
  * dog's coat, the umbrella's colour).
  */
 export function addCritterModels(models: PropModels): void {
   if (!models.has('dog')) models.add(dog(false), 'dog');
   if (!models.has('dog_stride')) models.add(dog(true), 'dog_stride');
   if (!models.has('umbrella')) models.add(umbrella(), 'umbrella');
+  if (!models.has('dog_lead')) models.add(lead(), 'dog_lead');
 }
 
 const coat = new MeshStandardMaterial({ name: 'paint', color: 0xffffff });
@@ -62,5 +63,14 @@ function umbrella(): Group {
   const stick = new Mesh(new CylinderGeometry(0.015, 0.015, 0.95, 4), pole);
   stick.position.set(0, 1.62, 0);
   g.add(stick);
+  return g;
+}
+
+/** A lead: a thin strap 1 m along +Z from the origin (the look scales Z to the hand-to-collar length). */
+function lead(): Group {
+  const g = new Group();
+  const strap = new Mesh(new BoxGeometry(0.035, 0.035, 1), coat);
+  strap.position.set(0, 0, 0.5);
+  g.add(strap);
   return g;
 }

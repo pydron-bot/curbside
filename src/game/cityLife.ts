@@ -41,7 +41,7 @@ import type { Outfit } from '../render/characterModel';
 import { SceneClock, busyCap, type SceneWorld } from '../systems/cityScenes';
 import { RouteAhead, onRoute, routeAheadSpot, type RouteSpot } from '../systems/routeAhead';
 import type { QualityTierName } from '../render/quality';
-import { PUNCH_REACH, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
+import { PUNCH_REACH, dropWalkPlans, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
 import { policeSpawnPoint } from '../systems/police';
 import { driverFor } from '../systems/traffic';
 import type { Crime } from '../systems/wanted';
@@ -92,6 +92,15 @@ import { Hydrants } from './scenes/hydrants';
 import { Congas } from './scenes/conga';
 import { FilmShoots } from './scenes/filmShoot';
 import { ShotsFired } from './scenes/shotsFired';
+import { RoadRage } from './scenes/roadRage';
+import { Breakdowns } from './scenes/breakdowns';
+import { Arguments, Chats } from './scenes/chats';
+import { Jaywalkers } from './scenes/jaywalkers';
+import { Joggers, PhoneZombies } from './scenes/walkers';
+import { Reactions } from './scenes/reactions';
+import { Shoplifters } from './scenes/shoplifters';
+import { DogWalkers } from './scenes/dogWalkers';
+import { Deliveries } from './scenes/deliveries';
 import { follows, rootCause, type Cause, type DominoRoot } from '../systems/mess';
 import type { SceneId } from './sceneStarter';
 import { len2 } from '../core/len';
@@ -186,6 +195,8 @@ export interface CityLifeDeps {
   log?(kind: string, detail: string): void;
   /** Throw a bike's rider off (a burst hydrant's spray), as a hard crash does. */
   throwRider?(v: Vehicle): void;
+  /** Is there a wall or street furniture (a lamppost, a bollard) within `r` m of (x, z)? Someone on their phone walks into it. */
+  solid?(x: number, z: number, r: number): boolean;
   /** Knock over the standing hydrant nearest (x, z) within `range` m (as a car would): where it stood, or null. */
   knockHydrant?(x: number, z: number, range: number): { x: number; z: number } | null;
   /**
@@ -197,7 +208,7 @@ export interface CityLifeDeps {
 }
 
 /** The score kinds an incident pays out. */
-export type IncidentAward = 'cashGrab' | 'wrapped' | 'noRespect';
+export type IncidentAward = 'cashGrab' | 'wrapped' | 'noRespect' | 'dinnersRuined';
 
 /** A scene's view of the director. */
 export type SceneCtx = CityLife;
@@ -259,12 +270,19 @@ export class CityLife {
   readonly races: StreetRaces;
   readonly accidents: Accidents;
   readonly doubleParking: DoubleParking;
+  /** City drivers (docs/systems/city-drivers.md): a row on the road; a car broken down in the lane. */
+  readonly roadRage: RoadRage;
+  readonly breakdowns: Breakdowns;
   /** The player's gunfire called in: an alarm, a witness, a patrol (V2-10). */
   readonly shotsFired: ShotsFired;
   /** The player's borrowed service vehicle's tool: hose, chime, winch (V2-09). */
   readonly tools: ServiceTools;
   /** The queue after the player who drove off in its ice cream van (V2-12). */
   readonly vanNicked: VanNicked;
+  /** Dog walkers and the runaway dog (W3-C city events): traffic brakes for a dog loose in the road. */
+  readonly dogWalks: DogWalkers;
+  /** The delivery rush (W3-C): the riders, and the order the player took off one. */
+  readonly deliveries: Deliveries;
   readonly scenes: Scene[] = [];
   /** Each scene's name for diagnostics (scenes order). */
   readonly sceneLabels: string[] = [];
@@ -331,6 +349,8 @@ export class CityLife {
     this.races = this.add(new StreetRaces(this, this.chases));
     this.accidents = this.add(new Accidents(this));
     this.doubleParking = this.add(new DoubleParking(this));
+    this.roadRage = this.add(new RoadRage(this));
+    this.breakdowns = this.add(new Breakdowns(this));
     // The V2 incidents.
     this.add(new CashRuns(this));
     this.add(new Kebabs(this, fights));
@@ -339,6 +359,17 @@ export class CityLife {
     this.add(new Congas(this, fights));
     this.add(new FilmShoots(this));
     this.shotsFired = this.add(new ShotsFired(this));
+    // The passers-by (docs/systems/city-pedestrians.md).
+    this.add(new Joggers(this));
+    this.add(new PhoneZombies(this));
+    this.add(new Chats(this));
+    this.add(new Arguments(this, fights));
+    this.add(new Jaywalkers(this));
+    this.add(new Reactions(this, fights));
+    // City events (W3-C).
+    this.add(new Shoplifters(this));
+    this.dogWalks = this.add(new DogWalkers(this), 'dogWalk');
+    this.deliveries = this.add(new Deliveries(this));
     this.add(new Pavement(this), 'pavement');
     this.tools = this.add(new ServiceTools(this), 'tools');
     const kinds: string[] = [];
@@ -635,7 +666,10 @@ export class CityLife {
     if (v.emergency) v.emergency = false;
     v.mesh.siren = false;
     if (!v.damage.wrecked && v !== this.d.player.driving && v.ai) {
+      // The same driver, routed afresh from where it stands.
+      const trait = v.ai.trait;
       v.ai = driverFor(v.sim, this.d.rand);
+      v.ai.trait = trait;
     }
   }
 
@@ -672,6 +706,10 @@ export class CityLife {
   /** Borrow a passer-by for a scene (the director hands them back). */
   borrow(c: CrowdPed): void {
     c.agent.scene = true;
+    // Whatever they had in mind (a crossing, a look in a window) is off: the scene steers them now.
+    dropWalkPlans(c.agent);
+    // Put the phone away (a scene that wants it held up, a witness or a photographer, sets it after).
+    c.phone = false;
     if (!this.people.includes(c)) this.people.push(c);
   }
 

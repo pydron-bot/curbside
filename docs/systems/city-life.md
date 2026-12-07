@@ -1,5 +1,7 @@
 # City life
 
+Drivers' traits, road rage and breakdowns: [city-drivers.md](city-drivers.md).
+The passers-by (chats, arguments, jaywalkers, phones, joggers, reacting to you) are in [city-pedestrians.md](city-pedestrians.md).
 The scenes themselves are in [city-scenes.md](city-scenes.md) (people, Borrowed Blues, VAN NICKED), [city-incidents.md](city-incidents.md) (traffic scenes, Your mess, incidents) and [police-scanner.md](police-scanner.md).
 
 The city getting on with its day around the player, none of it the
@@ -100,7 +102,9 @@ in-view harness and a 5-star soak ([HISTORY.md](../HISTORY.md), *V2 in-view numb
   passer-by or the player) is chased for up to 3.5 s or 22 m, barking
   (`street` 'bark'); gunfire within 32 m sends them bolting; a car through
   them, a blast or a punch knocks them over ('yelp') and they get up and
-  run. They keep out of walls.
+  run. They keep out of walls. They share 6 dogs with the dog walkers'
+  (`straysWanted`; the walkers' dogs are `walked`, led by their scene:
+  [city-scenes.md](city-scenes.md) *Street events*).
 - **Pigeons land again** (`systems/pigeons.ts`): most spooked flocks (60%)
   wheel round and glide down 14–26 m on, away from the scare, and peck
   about there until spooked again; the rest fly off as before.
@@ -258,7 +262,7 @@ describe(out: LabelSink): void {   // a Scene's, ~5 Hz while the labels are on
 the usual batches, the drops go in the props' `things` family, light in
 the shared glow batch. The umbrellas and dogs too go in `things`, as
 stand-in models built in code (`render/critterModels.ts`: `dog`,
-`dog_stride`, `umbrella`, replaced by props.glb roots of those names;
+`dog_stride`, `umbrella`, `dog_lead`, replaced by props.glb roots of those names;
 contract in `docs/BLENDER_TODO.md` §8): that family's call and its shadow
 pass (+2) when nothing else of it is in view, else nothing; the turf crews
 wear the crowd's own bodies. Measured on the iPhone profile, the fixed
