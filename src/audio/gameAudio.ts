@@ -814,6 +814,17 @@ export class GameAudio {
       case 'pyro':
         // The staged blast: the real thing's sound, a little held back.
         return this.oneShot('explosion', e, FALLOFF.explosion, 0.5, 0.35, (v) => sfx.explosion(v, 0.3));
+      // Passers-by: voices close to, a slap on a bonnet, a knock, a shutter.
+      case 'shout':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.15, sfx.oi);
+      case 'argue':
+        return this.oneShot('ambient', e, FALLOFF.near, 0.4, 0.15, sfx.rant);
+      case 'slap':
+        return this.oneShot('impact', e, FALLOFF.punch, 0.6, 0.15, sfx.bonnetSlap);
+      case 'bump':
+        return this.oneShot('impact', e, FALLOFF.near, 0.45, 0.1, sfx.clonk);
+      case 'photo':
+        return this.oneShot('ambient', e, FALLOFF.near, 0.35, 0.1, sfx.shutter);
       default:
         // Sirens are continuous (StreetLife); the rest is heard through what it causes (shots, crashes, horns).
         return;

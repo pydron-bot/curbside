@@ -55,6 +55,12 @@ export type SceneId =
   | 'filmShoot'
   | 'roadRage'
   | 'breakdown'
+  | 'chat'
+  | 'argue'
+  | 'jaywalk'
+  | 'phoneZombie'
+  | 'jogger'
+  | 'photo'
   | 'rain';
 
 /** The TEST menu's scene buttons, in order. */
@@ -86,6 +92,12 @@ export const SCENES: ReadonlyArray<readonly [SceneId, string]> = [
   ['filmShoot', 'FILM SHOOT'],
   ['roadRage', 'ROAD RAGE'],
   ['breakdown', 'BREAKDOWN'],
+  ['chat', 'PAVEMENT CHAT'],
+  ['argue', 'ARGUMENT'],
+  ['jaywalk', 'JAYWALKER'],
+  ['phoneZombie', 'ON THEIR PHONE'],
+  ['jogger', 'JOGGER'],
+  ['photo', 'PHOTO OF A FLASH CAR'],
   ['rain', 'RAIN CROWD'],
 ];
 
@@ -120,6 +132,13 @@ export const SCENE_KINDS: Readonly<Record<Exclude<SceneId, 'rain'>, string>> = {
   // City drivers: each clock kind is the scene's id.
   roadRage: 'roadRage',
   breakdown: 'breakdown',
+  // The passers-by (scenes/chats.ts, jaywalkers.ts, walkers.ts, reactions.ts).
+  chat: 'chat',
+  argue: 'argue',
+  jaywalk: 'jaywalk',
+  phoneZombie: 'phone',
+  jogger: 'jog',
+  photo: 'photo',
 };
 
 /** People scenes with a force() of their own, by the scene's `kind`. */
@@ -139,6 +158,13 @@ const PEOPLE_KIND: Partial<Record<SceneId, string>> = {
   filmShoot: 'filmShoot',
   roadRage: 'roadRage',
   breakdown: 'breakdown',
+  // The passers-by: each scene's `kind`.
+  chat: 'chats',
+  argue: 'arguments',
+  jaywalk: 'jaywalkers',
+  phoneZombie: 'phones',
+  jogger: 'joggers',
+  photo: 'reactions',
 };
 
 /** The fire's car goes up this far off: clear of the 9 m blast, and on a phone often still on screen, m. */

@@ -72,6 +72,18 @@ export class StaticGrid {
     return out;
   }
 
+  /** Does a circle at (x, z) of radius `r` touch any box (a lamppost, a bollard, a wall)? */
+  touches(x: number, z: number, r: number): boolean {
+    const near = this.near(x, z, r);
+    for (let i = 0; i < near.length; i++) {
+      const b = near[i];
+      const cx = x < b.minX ? b.minX : x > b.maxX ? b.maxX : x;
+      const cz = z < b.minZ ? b.minZ : z > b.maxZ ? b.maxZ : z;
+      if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return true;
+    }
+    return false;
+  }
+
   /**
    * Resolve one circle against all nearby boxes, accumulating push-out.
    * Returns the deepest contact (for velocity response), or null if clear.

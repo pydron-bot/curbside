@@ -62,6 +62,7 @@ How each system works, its API and its budget: one file per system in
 | [city-scenes.md](docs/systems/city-scenes.md) | Street scenes: buses, ice cream van, carts, buskers, scuffles, muggings, witnesses, fires, tows, alarms; Borrowed Blues; VAN NICKED |
 | [city-incidents.md](docs/systems/city-incidents.md) | Traffic scenes (police chases, street races, accidents, double-parking); Your mess, their problem; the six incidents |
 | [city-drivers.md](docs/systems/city-drivers.md) | Driver traits (speeders, Sunday drivers, hotheads, on the phone); NPC road rage; breakdowns |
+| [city-pedestrians.md](docs/systems/city-pedestrians.md) | Passers-by: chats, arguments, jaywalkers, phone zombies, joggers, reacting to the player (bumps, dodges, photos of flash cars) |
 | [police-scanner.md](docs/systems/police-scanner.md) | The police scanner's lines, pings and subtitle |
 | [progression.md](docs/systems/progression.md) | Save, cold open, CRED and perks, shop, Chaos Run, frenzies, packages, races, exports, taxi, missions, districts, gangs, PROGRESS |
 | [audio.md](docs/systems/audio.md) | Synthesised sound: unlock, mix, spatial, events; music, stations, stings, chase music, music on foot |

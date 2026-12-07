@@ -95,6 +95,10 @@ export interface PedAgent {
   suspect?: boolean;
   /** In 'arrest' mode, walks to the goal rather than running (a warden marching on a busker). */
   march?: boolean;
+  /** A jogger (scenes/walkers.ts): goes round the loop at a run, `pace` of the run speed. */
+  jog?: boolean;
+  /** The car they last leapt clear of (dodge): scenes/reactions.ts reads it to shake a fist at the player's. */
+  dodged?: VehicleState | null;
 }
 
 /** Hit points everyone starts with. */
@@ -118,8 +122,8 @@ export const COP_SPEC: PedSpec = { ...NPC_SPEC, runSpeed: 5 };
 /** Officers fire less often than an armed civilian, but from further. */
 const COP_SHOOT_EVERY = 1.5;
 const COP_SHOOT_RANGE = 24;
-/** An officer this close to their goal stops running, m. */
-const ARREST_STOP = 0.6;
+/** An officer (anyone a scene walks somewhere) this close to their goal stops, m. */
+export const ARREST_STOP = 0.6;
 export const PUNCH_REACH = 1.3;
 const PUNCH_EVERY = 1.0;
 const SHOOT_EVERY = 1.1;
@@ -493,7 +497,7 @@ export function stepCrowdPed(
     arriveAtCorner(p, rand);
     return null;
   }
-  stepPedestrian(p.s, move((dx / d) * p.pace, (-dz / d) * p.pace, false), NPC_SPEC, dt);
+  stepPedestrian(p.s, move((dx / d) * p.pace, (-dz / d) * p.pace, p.jog === true), NPC_SPEC, dt);
   return null;
 }
 
@@ -597,6 +601,7 @@ function dodge(p: PedAgent, v: VehicleState, sp: number) {
   p.timer = 1.5;
   p.fleeX = fz * side;
   p.fleeZ = -fx * side;
+  p.dodged = v;
 }
 
 /**

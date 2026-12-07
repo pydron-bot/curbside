@@ -362,7 +362,14 @@ export type StreetWhat =
   | 'smoke'
   // City drivers (scenes/roadRage.ts, breakdowns.ts): a driver in a temper on someone's bumper; a car broken down in the lane.
   | 'roadRage'
-  | 'breakdown';
+  | 'breakdown'
+  // Passers-by (scenes/chats.ts, jaywalkers.ts, walkers.ts, reactions.ts): an OI! (bumped, a fist shaken at a car),
+  // raised voices in an argument, a hand slapped on a bonnet, someone on their phone walking into something, a photo snapped.
+  | 'shout'
+  | 'argue'
+  | 'slap'
+  | 'bump'
+  | 'photo';
 
 /**
  * What a borrowed service vehicle's tool did: the hose on, still going (the

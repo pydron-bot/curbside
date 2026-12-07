@@ -1,6 +1,7 @@
 # City life
 
 Drivers' traits, road rage and breakdowns: [city-drivers.md](city-drivers.md).
+The passers-by (chats, arguments, jaywalkers, phones, joggers, reacting to you) are in [city-pedestrians.md](city-pedestrians.md).
 The scenes themselves are in [city-scenes.md](city-scenes.md) (people, Borrowed Blues, VAN NICKED), [city-incidents.md](city-incidents.md) (traffic scenes, Your mess, incidents) and [police-scanner.md](police-scanner.md).
 
 The city getting on with its day around the player, none of it the
