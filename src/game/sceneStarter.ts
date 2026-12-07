@@ -53,6 +53,8 @@ export type SceneId =
   | 'hydrant'
   | 'conga'
   | 'filmShoot'
+  | 'roadRage'
+  | 'breakdown'
   | 'rain';
 
 /** The TEST menu's scene buttons, in order. */
@@ -82,6 +84,8 @@ export const SCENES: ReadonlyArray<readonly [SceneId, string]> = [
   ['hydrant', 'BURST HYDRANT'],
   ['conga', 'CONGA LINE'],
   ['filmShoot', 'FILM SHOOT'],
+  ['roadRage', 'ROAD RAGE'],
+  ['breakdown', 'BREAKDOWN'],
   ['rain', 'RAIN CROWD'],
 ];
 
@@ -113,6 +117,9 @@ export const SCENE_KINDS: Readonly<Record<Exclude<SceneId, 'rain'>, string>> = {
   hydrant: 'hydrant',
   conga: 'conga',
   filmShoot: 'filmShoot',
+  // City drivers: each clock kind is the scene's id.
+  roadRage: 'roadRage',
+  breakdown: 'breakdown',
 };
 
 /** People scenes with a force() of their own, by the scene's `kind`. */
@@ -130,6 +137,8 @@ const PEOPLE_KIND: Partial<Record<SceneId, string>> = {
   hydrant: 'hydrant',
   conga: 'conga',
   filmShoot: 'filmShoot',
+  roadRage: 'roadRage',
+  breakdown: 'breakdown',
 };
 
 /** The fire's car goes up this far off: clear of the 9 m blast, and on a phone often still on screen, m. */

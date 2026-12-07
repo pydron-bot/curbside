@@ -58,7 +58,9 @@ export type StreetTopic =
   | 'spiked'
   | 'pit'
   | 'pitted'
-  | 'smoke';
+  | 'smoke'
+  | 'roadRage'
+  | 'breakdown';
 
 /** The player's own: a star up, a district crossed or a car switched while wanted, and how it ended. */
 export type YouTopic = 'wanted' | 'heading' | 'switched' | 'evaded' | 'respray' | 'busted';
@@ -216,6 +218,16 @@ export const TOPICS: Readonly<Record<ScannerTopic, TopicSpec>> = {
   pit: { priority: 3, cooldown: 60, lines: ["UNIT SPUN OUT IN {place}. THAT'S OUR MOVE.", "UNIT PITTED IN {place}. SUSPECT'S BEEN WATCHING US."] },
   pitted: { priority: 3, cooldown: 60, lines: ['PIT ON THE SUSPECT IN {place}. TEXTBOOK.', 'SUSPECT SPUN OUT IN {place}. MOVE IN.'] },
   smoke: { priority: 3, cooldown: 60, lines: ['SMOKE ON THE STREET IN {place}. UNITS, NO VISUAL.', 'THICK SMOKE IN {place}. NOT A FIRE, APPARENTLY.'] },
+  // City drivers: a row on the road (an incident: it gets a ping), a car broken down in the lane (chatter).
+  roadRage: {
+    priority: 2,
+    cooldown: 90,
+    scene: 'roadRage',
+    track: true,
+    life: 60,
+    lines: ['ROAD RAGE IN {place}. TWO DRIVERS, ONE BRAIN CELL.', 'MOTORISTS HAVING WORDS IN {place}. HORNS INVOLVED.'],
+  },
+  breakdown: { priority: 1, cooldown: 150, lines: ['BROKEN-DOWN CAR IN {place}. RECOVERY ON ITS WAY.', 'VEHICLE STEAMING IN {place}. NOT OUR PROBLEM.'] },
   // The player's own (wanted lines: WANTED_LINES by stars).
   wanted: { priority: 4, cooldown: 0, lines: [] },
   heading: { priority: 4, cooldown: 30, lines: ['{suspect} HEADING INTO {place}.', '{suspect} NOW IN {place}. STAY ON IT.'] },
@@ -268,6 +280,8 @@ export const STREET_TOPICS: Readonly<Partial<Record<StreetWhat, StreetTopic>>> =
   pit: 'pit',
   pitted: 'pitted',
   smoke: 'smoke',
+  roadRage: 'roadRage',
+  breakdown: 'breakdown',
 };
 
 /** Street events that end an incident: its scene's pings close by go. */

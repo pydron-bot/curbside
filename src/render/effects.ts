@@ -199,13 +199,14 @@ export class Effects {
   }
 
   /**
-   * A wisp of steam from a road vent at (x, z): pale, slow, spreading as it
-   * rises and drifts with the wind, in the colour (linear) of the light round it.
+   * A wisp of steam from a road vent at (x, z) (or a boiling radiator, `y`
+   * up): pale, slow, spreading as it rises and drifts with the wind, in the
+   * colour (linear) of the light round it.
    */
-  emitSteam(x: number, z: number, r: number, g: number, b: number): void {
+  emitSteam(x: number, z: number, r: number, g: number, b: number, y = 0.15): void {
     const i = this.soft.spawn(
       x + (Math.random() - 0.5) * 0.5,
-      0.15,
+      y,
       z + (Math.random() - 0.5) * 0.5,
       this.windX * 0.5 + (Math.random() - 0.5) * 0.3,
       0.7 + Math.random() * 0.5,

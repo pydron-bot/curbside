@@ -35,6 +35,7 @@ import {
 } from '../world/roads';
 import type { SignalView } from '../world/signals';
 import { len2 } from '../core/len';
+import { TRAITS, reactDelay, type DriverTrait } from './driverTraits';
 
 export interface AiDriver {
   /** Intersection being driven toward. */
@@ -95,6 +96,19 @@ export interface AiDriver {
   room: number;
   fromX: number;
   fromZ: number;
+  /** How this one drives when it's ordinary traffic (systems/driverTraits.ts; rolled by Population). */
+  trait: DriverTrait;
+  /** Seconds left of the beat before pulling off (a Sunday driver, someone on their phone). */
+  react: number;
+  /** Stopped, waiting to go (the beat starts when it may). */
+  halted: boolean;
+  /** Seconds stuck at a green behind someone who hasn't moved off; held under pace behind a slower car. */
+  dawdle: number;
+  slowed: number;
+  /** Phase of its wander in the lane, rad. */
+  wander: number;
+  /** Decided to run the amber: carries on over the line if it turns red first (the all-red covers it). */
+  runLight: boolean;
 }
 
 export type Mood = 'calm' | 'panic' | 'rage';
@@ -167,8 +181,7 @@ const YIELD_SPEED = 3;
 export const YIELD_RANGE = 40;
 /** Stop with the nose this far short of the approach waypoint, m (the stop line is ~2 m before it). */
 const STOP_SHORT = 2.8;
-/** Braking for a light: the deceleration a driver judges an amber by, and the gentler one they brake with, m/s². */
-const SIGNAL_DECEL = 7;
+/** Braking for a light: the gentle deceleration a driver brakes with, m/s² (the one it judges an amber by is its trait's: 7 for most). */
 const SIGNAL_EASE = 4;
 /** Queued behind a red within this distance of the line, the wait doesn't count toward pushing through, m. */
 const SIGNAL_QUEUE = 70;
@@ -190,6 +203,18 @@ const FOLLOW_STOP = 2.6;
 const LINE_BEAT = 1.2;
 /** Margin on top of our own clearing time, s. */
 const GIVE_WAY_MARGIN = 1;
+/** Someone on their phone wanders across the lane at this rate, rad/s. */
+const WANDER_RATE = 0.7;
+/** A speeder passes only with this much road before the junction, m... */
+const PASS_ROOM = 35;
+/** ...a car going under this share of the speed it wants... */
+const PASS_SLOWER = 0.6;
+/** ...and the oncoming lane empty this far ahead, m. */
+const PASS_CLEAR = 60;
+/** Stopped behind a car that hasn't moved off at a green this close to the junction: a dawdler (honked), m. */
+const DAWDLE_NEAR = 22;
+/** Held under this share of its pace behind a slower car: slowed (the impatient honk). */
+const SLOWED_SHARE = 0.75;
 /** Behind a car facing our way the gridlock breaker is this many times slower: a queue moves on, a wreck or a car left in the lane never does. */
 const QUEUE_PATIENCE = 8;
 
@@ -252,6 +277,13 @@ export function createDriver(ix: number, iz: number, dir: Dir, rand: () => numbe
     room: Infinity,
     fromX: 0,
     fromZ: 0,
+    trait: 'normal',
+    react: 0,
+    halted: false,
+    dawdle: 0,
+    slowed: 0,
+    wander: 0,
+    runLight: false,
   };
 }
 
@@ -276,7 +308,10 @@ function currentWaypoint(ai: AiDriver): { x: number; z: number } {
 
 /**
  * Advance the driver's route and return controls for this step. The returned
- * object is reused: pass it to stepVehicle before calling again.
+ * object is reused: pass it to stepVehicle before calling again. `traits`:
+ * drive the way its trait says (ordinary traffic, through heat.drive); a
+ * scene's, a chase's or the police's road drives plainly. Panic, rage and
+ * an urgent call override the trait anyway.
  */
 export function driveAi(
   ai: AiDriver,
@@ -285,6 +320,7 @@ export function driveAi(
   rand: () => number,
   dt: number,
   signals?: SignalView | null,
+  traits = false,
 ): VehicleControls {
   ai.hornCooldown = Math.max(0, ai.hornCooldown - dt);
   ai.yielding = Math.max(0, ai.yielding - dt);
@@ -296,13 +332,18 @@ export function driveAi(
     return speedTo(0, forwardSpeed(car), ai.swerve);
   }
   const panic = ai.mood === 'panic';
+  const own = traits && ai.mood === 'calm' && !ai.urgent;
+  const tune = TRAITS[own ? ai.trait : 'normal'];
   if (ai.phase === 'approach' && offRoute(ai, car)) rerouteAi(ai, car, rand);
   // The turn was planned a block back; the road rules may have changed since (the map
   // editor's VIEW IN 3D paving a street over): never on into a road that's now shut.
   if (!canLeave(ai.ix, ai.iz, ai.next)) ai.next = chooseTurn(ai.ix, ai.iz, ai.dir, rand);
   let target = currentWaypoint(ai);
   // Traffic lights (the light facing us as we approach): how far our nose is from the stop line.
-  const light = signals && ai.phase === 'approach' && !panic && !ai.urgent ? signals.at(ai.ix, ai.iz, ai.dir) : null;
+  let light = signals && ai.phase === 'approach' && !panic && !ai.urgent ? signals.at(ai.ix, ai.iz, ai.dir) : null;
+  if (light === 'green' || light === null) ai.runLight = false;
+  // Committed to an amber it turned red on: over the line it goes (the all-red has it covered).
+  else if (light === 'red' && ai.runLight && own) light = 'amber';
   const toLine = light && light !== 'green' ? len2(target.x - car.x, target.z - car.z) - STOP_SHORT - Math.max(1.7, (car.body ?? CAR_BODY).reach) : 0;
   // Held at a red short of the line: never on into the junction, however close the waypoint.
   const heldAtRed = light === 'red' && toLine > -0.5;
@@ -325,6 +366,7 @@ export function driveAi(
     ai.stuck = ai.stalled = ai.attempts = 0;
     if (ai.phase === 'approach') {
       ai.phase = 'turning';
+      ai.runLight = false;
     } else {
       // Through the intersection: now heading for the next one.
       ai.dir = ai.next;
@@ -342,6 +384,7 @@ export function driveAi(
 
   // Pull over (hug the kerb), or pull out into the oncoming lane to pass.
   // Not into road works at the kerb, though: there they slow down in the lane.
+  // Someone on their phone wanders either side of the line.
   ai.shift =
     ai.phase === 'approach' && (ai.yielding > 0 || ai.overtaking > 0)
       ? ai.overtaking > 0
@@ -349,7 +392,9 @@ export function driveAi(
         : signals?.kerbWorks?.(ai.ix, ai.iz, ai.dir)
           ? 0
           : YIELD_SHIFT
-      : 0;
+      : tune.drift > 0 && ai.phase === 'approach'
+        ? tune.drift * Math.sin((ai.wander += dt * WANDER_RATE))
+        : 0;
   const steer = steerToward(ai, car, target);
   const diff = aimDiff;
   ai.fromX = car.x;
@@ -363,8 +408,8 @@ export function driveAi(
 
   // Slow for turns (and while about to make one); panic only slows for the sharpest.
   const turning = ai.next !== ai.dir;
-  let wantSpeed = panic ? ai.cruise * PANIC_SPEED : ai.cruise;
-  const turnSpeed = ai.turnSpeed;
+  let wantSpeed = panic ? ai.cruise * PANIC_SPEED : ai.cruise * tune.cruise;
+  const turnSpeed = ai.turnSpeed * tune.turn;
   if (panic) {
     if (Math.abs(diff) > 0.9) wantSpeed = Math.min(wantSpeed, turnSpeed * 1.8);
   } else {
@@ -377,19 +422,19 @@ export function driveAi(
   if (ai.yielding > 0 && ai.phase === 'approach') wantSpeed = Math.min(wantSpeed, YIELD_SPEED);
   if (panic && ai.hornCooldown <= 0) honk(ai, 0.2 + rand() * 0.25, 0.8 + rand());
 
-  // Stop at the line on red, and on amber if there's room to stop.
+  // Stop at the line on red, and on amber if there's room to stop (by the driver's own reckoning).
   let queued = false;
   if (light && light !== 'green' && ai.phase === 'approach') {
     const vNow = Math.max(0, forwardSpeed(car));
-    const stopping = light === 'red' || toLine >= (vNow * vNow) / (2 * SIGNAL_DECEL);
+    const stopping = light === 'red' || toLine >= (vNow * vNow) / (2 * tune.amber);
     if (stopping && toLine > -0.5) {
       // A braking profile gentler than the one the amber decision assumes, so
       // a driver who has decided to stop stays able to; the last bit, a stop.
       const d = Math.max(0, toLine);
-      wantSpeed = d < 0.4 ? 0 : Math.min(wantSpeed, Math.sqrt(2 * SIGNAL_EASE * d), d * 1.2);
+      wantSpeed = d < 0.4 ? 0 : Math.min(wantSpeed, Math.sqrt(2 * SIGNAL_EASE * tune.ease * d), d * 1.2);
       queued = toLine < SIGNAL_QUEUE;
       ai.room = d;
-    }
+    } else if (light === 'amber' && own && toLine > -0.5) ai.runLight = true;
   }
 
   // Giving way: wait at the stop line, as at a red, so a light changing meanwhile finds us behind it.
@@ -410,25 +455,36 @@ export function driveAi(
     ai.pushThrough -= dt;
   } else {
     const hurry = panic || ai.urgent;
-    const safe = 3 + Math.max(0, vF) * (hurry ? PANIC_GAP : 0.9);
+    const safe = 3 + Math.max(0, vF) * (hurry ? PANIC_GAP : 0.9 * tune.gap);
     let gap = clearDistance(car, obstacles, ai.overtaking > 0 ? -OVERTAKE_SHIFT : 0);
     // Read before a second clearDistance() (the passing lane) overwrites it.
     const playerAhead = blockerIsPlayer;
+    const ahead = blockerOwner;
     // Behind a car facing our way (a queue, perhaps for a left-turner giving way): not a jam.
-    const inQueue = blockerOwner !== null && Math.cos(blockerOwner.heading - car.heading) > 0.9;
-    if (ai.urgent && ai.overtaking <= 0 && ai.phase === 'approach' && gap < safe * 1.8 && !playerAhead) {
+    const inQueue = ahead !== null && Math.cos(ahead.heading - car.heading) > 0.9;
+    const aheadSpeed = ahead ? len2(ahead.vx, ahead.vz) : 0;
+    // A speeder passes a slow car mid-block, never a queue at a light or anything near the junction.
+    const passes =
+      ai.urgent ||
+      (tune.overtakes && inQueue && !queued && !givingWay && (light === null || light === 'green') && distToWaypoint > PASS_ROOM && aheadSpeed < wantSpeed * PASS_SLOWER);
+    if (passes && ai.overtaking <= 0 && ai.phase === 'approach' && gap < safe * 1.8 && !playerAhead) {
       const passing = clearDistance(car, obstacles, -OVERTAKE_SHIFT);
-      if (passing > safe * 1.8) {
+      if (passing > safe * 1.8 && (ai.urgent || (passing === Infinity && oncomingClearOf(car, obstacles, PASS_CLEAR)))) {
         ai.overtaking = OVERTAKE_SECONDS;
         gap = passing;
       }
     }
+    // Close behind someone at a green near the line who hasn't moved off (not a jam mid-block): a honk.
+    if (own && inQueue && !queued && aheadSpeed < 0.5 && distToWaypoint < DAWDLE_NEAR && gap < safe + 3) ai.dawdle += dt;
+    else ai.dawdle = 0;
+    if (ai.dawdle > tune.honkDawdler && ai.hornCooldown <= 0) honk(ai, 0.3 + rand() * 0.4, 3 + rand() * 3);
     if (gap < safe) {
+      ai.slowed = 0;
       wantSpeed = 0;
       // Waiting behind cars at a red light isn't a jam, nor (for a while) in a queue.
       if (!queued) ai.waited += inQueue ? dt / QUEUE_PATIENCE : dt;
       ai.blockedByPlayer = playerAhead ? ai.blockedByPlayer + dt : 0;
-      if (ai.blockedByPlayer > HONK_AFTER && ai.hornCooldown <= 0) honk(ai, 0.5 + rand() * 0.5, 2 + rand());
+      if (ai.blockedByPlayer > tune.honkPlayer && ai.hornCooldown <= 0) honk(ai, 0.5 + rand() * 0.5, 2 + rand());
       if (ai.waited > 4) {
         // Gridlock breaker: ignore blockers briefly (physics still prevents overlap).
         ai.pushThrough = 1.5;
@@ -438,8 +494,29 @@ export function driveAi(
       ai.waited = 0;
       ai.blockedByPlayer = 0;
       // Never faster than we could stop from short of it (gap ~2.3 is touching, for two cars).
+      const free = wantSpeed;
       wantSpeed = Math.min(wantSpeed, Math.max(0, (gap - safe) * 0.8 + 2), Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, gap - FOLLOW_STOP)));
       ai.room = Math.min(ai.room, Math.max(0, gap - FOLLOW_STOP));
+      // Held well under its pace behind a slower car on the move: the impatient lean on the horn.
+      if (own && inQueue && !queued && aheadSpeed > 1 && wantSpeed < free * SLOWED_SHARE) ai.slowed += dt;
+      else ai.slowed = 0;
+      if (ai.slowed > tune.honkSlow && ai.hornCooldown <= 0) honk(ai, 0.3 + rand() * 0.5, 3 + rand() * 2);
+    }
+  }
+
+  // Stopped, then free to go: a beat first for some (late off the line; the car behind may honk).
+  if (ai.react > 0) {
+    ai.react -= dt;
+    wantSpeed = 0;
+    ai.room = 0;
+  } else if (wantSpeed < 0.5) {
+    if (vF < 0.5) ai.halted = true;
+  } else if (ai.halted) {
+    ai.halted = false;
+    if (own && tune.react[1] > 0 && ai.phase === 'approach') {
+      ai.react = reactDelay(ai.trait, rand());
+      wantSpeed = 0;
+      ai.room = 0;
     }
   }
 
@@ -734,6 +811,28 @@ export function clearDistance(car: VehicleState, obstacles: Obstacle[], shift = 
   return best;
 }
 
+/**
+ * Is the oncoming lane beside `car` empty of vehicles for `range` m ahead
+ * (and a few metres back)? Moving or not, anything there counts (a
+ * speeder only pulls out onto an empty stretch).
+ */
+export function oncomingClearOf(car: VehicleState, obstacles: Obstacle[], range: number): boolean {
+  const fx = Math.sin(car.heading);
+  const fz = Math.cos(car.heading);
+  for (const o of obstacles) {
+    if (o.owner === car) continue;
+    const rx = o.x - car.x;
+    const rz = o.z - car.z;
+    const along = rx * fx + rz * fz;
+    if (along < -6 || along > range) continue;
+    // Signed offset to our right: the oncoming lane is two lanes' offset to the left.
+    const right = rz * fx - rx * fz;
+    if (right < -2 * LANE_OFFSET - 3 || right > -1.6) continue;
+    return false;
+  }
+  return true;
+}
+
 function honk(ai: AiDriver, duration: number, cooldown: number): void {
   ai.honk = duration;
   ai.hornCooldown = cooldown;
@@ -742,19 +841,22 @@ function honk(ai: AiDriver, duration: number, cooldown: number): void {
 export type HitReaction = 'panic' | 'rage' | 'bail';
 
 /**
- * The player just hit this driver hard: 55% panic for PANIC_SECONDS, 25%
- * road rage for RAGE_SECONDS (the caller hands the car a pursuit controller),
- * 20% stop and bail out (the caller ejects them). Sets the mood; returns which.
+ * The player just hit this driver hard: by its trait (an ordinary one 55%
+ * panic for PANIC_SECONDS, 25% road rage for RAGE_SECONDS, the caller
+ * handing the car a pursuit controller, 20% stop and bail out, the caller
+ * ejecting them; a hothead mostly rages, a Sunday driver or someone on
+ * their phone mostly panics or bails). Sets the mood; returns which.
  */
 export function reactToHit(ai: AiDriver, rand: () => number): HitReaction {
   const r = rand();
-  if (r < 0.55) {
+  const [panic, rage] = TRAITS[ai.trait].hit;
+  if (r < panic) {
     ai.mood = 'panic';
     ai.moodTimer = PANIC_SECONDS;
     ai.hornCooldown = 0;
     return 'panic';
   }
-  if (r < 0.8) {
+  if (r < panic + rage) {
     ai.mood = 'rage';
     ai.moodTimer = RAGE_SECONDS;
     return 'rage';

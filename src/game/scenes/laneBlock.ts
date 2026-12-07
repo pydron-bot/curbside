@@ -39,7 +39,11 @@ export class LaneBlock {
   private readonly poses: Pose[] = [];
   private scan = 0;
 
-  constructor(private readonly life: SceneCtx) {}
+  /** `passShare`: the share of fronts of the queue who go round (more when someone's waving them on). */
+  constructor(
+    private readonly life: SceneCtx,
+    private readonly passShare = PASS_SHARE,
+  ) {}
 
   /** Block the lane with `tail` .. `head` (the same vehicle for a truck). */
   set(tail: Vehicle, head: Vehicle): void {
@@ -106,7 +110,7 @@ export class LaneBlock {
     if (!front || this.passing.includes(front) || (this.waits.get(front) ?? 0) < PASS_AFTER) return;
     if (!this.decided.has(front)) {
       this.decided.add(front);
-      if (life.d.rand() >= PASS_SHARE) this.stay.add(front);
+      if (life.d.rand() >= this.passShare) this.stay.add(front);
     }
     if (this.stay.has(front)) return;
     if (front.ai!.phase === 'approach' && canPassAround(front.sim, tail.sim, poses, length, LANE)) {

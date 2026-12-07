@@ -21,6 +21,7 @@ import type { PursuitDriver } from '../systems/pursuit';
 import type { WeaponKind } from '../systems/weapons';
 import { isHopeless, spawnAi, type AiDriver, type Obstacle } from '../systems/traffic';
 import { newSimClock, type SimClock } from '../systems/simLod';
+import { rollTrait } from '../systems/driverTraits';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type Rect } from '../world/city';
 import { DIRS, MAX_NODE } from '../world/roads';
 import { len2 } from '../core/len';
@@ -545,6 +546,8 @@ export class Population {
       Object.assign(v.sim, createVehicleState(spawned.x, spawned.z, spawned.heading));
       Object.assign(v.prev, v.sim);
       v.ai = spawned.driver;
+      // Who's driving: most ordinary, some speeders, Sunday drivers, hotheads, on their phones.
+      v.ai.trait = rollTrait(this.rand());
       v.tipped = false;
       // Ambulances and fire trucks are on a call half the time: lights, siren, in a hurry.
       v.emergency = isEmergency(v.archetype) && this.rand() < EMERGENCY_SHARE;

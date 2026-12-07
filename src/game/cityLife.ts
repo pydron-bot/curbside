@@ -92,6 +92,8 @@ import { Hydrants } from './scenes/hydrants';
 import { Congas } from './scenes/conga';
 import { FilmShoots } from './scenes/filmShoot';
 import { ShotsFired } from './scenes/shotsFired';
+import { RoadRage } from './scenes/roadRage';
+import { Breakdowns } from './scenes/breakdowns';
 import { follows, rootCause, type Cause, type DominoRoot } from '../systems/mess';
 import type { SceneId } from './sceneStarter';
 import { len2 } from '../core/len';
@@ -259,6 +261,9 @@ export class CityLife {
   readonly races: StreetRaces;
   readonly accidents: Accidents;
   readonly doubleParking: DoubleParking;
+  /** City drivers (docs/systems/city-drivers.md): a row on the road; a car broken down in the lane. */
+  readonly roadRage: RoadRage;
+  readonly breakdowns: Breakdowns;
   /** The player's gunfire called in: an alarm, a witness, a patrol (V2-10). */
   readonly shotsFired: ShotsFired;
   /** The player's borrowed service vehicle's tool: hose, chime, winch (V2-09). */
@@ -331,6 +336,8 @@ export class CityLife {
     this.races = this.add(new StreetRaces(this, this.chases));
     this.accidents = this.add(new Accidents(this));
     this.doubleParking = this.add(new DoubleParking(this));
+    this.roadRage = this.add(new RoadRage(this));
+    this.breakdowns = this.add(new Breakdowns(this));
     // The V2 incidents.
     this.add(new CashRuns(this));
     this.add(new Kebabs(this, fights));
@@ -635,7 +642,10 @@ export class CityLife {
     if (v.emergency) v.emergency = false;
     v.mesh.siren = false;
     if (!v.damage.wrecked && v !== this.d.player.driving && v.ai) {
+      // The same driver, routed afresh from where it stands.
+      const trait = v.ai.trait;
       v.ai = driverFor(v.sim, this.d.rand);
+      v.ai.trait = trait;
     }
   }
 
