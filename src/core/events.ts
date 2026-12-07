@@ -369,7 +369,19 @@ export type StreetWhat =
   | 'argue'
   | 'slap'
   | 'bump'
-  | 'photo';
+  | 'photo'
+  // City events (scenes/shoplifters.ts, dogWalkers.ts, deliveries.ts): a shoplifter out of the door, the goods handed
+  // back; a dog off its lead, caught by the player, brought home by them; a delivery rider at a stop, knocked off (the
+  // food everywhere), their moped taken by the player (the order's theirs), the player's order delivered.
+  | 'shoplift'
+  | 'goodsReturned'
+  | 'dogLoose'
+  | 'dogCaught'
+  | 'dogHome'
+  | 'delivery'
+  | 'dinnerSpill'
+  | 'deliveryTaken'
+  | 'delivered';
 
 /**
  * What a borrowed service vehicle's tool did: the hose on, still going (the

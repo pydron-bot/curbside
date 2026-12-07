@@ -31,7 +31,9 @@ export type ScoreKind =
   // A police car's tyres burst on the player's stinger (W3-B, systems/stinger.ts).
   | 'spiked'
   // A car spun out by a shove on its rear quarter (systems/pit.ts); a police car pays PIT_COP_BONUS more.
-  | 'pit';
+  | 'pit'
+  // A delivery rider knocked off their moped, the order all over the road (scenes/deliveries.ts).
+  | 'dinnersRuined';
 
 export const BASE_POINTS: Record<Exclude<ScoreKind, 'drift'>, number> = {
   nearMiss: 100,
@@ -58,6 +60,7 @@ export const BASE_POINTS: Record<Exclude<ScoreKind, 'drift'>, number> = {
   vanNicked: 300,
   spiked: 300,
   pit: 250,
+  dinnersRuined: 200,
 };
 
 export const LABELS: Record<ScoreKind, string> = {
@@ -83,6 +86,7 @@ export const LABELS: Record<ScoreKind, string> = {
   vanNicked: 'VAN NICKED',
   spiked: 'SPIKED',
   pit: 'PIT MANOEUVRE',
+  dinnersRuined: "DINNER'S RUINED",
 };
 
 /** Shaking off a chase of this many stars or more earns the EVADED bonus. */

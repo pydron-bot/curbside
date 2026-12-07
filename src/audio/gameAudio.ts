@@ -825,6 +825,15 @@ export class GameAudio {
         return this.oneShot('impact', e, FALLOFF.near, 0.45, 0.1, sfx.clonk);
       case 'photo':
         return this.oneShot('ambient', e, FALLOFF.near, 0.35, 0.1, sfx.shutter);
+      // City events (W3-C): the shop door flung open; a dog off its lead, caught, home (barks); the food hitting the road.
+      case 'shoplift':
+        return this.oneShot('door', e, FALLOFF.near, 0.6, 0.2, (v) => sfx.door(v, true));
+      case 'dogLoose':
+      case 'dogCaught':
+      case 'dogHome':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.25, sfx.bark);
+      case 'dinnerSpill':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.2, (v) => sfx.bodyFall(v, 0));
       default:
         // Sirens are continuous (StreetLife); the rest is heard through what it causes (shots, crashes, horns).
         return;

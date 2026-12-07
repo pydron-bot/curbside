@@ -4,7 +4,8 @@
  * chase, a street race, a fire and its truck, a turf war, an accident, the
  * ice cream van, a bus stop, a busker, a mugging, stray dogs after a
  * runner, and the V2 incidents: the cash van, chucking-out time, a funeral,
- * a burst hydrant, a conga, a film shoot; the night's only at night),
+ * a burst hydrant, a conga, a film shoot; the street events: a
+ * shoplifter, a runaway dog, a delivery rider; the night's only at night),
  * follows it while it plays out and goes back to cruising. When
  * and which is ui/attractShow.ts (pure); this starts the scenes round the
  * camera (game/sceneStarter.ts, shared with the TEST menu), asks each for
@@ -39,7 +40,10 @@ export type HighlightId =
   | 'funeral'
   | 'hydrant'
   | 'conga'
-  | 'filmShoot';
+  | 'filmShoot'
+  | 'shoplift'
+  | 'runaway'
+  | 'delivery';
 
 interface Highlight {
   /** The caption's first half ("POLICE CHASE · NEON MILE"). */
@@ -71,6 +75,9 @@ export const HIGHLIGHTS: Readonly<Record<HighlightId, Highlight>> = {
   hydrant: { caption: 'BURST MAIN', kind: 'hydrant', start: 'hydrant', clear: true },
   conga: { caption: 'CONGA', kind: 'conga', start: 'conga', clear: true, hours: [19, 4] },
   filmShoot: { caption: 'ON SET', kind: 'filmShoot', start: 'filmShoot', clear: true, hours: FILM_HOURS },
+  shoplift: { caption: 'SHOPLIFTER', kind: 'shoplift', start: 'shoplift', clear: true, hours: [9, 20] },
+  runaway: { caption: 'RUNAWAY DOG', kind: 'dogBolt', start: 'dogBolt', clear: false, hours: [6, 22] },
+  delivery: { caption: 'DINNER RUSH', kind: 'delivery', start: 'delivery', clear: true, hours: [11, 22] },
 };
 const IDS = Object.keys(HIGHLIGHTS) as HighlightId[];
 /** A chase is the scooter this share of the time. */
@@ -216,6 +223,8 @@ export class AttractHighlights implements ShowStage<HighlightId> {
         return life.accidents;
       case 'dogs':
         return life.dogs;
+      case 'runaway':
+        return life.dogWalks;
       default:
         return starter.people(HIGHLIGHTS[id].start);
     }

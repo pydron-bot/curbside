@@ -26,6 +26,7 @@ import type { Nitro } from '../nitro';
 import type { Player } from '../player';
 import type { Population, Vehicle } from '../population';
 import type { Progress } from '../progress';
+import type { Deliveries } from '../scenes/deliveries';
 import type { ServiceTools } from '../scenes/serviceTools';
 
 /**
@@ -71,6 +72,8 @@ export interface ProgressDeps {
   haptics?: Haptics;
   /** The borrowed service vehicles' tools (cityLife.tools): what serviceMode pays for. */
   tools?: ServiceTools;
+  /** The delivery rush (cityLife.deliveries): the player's order, shown by deliveryMode. */
+  deliveries?: Deliveries;
   /** False behind the title (attract mode). */
   playing(): boolean;
   /** Quit to the title screen. */

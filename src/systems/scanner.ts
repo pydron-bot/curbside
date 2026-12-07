@@ -60,7 +60,11 @@ export type StreetTopic =
   | 'pitted'
   | 'smoke'
   | 'roadRage'
-  | 'breakdown';
+  | 'breakdown'
+  | 'shoplift'
+  | 'goodsReturned'
+  | 'dogLoose'
+  | 'dinnerSpill';
 
 /** The player's own: a star up, a district crossed or a car switched while wanted, and how it ended. */
 export type YouTopic = 'wanted' | 'heading' | 'switched' | 'evaded' | 'respray' | 'busted';
@@ -228,6 +232,18 @@ export const TOPICS: Readonly<Record<ScannerTopic, TopicSpec>> = {
     lines: ['ROAD RAGE IN {place}. TWO DRIVERS, ONE BRAIN CELL.', 'MOTORISTS HAVING WORDS IN {place}. HORNS INVOLVED.'],
   },
   breakdown: { priority: 1, cooldown: 150, lines: ['BROKEN-DOWN CAR IN {place}. RECOVERY ON ITS WAY.', 'VEHICLE STEAMING IN {place}. NOT OUR PROBLEM.'] },
+  // City events (W3-C): a shoplifter on the run, the goods handed back; a dog off its lead; a delivery moped down.
+  shoplift: {
+    priority: 2,
+    cooldown: 90,
+    scene: 'shoplift',
+    track: true,
+    life: 40,
+    lines: ['SHOPLIFTER LEGGING IT IN {place}. SECURITY PUFFING.', 'THEFT FROM A SHOP, {place}. SUSPECT ON FOOT, WITH BAG.'],
+  },
+  goodsReturned: { priority: 1, cooldown: 60, lines: ['STOLEN GOODS HANDED BACK IN {place}. FAIR PLAY.'] },
+  dogLoose: { priority: 1, cooldown: 180, lines: ['DOG OFF ITS LEAD IN {place}. OWNER GIVING CHASE.', 'LOOSE DOG IN {place}. MIND THE TRAFFIC, FIDO.'] },
+  dinnerSpill: { priority: 1, cooldown: 120, lines: ['DELIVERY MOPED DOWN IN {place}. CHIPS EVERYWHERE.', "RIDER OFF IN {place}. SOMEONE'S DINNER IS ON THE ROAD."] },
   // The player's own (wanted lines: WANTED_LINES by stars).
   wanted: { priority: 4, cooldown: 0, lines: [] },
   heading: { priority: 4, cooldown: 30, lines: ['{suspect} HEADING INTO {place}.', '{suspect} NOW IN {place}. STAY ON IT.'] },
@@ -282,6 +298,10 @@ export const STREET_TOPICS: Readonly<Partial<Record<StreetWhat, StreetTopic>>> =
   smoke: 'smoke',
   roadRage: 'roadRage',
   breakdown: 'breakdown',
+  shoplift: 'shoplift',
+  goodsReturned: 'goodsReturned',
+  dogLoose: 'dogLoose',
+  dinnerSpill: 'dinnerSpill',
 };
 
 /** Street events that end an incident: its scene's pings close by go. */
@@ -293,6 +313,7 @@ export const CLOSES: Readonly<Partial<Record<StreetWhat, string>>> = {
   suspectDown: 'chase',
   citizensArrest: 'chase',
   bagReturned: 'mugging',
+  goodsReturned: 'shoplift',
 };
 
 /** Lowest priority a street line needs at 0..5 stars. */

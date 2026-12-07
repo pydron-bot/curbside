@@ -59,7 +59,7 @@ export function atmosphereLook(life: CityLife): CityLookPart {
         const down = d.mode === 'down';
         const kind = moving && d.stride < 0.5 ? 'dog_stride' : 'dog';
         const bob = moving ? Math.abs(Math.sin(d.stride * Math.PI * 2)) * 0.04 : 0;
-        e.set(d.mode === 'sniff' ? 0.22 : 0, d.heading, down ? Math.PI / 2 : 0);
+        e.set(d.mode === 'sniff' || d.nose ? 0.22 : 0, d.heading, down ? Math.PI / 2 : 0);
         q.setFromEuler(e);
         p.set(d.x, down ? 0.16 : bob, d.z);
         m.compose(p, q, s);

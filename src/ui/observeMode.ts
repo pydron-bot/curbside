@@ -790,6 +790,9 @@ export class ObserveMode implements Panel {
       case 'dogs':
       case 'dogChase':
         return life.dogs;
+      case 'dogWalk':
+      case 'dogBolt':
+        return life.dogWalks;
       default: {
         const s = starter.people(id);
         return s?.subject ? s : null;

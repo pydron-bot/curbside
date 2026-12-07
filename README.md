@@ -59,7 +59,7 @@ How each system works, its API and its budget: one file per system in
 | [driving-and-combat.md](docs/systems/driving-and-combat.md) | Car handling, crashes, on foot, weapons (drive-bys, air horn, taser, stinger, smoke, sticky charge), stunts, character clips, simulation level of detail |
 | [heat.md](docs/systems/heat.md) | Wanted stars, police response and pursuit, BUSTED, Pay 'n' Spray |
 | [city-life.md](docs/systems/city-life.md) | The `CityLife` director, ambient city (knocked out, parking, crowds by hour and weather, dogs, turf), in-view meter, adding a scene, playtest labels, budget |
-| [city-scenes.md](docs/systems/city-scenes.md) | Street scenes: buses, ice cream van, carts, buskers, scuffles, muggings, witnesses, fires, tows, alarms; Borrowed Blues; VAN NICKED |
+| [city-scenes.md](docs/systems/city-scenes.md) | Street scenes: buses, ice cream van, carts, buskers, scuffles, muggings, witnesses, fires, tows, alarms; Borrowed Blues; VAN NICKED; shoplifters, dog walkers, the delivery rush |
 | [city-incidents.md](docs/systems/city-incidents.md) | Traffic scenes (police chases, street races, accidents, double-parking); Your mess, their problem; the six incidents |
 | [city-drivers.md](docs/systems/city-drivers.md) | Driver traits (speeders, Sunday drivers, hotheads, on the phone); NPC road rage; breakdowns |
 | [city-pedestrians.md](docs/systems/city-pedestrians.md) | Passers-by: chats, arguments, jaywalkers, phone zombies, joggers, reacting to the player (bumps, dodges, photos of flash cars) |

@@ -34,7 +34,9 @@ export type StampId =
   | 'raceCrasher'
   | 'vanNicked'
   // The sticky charge (W3-B), read off its chargeBlast.
-  | 'partingGift';
+  | 'partingGift'
+  // A delivery rider knocked off (W3-C), read off its award.
+  | 'dinnersRuined';
 
 /** Ink: mayhem (hot red), the have-a-go moments (blue), the police (white on blue). */
 export type StampTone = 'mayhem' | 'hero' | 'law';
@@ -68,6 +70,7 @@ export const STAMPS: Readonly<Record<StampId, StampDef>> = {
   raceCrasher: { label: 'RACE CRASHER', sub: "THEIR CAR'S YOURS", weight: 6, tone: 'mayhem' },
   vanNicked: { label: 'VAN NICKED', sub: 'THE QUEUE WANTS A WORD', weight: 4, tone: 'mayhem' },
   partingGift: { label: 'PARTING GIFT', sub: "IT'S THE THOUGHT THAT COUNTS", weight: 7, tone: 'mayhem' },
+  dinnersRuined: { label: "DINNER'S RUINED", sub: 'THE ORDER WENT EVERYWHERE', weight: 3, tone: 'mayhem' },
 };
 
 export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
@@ -205,6 +208,8 @@ export class StampDetector {
         if (a.kind === 'takeTheHeat' || a.kind === 'citizensArrest' || a.kind === 'haveAGo') found = heavier(found, a.kind);
         // Gatecrashing (V2-12): the race won, the van driven off.
         if (a.kind === 'raceCrasher' || a.kind === 'vanNicked') found = heavier(found, a.kind);
+        // A delivery rider knocked off (W3-C).
+        if (a.kind === 'dinnersRuined') found = heavier(found, a.kind);
         // The award that takes the combo to the top (the fx director's ×10 flash).
         if (a.multiplier === MAX_COMBO - 1) found = heavier(found, 'absoluteScenes');
         break;

@@ -16,6 +16,7 @@ import { districtAt, type District } from '../../world/districts';
 import type { Scene, SceneCtx, Subject } from '../cityLife';
 import type { CrowdPed } from '../population';
 import { dogText, type LabelSink } from '../debugLabels';
+import { straysWanted } from '../../systems/dogWalks';
 import { len2 } from '../../core/len';
 
 /** Most dogs about at once, × the area's share. */
@@ -80,8 +81,16 @@ export class StrayDogs implements Scene {
     });
   }
 
+  /** Strays out (the walkers' dogs share the pack: game/scenes/dogWalkers.ts). */
   get running(): number {
-    return this.pack.dogs.length;
+    return this.pack.dogs.length - this.walked();
+  }
+
+  /** Walkers' dogs in the pack. */
+  walked(): number {
+    let n = 0;
+    for (let i = 0; i < this.pack.dogs.length; i++) if (this.pack.dogs[i].walked) n++;
+    return n;
   }
 
   step(dt: number): void {
@@ -91,10 +100,13 @@ export class StrayDogs implements Scene {
     const dogs = this.pack.dogs;
     for (let i = dogs.length - 1; i >= 0; i--) {
       const d = dogs[i];
-      if (len2(d.x - at.x, d.z - at.z) > DOG_DROP && !life.inView(d.x, d.z, 4)) this.pack.remove(d);
+      if (!d.walked && len2(d.x - at.x, d.z - at.z) > DOG_DROP && !life.inView(d.x, d.z, 4)) this.pack.remove(d);
     }
-    const want = Math.max(1, Math.round(MAX_DOGS * AREA[districtAt(at.x, at.z)]));
-    if (dogs.length < want && life.due('dog', dogs.length)) this.putDown(at.x, at.z);
+    // The walkers' dogs count against the shared total (systems/dogWalks.ts DOGS_TOTAL).
+    const walked = this.walked();
+    const strays = dogs.length - walked;
+    const want = straysWanted(Math.max(1, Math.round(MAX_DOGS * AREA[districtAt(at.x, at.z)])), walked);
+    if (strays < want && life.due('dog', strays)) this.putDown(at.x, at.z);
     if (dogs.length === 0) return;
     const lod = life.d.lod;
     if (!lod) {
@@ -106,7 +118,8 @@ export class StrayDogs implements Scene {
     let due = false;
     for (let i = 0; i < dogs.length; i++) {
       const d = dogs[i];
-      if (lod.due((d.lod ??= newSimClock()), lod.tier(d.x, d.z), dt, d.mode === 'chase') > 0) due = true;
+      // A chase, and a dog on a lead (it keeps up with its owner), every step.
+      if (lod.due((d.lod ??= newSimClock()), lod.tier(d.x, d.z), dt, d.mode === 'chase' || d.walked) > 0) due = true;
     }
     if (!due) return;
     this.gather(at.x, at.z);
@@ -127,7 +140,7 @@ export class StrayDogs implements Scene {
 
   /** Debug (TEST menu): a dog on the pavement nearest the player now (in view), up to the cap. */
   force(): boolean {
-    if (this.pack.dogs.length >= MAX_DOGS) return false;
+    if (this.running >= MAX_DOGS) return false;
     const at = this.life.d.focus();
     return this.putNear(at.x, at.z, 12, 13) !== null;
   }
@@ -156,8 +169,8 @@ export class StrayDogs implements Scene {
     let dog: Dog | null = null;
     for (let i = 0; i < 2; i++) {
       // Room for them: the furthest dog out of view goes.
-      if (this.pack.dogs.length >= MAX_DOGS) this.dropFurthest(at.x, at.z);
-      if (this.pack.dogs.length >= MAX_DOGS) break;
+      if (this.running >= MAX_DOGS) this.dropFurthest(at.x, at.z);
+      if (this.running >= MAX_DOGS) break;
       dog = this.putNear(s.x, s.z, 4 + i * 2, 4) ?? dog;
     }
     if (!dog) return null;
@@ -182,7 +195,8 @@ export class StrayDogs implements Scene {
   }
 
   describe(out: LabelSink): void {
-    for (const d of this.pack.dogs) out.spot(d, dogText(d.mode), 'people');
+    // The walkers' dogs are theirs to label.
+    for (const d of this.pack.dogs) if (!d.walked) out.spot(d, dogText(d.mode), 'people');
   }
 
   /** A dog on the pavement of the block at (x, z), as near `want` m from it as can be (within `slack`). */
@@ -222,7 +236,7 @@ export class StrayDogs implements Scene {
     let farD = 0;
     for (const d of this.pack.dogs) {
       const dist = len2(d.x - x, d.z - z);
-      if (dist > farD && !this.life.inView(d.x, d.z, 4)) {
+      if (!d.walked && dist > farD && !this.life.inView(d.x, d.z, 4)) {
         farD = dist;
         far = d;
       }

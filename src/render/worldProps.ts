@@ -137,6 +137,7 @@ export class WorldProps {
       'dog',
       'dog_stride',
       'umbrella',
+      'dog_lead',
     ],
     192,
   );
