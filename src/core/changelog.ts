@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.35.0',
+    date: '2026-12-07',
+    title: 'Busy Streets',
+    notes: [
+      'Drivers have personalities. Speeders overtake and run ambers, Sunday drivers dawdle and pull off late, hotheads tailgate and lean on the horn (and are the likeliest to come after you if you hit them), and some are on their phones: late off the line, wandering in the lane, now and then into the back of someone. Turn on the playtest labels (Shift+L) to see who\'s who.',
+      'Road rage that isn\'t yours: a hothead rides someone\'s bumper, then they stop and have it out, come to blows, or one chases the other off. Cars break down too, steaming in the lane while the driver waves traffic round and waits for the tow.',
+      'The pavements are busier. People stop to chat, argue (and sometimes fight), jog, walk their dogs and walk into lampposts looking at their phones. Jaywalkers cross mid-block and slap the bonnet of anyone who brakes late. Bump someone and they shove back, and people stop to photograph a flash car parked at the kerb.',
+      'New things to get stuck into: a shoplifter legging it from a guard (trip them and hand the goods back for $40), a dog off its lead (catch it and walk it home for $25), and at lunch and dinner the delivery riders. Knock one off for DINNER\'S RUINED, or take their moped and deliver the order yourself for a tip.',
+      'PITs spin cars less easily: an off-centre shunt, a car stood at the lights or a light lean on a back corner no longer sends it round. Steer properly into the rear quarter and it still spins.',
+    ],
+  },
+  {
     version: '0.34.0',
     date: '2026-12-06',
     title: 'Tail Out',
