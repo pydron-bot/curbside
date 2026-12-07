@@ -53,6 +53,12 @@ export type SceneId =
   | 'hydrant'
   | 'conga'
   | 'filmShoot'
+  | 'chat'
+  | 'argue'
+  | 'jaywalk'
+  | 'phoneZombie'
+  | 'jogger'
+  | 'photo'
   | 'rain';
 
 /** The TEST menu's scene buttons, in order. */
@@ -82,6 +88,12 @@ export const SCENES: ReadonlyArray<readonly [SceneId, string]> = [
   ['hydrant', 'BURST HYDRANT'],
   ['conga', 'CONGA LINE'],
   ['filmShoot', 'FILM SHOOT'],
+  ['chat', 'PAVEMENT CHAT'],
+  ['argue', 'ARGUMENT'],
+  ['jaywalk', 'JAYWALKER'],
+  ['phoneZombie', 'ON THEIR PHONE'],
+  ['jogger', 'JOGGER'],
+  ['photo', 'PHOTO OF A FLASH CAR'],
   ['rain', 'RAIN CROWD'],
 ];
 
@@ -113,6 +125,13 @@ export const SCENE_KINDS: Readonly<Record<Exclude<SceneId, 'rain'>, string>> = {
   hydrant: 'hydrant',
   conga: 'conga',
   filmShoot: 'filmShoot',
+  // The passers-by (scenes/chats.ts, jaywalkers.ts, walkers.ts, reactions.ts).
+  chat: 'chat',
+  argue: 'argue',
+  jaywalk: 'jaywalk',
+  phoneZombie: 'phone',
+  jogger: 'jog',
+  photo: 'photo',
 };
 
 /** People scenes with a force() of their own, by the scene's `kind`. */
@@ -130,6 +149,13 @@ const PEOPLE_KIND: Partial<Record<SceneId, string>> = {
   hydrant: 'hydrant',
   conga: 'conga',
   filmShoot: 'filmShoot',
+  // The passers-by: each scene's `kind`.
+  chat: 'chats',
+  argue: 'arguments',
+  jaywalk: 'jaywalkers',
+  phoneZombie: 'phones',
+  jogger: 'joggers',
+  photo: 'reactions',
 };
 
 /** The fire's car goes up this far off: clear of the 9 m blast, and on a phone often still on screen, m. */

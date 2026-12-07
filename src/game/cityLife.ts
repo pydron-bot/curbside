@@ -92,6 +92,10 @@ import { Hydrants } from './scenes/hydrants';
 import { Congas } from './scenes/conga';
 import { FilmShoots } from './scenes/filmShoot';
 import { ShotsFired } from './scenes/shotsFired';
+import { Arguments, Chats } from './scenes/chats';
+import { Jaywalkers } from './scenes/jaywalkers';
+import { Joggers, PhoneZombies } from './scenes/walkers';
+import { Reactions } from './scenes/reactions';
 import { follows, rootCause, type Cause, type DominoRoot } from '../systems/mess';
 import type { SceneId } from './sceneStarter';
 import { len2 } from '../core/len';
@@ -186,6 +190,8 @@ export interface CityLifeDeps {
   log?(kind: string, detail: string): void;
   /** Throw a bike's rider off (a burst hydrant's spray), as a hard crash does. */
   throwRider?(v: Vehicle): void;
+  /** Is there a wall or street furniture (a lamppost, a bollard) within `r` m of (x, z)? Someone on their phone walks into it. */
+  solid?(x: number, z: number, r: number): boolean;
   /** Knock over the standing hydrant nearest (x, z) within `range` m (as a car would): where it stood, or null. */
   knockHydrant?(x: number, z: number, range: number): { x: number; z: number } | null;
   /**
@@ -339,6 +345,13 @@ export class CityLife {
     this.add(new Congas(this, fights));
     this.add(new FilmShoots(this));
     this.shotsFired = this.add(new ShotsFired(this));
+    // The passers-by (docs/systems/city-pedestrians.md).
+    this.add(new Joggers(this));
+    this.add(new PhoneZombies(this));
+    this.add(new Chats(this));
+    this.add(new Arguments(this, fights));
+    this.add(new Jaywalkers(this));
+    this.add(new Reactions(this, fights));
     this.add(new Pavement(this), 'pavement');
     this.tools = this.add(new ServiceTools(this), 'tools');
     const kinds: string[] = [];

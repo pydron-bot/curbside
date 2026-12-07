@@ -156,16 +156,23 @@ export const SHOVE_SPEED = 3.6;
 /** Brushing past: this close, m. */
 export const SHOVE_REACH = 0.7;
 
-/** Does someone at (ax, az) moving (avx, avz) barge into someone at (bx, bz)? Running, close, and heading their way. */
-export function barges(ax: number, az: number, avx: number, avz: number, bx: number, bz: number): boolean {
+/**
+ * Does someone at (ax, az) moving (avx, avz) barge into someone at (bx, bz)?
+ * Running, close, and heading their way. A lower `minSpeed` asks about a
+ * bump at a walk (the player brushing past, someone on their phone).
+ */
+export function barges(ax: number, az: number, avx: number, avz: number, bx: number, bz: number, minSpeed = SHOVE_SPEED, reach = SHOVE_REACH): boolean {
   const dx = bx - ax;
   const dz = bz - az;
-  if (Math.abs(dx) > SHOVE_REACH || Math.abs(dz) > SHOVE_REACH) return false;
+  if (Math.abs(dx) > reach || Math.abs(dz) > reach) return false;
   const sp = len2(avx, avz);
-  if (sp < SHOVE_SPEED) return false;
+  if (sp < minSpeed) return false;
   const d = len2(dx, dz);
-  return d < SHOVE_REACH && (d < 0.2 || (avx * dx + avz * dz) / (sp * d) > 0.2);
+  return d < reach && (d < 0.2 || (avx * dx + avz * dz) / (sp * d) > 0.2);
 }
+
+/** The player walking into someone: this fast at least, m/s (a stroll is 2.4). */
+export const BUMP_SPEED = 1.2;
 
 /** How a scuffle goes: the shove-off, then either fists or one backing down; perhaps a knockout. */
 export interface FightPlan {

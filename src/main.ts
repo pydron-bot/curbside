@@ -604,6 +604,7 @@ const cityLife = new CityLife({
   adopt: (v, aboard) => heat.adopt(v, aboard),
   award: (kind) => award(score.award(kind)),
   throwRider: (v) => throwRider(v, 8),
+  solid: (x, z, r) => collision.touches(x, z, r),
   // A scene's consequence started through the TEST menu's starter (V2-10: a crash's tow, the alarm by the shots).
   follow: (id, x, z, cause) => testTools.starter.follow(id, x, z, cause),
   knockHydrant: (x, z, range) => {

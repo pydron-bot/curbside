@@ -139,7 +139,8 @@ export class StreetMood implements Scene {
     for (const c of this.life.d.population.crowd) {
       const a = c.agent;
       const own = this.pace.get(a);
-      if (!wet || !a.street || a.scene) {
+      // Joggers and people on their phone keep their own pace (scenes/walkers.ts).
+      if (!wet || !a.street || a.scene || a.jog || c.phone) {
         if (own !== undefined) {
           a.pace = own;
           this.pace.delete(a);
