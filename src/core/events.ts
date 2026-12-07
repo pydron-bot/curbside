@@ -359,7 +359,10 @@ export type StreetWhat =
   | 'pit'
   | 'pitted'
   // The player's smoke grenade (W3-B) started pouring: the scanner's smoke report.
-  | 'smoke';
+  | 'smoke'
+  // City drivers (scenes/roadRage.ts, breakdowns.ts): a driver in a temper on someone's bumper; a car broken down in the lane.
+  | 'roadRage'
+  | 'breakdown';
 
 /**
  * What a borrowed service vehicle's tool did: the hose on, still going (the

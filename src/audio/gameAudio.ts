@@ -788,6 +788,11 @@ export class GameAudio {
       // Gatecrashing (V2-12): a racer leans on the horn as you pull in; the van's music dragged to a stop.
       case 'raceJoin':
         return this.horn(e.x, e.z, 0.6);
+      // City drivers: a long lean on the horn as the row starts; a broken-down car's radiator letting go (a hiss).
+      case 'roadRage':
+        return this.horn(e.x, e.z, 0.9);
+      case 'breakdown':
+        return this.oneShot('door', e, FALLOFF.near, 0.5, 0.25, sfx.spray);
       case 'vanNicked':
         return this.oneShot('ambient', e, FALLOFF.punch, 0.55, 0.15, sfx.recordScratch);
       // The incidents (V2).
