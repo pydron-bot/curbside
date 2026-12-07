@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.34.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.35.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -20,7 +20,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   checks it: tests, types, GLB contracts, smoke test) and merges to `main` to
   deploy. Old stream branches are kept on GitHub; everything shipped is in
   `main`'s history.
-- **0.35.0 (branch `claude/city-life`, not yet on `main`):** city life, at
+- **0.35.0:** city life, at
   the owner's request ("more pedestrian interactions, driver traits, random
   things happening"): driver traits, NPC road rage and breakdowns
   ([city-drivers.md](systems/city-drivers.md)); passers-by who chat, argue,

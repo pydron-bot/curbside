@@ -914,3 +914,22 @@ most this.
   spin so a braking victim still swaps ends. A 3★ chase A/B against 0.33.0
   (`tools/tune/heat.mjs --tough`, 12 chases) saw police PITs spin the
   player 4 times and no harsher outcomes.
+- **0.35.0 (2026-12-07), Busy Streets.** The owner asked for "more
+  pedestrian interactions, driver traits, random things happening" and
+  picked from a menu (all of it, plus joggers, dog walkers, arguments and
+  the W3-C delivery rush), then reported PITs spinning cars too easily.
+  Built as three streams in worktrees (drivers; passers-by; street events),
+  each with pure rules, tests and a headless check, then merged with
+  additive conflicts only (StreetWhat, scanner topics, SceneIds, the
+  CityLife constructor). An independent review of the merged diff found
+  two bugs at the seams (a provoked passer-by handed back calm by
+  `walkOff`; a knocked-out dog walker held from the medics) and five risks
+  (phone pose kept when borrowed, a city tow taking a breakdown early, the
+  people cap crowded by ambient scenes: `ambientRoom` keeps 8 free, holds
+  missing on jaywalkers and reactions, the late pull-off overriding
+  panic), all fixed with tests. PIT: scratch sims over a grid of hits
+  showed off-centre rear-ends, stopped cars and light leans all spinning;
+  fixed with a sideways-share gate (85%), a rolling-speed ramp (4–9 m/s)
+  and spin that builds over a held push (1.2 m/s floor), keeping
+  deliberate PITs at 9–22 m/s. Smoke test green on all four profiles
+  (35–48 draw calls in play).
