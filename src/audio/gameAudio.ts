@@ -809,6 +809,15 @@ export class GameAudio {
       case 'pyro':
         // The staged blast: the real thing's sound, a little held back.
         return this.oneShot('explosion', e, FALLOFF.explosion, 0.5, 0.35, (v) => sfx.explosion(v, 0.3));
+      // City events (W3-C): the shop door flung open; a dog off its lead, caught, home (barks); the food hitting the road.
+      case 'shoplift':
+        return this.oneShot('door', e, FALLOFF.near, 0.6, 0.2, (v) => sfx.door(v, true));
+      case 'dogLoose':
+      case 'dogCaught':
+      case 'dogHome':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.25, sfx.bark);
+      case 'dinnerSpill':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.2, (v) => sfx.bodyFall(v, 0));
       default:
         // Sirens are continuous (StreetLife); the rest is heard through what it causes (shots, crashes, horns).
         return;

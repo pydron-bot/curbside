@@ -12,7 +12,8 @@ import { blockAt, cornerPoint } from './crowd';
 import type { SimClock } from './simLod';
 import { len2 } from '../core/len';
 
-export type DogMode = 'trot' | 'sniff' | 'chase' | 'flee' | 'down';
+/** 'led': on a lead, or going where a scene sends it (game/scenes/dogWalkers.ts sets the goal each step). */
+export type DogMode = 'trot' | 'sniff' | 'chase' | 'flee' | 'down' | 'led';
 
 export interface Dog {
   x: number;
@@ -47,6 +48,14 @@ export interface Dog {
   coat: number;
   /** Its tick clock off screen (systems/simLod.ts: the scene keeps it). */
   lod?: SimClock;
+  /** A walker's dog (game/scenes/dogWalkers.ts): the strays' scene leaves it be. */
+  walked: boolean;
+  /** 'led': where it's going and how fast, m/s (stops there). */
+  goalX: number;
+  goalZ: number;
+  goalSpeed: number;
+  /** Nose down sniffing while it stands (a loose runaway), for the look. */
+  nose: boolean;
 }
 
 /** Someone a dog might chase. */
@@ -149,6 +158,11 @@ export class DogPack {
       barkIn: 0,
       stride: r(),
       coat,
+      walked: false,
+      goalX: x,
+      goalZ: z,
+      goalSpeed: 0,
+      nose: false,
     } satisfies Dog);
     // A pooled dog's clock owes its last life nothing.
     if (d.lod) d.lod.owed = d.lod.dt = 0;
@@ -162,12 +176,14 @@ export class DogPack {
     if (i < 0) return;
     this.dogs.splice(i, 1);
     d.target = null;
+    d.walked = d.nose = false;
     this.spare.push(d);
   }
 
   clear(): void {
     for (const d of this.dogs) {
       d.target = null;
+      d.walked = d.nose = false;
       this.spare.push(d);
     }
     this.dogs.length = 0;
@@ -212,6 +228,9 @@ export class DogPack {
         break;
       case 'chase':
         this.chase(d, dt, w);
+        break;
+      case 'led':
+        this.lead(d, dt, w);
         break;
       case 'sniff':
         d.speed = 0;
@@ -279,6 +298,19 @@ export class DogPack {
       return;
     }
     this.move(d, dx / dist, dz / dist, CHASE_SPEED, dt, w);
+  }
+
+  /** On its lead (or sent somewhere): to its goal at its goal speed, stopping there; no chasing. */
+  private lead(d: Dog, dt: number, w: DogWorld): void {
+    const dx = d.goalX - d.x;
+    const dz = d.goalZ - d.z;
+    const dist = len2(dx, dz);
+    const sp = Math.min(d.goalSpeed, dist / Math.max(dt, 1e-3));
+    if (sp < 0.05 || dist < 0.05) {
+      d.speed = 0;
+      return;
+    }
+    this.move(d, dx / dist, dz / dist, sp, dt, w);
   }
 
   /** Round the block's pavement at a trot, now and then over the road to the next, or a sniff. */
@@ -438,5 +470,10 @@ function newDog(): Dog {
     barkIn: 0,
     stride: 0,
     coat: 0,
+    walked: false,
+    goalX: 0,
+    goalZ: 0,
+    goalSpeed: 0,
+    nose: false,
   };
 }
