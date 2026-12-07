@@ -92,6 +92,9 @@ import { Hydrants } from './scenes/hydrants';
 import { Congas } from './scenes/conga';
 import { FilmShoots } from './scenes/filmShoot';
 import { ShotsFired } from './scenes/shotsFired';
+import { Shoplifters } from './scenes/shoplifters';
+import { DogWalkers } from './scenes/dogWalkers';
+import { Deliveries } from './scenes/deliveries';
 import { follows, rootCause, type Cause, type DominoRoot } from '../systems/mess';
 import type { SceneId } from './sceneStarter';
 import { len2 } from '../core/len';
@@ -197,7 +200,7 @@ export interface CityLifeDeps {
 }
 
 /** The score kinds an incident pays out. */
-export type IncidentAward = 'cashGrab' | 'wrapped' | 'noRespect';
+export type IncidentAward = 'cashGrab' | 'wrapped' | 'noRespect' | 'dinnersRuined';
 
 /** A scene's view of the director. */
 export type SceneCtx = CityLife;
@@ -265,6 +268,10 @@ export class CityLife {
   readonly tools: ServiceTools;
   /** The queue after the player who drove off in its ice cream van (V2-12). */
   readonly vanNicked: VanNicked;
+  /** Dog walkers and the runaway dog (W3-C city events): traffic brakes for a dog loose in the road. */
+  readonly dogWalks: DogWalkers;
+  /** The delivery rush (W3-C): the riders, and the order the player took off one. */
+  readonly deliveries: Deliveries;
   readonly scenes: Scene[] = [];
   /** Each scene's name for diagnostics (scenes order). */
   readonly sceneLabels: string[] = [];
@@ -339,6 +346,10 @@ export class CityLife {
     this.add(new Congas(this, fights));
     this.add(new FilmShoots(this));
     this.shotsFired = this.add(new ShotsFired(this));
+    // City events (W3-C).
+    this.add(new Shoplifters(this));
+    this.dogWalks = this.add(new DogWalkers(this), 'dogWalk');
+    this.deliveries = this.add(new Deliveries(this));
     this.add(new Pavement(this), 'pavement');
     this.tools = this.add(new ServiceTools(this), 'tools');
     const kinds: string[] = [];

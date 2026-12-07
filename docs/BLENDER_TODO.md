@@ -241,6 +241,9 @@ forward). In priority order:
    - `umbrella`: open, canopy ~1.15 m across (8–10 panels, `paint`, tinted
      per walker), its rim ~2.0 m up and a short stick down to ~1.15 m (a
      fixed dark colour), origin on the ground under the stick, ≤ 60 tris.
+   - `dog_lead`: a dog lead's strap, ~3.5 cm square, 1 m long from the
+     origin along +Z (the game stretches Z from the walker's hand to the
+     collar), `paint` (tinted dark), ≤ 12 tris.
 
 The code side will wire these in by name when they land, falling back to
 today's stand-ins until then. Badge on the cop: the code side will add a
