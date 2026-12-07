@@ -16,6 +16,12 @@ export function roomFor(life: SceneCtx, n = 1): boolean {
   return life.people.length + n <= PEOPLE_CAP;
 }
 
+/** Room for an ambient scene (a chat, a jaywalker, a dog walk): leaves AMBIENT_HEADROOM of the cap for the incidents' crowds. */
+export const AMBIENT_HEADROOM = 8;
+export function ambientRoom(life: SceneCtx, n = 1): boolean {
+  return roomFor(life, n + AMBIENT_HEADROOM);
+}
+
 /**
  * A body for someone a scene puts on the street (a vendor, a busker, a
  * rider): the body of a passer-by already out, so no body the street isn't

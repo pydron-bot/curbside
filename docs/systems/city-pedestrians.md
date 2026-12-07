@@ -11,8 +11,14 @@ round the block they were walking, or the one over the road).
 
 Only `street` civilians walking about are borrowed (never officers, gangs,
 story people or anyone a scene holds), within the scenes' 24-person
-`PEOPLE_CAP` (`roomFor`). A borrowed walker stands with `standAt` (the
-goal put `ARREST_STOP` past the spot, so they stand on it, not 0.6 m short).
+`PEOPLE_CAP`, keeping 8 of it free for the incidents' crowds
+(`ambientRoom`: the dog walkers too). A borrowed walker stands with
+`standAt` (the goal put `ARREST_STOP` past the spot, so they stand on it,
+not 0.6 m short). Someone the player hits mid-scene is let go as they are
+(`letGo`), so a fighter swings back rather than walking off; anyone
+borrowed puts their phone away (`CityLife.borrow`). Jaywalkers are held in
+a timed race, a quiet mission and the cold open; reactions to the player
+(`react`) by the busy scenes' holds (`BUSY`), photos only by the title.
 
 - **Stop and chat** (`chat`: every 4–10 s, at most 3, within 60 m): two
   walkers within 3.2 m of each other (`meets`) stop face to face 1.2 m

@@ -21,7 +21,7 @@ import { barges, sidestep } from '../../systems/streetPeople';
 import type { CrowdPed } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
 import type { LabelSink } from '../debugLabels';
-import { roomFor } from './people';
+import { ambientRoom } from './people';
 import { route, saveRoute, walkOff, type Route } from './passersBy';
 
 /** Joggers about at once (near the player), and how far out they're kept track of, m. */
@@ -106,22 +106,25 @@ export class Joggers implements Scene {
     const mood = life.d.mood;
     const share = jogShare(mood?.hour ?? life.d.hour?.() ?? 13, mood?.rain ?? 0);
     const rand = life.d.rand;
+    // The joggers about first, so the cap counts them all before anyone new is rolled.
     this.joggers.length = 0;
     for (const c of life.d.population.crowd) {
       const a = c.agent;
-      if (!a.street || a.role !== 'civilian') continue;
-      if (!this.seen.has(a)) {
-        // Rolled once, out of view (nobody breaks into a run on camera) and never someone a scene has.
-        if (a.scene || a.mode !== 'walk' || life.inView(a.s.x, a.s.z, 3)) continue;
-        this.seen.add(a);
-        if (c.phone || rand() >= share || !life.due('jog', this.joggers.length)) continue;
-        this.make(c);
-        life.clock.start('jog', life.now);
-      }
-      if (!a.jog || life.distance(a.s.x, a.s.z) > NEAR) continue;
+      if (!a.jog || !a.street || life.distance(a.s.x, a.s.z) > NEAR) continue;
       this.joggers.push(c);
       const p = this.pace.get(a);
       if (p !== undefined && !a.scene) a.pace = p;
+    }
+    for (const c of life.d.population.crowd) {
+      const a = c.agent;
+      if (!a.street || a.role !== 'civilian' || this.seen.has(a)) continue;
+      // Rolled once, out of view (nobody breaks into a run on camera) and never someone a scene has.
+      if (a.scene || a.mode !== 'walk' || life.inView(a.s.x, a.s.z, 3)) continue;
+      this.seen.add(a);
+      if (c.phone || rand() >= share || !life.due('jog', this.joggers.length)) continue;
+      this.make(c);
+      life.clock.start('jog', life.now);
+      if (life.distance(a.s.x, a.s.z) <= NEAR) this.joggers.push(c);
     }
   }
 
@@ -203,7 +206,7 @@ export class PhoneZombies implements Scene {
     if ((this.scan -= dt) > 0) return;
     this.scan = 0.25;
     this.refresh();
-    if (this.life.due('phone', this.oops.length) && roomFor(this.life)) this.lookForBumps();
+    if (this.life.due('phone', this.oops.length) && ambientRoom(this.life)) this.lookForBumps();
   }
 
   reset(): void {

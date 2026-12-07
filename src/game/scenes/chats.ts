@@ -24,7 +24,7 @@ import type { Scene, SceneCtx } from '../cityLife';
 import { labelMembers, type LabelSink } from '../debugLabels';
 import type { Fights } from './fights';
 import { Gathering } from './gathering';
-import { roomFor } from './people';
+import { ambientRoom } from './people';
 import { passer, route, saveRoute, standAt, walkOff, type Route } from './passersBy';
 import { len2 } from '../../core/len';
 
@@ -88,7 +88,7 @@ export class Chats implements Scene {
     }
     if ((this.scan -= dt) > 0) return;
     this.scan = 0.4;
-    if (this.life.due('chat', this.chats.length) && roomFor(this.life, 2)) this.lookForMeeting();
+    if (this.life.due('chat', this.chats.length) && ambientRoom(this.life, 2)) this.lookForMeeting();
   }
 
   reset(): void {
@@ -103,7 +103,7 @@ export class Chats implements Scene {
   /** Debug (__ub): the two passers-by nearest the player stop for a chat. */
   force(): boolean {
     const [a, b] = nearestTwo(this.life);
-    if (!a || !b || !roomFor(this.life, 2)) return false;
+    if (!a || !b || !ambientRoom(this.life, 2)) return false;
     this.start(a, b);
     return true;
   }
@@ -197,7 +197,7 @@ export class Chats implements Scene {
     }
     if (c.peds.length === 2 && (c.lookIn -= dt) <= 0) {
       c.lookIn = 1;
-      if (c.talk > 3 && roomFor(life) && life.d.rand() < JOIN_CHANCE) this.joiner(c);
+      if (c.talk > 3 && ambientRoom(life) && life.d.rand() < JOIN_CHANCE) this.joiner(c);
     }
     return true;
   }
@@ -266,7 +266,7 @@ export class Arguments implements Scene {
     }
     if ((this.scan -= dt) > 0) return;
     this.scan = 0.5;
-    if (this.life.due('argue', this.args.length) && roomFor(this.life, 2)) this.lookForPair();
+    if (this.life.due('argue', this.args.length) && ambientRoom(this.life, 2)) this.lookForPair();
   }
 
   reset(): void {
@@ -285,7 +285,7 @@ export class Arguments implements Scene {
   /** Debug (__ub): the two passers-by nearest the player have words (and, one time in four, more). */
   force(): boolean {
     const [a, b] = nearestTwo(this.life);
-    if (!a || !b || !roomFor(this.life, 2)) return false;
+    if (!a || !b || !ambientRoom(this.life, 2)) return false;
     // Brought together.
     b.agent.s.x = a.agent.s.x + 1.2;
     b.agent.s.z = a.agent.s.z;
@@ -388,7 +388,7 @@ export class Arguments implements Scene {
     g.ring.at(g.mx, g.mz);
     if ((g.recruitIn -= dt) <= 0) {
       g.recruitIn = 1;
-      if (life.live && roomFor(life, 2)) g.ring.recruit();
+      if (life.live && ambientRoom(life, 2)) g.ring.recruit();
     }
     g.ring.step(dt);
     this.berth(g, dt);

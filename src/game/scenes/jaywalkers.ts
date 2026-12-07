@@ -19,7 +19,7 @@ import { HALF_EXTENT, ROAD_WIDTH, SIDEWALK } from '../../world/city';
 import type { CrowdPed, Vehicle } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
 import type { LabelSink } from '../debugLabels';
-import { roomFor } from './people';
+import { ambientRoom } from './people';
 import { heading, passer, rejoin, standAt, walkOff } from './passersBy';
 import { len2 } from '../../core/len';
 
@@ -86,7 +86,8 @@ export class Jaywalkers implements Scene {
   private readonly cross: Crossing = { x: 0, z: 0, nx: 0, nz: 0 };
 
   constructor(private readonly life: SceneCtx) {
-    life.clock.define('jaywalk', { every: [9, 20], cap: MAX_JAYWALKERS, first: 10, range: RANGE[1] });
+    // Not into the road in a timed race, a quiet mission or the cold open (running one down would be the player's crime).
+    life.clock.define('jaywalk', { every: [9, 20], cap: MAX_JAYWALKERS, first: 10, range: RANGE[1], hold: ['activity', 'opening'] });
   }
 
   get running(): number {
@@ -103,7 +104,7 @@ export class Jaywalkers implements Scene {
     }
     if ((this.scan -= dt) > 0) return;
     this.scan = 0.5;
-    if (this.life.due('jaywalk', this.walkers.length) && roomFor(this.life)) this.pick(false);
+    if (this.life.due('jaywalk', this.walkers.length) && ambientRoom(this.life)) this.pick(false);
   }
 
   reset(): void {
@@ -124,7 +125,7 @@ export class Jaywalkers implements Scene {
 
   /** Debug (__ub): the nearest passer-by mid-block steps out (a chancer). */
   force(): boolean {
-    return roomFor(this.life) && this.pick(true);
+    return ambientRoom(this.life) && this.pick(true);
   }
 
   /** Someone near the player (in view, or close) mid-block steps out. */

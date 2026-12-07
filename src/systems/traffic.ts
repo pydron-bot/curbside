@@ -505,6 +505,8 @@ export function driveAi(
   }
 
   // Stopped, then free to go: a beat first for some (late off the line; the car behind may honk).
+  // Panic, an urgent call or a scene's road ends the beat at once.
+  if (!own) ai.react = 0;
   if (ai.react > 0) {
     ai.react -= dt;
     wantSpeed = 0;

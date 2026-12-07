@@ -706,6 +706,8 @@ export class CityLife {
   /** Borrow a passer-by for a scene (the director hands them back). */
   borrow(c: CrowdPed): void {
     c.agent.scene = true;
+    // Put the phone away (a scene that wants it held up, a witness or a photographer, sets it after).
+    c.phone = false;
     if (!this.people.includes(c)) this.people.push(c);
   }
 

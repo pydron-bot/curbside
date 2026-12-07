@@ -91,7 +91,9 @@ from the junction) and 40 m from any other site in the road.
    waving the traffic round in a 9 s round (`driverBeat`); 45% kick a
    tyre at 12 s. The queue behind goes round 90% of the time.
 4. **Tow** after 16–28 s (asked again every 4 s until one's free; the
-   driver gives up after 60 s). Over at 150 s.
+   driver gives up after 60 s). Over at 150 s. The car stays the
+   scene's (`v.scene`, held still with no driver) until then, so the
+   city's own tows don't take it early.
 
 Driving the broken-down car off ends it with its driver left standing.
 Scanner topic `breakdown`; labels `BROKEN DOWN 12s`, `(limping in)`,

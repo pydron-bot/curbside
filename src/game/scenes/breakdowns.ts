@@ -319,6 +319,7 @@ export class Breakdowns implements Scene {
         b.phase = 'tow';
         b.timer = 0;
         car.towable = true;
+        if (car.scene === this.driverOf) car.scene = null;
       }
       return true;
     }
@@ -344,7 +345,7 @@ export class Breakdowns implements Scene {
   private getOut(b: Breakdown): void {
     const life = this.life;
     const car = b.car;
-    car.scene = null;
+    // Kept as the scene's (held still, no driver) so the city's tows leave it till its own is due.
     car.ai = null;
     const door = life.doorOf(car.sim);
     const p = life.addPed(door.x, door.z, car.sim.heading);

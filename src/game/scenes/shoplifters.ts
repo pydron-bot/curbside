@@ -114,7 +114,12 @@ export class Shoplifters implements Scene {
   }
 
   reset(): void {
-    for (const l of this.lifts) this.end(l);
+    // A fresh run: off the street at once (the guard's uniform would wander about as a passer-by).
+    for (const l of this.lifts) {
+      for (const c of [l.thief, l.guard]) if (c && this.life.present(c)) this.life.removePed(c);
+      l.thief = l.guard = null;
+      this.end(l);
+    }
     this.lifts.length = 0;
     this.lastHero = -Infinity;
   }

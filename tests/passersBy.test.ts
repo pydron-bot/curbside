@@ -23,7 +23,7 @@ import { Joggers, PhoneZombies } from '../src/game/scenes/walkers';
 import { LabelBoard } from '../src/game/debugLabels';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { NPC_SPEC, spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { NPC_SPEC, provoke, spawnPed, stepCrowdPed } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
 import {
   CHAT_GAP,
@@ -372,6 +372,20 @@ describe('passers-by on the street', () => {
     expect([b.agent.mode, b.agent.corner, b.agent.clockwise]).toEqual(['walk', 3, false]);
   });
 
+  it('someone the player hits mid-argument fights back rather than walking off', () => {
+    const w = world(6, 13, 20);
+    const a = w.ped(30, true, 'fighter');
+    w.ped(31.5, false);
+    a.agent.temper = 'fighter';
+    w.due('argue');
+    const args = w.scene(Arguments);
+    expect(w.run(1, () => args.args.length > 0)).toBe(true);
+    provoke(a.agent, w.player.ped.x, w.player.ped.z);
+    w.run(0.5);
+    expect(args.args.length).toBe(0);
+    expect(a.agent.mode).toBe('fight');
+  });
+
   it('two passers-by argue (voices raised, onlookers, others giving a berth), then part', () => {
     const w = world(6, 13, 20);
     const a = w.ped(30, true);
@@ -448,6 +462,8 @@ describe('passers-by on the street', () => {
     const w = world(12, WEST, 36);
     const b = w.ped(33, false, 'fighter');
     b.agent.temper = 'fighter';
+    // Reactions are held off with the busy scenes (no shoving in the cold open or a quiet activity).
+    w.flags.activity = false;
     w.due('react');
     // The player walks north into them.
     let reacted = false;
@@ -466,6 +482,19 @@ describe('passers-by on the street', () => {
     expect(b.agent.scene).toBe(false);
   });
 
+  it('nobody shoves the player about while the busy scenes are held (a quiet activity, the cold open)', () => {
+    const w = world(12, WEST, 36);
+    const b = w.ped(33, false, 'fighter');
+    b.agent.temper = 'fighter';
+    w.due('react');
+    w.run(2, () => {
+      w.player.ped.vz = -2.2;
+      w.player.ped.z += w.player.ped.vz * DT;
+      return false;
+    });
+    expect(w.street('shout')).toBe(0);
+  });
+
   it('leap clear of the player driving at them and shake a fist after the car', () => {
     const w = world(13, 0, 20);
     const p = w.ped(32, true);
@@ -475,6 +504,7 @@ describe('passers-by on the street', () => {
       s.vx = 0;
       s.vz = 14;
     });
+    w.flags.activity = false;
     w.due('react');
     // Several tries' worth of luck: most do.
     const reacts = w.scene(Reactions);

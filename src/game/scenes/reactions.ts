@@ -18,14 +18,14 @@
  * a few seconds, within the scenes' people cap.
  */
 import { speed, CAR_BODY, type VehicleState } from '../../entities/vehicle';
-import { IN_PLAY } from '../../systems/cityScenes';
+import { BUSY, IN_PLAY } from '../../systems/cityScenes';
 import type { PedAgent } from '../../systems/crowd';
 import { PHOTO_DIST, bumpReaction, flashCar, photoSpot, shakesFist, type Spot } from '../../systems/passersBy';
 import type { CrowdPed, Vehicle } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
 import type { LabelSink } from '../debugLabels';
 import type { Fights } from './fights';
-import { roomFor } from './people';
+import { ambientRoom } from './people';
 import { passer, route, saveRoute, standAt, walkOff, type Route } from './passersBy';
 import { len2 } from '../../core/len';
 
@@ -106,7 +106,8 @@ export class Reactions implements Scene {
     private readonly life: SceneCtx,
     fights: Fights,
   ) {
-    life.clock.define('react', { every: [0.3, 0.9], cap: MAX_REACTIONS, first: 1, hold: IN_PLAY });
+    // No shoving the player about in the cold open or a quiet activity.
+    life.clock.define('react', { every: [0.3, 0.9], cap: MAX_REACTIONS, first: 1, hold: BUSY });
     life.clock.define('photo', { every: [12, 30], cap: MAX_PHOTOGRAPHERS, first: 12, range: PHOTO_RANGE, hold: IN_PLAY });
     fights.bumped = (c, hard) => this.bumped(c, hard);
   }
@@ -184,7 +185,7 @@ export class Reactions implements Scene {
     if (now - (this.lastBump.get(a) ?? -Infinity) < BUMP_COOLDOWN) return;
     this.lastBump.set(a, now);
     const how = bumpReaction(life.d.rand, a.temper, hard);
-    if (how === 'none' || !roomFor(life) || !life.due('react', this.acts.length)) return;
+    if (how === 'none' || !ambientRoom(life) || !life.due('react', this.acts.length)) return;
     this.act(c, how, null);
     const p = life.d.player.ped;
     if (how === 'shove') {
@@ -228,7 +229,7 @@ export class Reactions implements Scene {
       // Still leaping clear.
       if (a.mode !== 'walk') continue;
       this.dodgers.splice(i, 1);
-      if (!shakesFist(life.d.rand, a.temper) || !roomFor(life) || !life.due('react', this.acts.length)) continue;
+      if (!shakesFist(life.d.rand, a.temper) || !ambientRoom(life) || !life.due('react', this.acts.length)) continue;
       this.act(d.c, 'fist', d.car);
       d.c.model.hail(0.5);
       life.emit('shout', a.s.x, a.s.z);
@@ -295,7 +296,7 @@ export class Reactions implements Scene {
   private photograph(car: Vehicle, draw: number): number {
     const life = this.life;
     let n = 0;
-    for (let k = 0; k < PHOTOGRAPHERS && this.snaps.length < MAX_PHOTOGRAPHERS && roomFor(life); k++) {
+    for (let k = 0; k < PHOTOGRAPHERS && this.snaps.length < MAX_PHOTOGRAPHERS && ambientRoom(life); k++) {
       let best: CrowdPed | null = null;
       let bestD = draw;
       for (const c of life.d.population.crowd) {

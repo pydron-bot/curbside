@@ -8,7 +8,7 @@ import { ARREST_STOP, blockAt, cornerPoint, type PedAgent } from '../../systems/
 import { walkOn, type WalkOn } from '../../systems/passersBy';
 import type { CrowdPed } from '../population';
 import type { SceneCtx } from '../cityLife';
-import { handBack } from './people';
+import { handBack, letGo } from './people';
 
 /** Where someone was walking: their block, the corner ahead, which way round. */
 export interface Route {
@@ -41,6 +41,8 @@ export function saveRoute(a: PedAgent, out: Route): Route {
 export function walkOff(life: SceneCtx, c: CrowdPed, r: Route | null): void {
   const a = c.agent;
   a.march = false;
+  // Hit and squaring up to the player: let go as they are (handBack would calm them down).
+  if (a.mode === 'fight' || a.mode === 'shoot') return letGo(life, c);
   handBack(life, c);
   if (!r || a.scene || a.mode !== 'walk') return;
   a.bx = r.bx;
@@ -57,6 +59,7 @@ const on: WalkOn = { corner: 0, clockwise: true };
 export function rejoin(life: SceneCtx, c: CrowdPed, dirX: number, dirZ: number): void {
   const a = c.agent;
   a.march = false;
+  if (a.mode === 'fight' || a.mode === 'shoot') return letGo(life, c);
   handBack(life, c);
   if (a.scene || a.mode !== 'walk') return;
   const { bx, bz } = blockAt(a.s.x, a.s.z);

@@ -46,7 +46,7 @@ import { DOG_COATS } from './strayDogs';
 import type { CrowdPed } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, type LabelSink } from '../debugLabels';
-import { handBack, roomFor } from './people';
+import { ambientRoom, handBack } from './people';
 import { len2 } from '../../core/len';
 
 /** How often the walkers are topped up, s. */
@@ -193,7 +193,7 @@ export class DogWalkers implements Scene {
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
     const want = walkersWanted(districtAt(at.x, at.z), hour, this.byPark(at.x, at.z));
     if (this.walkers.length >= want || this.life.dogs.pack.dogs.length >= DOGS_TOTAL) return;
-    if (!life.due('dogWalk', this.walkers.length) || !roomFor(life, 1)) return;
+    if (!life.due('dogWalk', this.walkers.length) || !ambientRoom(life, 1)) return;
     if (this.recruit(WALK_RING[0], WALK_RING[1], false)) life.clock.start('dogWalk', life.now);
     else life.clock.defer('dogWalk', life.now, 3);
   }
@@ -208,7 +208,7 @@ export class DogWalkers implements Scene {
   private recruit(lo: number, hi: number, seen: boolean): Walker | null {
     const life = this.life;
     const pack = life.dogs.pack;
-    if (pack.dogs.length >= DOGS_TOTAL || !roomFor(life, 1)) return null;
+    if (pack.dogs.length >= DOGS_TOTAL || !ambientRoom(life, 1)) return null;
     const at = life.d.focus();
     let pick: CrowdPed | null = null;
     let pickD = Infinity;
@@ -256,7 +256,8 @@ export class DogWalkers implements Scene {
       this.release(o);
       return false;
     }
-    if (!life.present(o) || !a.scene) {
+    // Knocked out: the street's (the ambulance comes); the dog's let off the lead.
+    if (!life.present(o) || !a.scene || (a.mode === 'down' && a.ko)) {
       this.drop(w, false);
       return false;
     }
