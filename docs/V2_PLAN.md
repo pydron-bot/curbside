@@ -564,7 +564,10 @@ TEST and OBSERVE palettes and gets a scanner line.
   reds; a police bike sometimes gives chase. Knock one off and the food
   goes everywhere (a stamp); steal a moped and take the delivery for a tip
   (taxi-style pay). Builds on the scooter models and rider ejection, the
-  police bike, `modes/taxi.ts` pay, the kebab shop.
+  police bike, `modes/taxi.ts` pay, the kebab shop. **Built** (2026-12,
+  with the shoplifter and dog walkers: [city-scenes.md](systems/city-scenes.md)
+  *Street events*): lunch and dinner, up to three riders, DINNER'S
+  RUINED, the taken order with its clock and tip; no police bike yet.
 
 ### W3-D · Map editor (owner request, 2026-11-02)
 

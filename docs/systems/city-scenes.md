@@ -264,3 +264,79 @@ from the van, all given up in 5–12 s, and no star from any of it (one
 passer-by's call, about the carjack). **Budget:** nothing new drawn: the
 chasers are the queue (people already out), the markers and the prize's
 ring the glow batch.
+
+## Street events (shoplifters, dog walkers, the delivery rush)
+
+Three scenes for the street's small dramas (V2 W3; rules pure and tested
+in `systems/shoplifting.ts`, `dogWalks.ts`, `deliveries.ts`,
+`tests/cityEvents.test.ts`; drawn by `render/cityEventsLook.ts`). Each is
+on the TEST menu's scenes tab and a title highlight.
+
+**Shoplifter** (`scenes/shoplifters.ts`, clock `shoplift`: every 100–200
+s, BUSY and WANTED_PACE; `shopliftChance`: 9–19 h always, 7–21 h half,
+else 5%). A thief bursts out of a shopfront 10–50 m off in view with a
+bag of goods (the `package` model held in front, a red ring at their
+feet) and runs the pavements corner to corner; `street` `shoplift` (the
+shop door, the scanner). A security guard in black follows 0.8 s later
+in bursts (2.4 s sprint in every 4: `guardSprints`), shouting, and gives
+up after 9–14 s (a shaken fist, back inside). The thief is `suspect`
+(knocking them down is no assault) and gets away after 32 s or 65 m.
+Floor them (car, punch, taser) and the goods drop in a pulsing amber
+ring for 45 s, the guard minding them; walk over them and they're handed
+back (`goodsReturned`): the guard cheers, $40 (`deps.reward`, HAVE-A-GO
+HERO) and the `haveAGo` award and stamp at most once in 90 s
+(`heroDue`). No patrol car joins (a pursuit needs a vehicle).
+
+**Dog walkers** (`scenes/dogWalkers.ts`, `life.dogWalks`; clocks
+`dogWalk`, unheld, and `dogBolt`, BUSY). Up to 3 passers-by walk a dog,
+recruited 25–90 m off out of view, dropped past 110 m: most in the
+suburbs and by the parks, mornings (7–9:30) and evenings (17–20), some at
+midday, almost none at night (`walkersWanted`). The dog is a `DogPack`
+dog in mode `led` (`walked`, steered to a goal) at heel, a lead (the
+`dog_lead` stand-in, stretched hand to collar) between them; strays and
+walked dogs share 6. Gunfire or a knock makes it slip; otherwise every
+80–160 s one in view 8–45 m off **bolts** (`dogLoose`, the scanner):
+15–30 s of 12–24 m legs at 6.2 m/s, out across the road (traffic brakes
+for it: `obstacles()`), barking, the owner running after it calling,
+then loose, sniffing about while the owner walks up. Reach it on foot
+(1.5 m, 2 s after it slips) and it follows a step behind you
+(`dogCaught`); bring it within 2.6 m of its owner (or let them reach you)
+and they cheer: GOOD BOY, $25, no CRED (`dogHome`). The owner reaching it
+loose ends it too; after 80 s they give up and it's a stray.
+
+**Delivery rush** (W3-C; `scenes/deliveries.ts`, `life.deliveries`;
+clock `delivery`: every 14–32 s up to 3, BUSY; weighted by `mealRush`:
+12–14 and 18–21:30 in full, half an hour's ease either side). Scooters in
+delivery orange with a food box (`package`) come in off-screen and ride
+2–4 legs between the takeaways (the shopfront spots, neon first) and the
+doors (`pickParkingSpot`), pulling in at the kerb 2.5–4.5 s (`delivery`)
+before riding off as traffic. With food on board they're urgent (ambers,
+gaps, overtakes, 16 m/s); 30% of those legs run the reds too. Knocked off
+or wrecked, the food goes everywhere (`dinnerSpill`: bits in the soft
+pool, the scanner); the player's doing is the `dinnersRuined` award (200)
+and DINNER'S RUINED stamp. Take a moped and the order's yours
+(`deliveryTaken`; `modes/deliveryMode.ts`): a door 180–420 m off, on the
+radar and in the docks-orange ring and beacon, `12 + dist/9` s on the
+clock. Stopped within 8 m of it (or on foot within 3 m with the moped
+within 30 m): `delivered` and a tip through `deps.reward`: `(15 + 0.12 ×
+dist × (1 + time to spare)) × condition` (each crash over 3 m/s knocks
+the food, being thrown off −0.5), late a token $5 × condition, below 0.25
+nothing. 30 s late, 25 s off the moped, 80 m from it or wrecked: cancelled
+or lost.
+
+```ts
+life.dogWalks.walkers · .runaway · .force() · .bolt() · .obstacles(add) · .counts { slipped, returned, owner, lost }
+life.deliveries.riders · .mine (the player's order) · .spills / .spilt · .result · .force() · .counts
+// Shoplifters: life.scenes (kind 'shoplift') .lifts · .force()
+```
+
+A headless check (2026-12-07, dev server, SwiftShader): shoplifter
+ignored (chase, fist, back in; gone in 32 s), tripped (goods, $40, HERO
+stamp); a dog caught and returned ($25), another left to its owner;
+riders picking up and dropping off, one knocked off (spill), one taken
+and delivered (tip paid, DELIVERED banner). Over 6 min of 3 riders
+always out, 3 of 18 came off by themselves (all urgent ones before the
+red-light rule: 7 of 14). **Budget:** no mesh, program or batch: the
+riders are traffic scooters, the dogs the pack's, the box, goods and
+leads the props' `things` family, the rings the glow batch, the spill
+the soft pool. Draw calls 54–74 through the run (64 before the first).
