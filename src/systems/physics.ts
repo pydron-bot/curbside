@@ -37,13 +37,19 @@ const CAR_RESTITUTION = 0.35;
  * MAX_TWIST rad/s. A sideways shove behind REAR_SHARE of a car's reach (its
  * rear quarter: a PIT) also knocks its tyres loose (VehicleState.spin) in
  * proportion to the sideways speed it was given, full at SPIN_FULL_DV m/s,
- * none under SPIN_MIN_DV (a nudge in a queue).
+ * none under SPIN_MIN_DV (a nudge in a queue); shoves in a row add up. Only a shove mostly across
+ * the car counts (SIDE_SHARE of it sideways: an offset rear-end is a shunt,
+ * not a PIT), and only on a car rolling forward, in full from SPIN_FULL_SPEED
+ * (a car stood at the lights gets shoved, not spun round).
  */
 const TWIST = 0.5;
 const MAX_TWIST = 6;
 const REAR_SHARE = 0.35;
 export const SPIN_FULL_DV = 2.4;
-export const SPIN_MIN_DV = 0.9;
+export const SPIN_MIN_DV = 1.2;
+const SIDE_SHARE = 0.85;
+const SPIN_MIN_SPEED = 4;
+export const SPIN_FULL_SPEED = 9;
 /** Cars this high above the road (ramps, jumps) pass over other cars, m. */
 export const CLEARANCE = 1.1;
 
@@ -308,10 +314,12 @@ function twist(s: VehicleState, body: CarBody, cx: number, cz: number, dvx: numb
   const fz = Math.cos(s.heading);
   if (rx * fx + rz * fz > -REAR_SHARE * body.reach) return 0;
   const side = Math.abs(dvx * fz - dvz * fx);
-  if (side < SPIN_MIN_DV) return 0;
-  const spin = Math.min(1, side / SPIN_FULL_DV);
-  s.spin = Math.max(s.spin, spin);
-  return spin;
+  if (side < SPIN_MIN_DV || side < SIDE_SHARE * len2(dvx, dvz)) return 0;
+  const rolling = (s.vx * fx + s.vz * fz - SPIN_MIN_SPEED) / (SPIN_FULL_SPEED - SPIN_MIN_SPEED);
+  if (rolling <= 0) return 0;
+  // A PIT is a push held on the quarter, not one tap: each shove adds to the spin.
+  s.spin = Math.max(s.spin, Math.min(1, s.spin + side / SPIN_FULL_DV, rolling));
+  return s.spin;
 }
 
 export function collidePedStatic(p: PedState, grid: StaticGrid): number {

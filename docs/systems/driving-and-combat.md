@@ -47,9 +47,14 @@ survivable, and spread 60% wider at a running target.
 **PIT** (`systems/physics.ts` `collideVehicles`, `entities/vehicle.ts`
 `spin`, `systems/pit.ts`). A car-on-car impulse off a car's middle turns it
 (half a rigid rod's yaw kick, ≤ 6 rad/s). A sideways shove on the rear
-quarter (contact behind 35% of the body's reach) of ≥ 0.9 m/s knocks the
-tyres loose: `VehicleState.spin` = Δv / 2.4 (≤ 1), reported on the contact
-as `spinA`/`spinB`. While spun the wheel fades out (response × (1 − spin)²),
+quarter (contact behind 35% of the body's reach) of ≥ 1.2 m/s, at least 85%
+of the shove across the car, knocks the tyres loose: `VehicleState.spin` +=
+Δv / 2.4 (≤ 1: a push held on the quarter builds it, one tap doesn't), and
+no more than the car's forward speed allows (none under 4 m/s, full from
+9), reported on the contact as `spinA`/`spinB`. So an off-centre rear-end,
+a car stood at the lights, a light lean and a brief flick at town speed
+don't spin (all four did in 0.34.0); steering into the quarter for ~0.3 s
+does, 9–22 m/s. While spun the wheel fades out (response × (1 − spin)²),
 the rear grips at 1.5, engine and brakes pull 35%, yaw decays at 0.6/s, and
 a car still rolling forward swings its tail on round (1.1 rad/s² per m/s of
 slip, as if at 18 m/s at least) so it swaps ends; spin recovers at 0.7/s
