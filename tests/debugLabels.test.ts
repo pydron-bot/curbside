@@ -186,6 +186,19 @@ describe('fallback labels from flags', () => {
     expect(carLabel(last, { ...NO_CARS, lastDriven: last }, out())).toMatchObject({ text: 'YOUR LAST CAR' });
   });
 
+  it("traffic drivers' traits: a label for each but the ordinary; the police, scenes and the urgent keep theirs", () => {
+    const by = (trait: string, flags: Record<string, unknown> = {}) => carLabel(car(0, 0, { ai: { mood: 'calm', trait }, ...flags }), NO_CARS, out());
+    expect(by('normal')).toBeNull();
+    expect(by('speeder')).toMatchObject({ text: 'SPEEDER', cat: 'traffic' });
+    expect(by('cautious')).toMatchObject({ text: 'SUNDAY DRIVER' });
+    expect(by('hothead')).toMatchObject({ text: 'HOTHEAD' });
+    expect(by('distracted')).toMatchObject({ text: 'ON PHONE (driving)' });
+    expect(by('hothead', { police: true })).toMatchObject({ text: 'POLICE' });
+    expect(by('hothead', { scene: {} })).toMatchObject({ text: 'SCENE CAR' });
+    expect(by('speeder', { ai: { mood: 'panic', trait: 'speeder' } })).toMatchObject({ text: 'PANICKING' });
+    expect(by('speeder', { ai: { mood: 'calm', trait: 'speeder', urgent: true } })).toBeNull();
+  });
+
   it("describeWorld: the player's police and dropped guns, then flags, never over a scene's label", () => {
     const officer = ped(2, 0, { role: 'cop', mode: 'arrest' });
     const stray = ped(3, 0, { role: 'cop' });

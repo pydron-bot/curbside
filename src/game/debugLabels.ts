@@ -18,6 +18,7 @@ import { GANGS } from './gangs';
 import { STORY_BODIES } from './bodies';
 import { RIVALS } from '../systems/turfWar';
 import type { CrowdPed, Vehicle } from './population';
+import type { DriverTrait } from '../systems/driverTraits';
 
 /** Colour by category: emergency red, police blue, gangs their own, people amber, traffic grey, missions pink. */
 export type LabelCat = 'emergency' | 'police' | 'gang' | 'people' | 'traffic' | 'mission';
@@ -324,8 +325,19 @@ export function carLabel(v: Vehicle, ctx: CarContext, out: Label): Label | null 
   if (!v.ai) return set(out, 'EMPTY', 'traffic');
   if (v.scene) return set(out, 'SCENE CAR', 'traffic');
   if (v.ai.mood === 'panic') return set(out, 'PANICKING', 'traffic');
-  return null;
+  // Who's driving (systems/driverTraits.ts): an ordinary driver gets no label; police, scenes and the urgent are labelled above.
+  const trait = TRAIT_LABELS[v.ai.trait];
+  return trait && !v.ai.urgent ? set(out, trait, 'traffic') : null;
 }
+
+/** Traffic drivers' traits as labels (an ordinary one has none). */
+export const TRAIT_LABELS: Readonly<Record<DriverTrait, string | null>> = {
+  normal: null,
+  speeder: 'SPEEDER',
+  cautious: 'SUNDAY DRIVER',
+  hothead: 'HOTHEAD',
+  distracted: 'ON PHONE (driving)',
+};
 
 function set(out: Label, text: string, cat: LabelCat): Label {
   out.text = text;

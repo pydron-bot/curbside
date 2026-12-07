@@ -635,7 +635,10 @@ export class CityLife {
     if (v.emergency) v.emergency = false;
     v.mesh.siren = false;
     if (!v.damage.wrecked && v !== this.d.player.driving && v.ai) {
+      // The same driver, routed afresh from where it stands.
+      const trait = v.ai.trait;
       v.ai = driverFor(v.sim, this.d.rand);
+      v.ai.trait = trait;
     }
   }
 

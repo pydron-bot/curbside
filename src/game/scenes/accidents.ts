@@ -99,6 +99,8 @@ export interface Accident {
   readonly block: LaneBlock;
   /** Its chain (rooted in the city): the crash, then the patrol. */
   cause: Cause | null;
+  /** The one behind was on their phone (systems/driverTraits.ts): it just didn't brake. */
+  phone: boolean;
 }
 
 /** The driver out, arguing; the patrol on its way or taking a statement; waiting for the tow; done. */
@@ -205,7 +207,7 @@ export class Accidents implements Scene {
   describe(out: LabelSink): void {
     for (const c of this.list) {
       if (c.phase === 'closing') {
-        out.car(c.a, 'ACCIDENT (not braking)', 'traffic');
+        out.car(c.a, c.phone ? 'ACCIDENT (on phone)' : 'ACCIDENT (not braking)', 'traffic');
         out.car(c.b, 'ACCIDENT (braking)', 'traffic');
       }
       const how = c.phase === 'fight' ? 'DRIVER (fighting)' : c.phase === 'sorted' ? 'DRIVER (statement)' : 'DRIVER (arguing)';
@@ -275,6 +277,7 @@ export class Accidents implements Scene {
       az: 0,
       block: new LaneBlock(life),
       cause: null,
+      phone: a.ai!.trait === 'distracted',
     };
     this.list.push(c);
     return true;
@@ -582,12 +585,20 @@ export class Accidents implements Scene {
     m.patrol = null;
   }
 
-  /** A car with the one it'll hit just ahead in its lane, both calm traffic, mid-block, in range. */
+  /**
+   * A car with the one it'll hit just ahead in its lane, both calm traffic,
+   * mid-block, in range. Someone on their phone is the one behind if any
+   * will do (they're the ones not looking).
+   */
   private findPair(): [Vehicle, Vehicle] | null {
+    return this.pairBehind(true) ?? this.pairBehind(false);
+  }
+
+  private pairBehind(phone: boolean): [Vehicle, Vehicle] | null {
     const life = this.life;
     const vs = life.d.vehicles;
     for (const a of vs) {
-      if (!this.free(a) || forwardSpeed(a.sim) < 4) continue;
+      if (!this.free(a) || forwardSpeed(a.sim) < 4 || (phone && a.ai!.trait !== 'distracted')) continue;
       const d = life.distance(a.sim.x, a.sim.z);
       if (d < RANGE[0] || d > RANGE[1] || !life.onRoute(a.sim.x, a.sim.z)) continue;
       for (const b of vs) {
@@ -627,14 +638,15 @@ export class Accidents implements Scene {
 
   // --- Driving ------------------------------------------------------------------------
 
-  /** The car behind: on along its lane, foot down, eyes elsewhere. */
+  /** The car behind: on along its lane, foot down, eyes elsewhere (on the phone: just never brakes). */
   readonly rammer: SceneDriver = {
     drive: (v: Vehicle, obstacles: Obstacle[], dt: number): VehicleControls | null => {
       const c = this.of(v);
       if (!c || !v.ai) return null;
       if (c.phase !== 'closing') return holdStill(v.sim);
       const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
-      out.throttle = forwardSpeed(v.sim) < 13 ? 1 : 0.2;
+      const vF = forwardSpeed(v.sim);
+      out.throttle = c.phone ? (vF < 10 ? 0.7 : 0.1) : vF < 13 ? 1 : 0.2;
       return out;
     },
   };
