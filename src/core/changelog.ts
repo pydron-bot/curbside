@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.44.0',
+    date: '2026-12-08',
+    title: 'Low Key comes alive',
+    notes: [
+      'Low Key\'s streets come alive: chats, arguments, joggers, buskers, food carts, shoplifters, muggers, kebab nights, congas, stray dogs, jaywalkers and people sheltering in shop doorways from the rain.',
+      'On its roads too: breakdowns, accidents, road rage, tow trucks, delivery vans, a cash van, the ice cream van, film shoots, funerals, street races, turf wars and buses running between new bus shelters.',
+      'People wait at the kerb and cross on zebra crossings at Low Key\'s junctions, on their green or in a gap, and drivers stop for them.',
+      'The seaside: people fishing off the piers, beachgoers by the umbrellas wading into the shallows, and boats cruising offshore with their lights on at night.',
+      'People stand up on the pier decks and wade into the sea, instead of walking at ground level.',
+      'Fixed: on Low Key your marker ring, tyre marks and shadows disappeared on junctions and roads.',
+    ],
+  },
+  {
     version: '0.43.0',
     date: '2026-12-08',
     title: 'Stations',

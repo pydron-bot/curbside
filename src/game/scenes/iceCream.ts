@@ -40,6 +40,8 @@ export const QUEUE_MAX = 6;
 const BETWEEN = [30, 60] as const;
 /** Only stops this close to the player (someone should see it), m. */
 const SHOW_RANGE = 110;
+/** On the island the queue stands this far past the kerb, m (the sidewalk's middle). */
+const ISLAND_QUEUE_IN = 1.4;
 /** Chance it stops beside a block that isn't a park or plaza (once it's due). */
 const PLAIN_STOP = 0.25;
 /** On a road graph: pitches at least this far from either junction, m. */
@@ -239,7 +241,9 @@ export class IceCream implements Scene {
 
   private track(v: Vehicle, next: number): Van {
     v.scene = this.driver;
-    const queue = new Gathering(this.life, { kind: 'queue', capacity: QUEUE_MAX, draw: 28, joinChance: 0.45, serveEvery: SERVE_EVERY, side: 2.2 });
+    // On the island's graph the van stands KERB_VAN in from the kerb: the line goes over it, onto the sidewalk's middle.
+    const side = kerbGraph() ? -KERB_VAN + ISLAND_QUEUE_IN : 2.2;
+    const queue = new Gathering(this.life, { kind: 'queue', capacity: QUEUE_MAX, draw: 28, joinChance: 0.45, serveEvery: SERVE_EVERY, side });
     const van: Van = { v, phase: 'drive', x: 0, z: 0, heading: 0, timer: 0, next, queue };
     this.vans.push(van);
     return van;
