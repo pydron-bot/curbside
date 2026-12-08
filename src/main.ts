@@ -51,7 +51,8 @@ import { FxDirector } from './render/fxDirector';
 import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
-import { buildWalks, walkSpot } from './systems/sidewalks';
+import { buildWalks, linkCorners, walkSpot } from './systems/sidewalks';
+import { buildCrosswalks } from './world/crosswalks';
 import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
 import { SIDEWALK_W } from './world/lowKey';
@@ -241,7 +242,8 @@ if (lowKey) {
   // People walk the sidewalks (systems/sidewalks.ts), not round blocks.
   const obstacles = lowKey.island.obstacles;
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4)));
-  useWalks(walks);
+  const crosswalks = buildCrosswalks(g);
+  useWalks(walks, { crosswalks, links: linkCorners(walks, g, crosswalks), signals: graphSignals });
   // Pigeons land on the sidewalks too (the grid city's blocks would put them anywhere, the sea included).
   usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
   // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).

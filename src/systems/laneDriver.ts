@@ -16,10 +16,11 @@
  * traffic, police placement, scenes) uses the graph on this map.
  */
 import { forwardSpeed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
-import { laneEdge, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
+import { laneBack, laneEdge, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
 import type { GraphSignals } from '../world/graphSignals';
+import { CROSSWALK_HALF, CROSSWALK_OUT, crossingBusy, stopLineBack } from '../world/crosswalks';
 import { len2 } from '../core/len';
-import { TURN_SPEED, clearDistance, createDriver, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
+import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
 
 export interface LaneRoute {
   /** The lane being driven, and the one taken at its end. */
@@ -56,11 +57,14 @@ const PLAN_DECEL = 3.5;
 const BEND_GRIP = 3.2;
 /** Look this far ahead for a bend, m. */
 const BEND_LOOK = 14;
-/** The car's middle stops this far short of the end of the lane at a red, m. */
+/** The car's middle stops this far short of the end of the lane at a barrier, m; and this far behind a stop line (world/crosswalks.ts: behind the people's crossing where there is one). */
 const STOP_SHORT = 3.2;
+const STOP_BEHIND_LINE = 2.6;
 /** Following: braking kept in hand for the car ahead, and the gap it stops at, m. */
 const FOLLOW_DECEL = 5;
 const FOLLOW_STOP = 2.6;
+/** Look for people on the crossings from this far before the stop line, m. */
+const PEOPLE_LOOK = 30;
 /** Giving way: someone inside the junction, or coming along the main road within this, holds us. */
 const GIVE_WAY_RANGE = 26;
 const GIVE_WAY_MOVING = 1.5;
@@ -93,6 +97,9 @@ function offsetOf(g: RoadGraph, lane: number, k: number, shift = 0): number {
   const o = g.laneOffset(e, Math.min(k, g.edges[e].lanes - 1));
   return shift > 0 ? Math.max(o, Math.min(o + shift, g.edges[e].width / 2 - 1.2)) : o;
 }
+
+/** The side of its edge a lane drives on: +1 the right of a→b. */
+const right = (lane: number): number => (laneBack(lane) === 0 ? 1 : -1);
 
 /** Pick the lane after `r.lane` (toward the goal if it has one); at a dead end, flag it. */
 function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
@@ -314,6 +321,7 @@ export function driveLanes(
   }
 
   const panic = ai.mood === 'panic';
+  let givingWay = false;
   let want = ai.cruise + (panic ? PANIC_SPEED : 0);
   want = Math.min(want, bendSpeed(g, r, car.x, car.z, car.heading));
   if (yielding) want = Math.min(want, YIELD_SPEED);
@@ -327,7 +335,7 @@ export function driveLanes(
     } else {
       want = Math.min(want, Math.sqrt(turnSpeed(g, r.lane, r.next, ai.cruise) ** 2 + 2 * PLAN_DECEL * toEnd));
       const light = panic || ai.urgent ? null : signals?.light(r.lane) ?? null;
-      const stopIn = toEnd - STOP_SHORT;
+      const stopIn = toEnd - stopLineBack(g, r.lane) - STOP_BEHIND_LINE;
       if (light === 'red' || (light === 'amber' && vF * vF <= 2 * 7 * stopIn)) {
         // Stop at the line (on an amber only if there's room to).
         if (stopIn > -1.5) want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
@@ -336,7 +344,28 @@ export function driveLanes(
         if (mustGiveWay(g, r, car, obstacles) && ai.waited < GIVE_WAY_PATIENCE) {
           want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
           if (vF < 0.5) ai.waited += dt;
+          givingWay = true;
         } else if (stopIn < 0) ai.waited = 0;
+      }
+    }
+  }
+
+  // People on a crossing: ours, before the junction, or the one we'll leave it by.
+  // Wait at the line for either (a turner waits in the junction if they step
+  // out after it's in), whatever the light says.
+  if (!panic && !r.deadEnd) {
+    if (!r.turning) {
+      const stopIn = g.laneEnd(r.lane) - r.s - stopLineBack(g, r.lane) - STOP_BEHIND_LINE;
+      if (stopIn > -1 && stopIn < PEOPLE_LOOK) {
+        const node = g.laneTo(r.lane);
+        if (crossingBusy(g, laneEdge(r.lane), node, right(r.lane), obstacles) || crossingBusy(g, laneEdge(r.next), node, right(r.next), obstacles)) {
+          want = Math.min(want, Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, stopIn)));
+        }
+      }
+    } else {
+      const toCrossing = (1 - r.u) * r.turnLen + CROSSWALK_OUT - CROSSWALK_HALF - STOP_BEHIND_LINE;
+      if (toCrossing > -1 && crossingBusy(g, laneEdge(r.next), g.laneFrom(r.next), right(r.next), obstacles)) {
+        want = Math.min(want, Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, toCrossing)));
       }
     }
   }
@@ -354,6 +383,19 @@ export function driveLanes(
       }
     } else ai.blockedByPlayer = 0;
   } else ai.blockedByPlayer = 0;
+
+  // After a real stop (a red, the car ahead, people over the road) a short
+  // reaction of their own, so a queue pulls away from a green in a ripple, as
+  // the city's do (traffic.ts). Giving way they go the moment the gap comes.
+  if (givingWay || vF >= 0.3) ai.held = 0;
+  else if (want <= 0.5) ai.held += dt;
+  if (!panic && !ai.urgent && vF < 0.3 && want > 0.5) {
+    if (ai.goBeat < 0) ai.goBeat = ai.held > REACT_HELD ? REACT_MIN + ((ai.cruise * 7919.17) % 1) * REACT_SPREAD : 0;
+    if (ai.goBeat > 0) {
+      ai.goBeat = Math.max(0, ai.goBeat - dt);
+      want = 0;
+    }
+  } else ai.goBeat = -1;
 
   // Wanting to move and not getting anywhere: back out and try again.
   if (want > 1 && vF < 0.4 && gap > safe + 1) {

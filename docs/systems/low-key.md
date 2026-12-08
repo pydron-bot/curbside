@@ -51,7 +51,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `islandGround.ts` (grass, sand, the sea shallow to deep; a 6 km plane so
   the sea meets the sky; see *Beach water* below), `islandPaving.ts` (every
   road, junction, sidewalk, car park and driveway in one mesh: markings
-  painted from road coordinates), `islandBuildings.ts` (instanced boxes with
+  painted from road coordinates: lanes, stop lines and the crossings'
+  zebras), `islandBuildings.ts` (instanced boxes with
   facades painted per kind, gable roofs, neon signs from a canvas atlas,
   piers, the lighthouse's beam), `sky.ts` (a dome following
   the camera: sunset band, sun and moon, stars, clouds; its horizon is the
@@ -153,6 +154,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   the junction nearest it (inside a junction disc, or off the roads, it
   makes for a node with `stepToward`). The police follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
   heat.ts): 2 m toward the kerb (kept on the road) at 3 m/s.
+  **People**: a driver stops at the line while anyone on foot (the player
+  too) is on its own arm's crossing or the one it'll leave the junction by,
+  whatever the light (`crossingBusy`); already turning, it stops short of
+  the exit's crossing. After a real stop it moves off after a beat of its
+  own (the city's `goBeat`), so a queue pulls away from a green in a ripple.
 - **Police roadblocks** (`systems/graphRoadblock.ts` through
   `useRoadblocks` in police.ts): the road ahead of the player followed
   straight on through junctions, 120-170 m out of view, clear of the
@@ -177,13 +183,39 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **People** (`systems/sidewalks.ts`, tested in `tests/sidewalks.test.ts`):
   `buildWalks` lays a polyline down each side of every road but the
   causeways, points every 6 m in the sidewalk's middle, junction to
-  junction. `useWalks` in crowd.ts: a walker with `p.walk` heads for its
-  walk's next point; at a walk's end it steps over to another walk ending
-  at the same junction (a crossing, at a brisk pace); pauses stop where
-  they are; `resumeWalking` (after fleeing, fighting) snaps to the nearest
-  walk point, facing on. Population's `spawnWalkers` puts a group on the
-  sidewalk nearest a point in the spawn ring. The crowd is 0.8× the
-  quality tier's. No kerb waits or lights for walkers yet.
+  junction. `useWalks(walks, crossings)` in crowd.ts: a walker with `p.walk`
+  heads for its walk's next point; pauses stop where they are;
+  `resumeWalking` (after fleeing, fighting) snaps to the nearest walk point,
+  facing on. Population's `spawnWalkers` puts a group on the sidewalk
+  nearest a point in the spawn ring. The crowd is 0.8× the quality tier's.
+- **People crossing** (`world/crosswalks.ts`, sidewalks.ts `linkCorners` /
+  `chooseAtEnd`, crowd.ts `atCrossing`; tested in
+  `tests/islandCrossings.test.ts`): a zebra over each arm of every junction
+  of three or more roads (not causeways, not an arm too short for one at
+  each end), 2 m out from the disc, 3.2 m wide, the arm's stop line moved
+  back behind it (`stopLineBack`): one table for the walkers, the drivers
+  and the paving, so they agree. A junction's corners are the pavement
+  between neighbouring arms (by angle); at a walk's end a walker goes on
+  round the corner, or over its own arm or the corner's other one on that
+  arm's crossing, never through the middle (where the straight line round a
+  corner would cut over the road, the open side of a T on a bend, both walks
+  are carried round it first). They wait at the kerb, each on their own line
+  over: at lights on the green of the traffic alongside them
+  (`GraphSignals.walkLeft`: the other group's) with more than 4 s of it left
+  and nothing on or within 1.5 s of the crossing (a turner already swinging
+  out of the junction counts at its full speed); elsewhere for a 4.5 s gap.
+  Then the city's reaction ripple, brisk pace, 1.9 m wide to drivers, and
+  the bold fifth going against a red once fed up (crowd.ts's traits and
+  rules, [world.md](world.md) *People crossing*). Over the boulevard's
+  median it's two goes: a walker reaching the median with their green still
+  on carries straight over, the rest wait on it (paved through there) for
+  the other half's turn. A car bearing down: someone waiting steps back off
+  the kerb, someone out on the crossing makes for the nearer kerb, someone on
+  the sidewalk backs away from the road (not the city's leap sideways, which
+  put them in the road); on a median they stand still. Over a 90 s soak at a
+  busy signalled crossroads, a boulevard one and a plain one, nobody is
+  struck, nobody stands in the junction, only the bold cross against the
+  light; at the spawn's signalled junction the mean wait is about 12 s.
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
   a pole every 32 m down the other side of each street from its lamps
   (`power_pole` street props, every fourth `power_pole_transformer`, each
@@ -323,6 +355,11 @@ road queries allocates.
 - No pigeons' perches or packages. Nobody jaywalks over the boulevard;
   there are no carts on THE STRIP; an argument's or a fight's ring of
   onlookers can stand out in the road (a 3 m sidewalk).
+- No marked crossing at a junction of two roads (a bend), over a causeway
+  or an arm too short for one at each end; walkers there go round.
+  Mid-block only jaywalkers cross. A walker reads a turner from where it's
+  heading, not its indicator, so the odd one steps off just before a car
+  turns in (the driver waits).
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark
   doesn't open its mouth. The boats under way are scenery (no collision,

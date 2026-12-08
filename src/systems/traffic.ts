@@ -252,10 +252,10 @@ const SLOWED_SHARE = 0.75;
 /** Behind a car facing our way the gridlock breaker is this many times slower: a queue moves on, a wreck or a car left in the lane never does. */
 const QUEUE_PATIENCE = 8;
 /** A driver's reaction moving off from a stop, s: this plus up to REACT_SPREAD more, their own (from their cruise speed: no draw). */
-const REACT_MIN = 0.25;
-const REACT_SPREAD = 0.9;
+export const REACT_MIN = 0.25;
+export const REACT_SPREAD = 0.9;
 /** ...after standing still at least this long, s. */
-const REACT_HELD = 1.5;
+export const REACT_HELD = 1.5;
 
 /**
  * Place a new AI car on a random lane. Returns null if the pick was off-map.
