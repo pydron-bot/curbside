@@ -449,6 +449,277 @@ def build_bike(arch, p, mats):
     return root, parts + [seat]
 
 
+# ---------------------------------------------------------------- shaped sedan + decal atlas
+#
+# The sedan is the first car built for detail rather than as stacked boxes: an
+# extruded side profile (sloped bonnet and boot, bumpers, real wheel arches),
+# rounded shoulders, a tumblehome greenhouse with pillars, mirrors, rimmed
+# wheels. Its paint faces carry UVs into vehicle_decals.png, a shared atlas of
+# markings (seams, grille, plates, handles, sunroof) that the car shader lays
+# over the per-car paint. A root with the custom property "decals" tells the
+# game its paint UVs are real (every other root's are Blender defaults).
+
+DECALS_W, DECALS_H = 512, 256
+DECAL_PX_PER_M = 64
+# Atlas regions (pixels, Blender image origin bottom-left): where each planar
+# projection lands, and the world axes (index, origin) it maps u and v from.
+DECAL_REGIONS = {
+    "side": dict(px=(2, 2), size=(301, 58), u=(1, -2.35), v=(2, 0.15)),
+    "top": dict(px=(2, 64), size=(301, 134), u=(1, -2.35), v=(0, -1.05)),
+    "front": dict(px=(310, 2), size=(134, 58), u=(0, -1.05), v=(2, 0.15)),
+    "rear": dict(px=(310, 64), size=(134, 58), u=(0, -1.05), v=(2, 0.15)),
+}
+
+
+def _decal_px(region, a, b):
+    """World coordinates along a region's (u, v) axes -> atlas pixel (x, y)."""
+    r = DECAL_REGIONS[region]
+    return (r["px"][0] + (a - r["u"][1]) * DECAL_PX_PER_M, r["px"][1] + (b - r["v"][1]) * DECAL_PX_PER_M)
+
+
+def decal_uvs(obj):
+    """Planar-project every face of obj into its atlas region by its dominant normal axis."""
+    me = obj.data
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    uvs = me.uv_layers.active.data
+    mw = obj.matrix_world
+    rot = mw.to_3x3()
+    for poly in me.polygons:
+        n = rot @ poly.normal
+        axis = max(range(3), key=lambda i: abs(n[i]))
+        region = "side" if axis == 0 else "top" if axis == 2 else ("front" if n[1] < 0 else "rear")
+        r = DECAL_REGIONS[region]
+        for li in poly.loop_indices:
+            co = mw @ me.vertices[me.loops[li].vertex_index].co
+            x, y = _decal_px(region, co[r["u"][0]], co[r["v"][0]])
+            x = min(max(x, r["px"][0]), r["px"][0] + r["size"][0])
+            y = min(max(y, r["px"][1]), r["px"][1] + r["size"][1])
+            uvs[li].uv = (x / DECALS_W, y / DECALS_H)
+
+
+def paint_decal_atlas(path):
+    """Paint vehicle_decals.png: RGB is the marking's colour, alpha how much it covers the paint."""
+    import numpy as np
+
+    img = np.zeros((DECALS_H, DECALS_W, 4), np.float32)
+
+    def rect(region, a0, a1, b0, b1, rgba):
+        x0, y0 = _decal_px(region, min(a0, a1), min(b0, b1))
+        x1, y1 = _decal_px(region, max(a0, a1), max(b0, b1))
+        xa, ya = int(round(x0)), int(round(y0))
+        img[ya:max(int(round(y1)), ya + 1), xa:max(int(round(x1)), xa + 1)] = rgba
+
+    px = 1 / DECAL_PX_PER_M
+    seam = (0.03, 0.03, 0.04, 0.6)
+    dark = (0.05, 0.05, 0.055, 0.92)
+    glint = (1, 1, 1, 0.22)
+
+    def plate(region, cx, z0):
+        rect(region, cx - 0.24, cx + 0.24, z0 - px, z0 + 0.11 + px, (0.08, 0.08, 0.09, 1))
+        rect(region, cx - 0.23, cx + 0.23, z0, z0 + 0.11, (0.9, 0.9, 0.86, 1))
+        for i in range(6):  # unreadable glyph blocks: no real plate text
+            gx = cx - 0.18 + i * 0.065
+            rect(region, gx, gx + 0.04, z0 + 0.03, z0 + 0.08, (0.12, 0.14, 0.3, 1))
+
+    # Sides (u = y along the car, v = height): doors, handles, skirt, crease, fuel flap.
+    for y in (-0.86, 0.18):
+        rect("side", y, y + 2 * px, 0.37, 0.93, seam)
+    rect("side", 1.05, 1.05 + 2 * px, 0.66, 0.93, seam)
+    rect("side", -0.86, 1.05, 0.36, 0.36 + 2 * px, seam)
+    for y0 in (-0.14, 0.84):
+        rect("side", y0, y0 + 0.16, 0.795, 0.83, dark)
+        rect("side", y0, y0 + 0.16, 0.83, 0.83 + px, glint)
+    rect("side", -0.92, 0.92, 0.30, 0.41, (0, 0, 0, 0.38))
+    rect("side", -2.15, 2.15, 0.655, 0.655 + px, (0, 0, 0, 0.22))
+    rect("side", -2.15, 2.15, 0.655 + px, 0.655 + 2 * px, (1, 1, 1, 0.2))
+    rect("side", 1.56, 1.72, 0.76, 0.76 + px, seam)
+    rect("side", 1.56, 1.72, 0.86, 0.86 + px, seam)
+    rect("side", 1.56, 1.56 + px, 0.76, 0.86, seam)
+    rect("side", 1.72, 1.72 + px, 0.76, 0.86 + px, seam)
+
+    # Top (u = y, v = x): bonnet and boot shut lines, cowl and wipers, a sunroof.
+    for x in (-0.76, 0.76):
+        rect("top", -2.1, -0.93, x, x + 2 * px, seam)
+        rect("top", 1.34, 2.08, x, x + 2 * px, seam)
+    rect("top", 1.34, 1.34 + 2 * px, -0.76, 0.78, seam)
+    rect("top", -0.93, -0.86, -0.8, 0.8, (0, 0, 0, 0.55))
+    rect("top", -0.97, -0.94, -0.68, -0.06, dark)
+    rect("top", -0.97, -0.94, 0.06, 0.68, dark)
+    rect("top", -0.18, 0.36, -0.44, 0.44, (0.03, 0.03, 0.035, 1))
+    rect("top", -0.16, 0.34, -0.42, 0.42, (0.08, 0.1, 0.14, 1))
+    rect("top", -0.1, 0.05, -0.36, 0.36, (0.3, 0.36, 0.45, 0.6))  # sky in the glass
+
+    # Front (u = x, v = height): grille with slats, lower intake and a plate.
+    rect("front", -0.5, 0.5, 0.5, 0.63, (0.05, 0.05, 0.06, 1))
+    for z in (0.53, 0.565, 0.6):
+        rect("front", -0.48, 0.48, z, z + px, (0.28, 0.29, 0.31, 1))
+    rect("front", -0.66, 0.66, 0.33, 0.46, dark)
+    plate("front", 0.0, 0.345)
+
+    # Rear (u = x, v = height): boot lip, plate, diffuser, reflectors.
+    rect("rear", -0.86, 0.86, 0.8, 0.8 + 2 * px, seam)
+    plate("rear", 0.0, 0.52)
+    rect("rear", -0.82, 0.82, 0.3, 0.43, (0, 0, 0, 0.5))
+    for x in (-0.8, 0.72):
+        rect("rear", x, x + 0.08, 0.45, 0.48, (0.6, 0.05, 0.04, 1))
+
+    image = bpy.data.images.new("vehicle_decals", DECALS_W, DECALS_H, alpha=True)
+    image.alpha_mode = "STRAIGHT"
+    image.pixels.foreach_set(img.ravel())
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+    print(f"painted {path}")
+
+
+def _apply_modifiers(obj):
+    bpy.context.view_layer.objects.active = obj
+    for mod in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def _mesh(name, bm, mats):
+    mesh = bpy.data.meshes.new(name)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    for m in mats:
+        obj.data.materials.append(m)
+    shade_flat(obj)
+    return obj
+
+
+def _arch(yc, r, zc=0.34, floor=0.3, steps=8):
+    pts = [(yc - r, floor)]
+    for i in range(steps + 1):
+        a = math.pi * (1 - i / steps)
+        pts.append((yc + r * math.cos(a), zc + r * math.sin(a)))
+    return pts + [(yc + r, floor)]
+
+
+def sedan_body(name, mats, hw=0.95):
+    """Side profile (y, z; front = -Y) extruded across the width, shoulders rounded."""
+    low = [(-2.08, 0.3)] + _arch(-1.35, 0.43) + _arch(1.35, 0.43) + [(2.1, 0.3)]
+    high = [(2.22, 0.4), (2.25, 0.58), (2.22, 0.78), (2.08, 0.9), (1.3, 0.94),
+            (-0.85, 0.93), (-1.7, 0.88), (-2.12, 0.8), (-2.24, 0.7), (-2.26, 0.52), (-2.2, 0.38)]
+    pts = low + high
+    n, n_low = len(pts), len(low)
+    bm = bmesh.new()
+    left = [bm.verts.new((-hw, y, z)) for y, z in pts]
+    right = [bm.verts.new((hw, y, z)) for y, z in pts]
+    bm.faces.new(left)
+    bm.faces.new(list(reversed(right)))
+    for i in range(n):
+        j = (i + 1) % n
+        f = bm.faces.new((left[i], left[j], right[j], right[i]))
+        # Underside and wheel wells: dark trim, not paint.
+        f.material_index = 1 if (i < n_low and j < n_low and j != 0) else 0
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Round the shoulders, nose and tail (the outline above the bumpers), not the arches.
+    rim = [bm.edges.get((side[i], side[(i + 1) % n])) for side in (left, right) for i in range(n_low, n - 1)]
+    bmesh.ops.bevel(bm, geom=rim, offset=0.075, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    return _mesh(name, bm, [mats["paint"], mats["trim"]])
+
+
+def sedan_cabin(name, mats, z0=0.91, hw_low=0.83, hw_top=0.66):
+    """Greenhouse: glass with paint A/B/C pillars, a roof rail and the roof."""
+    yb0, yb1 = -0.85, 1.32  # windscreen and rear-window bases
+    yt0, yt1 = -0.28, 0.78  # roof front and back
+    zt = 1.4
+    PAINT, GLASS = 0, 1
+    bm = bmesh.new()
+
+    def lerp(a, b, t):
+        return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
+
+    cuts_u = [(0.0, PAINT), (0.07, GLASS), (0.5, PAINT), (0.55, GLASS), (0.84, PAINT), (1.0, None)]
+    cuts_v = (0.0, 0.86, 1.0)
+    for s in (-1, 1):
+        b0, b1 = (s * hw_low, yb0, z0), (s * hw_low, yb1, z0)
+        t0, t1 = (s * hw_top, yt0, zt), (s * hw_top, yt1, zt)
+        for (u0, kind), (u1, _) in zip(cuts_u, cuts_u[1:]):
+            for vi in range(2):
+                v0, v1 = cuts_v[vi], cuts_v[vi + 1]
+                quad = [lerp(lerp(b0, b1, u), lerp(t0, t1, u), v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+                f = bm.faces.new([bm.verts.new(c) for c in quad])
+                f.material_index = PAINT if vi == 1 else kind  # the top band is the roof rail
+    for yb, yt in ((yb0, yt0), (yb1, yt1)):
+        quad = [(-hw_low, yb, z0), (hw_low, yb, z0), (hw_top, yt, zt), (-hw_top, yt, zt)]
+        bm.faces.new([bm.verts.new(c) for c in quad]).material_index = GLASS
+    roof = [(-hw_top, yt0, zt), (hw_top, yt0, zt), (hw_top, yt1, zt), (-hw_top, yt1, zt)]
+    bm.faces.new([bm.verts.new(c) for c in roof]).material_index = PAINT
+    # Separate faces (no shared verts), so orient each one outward from the cabin's middle.
+    centre = (0.0, 0.25, (z0 + zt) / 2)
+    for f in bm.faces:
+        f.normal_update()
+        c = f.calc_center_median()
+        if sum(f.normal[k] * (c[k] - centre[k]) for k in range(3)) < 0:
+            f.normal_flip()
+    return _mesh(name, bm, [mats["paint"], mats["glass"]])
+
+
+def rimmed_wheel(name, radius, width, location, side, mats):
+    """Tyre with a silver rim and dark hub on its outer face; one object, origin at the hub."""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=radius, depth=width, location=location,
+                                        rotation=(0, 1.5707963, 0))
+    tyre = bpy.context.active_object
+    tyre.name = name
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    tyre.data.materials.append(mats["tyre"])
+    discs = []
+    for r, depth, mat, verts in ((radius * 0.66, 0.03, mats["chrome"], 12), (radius * 0.24, 0.05, mats["trim"], 6)):
+        x = location[0] + side * (width / 2 + depth / 2 - 0.01)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth,
+                                            location=(x, location[1], location[2]), rotation=(0, 1.5707963, 0))
+        disc = bpy.context.active_object
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        disc.data.materials.append(mat)
+        discs.append(disc)
+    bpy.ops.object.select_all(action="DESELECT")
+    for d in discs:
+        d.select_set(True)
+    tyre.select_set(True)
+    bpy.context.view_layer.objects.active = tyre
+    bpy.ops.object.join()
+    shade_flat(tyre)
+    return tyre
+
+
+def build_sedan(arch, p, mats):
+    root = bpy.data.objects.new(arch, None)
+    bpy.context.scene.collection.objects.link(root)
+    root["decals"] = 1
+    W = p["width"]
+    parts = [sedan_body(f"{arch}_body", mats, W / 2), sedan_cabin(f"{arch}_cabin", mats)]
+
+    # Lamps sit on the sloped nose and tail.
+    for x in (-0.58, 0.58):
+        side = "L" if x > 0 else "R"
+        parts.append(box(f"{arch}_head_{side}", (0.46, 0.1, 0.12), (x, -2.21, 0.665), mats["headlight"], bevel=0.02))
+        parts.append(box(f"{arch}_tail_{side}", (0.5, 0.08, 0.13), (x, 2.215, 0.69), mats["taillight"], bevel=0.02))
+    # Bumper lips and side mirrors.
+    parts.append(box(f"{arch}_lip_F", (1.75, 0.12, 0.08), (0, -2.19, 0.35), mats["trim"]))
+    parts.append(box(f"{arch}_lip_R", (1.7, 0.12, 0.1), (0, 2.17, 0.36), mats["trim"]))
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        parts.append(box(f"{arch}_mirror_{side}", (0.13, 0.09, 0.1), (s * 0.92, -0.66, 1.0), mats["paint"], bevel=0.02))
+        parts.append(box(f"{arch}_mirror_glass_{side}", (0.1, 0.01, 0.07), (s * 0.925, -0.61, 1.0), mats["trim"]))
+
+    r = p["wheel_r"]
+    for tag, x, y in (("FL", 1, -1), ("FR", -1, -1), ("RL", 1, 1), ("RR", -1, 1)):
+        # Blender +X is the car's left when it faces -Y.
+        parts.append(rimmed_wheel(f"{arch}_wheel_{tag}", r, 0.24, (x * (W / 2 - 0.12), y * 1.35, r), x, mats))
+
+    for obj in parts:
+        _apply_modifiers(obj)
+        decal_uvs(obj)
+        obj.parent = root
+    return root, parts
+
+
 def build(out_dir: Path, thumbs: bool = False):
     reset_scene()
     mats = {
@@ -475,7 +746,7 @@ def build(out_dir: Path, thumbs: bool = False):
     }
     objects = []
     for i, (arch, params) in enumerate(ARCHETYPES.items()):
-        root, parts = build_vehicle(arch, params, mats)
+        root, parts = (build_sedan if arch == "sedan" else build_vehicle)(arch, params, mats)
         objects += [root, *parts]
         root.location.x = i * 3.0  # side by side in the .blend / thumbnail; the game re-centres
     for j, (arch, params) in enumerate(TRUCKS.items()):
@@ -488,5 +759,6 @@ def build(out_dir: Path, thumbs: bool = False):
         root.location.x = -(k + 1) * 3.0
 
     export_glb(out_dir / "vehicles.glb", objects)
+    paint_decal_atlas(out_dir / "vehicle_decals.png")
     if thumbs:
         render_thumbnail(THUMBS / "vehicles.png", target_height=6)

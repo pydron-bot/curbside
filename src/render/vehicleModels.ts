@@ -1,4 +1,16 @@
-import { Box3, Matrix4, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from 'three';
+import {
+  Box3,
+  BufferAttribute,
+  Matrix4,
+  Mesh,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
+  type BufferGeometry,
+  type MeshStandardMaterial,
+  type Object3D,
+  type Texture,
+} from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { VehicleArchetype } from '../entities/vehicle';
@@ -28,16 +40,22 @@ export interface CarDims {
  * (paint, glass, headlight, ...) and, for the front wheels, the steering
  * pivot. CarBatch draws every car of an archetype from it in a single
  * instanced draw call, tinting paint and steering wheels in the shader.
+ *
+ * A root with the `decals` extra (the sedan so far) keeps its paint UVs: they
+ * sample `decals`, the shared marking atlas (seams, grille, plates) the shader
+ * lays over the paint.
  */
 export class VehicleModels {
   private constructor(
     private readonly geometries: Map<string, BufferGeometry>,
     private readonly sizes: Map<string, CarDims>,
     private readonly seats: Map<string, readonly [number, number, number]>,
+    /** vehicle_decals.png, or null if it failed to load (cars then go without markings). */
+    readonly decals: Texture | null,
   ) {}
 
-  static async load(url: string): Promise<VehicleModels> {
-    const gltf = await new GLTFLoader().loadAsync(url);
+  static async load(url: string, decalsUrl: string): Promise<VehicleModels> {
+    const [gltf, decals] = await Promise.all([new GLTFLoader().loadAsync(url), loadDecals(decalsUrl)]);
     const geometries = new Map<string, BufferGeometry>();
     const sizes = new Map<string, CarDims>();
     const seats = new Map<string, readonly [number, number, number]>();
@@ -55,7 +73,7 @@ export class VehicleModels {
       geometries.set(child.name, geo);
       sizes.set(child.name, dimsOf(geo));
     }
-    return new VehicleModels(geometries, sizes, seats);
+    return new VehicleModels(geometries, sizes, seats, decals);
   }
 
   /** A bike's seat (the rider's hips), in its own frame; undefined for cars. */
@@ -104,7 +122,26 @@ export function dimsOf(geo: BufferGeometry): CarDims {
   return { halfWidth, front: b.max.z, rear: -b.min.z, height: b.max.y, hood, cabinFrom, cabinTo, lampX };
 }
 
+async function loadDecals(url: string): Promise<Texture | null> {
+  try {
+    const tex = await new TextureLoader().loadAsync(url);
+    tex.colorSpace = SRGBColorSpace;
+    tex.flipY = false; // the GLB's UVs are glTF's (top-left origin)
+    tex.anisotropy = 4;
+    return tex;
+  } catch (err) {
+    console.error('Failed to load vehicle decals', err);
+    return null;
+  }
+}
+
+/** A front wheel: the node itself, or (a multi-material wheel) the group three made for it. */
+function isFrontWheel(o: Object3D): boolean {
+  return /_wheel_F[LR]$/.test(o.name) || (!!o.parent && /_wheel_F[LR]$/.test(o.parent.name));
+}
+
 function mergeCar(root: Object3D): BufferGeometry | null {
+  const decals = root.userData.decals === 1;
   root.updateMatrixWorld(true);
   const inverseRoot = new Matrix4().copy(root.matrixWorld).invert();
   const parts: BufferGeometry[] = [];
@@ -114,15 +151,19 @@ function mergeCar(root: Object3D): BufferGeometry | null {
     if (!(o instanceof Mesh)) return;
     toRoot.multiplyMatrices(inverseRoot, o.matrixWorld);
     let geo = (o.geometry as BufferGeometry).clone();
+    const mat = o.material as MeshStandardMaterial;
+    const kind = partKind(mat.name);
+    const keepUv = decals && kind === PART.paint && geo.getAttribute('uv') !== undefined;
     for (const name of Object.keys(geo.attributes)) {
-      if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name); // untextured
+      if (name !== 'position' && name !== 'normal' && !(keepUv && name === 'uv')) geo.deleteAttribute(name);
     }
     if (geo.index) geo = geo.toNonIndexed();
     geo.applyMatrix4(toRoot);
-    const mat = o.material as MeshStandardMaterial;
+    const uv = keepUv ? (geo.getAttribute('uv') as BufferAttribute) : null;
+    if (uv) geo.deleteAttribute('uv'); // carried as aDecalUv instead
     // Front wheels steer about their own origin.
-    const front = /_wheel_F[LR]$/.test(o.name) ? pivot.setFromMatrixPosition(toRoot) : null;
-    parts.push(tagCarGeometry(geo, mat.color, partKind(mat.name), front && { x: front.x, z: front.z }));
+    const front = isFrontWheel(o) ? pivot.setFromMatrixPosition(toRoot) : null;
+    parts.push(tagCarGeometry(geo, mat.color, kind, front && { x: front.x, z: front.z }, uv));
   });
   return parts.length ? mergeGeometries(parts) : null;
 }

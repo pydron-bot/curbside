@@ -386,7 +386,7 @@ const population = new Population(
 expose('population', population);
 
 // Placeholder boxes show until the Blender-built models arrive.
-VehicleModels.load(publicUrl('assets/vehicles.glb')).then(
+VehicleModels.load(publicUrl('assets/vehicles.glb'), publicUrl('assets/vehicle_decals.png')).then(
   (models) => {
     look.cars.setModels(models);
     resolution.holdOff(2); // new geometry uploads

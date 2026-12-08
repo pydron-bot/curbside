@@ -1,6 +1,7 @@
 import {
   BackSide,
   Color,
+  DataTexture,
   DoubleSide,
   DynamicDrawUsage,
   FrontSide,
@@ -44,6 +45,17 @@ const SHADOW_SIDE = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]
 const VIEW_MARGIN = 10;
 /** Headlights stay on this long after a car last moved (parked cars stay dark), s. */
 const LIGHTS_LINGER = 20;
+/**
+ * The decal atlas the car shader samples (vehicle_decals.png once loaded). A
+ * blank texel until then, so the program never changes when it arrives.
+ */
+const decals = { value: blankDecals() as Texture };
+
+function blankDecals(): Texture {
+  const t = new DataTexture(new Uint8Array(4), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
 
 interface ArchetypeMesh {
   mesh: InstancedMesh;
@@ -201,6 +213,7 @@ export class CarBatch {
   /** vehicles.glb arrived: every car switches from the placeholder boxes to its model. */
   setModels(models: VehicleModels): void {
     this.models = models;
+    if (models.decals) decals.value = models.decals;
     for (const [archetype, am] of this.meshes) this.useGeometry(am, archetype);
     this.uploadAll = true;
   }
@@ -422,10 +435,12 @@ function carMaterial(): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
+    shader.uniforms.uDecals = decals;
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <common>',
       `attribute vec3 aColor;
+      attribute vec2 aDecalUv;
       attribute float aKind;
       attribute vec3 aWheel;
       attribute vec3 aPaint;
@@ -438,7 +453,8 @@ function carMaterial(): MeshStandardMaterial {
       varying vec3 vCarEmissive;
       varying vec3 vCarSurf;
       varying vec3 vCarWorld;
-      varying vec3 vCarNormal;`,
+      varying vec3 vCarNormal;
+      varying vec3 vCarDecal;`,
     );
     shader.vertexShader = replace(
       shader.vertexShader,
@@ -480,6 +496,8 @@ function carMaterial(): MeshStandardMaterial {
         surf.z *= 1.0 + 0.6 * uWetness;
         col *= 1.0 - 0.12 * uWetness;
       }
+      // Markings (paint only): atlas UV and how much they show (gone on a burnt shell).
+      vCarDecal = vec3(aDecalUv, kind == 0 && aDecalUv.x >= 0.0 ? 1.0 - charred : 0.0);
       vCarColor = mix(col, vec3(0.012, 0.011, 0.01), charred);
       vCarEmissive = emis * (1.0 - charred);
       vCarSurf = mix(surf, vec3(0.95, 0.0, 0.03), charred);
@@ -494,10 +512,21 @@ function carMaterial(): MeshStandardMaterial {
       varying vec3 vCarSurf;
       varying vec3 vCarWorld;
       varying vec3 vCarNormal;
+      varying vec3 vCarDecal;
+      uniform sampler2D uDecals;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}`,
     );
-    shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', 'diffuseColor.rgb = vCarColor * ubCloudShade(vCarWorld.xz);');
+    shader.fragmentShader = replace(
+      shader.fragmentShader,
+      '#include <color_fragment>',
+      `vec3 carCol = vCarColor;
+      if (vCarDecal.z > 0.0) {
+        vec4 mark = texture2D(uDecals, vCarDecal.xy);
+        carCol = mix(carCol, mark.rgb, mark.a * vCarDecal.z);
+      }
+      diffuseColor.rgb = carCol * ubCloudShade(vCarWorld.xz);`,
+    );
     shader.fragmentShader = after(shader.fragmentShader, '#include <roughnessmap_fragment>', 'roughnessFactor = vCarSurf.x;');
     shader.fragmentShader = after(shader.fragmentShader, '#include <metalnessmap_fragment>', 'metalnessFactor = vCarSurf.y;');
     shader.fragmentShader = after(

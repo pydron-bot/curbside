@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.40.0',
+    date: '2026-12-08',
+    title: 'Coachwork',
+    notes: [
+      'The sedan is rebuilt with real shape: sloped bonnet and boot, wheel arches, bumpers, rounded shoulders, pillars, mirrors and silver rims.',
+      'It wears painted-on detail too: door seams and handles, a grille, number plates, wipers and a sunroof.',
+    ],
+  },
+  {
     version: '0.39.1',
     date: '2026-12-08',
     title: 'Paddling',
