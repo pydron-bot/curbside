@@ -16,6 +16,7 @@ import { islandWater, type IslandWater } from './islandWater';
 import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
 import { placePowerLines, type PowerLines } from './islandPower';
 import { dressIsland } from './islandDressing';
+import { planSeaside, type SeasidePlan } from './seaside';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -37,6 +38,8 @@ export interface IslandWorld {
   power: PowerLines;
   /** Where the gulls wheel: off the piers' ends (world/islandDressing.ts). */
   gulls: Array<{ x: number; z: number }>;
+  /** Anglers' spots on the piers, beachgoers' by the umbrellas, boats' loops offshore (world/seaside.ts). */
+  seaside: SeasidePlan;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -82,5 +85,5 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
   useAreas(LOW_KEY_AREAS, lowKeyAreaOf(island));
-  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls };
+  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water) };
 }

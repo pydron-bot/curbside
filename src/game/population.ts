@@ -86,6 +86,8 @@ export interface CrowdPed {
   phone?: boolean;
   /** Their tick clock (systems/simLod.ts); without one they think every step. */
   lod?: SimClock;
+  /** Where their feet are drawn, eased (render/peoplePose.ts: up on a pier, down in the sea), m. */
+  standY?: number;
 }
 
 // --- Tunables -------------------------------------------------------------

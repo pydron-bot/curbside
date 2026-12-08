@@ -218,6 +218,30 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   flocks off the piers' ends, longest first, 70 m apart; their cries and the
   surf are in [audio.md](audio.md) *The seaside*. The buoys get a ring on the
   water (ripples.ts) so they read as floating, not as cones.
+- **City scenes on the island**: a scene that finds its places on the
+  island's roads and sidewalks says so (`Scene.island`, cityLife.ts);
+  main.ts steps only those there (`?islandscenes=all` tries every one, for
+  testing).
+- **The seaside** (`world/seaside.ts` plans it at boot, tested in
+  `tests/seaside.test.ts`): anglers along the fishing piers' rails and at
+  pier ends, people by the beach umbrellas (and where each wades out to,
+  short of the deep), and up to five racetrack loops 22–30 m offshore,
+  clear of the coast, piers, causeways and moored boats.
+  `game/scenes/seaside.ts` (island only) peoples the nearest spots out of
+  view within 110 m and takes them off past 130 m unseen: anglers from dawn
+  to 8 pm (after that only under a pier lamp, till 1 am), a bite every
+  25–70 s (a cheer as they reel in, the float under); one or two by an
+  umbrella from 8 am to 7:30 pm, not in the rain, one now and then wading
+  out for 12–30 s. Scared off, they go as anyone does, and the spot rests
+  90 s. `systems/boats.ts` (tested there too) runs a skiff round each loop
+  at its own pace, easing off for the turns and stopping for the player
+  swimming ahead; scenery, nothing hits them. `render/island/seasideLook.ts`
+  draws them (island.glb's `boat_skiff`, instanced: one draw), the rods and
+  lines (line segments: one draw), and as glows the wakes, the floats'
+  rings and the boats' red, green and white lights at night.
+- **Standing height**: the crowd stands up on pier decks and down in the
+  sea as the player does (`PeoplePose`'s `groundY`, `standHeight` in
+  systems/water.ts: deeper the further out, to `SWIM_DEPTH`).
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
   `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
 
@@ -225,7 +249,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 
 Scenery is about six draws for the whole island (ground, paving, walls,
 roofs, signs, sky), well inside the iPhone's 150; the models ride the
-props families' draws (none added), the shark two. The lamp
+props families' draws (none added), the shark two, the seaside two (the
+boats under way, the anglers' lines). The lamp
 field is one RGBA32F texture (cells × 8 slots); the land/sand field a
 half-float RG texture on a 2 m grid. Nothing in the per-step water or
 road queries allocates.
@@ -239,4 +264,5 @@ road queries allocates.
   wait for the lights or gaps at the junctions.
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark
-  doesn't open its mouth.
+  doesn't open its mouth. The boats under way are scenery (no collision,
+  no engine sound) and don't put in at the marina.

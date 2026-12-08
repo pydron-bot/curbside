@@ -12,7 +12,7 @@ import { FrameSystems, type FrameContext } from './core/frameSystems';
 import { expose, exposeGetter, installDebugHandle } from './core/debugHandle';
 import { UpdateGate } from './core/updateGate';
 import { PLAYER_ON_FOOT, copyPedState, stepPedestrian } from './entities/pedestrian';
-import { SWIM, SWIM_DEPTH, Sinking, type SinkHooks } from './systems/water';
+import { SWIM, SWIM_DEPTH, Sinking, standHeight, type SinkHooks } from './systems/water';
 import { DECK_TOP } from './world/islandWater';
 import { Shark, type SharkHooks } from './systems/shark';
 import { SharkFin } from './render/island/sharkFin';
@@ -161,6 +161,9 @@ import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
+import { Seaside } from './game/scenes/seaside';
+import { Boats } from './systems/boats';
+import { SeasideLook } from './render/island/seasideLook';
 import { CrasherBlips } from './game/crasherBlips';
 import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
@@ -671,6 +674,26 @@ maintainCity = (seed) => {
   if (!lowKey) cityLife.maintain(seed);
   cityLife.maintainBays();
 };
+// Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).
+if (lowKey) {
+  const seaside = cityLife.add(new Seaside(cityLife, lowKey.seaside), 'seaside');
+  const boats = new Boats(lowKey.seaside.loops, cityLife.d.rand);
+  const seasideLook = new SeasideLook(scene, boats, seaside.anglers, look.props);
+  const inWater = (i: number, out: { x: number; z: number }): boolean => {
+    if (i === 0 && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) {
+      out.x = player.ped.x;
+      out.z = player.ped.z;
+      return true;
+    }
+    return false;
+  };
+  frameSystems.add('seaside', 'sim', (dt) => {
+    boats.step(dt, inWater);
+    seasideLook.update(dt);
+  });
+  look.addGlowSource((g, view) => seasideLook.glows(g, view));
+  expose('boats', boats);
+}
 /** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
   lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
@@ -704,6 +727,7 @@ const people = new PeoplePose({
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
   standY: () => (playerSwimming() ? -SWIM_DEPTH : playerOnDeck() ? DECK_TOP : 0),
+  groundY: lowKey ? (x, z) => standHeight(lowKey.water, DECK_TOP, x, z) : undefined,
 });
 expose('people', people);
 
