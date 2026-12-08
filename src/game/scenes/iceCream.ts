@@ -14,12 +14,12 @@
 import type { VehicleControls } from '../../entities/vehicle';
 import { IN_PLAY } from '../../systems/cityScenes';
 import { blockAt } from '../../systems/crowd';
-import { kerbAhead, type Kerb } from '../../systems/incidents';
-import { districtAt } from '../../world/districts';
 import type { Obstacle } from '../../systems/traffic';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, ROAD_WIDTH, SIDEWALK, isCarPark, lotBytes } from '../../world/city';
 import { dirHeading, type Dir } from '../../world/roads';
 import { BUS_PULL_IN, roadPoint, segmentValid } from '../../world/streetSpots';
+import { KERB_VAN, kerbAhead, kerbGraph, newKerb, pickKerb } from '../../world/kerbside';
+import { districtAt } from '../../world/districts';
 import type { SceneDriver, Vehicle } from '../population';
 import { SCENE_RANGE, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, labelMembers, type LabelSink } from '../debugLabels';
@@ -42,14 +42,11 @@ const BETWEEN = [30, 60] as const;
 const SHOW_RANGE = 110;
 /** Chance it stops beside a block that isn't a park or plaza (once it's due). */
 const PLAIN_STOP = 0.25;
+/** On a road graph: pitches at least this far from either junction, m. */
+const GRAPH_CLEAR = 20;
 /** Chance per second someone pushes in at a queue of three or more. */
 const JUMP_CHANCE = 0.02;
 const PULL_SPEED = 7;
-/** On the island it pulls in this far ahead, clear of the junctions by this much, m. */
-const STOP_AHEAD = 20;
-const STOP_CLEAR = 12;
-/** There the queue stands this far right of the van's middle (on the sidewalk, past the road's edge), m. */
-const ISLAND_SIDE = 2.9;
 /** Gives up pulling in (blocked) after, s. */
 const PULL_GIVE_UP = 15;
 const VAN_PAINTS = ['#f7c6d9', '#bfe8d8', '#f5ead0', '#c9dcf5'];
@@ -79,10 +76,10 @@ export class IceCream implements Scene {
   private forced: Van | null = null;
   private readonly left = { m: 0 };
   private readonly p = { x: 0, z: 0 };
-  private readonly kerb: Kerb = { x: 0, z: 0, laneX: 0, laneZ: 0, heading: 0 };
   private readonly driver: SceneDriver;
   /** Per block (bx * BLOCKS_PER_SIDE + bz): a park or an open plaza (something to stop by). */
   private readonly nice: Uint8Array;
+  private readonly kerb = newKerb();
 
   constructor(
     private readonly life: SceneCtx,
@@ -165,26 +162,31 @@ export class IceCream implements Scene {
     let bx = 0;
     let bz = 0;
     let bh = 0;
-    // On the island: at the kerb of the road the player's by.
-    if (life.d.city.blocks.length === 0) return kerbAhead(p.x, p.z, 0, 0, STOP_CLEAR, this.kerb) && this.openAt(this.kerb.laneX, this.kerb.laneZ, this.kerb.heading);
-    for (let ix = Math.round(p.x / BLOCK_SIZE) - 1; ix <= Math.round(p.x / BLOCK_SIZE) + 1; ix++)
-      for (let iz = Math.round(p.z / BLOCK_SIZE) - 1; iz <= Math.round(p.z / BLOCK_SIZE) + 1; iz++)
-        for (let dir = 0 as Dir; dir < 4; dir++) {
-          if (!segmentValid(ix, iz, dir)) continue;
-          const at = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
-          const d = Math.hypot(at.x - p.x, at.z - p.z);
-          if (d < 10 || d > best) continue;
-          best = d;
-          bx = at.x;
-          bz = at.z;
-          bh = dirHeading(dir);
-        }
-    return best < Infinity && this.openAt(bx, bz, bh);
-  }
-
-  /** force(): a van put down at (bx, bz) facing `bh`, open, a few queueing. */
-  private openAt(bx: number, bz: number, bh: number): boolean {
-    const life = this.life;
+    const g = kerbGraph();
+    if (g) {
+      // On the graph: the nearest kerb.
+      const k = pickKerb(g, p.x, p.z, 10, 60, GRAPH_CLEAR, KERB_VAN, (c) => life.distance(c.x, c.z), this.kerb);
+      if (k) {
+        best = 0;
+        bx = k.x;
+        bz = k.z;
+        bh = k.heading;
+      }
+    } else {
+      for (let ix = Math.round(p.x / BLOCK_SIZE) - 1; ix <= Math.round(p.x / BLOCK_SIZE) + 1; ix++)
+        for (let iz = Math.round(p.z / BLOCK_SIZE) - 1; iz <= Math.round(p.z / BLOCK_SIZE) + 1; iz++)
+          for (let dir = 0 as Dir; dir < 4; dir++) {
+            if (!segmentValid(ix, iz, dir)) continue;
+            const at = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
+            const d = Math.hypot(at.x - p.x, at.z - p.z);
+            if (d < 10 || d > best) continue;
+            best = d;
+            bx = at.x;
+            bz = at.z;
+            bh = dirHeading(dir);
+          }
+    }
+    if (best === Infinity) return false;
     const v = life.placeCar('ice_cream_van', VAN_PAINTS[0], bx, bz, bh);
     const van = this.track(v, 0);
     van.x = bx;
@@ -237,9 +239,7 @@ export class IceCream implements Scene {
 
   private track(v: Vehicle, next: number): Van {
     v.scene = this.driver;
-    // On the island's narrower sidewalks the line stands a little further over, clear of the road's edge.
-    const side = this.life.d.city.blocks.length === 0 ? ISLAND_SIDE : 2.2;
-    const queue = new Gathering(this.life, { kind: 'queue', capacity: QUEUE_MAX, draw: 28, joinChance: 0.45, serveEvery: SERVE_EVERY, side });
+    const queue = new Gathering(this.life, { kind: 'queue', capacity: QUEUE_MAX, draw: 28, joinChance: 0.45, serveEvery: SERVE_EVERY, side: 2.2 });
     const van: Van = { v, phase: 'drive', x: 0, z: 0, heading: 0, timer: 0, next, queue };
     this.vans.push(van);
     return van;
@@ -257,8 +257,21 @@ export class IceCream implements Scene {
     const ai = v.ai;
     if (!ai || ai.phase !== 'approach' || life.now < van.next) return;
     if (life.distance(v.sim.x, v.sim.z) > SHOW_RANGE) return;
-    if (ai.lanes) {
-      this.maybeStopOnGraph(van, ai.lanes.turning);
+    const g = kerbGraph();
+    if (g) {
+      // On the graph: the kerb a little way on, mid-block; by the beach for choice, now and then anywhere.
+      const k = kerbAhead(g, ai.lanes, 14, GRAPH_CLEAR, KERB_VAN, this.kerb);
+      if (!k) return;
+      if (districtAt(k.x, k.z) !== 'arts' && life.d.rand() > PLAIN_STOP) {
+        van.next = life.now + 8;
+        return;
+      }
+      if (life.crowded(k.x, k.z, 4.5)) return;
+      van.phase = 'pull';
+      van.timer = 0;
+      van.x = k.x;
+      van.z = k.z;
+      van.heading = k.heading;
       return;
     }
     // How far before the node it's driving to: room to stop mid-block, clear of the junction.
@@ -280,24 +293,6 @@ export class IceCream implements Scene {
     van.z = p.z;
     // Along the lane, not the van's exact heading.
     van.heading = dirHeading(ai.dir);
-  }
-
-  /** On the island's road graph: at the kerb a little way on (mid-road), by the beach (now and then anywhere). */
-  private maybeStopOnGraph(van: Van, turning: boolean): void {
-    const life = this.life;
-    const s = van.v.sim;
-    const k = this.kerb;
-    if (turning || !kerbAhead(s.x, s.z, s.heading, STOP_AHEAD, STOP_CLEAR, k)) return;
-    if (districtAt(k.x, k.z) !== 'arts' && life.d.rand() > PLAIN_STOP) {
-      van.next = life.now + 8;
-      return;
-    }
-    if (life.crowded(k.laneX, k.laneZ, 4.5)) return;
-    van.phase = 'pull';
-    van.timer = 0;
-    van.x = k.laneX;
-    van.z = k.laneZ;
-    van.heading = k.heading;
   }
 
   private open(van: Van): void {

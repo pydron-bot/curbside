@@ -3,10 +3,10 @@ import { buildWalks } from '../src/systems/sidewalks';
 import type { Kerb } from '../src/systems/incidents';
 import type { Crossing } from '../src/systems/passersBy';
 import { inRect } from '../src/world/islandExtras';
-import { graphCrossing, graphKerb, graphKerbAhead, islandCarts, islandShopSpots, islandVerges } from '../src/world/islandSpots';
+import { graphCrossing, graphKerb, islandCarts, islandShopSpots, islandVerges } from '../src/world/islandSpots';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { insidePoly, polyDistance, SIDEWALK_W } from '../src/world/lowKey';
-import { laneOf, type RoadHit } from '../src/world/roadGraph';
+import type { RoadHit } from '../src/world/roadGraph';
 import { inFrontOf } from '../src/world/shopSpots';
 
 describe("Low Key's places for the pavement scenes", () => {
@@ -50,30 +50,6 @@ describe("Low Key's places for the pavement scenes", () => {
       expect(dx * s.outX + dz * s.outZ).toBeGreaterThan(s.apron! - 2);
       expect(Math.hypot(dx, dz)).toBeLessThan(s.apron! + 10.1);
     }
-  });
-
-  it('pull a car in ahead on its own side of the road, clear of the junctions', () => {
-    const P = { x: 0, z: 0, tx: 0, tz: 1 };
-    let found = 0;
-    for (let e = 0; e < g.edges.length; e++) {
-      if (g.edges[e].kind === 'causeway') continue;
-      for (const back of [0, 1] as const) {
-        const lane = laneOf(e, back);
-        g.lanePose(lane, g.laneLength(lane) / 2 - 10, g.laneOffset(e), P);
-        const h = Math.atan2(P.tx, P.tz);
-        if (!graphKerbAhead(g, P.x, P.z, h, 20, 12, kerb)) continue;
-        found++;
-        expect(Math.cos(kerb.heading - h)).toBeGreaterThan(0.8);
-        expect(Math.hypot(kerb.laneX - P.x, kerb.laneZ - P.z)).toBeGreaterThan(17);
-        expect(g.onRoad(kerb.laneX, kerb.laneZ)).toBe(true);
-        expect(g.nearest(kerb.laneX, kerb.laneZ, 30, hit)!.node).toBe(-1);
-      }
-      // Too near the end of the road.
-      const lane = laneOf(e, 0);
-      g.lanePose(lane, g.laneEnd(lane) - 5, g.laneOffset(e), P);
-      expect(graphKerbAhead(g, P.x, P.z, Math.atan2(P.tx, P.tz), 20, 12, kerb)).toBe(false);
-    }
-    expect(found).toBeGreaterThan(40);
   });
 
   it('take a jaywalker straight over a street to the walking line opposite, never the boulevard', () => {

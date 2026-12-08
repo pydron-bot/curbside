@@ -257,12 +257,12 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
     whatever the district (it keys on the hour where any spot is late), and
     a loitering group always takes one. StreetMood, Shoplifters, Kebabs,
     Hydrants and Deliveries find them through `life.streetMood`.
-  - *Kerbs* (`useKerbs` in incidents.ts): `kerbOf` is the road straight out
-    from a door (`graphKerb`, short of a corner's junction), the lane pulled
-    in 2 m from its edge; `kerbAhead` is the kerbside lane a car pulls in
-    to 20 m on (`graphKerbAhead`): the ice cream van stops there, by the
-    beach or 25% of the time anywhere, its queue 2.9 m to its right (on the
-    sidewalk; it used the grid's blocks before and stopped in the road).
+  - *Kerbs by a door* (`useKerbs` in incidents.ts): `kerbOf` is the road
+    straight out from a door (`graphKerb`, short of a corner's junction),
+    the lane pulled in 2 m from its edge (kebab taxis, hydrants,
+    deliveries). The vans and trucks that pull in somewhere along a road
+    use world/kerbside.ts below; the two were built side by side and could
+    become one.
   - *Runners* (`fleeWalk`, `walkOnward` in sidewalks.ts): the mugger and
     the shoplifter run along the sidewalks away from the player, over the
     roads at the junctions; the conga's leader walks them; stray dogs trot
@@ -281,6 +281,25 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
     gaps between the boulevard's shops (90 m apart; none on THE STRIP,
     whose shops leave no gap), solid boxes.
   - Reactions (photos, shoves) needed nothing.
+- **Kerbside scenes** (`world/kerbside.ts` through `useKerbs`, tested in
+  `tests/kerbside.test.ts`; null on the grid, so the city's paths are
+  untouched): `kerbPose`/`inLane` put a car at the kerb or in a lane,
+  `kerbAhead` finds a mid-block kerb ahead of a lane driver (not turning,
+  clear of both junctions, never on a causeway), `pickKerb` the best kerb
+  within a ring of a point, `nearestDoor` the nearest lot door (`lotDoors`:
+  shops and motels are shop doors). Breakdowns, double parking (the courier
+  to the nearest door, else the back of the pavement), cash runs, the ice
+  cream van (a "nice" stop is SUNSET BEACH), film shoots (THE STRIP, the
+  `downtown` slot), funerals and buses stop by these. Accidents and road
+  rage use `sameLane`/`toJunction` (trafficScenes.ts) for the lane graph;
+  races run to a finish junction 280–520 m off (`finishLine`), no RACE
+  CRASHER. Turf borders are where the crew changes along a pavement
+  (`graphTurfBorders`). Tows take only cars on the carriageway and line up
+  on the side with more room (the median counts).
+- **Bus stops** (`world/islandStops.ts`, from islandWorld.ts): up to ten
+  shelters (nine on seed 1337) at the middle of the longest boulevard and
+  street lanes, 140 m apart, 28 m from junctions, clear of the stations,
+  pickups and props; `BusStop.lane`/`laneS` give the bay on the graph.
 
 ## Budget
 
@@ -294,13 +313,16 @@ road queries allocates.
 
 ## Gaps
 
-- Traffic doesn't overtake or change lanes; the scenes that put cars in
-  particular places (cityLife) are off.
-- Of the city scenes (cityLife) only those marked `island` run; no
-  pigeons' perches or packages. Walkers don't
-  wait for the lights or gaps at the junctions. Nobody jaywalks over the
-  boulevard; there are no carts on THE STRIP; an argument's or a fight's
-  ring of onlookers can stand out in the road (a 3 m sidewalk).
+- Traffic doesn't overtake or change lanes: on a one-lane-each-way street
+  a queue waits behind a stopped truck or wreck (LaneBlock passes on the
+  inner lane only where there are two).
+- Tows don't take cars from car parks or driveways (every parked car is
+  in one), so the island's tows are wrecks and abandoned cars; a towed car
+  trails wide round corners.
+- Races have no RACE CRASHER and end at a junction, not a line.
+- No pigeons' perches or packages. Nobody jaywalks over the boulevard;
+  there are no carts on THE STRIP; an argument's or a fight's ring of
+  onlookers can stand out in the road (a 3 m sidewalk).
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark
   doesn't open its mouth. The boats under way are scenery (no collision,

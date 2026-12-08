@@ -66,6 +66,9 @@ export interface BusStop {
   dir: Dir;
   ix: number;
   iz: number;
+  /** On a road graph (Low Key, world/islandStops.ts): the lane the bus pulls in on and the stop's distance along it, m (dir, ix and iz unused). */
+  lane?: number;
+  laneS?: number;
 }
 
 /** Shelters stand this far from the road's centreline (their back 0.45 m behind, short of any building), m. */

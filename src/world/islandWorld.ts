@@ -18,6 +18,7 @@ import { placePowerLines, type PowerLines } from './islandPower';
 import { dressIsland } from './islandDressing';
 import { planSeaside, type SeasidePlan } from './seaside';
 import { islandCarts } from './islandSpots';
+import { placeIslandBusStops } from './islandStops';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -72,6 +73,14 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   });
   const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: carts.vendors, busStops: [], propEditProblems: [] };
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
+  // Bus shelters along the boulevard and the streets (scenes/buses.ts runs the buses to them).
+  const busStops = placeIslandBusStops(
+    island,
+    (x, z, r) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, r)) && !solids.some((o) => inRect(o, x, z, r)) && extras.pickups.every((p) => Math.hypot(p.x - x, p.z - z) > r + 1.5),
+  );
+  island.props.push(...busStops.props);
+  solids.push(...busStops.solids);
+  street.busStops = busStops.stops;
   const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
   const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
 

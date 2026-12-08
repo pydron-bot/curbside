@@ -12,6 +12,7 @@
 import { GANGS, gangOn, type GangDef } from '../game/gangs';
 import { BLOCKS_PER_SIDE } from '../world/city';
 import { districtOf, type District } from '../world/districts';
+import type { RoadGraph } from '../world/roadGraph';
 import { cornerPoint } from './crowd';
 
 /** A crew in a turf war: a gang with respect (GANGS) or a rival crew. */
@@ -77,6 +78,66 @@ export function turfBorders(district: (bx: number, bz: number) => District = dis
         cornerPoint(bx, bz, edge + 1, b);
         const len = Math.hypot(b.x - a.x, b.z - a.z);
         out.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, alongX: (b.x - a.x) / len, alongZ: (b.z - a.z) / len, outX: dx, outZ: dz, home, away });
+      }
+    }
+  }
+  return out;
+}
+
+/** Down a graph's pavements, the line is looked at this often, m. */
+const BORDER_STEP = 4;
+
+/**
+ * A road graph's borders (Low Key: areas, not blocks, are the turfs):
+ * down the middle of each pavement (`inset` m out from the kerb) of every
+ * road but the causeways, wherever the area changes from one crew's to a
+ * rival's (one of them a gang's): the point between, along the pavement,
+ * `out` toward the road. Both ways round, as the grid's. `blocked` points
+ * (the sea, a building) are skipped.
+ */
+export function graphTurfBorders(
+  g: RoadGraph,
+  district: (x: number, z: number) => District,
+  inset: number,
+  blocked: (x: number, z: number) => boolean = () => false,
+): TurfBorder[] {
+  const out: TurfBorder[] = [];
+  const P = { x: 0, z: 0, tx: 0, tz: 1 };
+  for (let e = 0; e < g.edges.length; e++) {
+    const E = g.edges[e];
+    if (E.kind === 'causeway') continue;
+    const s0 = g.nodes[E.a].radius + 1;
+    const s1 = E.length - g.nodes[E.b].radius - 1;
+    for (const side of [1, -1]) {
+      const off = (E.width / 2 + inset) * side;
+      let px = 0;
+      let pz = 0;
+      let prev: Crew | null | undefined;
+      for (let s = s0; s <= s1; s += BORDER_STEP) {
+        g.centre(e, s, P);
+        // + to the right of a→b: (−tz, tx).
+        const x = P.x - P.tz * off;
+        const z = P.z + P.tx * off;
+        if (blocked(x, z)) {
+          prev = undefined;
+          continue;
+        }
+        const crew = crewOn(district(x, z));
+        if (prev && crew && prev.id !== crew.id && (isGang(prev) || isGang(crew))) {
+          const mx = (px + x) / 2;
+          const mz = (pz + z) / 2;
+          const len = Math.hypot(x - px, z - pz) || 1;
+          const ax = (x - px) / len;
+          const az = (z - pz) / len;
+          // Toward the road: back across the pavement to the centreline.
+          const ox = P.tz * side;
+          const oz = -P.tx * side;
+          out.push({ x: mx, z: mz, alongX: ax, alongZ: az, outX: ox, outZ: oz, home: prev, away: crew });
+          out.push({ x: mx, z: mz, alongX: -ax, alongZ: -az, outX: ox, outZ: oz, home: crew, away: prev });
+        }
+        prev = crew;
+        px = x;
+        pz = z;
       }
     }
   }

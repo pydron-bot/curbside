@@ -124,27 +124,6 @@ export function graphKerb(g: RoadGraph, x: number, z: number, outX: number, outZ
 }
 
 /**
- * Pulling in ahead: for a car at (x, z) heading `heading` along a road
- * (within 20 m of it, not in a junction, not a causeway), the kerbside lane `ahead` m on,
- * pulled in to the kerb on its right, into `out`; false if that's within
- * `clear` m of a junction or off the road's end.
- */
-export function graphKerbAhead(g: RoadGraph, x: number, z: number, heading: number, ahead: number, clear: number, out: Kerb): boolean {
-  const hit = g.nearest(x, z, 20, HIT);
-  if (!hit || hit.node >= 0) return false;
-  const e = hit.edge;
-  const E = g.edges[e];
-  if (E.kind === 'causeway') return false;
-  g.centre(e, hit.s, P);
-  const dir = Math.sin(heading) * P.tx + Math.cos(heading) * P.tz >= 0 ? 1 : -1;
-  const s = hit.s + dir * ahead;
-  if (s < g.nodes[E.a].radius + clear || s > E.length - g.nodes[E.b].radius - clear) return false;
-  g.centre(e, s, P);
-  kerbAt(g, e, dir, out);
-  return true;
-}
-
-/**
  * A jaywalker at (x, z) on the walking line `inset` m out from a street's
  * edge, at least `corner` m from either junction: the walking line straight
  * over the road, into `out` (nx, nz: the way over). False in a junction,

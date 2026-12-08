@@ -20,6 +20,8 @@ import { type VehicleArchetype, type VehicleControls } from '../../entities/vehi
 import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK } from '../../world/city';
 import { DIR_VEC, dirHeading } from '../../world/roads';
 import { roadPoint } from '../../world/streetSpots';
+import { KERB_CAR, kerbAhead, kerbGraph, kerbPose, nearestDoor, newKerb } from '../../world/kerbside';
+import { SIDEWALK_W } from '../../world/lowKey';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
 import { LaneBlock } from './laneBlock';
@@ -50,6 +52,9 @@ const LEG_GIVE_UP = 9;
 const PAUSE = [1.6, 0.8] as const;
 /** Brought-in trucks that haven't found a spot by now are let go, s. */
 const PENDING_GIVE_UP = 50;
+/** On a road graph: the stop at least this far from either junction, m; the courier's door within this of it, m. */
+const GRAPH_CLEAR = 18;
+const DOOR_REACH = 18;
 
 export interface Crew {
   ped: CrowdPed;
@@ -70,6 +75,9 @@ export interface Stop {
   x: number;
   z: number;
   heading: number;
+  /** On a road graph: its lane and the stop's distance along it (lane −1 on the grid). */
+  lane: number;
+  s: number;
   /** Lane: travelling `dir` toward node (ix, iz), the stop `along` m before the node. */
   ix: number;
   iz: number;
@@ -83,6 +91,8 @@ export interface Stop {
 }
 
 export class DoubleParking implements Scene {
+  /** Runs on Low Key too (world/kerbside.ts finds its places there). */
+  readonly island = true;
   readonly stops: Stop[] = [];
   /** A truck brought into traffic to stop when it finds a spot. */
   private pending: Vehicle | null = null;
@@ -90,6 +100,7 @@ export class DoubleParking implements Scene {
   private scan = 0;
   private readonly p = { x: 0, z: 0 };
   private readonly door = { x: 0, z: 0 };
+  private readonly kerb = newKerb();
 
   constructor(private readonly life: SceneCtx) {
     life.clock.define('doublePark', { every: [45, 100], cap: 1, first: 25, range: RANGE[1], hold: [...IN_PLAY, 'activity'] });
@@ -170,15 +181,24 @@ export class DoubleParking implements Scene {
   private spot(v: Vehicle): boolean {
     const life = this.life;
     const ai = v.ai!;
-    const dv = DIR_VEC[ai.dir];
-    // Metres before the node it's heading to, and where it would stop.
-    const before = (ai.ix * BLOCK_SIZE - v.sim.x) * dv.x + (ai.iz * BLOCK_SIZE - v.sim.z) * dv.z;
-    const along = before - AHEAD;
-    if (along < DOUBLE_PARK_ALONG[0] || along > DOUBLE_PARK_ALONG[1]) return false;
-    // Coming in from a turn: its lane must start a full block back.
-    if (before > BLOCK_SIZE - 8) return false;
-    if (life.d.signals.kerbWorks?.(ai.ix, ai.iz, ai.dir)) return false;
-    const p = roadPoint(ai.ix, ai.iz, ai.dir, along, DOUBLE_PARK_OFFSET, this.p);
+    const g = kerbGraph();
+    let p: { x: number; z: number };
+    if (g) {
+      // On the graph: in against the kerb AHEAD m on, clear of both junctions.
+      const k = kerbAhead(g, ai.lanes, AHEAD, GRAPH_CLEAR, KERB_CAR, this.kerb);
+      if (!k) return false;
+      p = k;
+    } else {
+      const dv = DIR_VEC[ai.dir];
+      // Metres before the node it's heading to, and where it would stop.
+      const before = (ai.ix * BLOCK_SIZE - v.sim.x) * dv.x + (ai.iz * BLOCK_SIZE - v.sim.z) * dv.z;
+      const along = before - AHEAD;
+      if (along < DOUBLE_PARK_ALONG[0] || along > DOUBLE_PARK_ALONG[1]) return false;
+      // Coming in from a turn: its lane must start a full block back.
+      if (before > BLOCK_SIZE - 8) return false;
+      if (life.d.signals.kerbWorks?.(ai.ix, ai.iz, ai.dir)) return false;
+      p = roadPoint(ai.ix, ai.iz, ai.dir, along, DOUBLE_PARK_OFFSET, this.p);
+    }
     if (!clearOf(p.x, p.z, life.d.avoid)) return false;
     for (const s of life.stops) if (len2(s.x - p.x, s.z - p.z) < 18) return false;
     // Nobody stopped just there (a queue, another truck, a crash).
@@ -192,10 +212,13 @@ export class DoubleParking implements Scene {
   private start(v: Vehicle): void {
     const life = this.life;
     const ai = v.ai!;
+    const g = kerbGraph();
+    // spot() just wrote the graph's kerb (this.kerb) for this truck.
+    const k = g ? this.kerb : null;
     const dv = DIR_VEC[ai.dir];
     const before = (ai.ix * BLOCK_SIZE - v.sim.x) * dv.x + (ai.iz * BLOCK_SIZE - v.sim.z) * dv.z;
     const along = before - AHEAD;
-    const p = roadPoint(ai.ix, ai.iz, ai.dir, along, DOUBLE_PARK_OFFSET, this.p);
+    const p = k ?? roadPoint(ai.ix, ai.iz, ai.dir, along, DOUBLE_PARK_OFFSET, this.p);
     if (v === this.pending) this.pending = null;
     v.scene = this.driver;
     life.clock.start('doublePark', life.now);
@@ -205,7 +228,9 @@ export class DoubleParking implements Scene {
       phase: 'pullIn',
       x: p.x,
       z: p.z,
-      heading: dirHeading(ai.dir),
+      heading: k ? k.heading : dirHeading(ai.dir),
+      lane: k ? k.lane : -1,
+      s: k ? k.s : 0,
       ix: ai.ix,
       iz: ai.iz,
       dir: ai.dir,
@@ -334,6 +359,16 @@ export class DoubleParking implements Scene {
   private farEnd(s: Stop, c: Crew, i: number): void {
     const rand = this.life.d.rand;
     const garbage = s.job === 'garbage';
+    const g = kerbGraph();
+    if (g && s.lane >= 0) {
+      // On the graph: the bins on the kerb along from the truck; the parcel to the nearest door (else the back of the pavement).
+      const back = garbage ? (i === 0 ? -1 : 1) * (3 + rand() * 6) : -2 + rand() * 4;
+      const door = garbage ? null : nearestDoor(s.x, s.z, DOOR_REACH);
+      const p = door ?? kerbPose(g, s.lane, s.s - back, garbage ? 0.6 : SIDEWALK_W - 0.5, this.kerb);
+      c.x = p.x;
+      c.z = p.z;
+      return;
+    }
     const along = garbage ? s.along + (i === 0 ? -1 : 1) * (3 + rand() * 6) : s.along - 2 + rand() * 4;
     const offset = garbage ? ROAD_WIDTH / 2 + 0.6 : ROAD_WIDTH / 2 + SIDEWALK - 0.5;
     const p = roadPoint(s.ix, s.iz, s.dir, along, offset, this.p);

@@ -11,7 +11,7 @@ import { useCrossings } from '../systems/passersBy';
 import { walkSpot, type Walks } from '../systems/sidewalks';
 import { districtAt } from '../world/districts';
 import { inRect } from '../world/islandExtras';
-import { graphCrossing, graphKerb, graphKerbAhead, islandShopSpots, islandVerges } from '../world/islandSpots';
+import { graphCrossing, graphKerb, islandShopSpots, islandVerges } from '../world/islandSpots';
 import type { IslandWorld } from '../world/islandWorld';
 import { SIDEWALK_W } from '../world/lowKey';
 import { useShopSpots } from '../world/shopSpots';
@@ -28,7 +28,6 @@ export function useIslandScenes(world: IslandWorld, walks: Walks): void {
   useShopSpots(islandShopSpots(island, districtAt));
   useKerbs({
     out: (x, z, outX, outZ, out) => graphKerb(g, x, z, outX, outZ, out),
-    ahead: (x, z, heading, ahead, clear, out) => graphKerbAhead(g, x, z, heading, ahead, clear, out),
   });
   // Over to a sidewalk that's there (not the sea, not a building).
   useCrossings((x, z, out) => graphCrossing(g, x, z, SIDEWALK_W / 2, JAYWALK_CORNER, out) && walkSpot(walks, out.x, out.z, 4.5) !== null);

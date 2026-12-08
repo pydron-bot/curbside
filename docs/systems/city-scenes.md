@@ -21,6 +21,8 @@ people in).
   the middle door and walk on, the riders walk to the front door and
   vanish into it, and it pulls out once they're aboard (4–14 s). It stops
   at an empty shelter 30% of the time.
+  On Low Key the shelters are islandStops.ts's and a bus decides to pull
+  in only within 36 m of the stop ([low-key.md](low-key.md)).
 - **The ice cream van**: one in traffic within 150 m (or one brought in
   every 90–180 s) pulls in mid-block at the kerb (`BUS_PULL_IN`), beside a
   park or open plaza (anywhere else 25% of the time), every 30–60 s;
@@ -131,7 +133,10 @@ people in).
   40 s towing unseen). Take the truck, knock its driver out or get into
   the towed car and the tow's off: the car stays, an ordinary abandoned
   car. One at a time (a crash's own follow-on tow, V2-10, may come while
-  another's out: two at most).
+  another's out: two at most). A truck stays claimed until its tow is done
+  (`hauling`), so no other errand takes it mid-tow. On Low Key only cars on
+  the carriageway are taken, and the truck lines up on the side with more
+  room.
 - **Car alarms** (`scenes/alarms.ts`, `AlarmBoard`): a crash against a
   parked car (any car's: the contact point on its body, ±0.6 m), a bullet
   into one, or a blast within 14 m sets its alarm off: the four

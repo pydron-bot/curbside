@@ -45,17 +45,10 @@ const PULL_IN = ROAD_WIDTH / 4 + 1.6;
 export interface KerbHooks {
   /** kerbOf: the kerb straight out from a shop door. */
   out(x: number, z: number, outX: number, outZ: number, out: Kerb): Kerb;
-  /** kerbAhead: a car's kerbside lane `ahead` m on, pulled in; false near a junction (within `clear` m) or off its road. */
-  ahead(x: number, z: number, heading: number, ahead: number, clear: number, out: Kerb): boolean;
 }
 let kerbs: KerbHooks | null = null;
 export function useKerbs(k: KerbHooks | null): void {
   kerbs = k;
-}
-
-/** On the road graph: where a car at (x, z) heading `heading` pulls in to the kerb `ahead` m on (see KerbHooks); false on the grid. */
-export function kerbAhead(x: number, z: number, heading: number, ahead: number, clear: number, out: Kerb): boolean {
-  return kerbs !== null && kerbs.ahead(x, z, heading, ahead, clear, out);
 }
 
 /**

@@ -11,6 +11,8 @@ import { CAR_BODY } from '../../entities/vehicle';
 import { PASS_SHARE, canPassAround, laneGapAhead, pastBlocker, type Pose } from '../../systems/trafficScenes';
 import type { Vehicle } from '../population';
 import type { SceneCtx } from '../cityLife';
+import { kerbGraph } from '../../world/kerbside';
+import { laneEdge } from '../../world/roadGraph';
 
 /** Cars queued this far behind the tail (nose to tail) honk, m. */
 const QUEUE_REACH = 40;
@@ -114,6 +116,14 @@ export class LaneBlock {
     }
     if (this.stay.has(front)) return;
     if (front.ai!.phase === 'approach' && canPassAround(front.sim, tail.sim, poses, length, LANE)) {
+      // On a road graph there's no pulling out into the oncoming lane (its drivers keep their lane): where the road
+      // has two lanes each way, the front moves over to the inner one; on a single lane they wait it out.
+      const r = front.ai!.lanes;
+      const g = kerbGraph();
+      if (r && g) {
+        if (r.turning || g.edges[laneEdge(r.lane)].lanes < 2) return;
+        r.k = 0;
+      }
       this.passing.push(front);
       front.ai!.overtaking = 0.5;
       this.waits.delete(front);

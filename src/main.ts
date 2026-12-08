@@ -153,6 +153,7 @@ import { dressCity } from './world/dressing';
 import { ISLAND, switchWorld } from './world/mapChoice';
 import { buildIslandWorld } from './world/islandWorld';
 import { useIslandScenes } from './game/islandScenes';
+import { lotDoors, useKerbs } from './world/kerbside';
 import { useMapPainter } from './ui/cityMap';
 import { islandMapPainter } from './ui/islandMap';
 import { GraphSignals } from './world/graphSignals';
@@ -245,6 +246,8 @@ if (lowKey) {
   usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
   // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
   useIslandScenes(lowKey, walks);
+  // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock.
+  useKerbs({ graph: g, doors: lotDoors(lowKey.island.lots) });
 }
 /** Low Key's share of the city's traffic (a small town). */
 const ISLAND_TRAFFIC = 0.6;
