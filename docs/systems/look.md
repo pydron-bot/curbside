@@ -17,7 +17,10 @@ the first time it comes into view.
   load, bones and palette per person in a float texture; see *People*
   below), all cars one instanced mesh
   per model (`vehicleBatch.ts`: paint, steering, brake lights, charring and
-  sirens are per-instance attributes), all contact shadows one mesh
+  sirens are per-instance attributes; a car whose GLB root has the
+  `decals` extra, the sedan so far, lays `vehicle_decals.png` markings
+  over its paint through per-vertex `aDecalUv`, see `docs/BLENDER_TODO.md`),
+  all contact shadows one mesh
   (`contactShadows.ts`) and all faked lights one additive mesh
   (`glowSprites.ts`: headlight beams, tail/brake lights, siren wash, the
   player marker: a ring on foot, round the car a ring that dims at speed

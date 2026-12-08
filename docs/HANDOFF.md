@@ -30,7 +30,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   traffic pulls over for sirens, and swim too far out and a shark gets
   you. Since: weapon pickups, ramps (a pier jump), a respray booth, people
   on the sidewalks and power lines (0.38.0); the beach's water (swash,
-  breakers, wet sand) and the §16 models in (0.39.0). 0.39.2 fixes the
+  breakers, wet sand) and the §16 models in (0.39.0). 0.40.1 fixes the
   owner's water reports: standing on pier decks, solid boats, swim
   strokes for footsteps, pigeons kept off the sea. Next: walkers
   waiting at the junctions, the city's scenes on the island. **Ask the owner**

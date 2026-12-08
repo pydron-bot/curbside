@@ -61,23 +61,28 @@ export function partKind(materialName: string): number {
 }
 
 /**
- * Tag every vertex with what it is: base colour (linear), part kind, and for
- * front wheels the steering pivot (x, z) and a flag.
+ * Tag every vertex with what it is: base colour (linear), part kind, for
+ * front wheels the steering pivot (x, z) and a flag, and where it samples the
+ * decal atlas (vehicle_decals.png; −1 for no decals).
  */
 export function tagCarGeometry(
   geo: BufferGeometry,
   colour: Color,
   kind: number,
   pivot: { x: number; z: number } | null,
+  decalUv: BufferAttribute | null = null,
 ): BufferGeometry {
   const n = geo.getAttribute('position').count;
   const c = new Float32Array(n * 3);
   const w = new Float32Array(n * 3);
+  const d = new Float32Array(n * 2).fill(-1);
   for (let i = 0; i < n; i++) {
     c.set([colour.r, colour.g, colour.b], i * 3);
     if (pivot) w.set([pivot.x, pivot.z, 1], i * 3);
+    if (decalUv) d.set([decalUv.getX(i), decalUv.getY(i)], i * 2);
   }
   geo.setAttribute('aColor', new BufferAttribute(c, 3));
+  geo.setAttribute('aDecalUv', new BufferAttribute(d, 2));
   geo.setAttribute('aKind', new BufferAttribute(new Float32Array(n).fill(kind), 1));
   geo.setAttribute('aWheel', new BufferAttribute(w, 3));
   return geo;

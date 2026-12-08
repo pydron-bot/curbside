@@ -15,7 +15,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '0.39.2',
+    version: '0.40.1',
     date: '2026-12-08',
     title: 'Dry Feet',
     notes: [
@@ -23,6 +23,15 @@ export const CHANGELOG: readonly Release[] = [
       'Boats are solid: you swim or drive round them.',
       'Swimming sounds like swimming, not footsteps.',
       'Pigeons land on the island\'s sidewalks, not out on the open water.',
+    ],
+  },
+  {
+    version: '0.40.0',
+    date: '2026-12-08',
+    title: 'Coachwork',
+    notes: [
+      'The sedan is rebuilt with real shape: sloped bonnet and boot, wheel arches, bumpers, rounded shoulders, pillars, mirrors and silver rims.',
+      'It wears painted-on detail too: door seams and handles, a grille, number plates, wipers and a sunroof.',
     ],
   },
   {
