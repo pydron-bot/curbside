@@ -15,7 +15,8 @@ import type { VehicleControls } from '../../entities/vehicle';
 import { IN_PLAY } from '../../systems/cityScenes';
 import { routeToward } from '../../systems/pursuit';
 import { busDoor, shelterSpot, type Stand } from '../../systems/streetPeople';
-import { driveAi, type Obstacle } from '../../systems/traffic';
+import { aimLanes, driveAi, type AiDriver, type Obstacle } from '../../systems/traffic';
+import { inLane, kerbGraph, newKerb } from '../../world/kerbside';
 import type { BusStop } from '../../world/streetStops';
 import { trafficPaint, type CrowdPed, type SceneDriver, type Vehicle } from '../population';
 import { SCENE_RANGE, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
@@ -46,6 +47,8 @@ const PULL_GIVE_UP = 18;
 const PULL_SPEED = 8;
 /** Boarding: this close to the door is aboard, m. */
 const ABOARD = 0.9;
+/** On a road graph a bus decides on a stop this close (its pull-in line is straight; the road may not be), m. */
+const GRAPH_DECIDE = 36;
 
 type Phase = 'drive' | 'pull' | 'dwell';
 
@@ -67,6 +70,8 @@ interface Waiting {
 }
 
 export class Buses implements Scene {
+  /** Runs on Low Key too (world/islandStops.ts gives it shelters there). */
+  readonly island = true;
   readonly kind = 'buses';
   readonly runs: Run[] = [];
   /** Shelters near the player with their riders. */
@@ -79,6 +84,7 @@ export class Buses implements Scene {
   private readonly left = { m: 0 };
   private readonly door = { x: 0, z: 0 };
   private readonly spot: Stand = { x: 0, z: 0, heading: 0 };
+  private readonly kerb = newKerb();
   /** The SceneDriver for the buses (v.scene), allocation-free. */
   private readonly driver: SceneDriver;
 
@@ -120,7 +126,7 @@ export class Buses implements Scene {
 
   remap(): void {
     this.byLane.clear();
-    for (const s of this.life.stops) if (!this.byLane.has(laneKey(s.ix, s.iz, s.dir))) this.byLane.set(laneKey(s.ix, s.iz, s.dir), s);
+    for (const s of this.life.stops) if (!this.byLane.has(stopKey(s))) this.byLane.set(stopKey(s), s);
   }
 
   reset(): void {
@@ -165,7 +171,18 @@ export class Buses implements Scene {
     for (let i = 0; i < 3; i++) this.seedRider(w);
     const fx = Math.sin(best.stopHeading);
     const fz = Math.cos(best.stopHeading);
-    const v = life.placeCar('bus', trafficPaint('bus', life.d.rand), best.stopX - fx * back, best.stopZ - fz * back, best.stopHeading);
+    let x = best.stopX - fx * back;
+    let z = best.stopZ - fz * back;
+    let h = best.stopHeading;
+    const g = kerbGraph();
+    if (g && best.lane !== undefined && best.laneS !== undefined) {
+      // On a road graph: back down its lane, round any bend (no nearer the junction than its start).
+      const p = inLane(g, best.lane, Math.max(g.laneStart(best.lane) + 4, best.laneS - back), 1, this.kerb);
+      x = p.x;
+      z = p.z;
+      h = p.heading;
+    }
+    const v = life.placeCar('bus', trafficPaint('bus', life.d.rand), x, z, h);
     const r = this.track(v);
     r.phase = 'pull';
     r.stop = best;
@@ -197,11 +214,11 @@ export class Buses implements Scene {
     }
     if (ai.phase !== 'approach') return c;
     // A shelter on this block, ahead: pull in if anyone's waiting (and now and then if not).
-    const key = laneKey(ai.ix, ai.iz, ai.dir);
+    const key = driverKey(ai);
     const stop = this.byLane.get(key);
     if (stop && stop !== r.last && r.checked !== key) {
       const ahead = (stop.stopX - v.sim.x) * Math.sin(stop.stopHeading) + (stop.stopZ - v.sim.z) * Math.cos(stop.stopHeading);
-      if (ahead > 10) {
+      if (ahead > 10 && (!ai.lanes || ahead < GRAPH_DECIDE)) {
         r.checked = key;
         const w = this.waitingAt(stop);
         if ((w && w.crowd.members.length > 0) || life.d.rand() < EMPTY_STOP_CHANCE) {
@@ -214,7 +231,7 @@ export class Buses implements Scene {
     }
     // Otherwise turn toward the nearest shelter with people waiting.
     const goal = this.goalFor(r);
-    if (goal) ai.next = routeToward(ai.ix, ai.iz, ai.dir, goal.stopX, goal.stopZ);
+    if (goal && !aimLanes(ai, goal.stopX, goal.stopZ)) ai.next = routeToward(ai.ix, ai.iz, ai.dir, goal.stopX, goal.stopZ);
     return c;
   }
 
@@ -397,4 +414,19 @@ export class Buses implements Scene {
 /** A number for the lane arriving at (ix, iz) heading `dir` (no string per step). */
 function laneKey(ix: number, iz: number, dir: number): number {
   return ((ix + 32) * 64 + (iz + 32)) * 4 + dir;
+}
+
+/** On a road graph, lanes are numbered past the grid's keys. */
+const GRAPH_KEYS = 1 << 20;
+
+/** A stop's lane's key: the grid's, or its road graph lane's. */
+function stopKey(s: BusStop): number {
+  return s.lane !== undefined ? GRAPH_KEYS + s.lane : laneKey(s.ix, s.iz, s.dir);
+}
+
+/** The lane a driver's in: the grid's, or its road graph lane's (none while turning through a junction). */
+function driverKey(ai: AiDriver): number {
+  const r = ai.lanes;
+  if (r) return r.turning ? -2 : GRAPH_KEYS + r.lane;
+  return laneKey(ai.ix, ai.iz, ai.dir);
 }

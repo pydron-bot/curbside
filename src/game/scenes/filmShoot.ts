@@ -42,6 +42,7 @@ import { BLOCK_SIZE, ROAD_WIDTH } from '../../world/city';
 import { districtAt } from '../../world/districts';
 import { dirHeading, type Dir } from '../../world/roads';
 import { PARK_OFFSET, roadPoint, segmentValid } from '../../world/streetSpots';
+import { copyKerb, kerbGraph, kerbPose, newKerb, pickKerb, type KerbSpot } from '../../world/kerbside';
 import type { CrowdPed, Vehicle } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { labelMembers, secs, type LabelSink } from '../debugLabels';
@@ -68,6 +69,8 @@ const BLAST_RANGE = 22;
 const SCATTER = 8;
 /** The director, the clapper and the two extras: all it needs room for (the crowd only gathers while there's room). */
 const CREW = 4;
+/** On a road graph: the set this far from either junction, m (the crowd at its ends clear of the corners). */
+const GRAPH_CLEAR = SET_HALF[0] + 6;
 
 type Phase = 'shoot' | 'real';
 
@@ -96,10 +99,13 @@ export interface Shoot {
 }
 
 export class FilmShoots implements Scene {
+  /** Runs on Low Key too (world/kerbside.ts finds its places there). */
+  readonly island = true;
   readonly kind = 'filmShoot';
   readonly shoots: Shoot[] = [];
   private scan = 0;
   private readonly p = { x: 0, z: 0 };
+  private readonly kerb = newKerb();
   /** The player's doing this step (from the bus), read by the next step. */
   private fight = false;
   private crash = false;
@@ -175,7 +181,12 @@ export class FilmShoots implements Scene {
   /** Debug (TEST menu) and the title's show: a set up at the kerb nearest the player now (any district, any hour). */
   force(): boolean {
     if (this.shoots.length > 0) return false;
-    const spot = this.findSpot(true);
+    const k = this.findKerb(true);
+    if (k) {
+      this.start(0, 0, 0, 0, k).take = TAKE.action - 3;
+      return true;
+    }
+    const spot = kerbGraph() ? null : this.findSpot(true);
     if (!spot) return false;
     const s = this.start(spot[0], spot[1], spot[2], spot[3]);
     // Straight to a take.
@@ -193,12 +204,14 @@ export class FilmShoots implements Scene {
       life.clock.defer('filmShoot', life.now, 12);
       return;
     }
-    const spot = this.findSpot(false);
-    if (!spot) {
+    const k = this.findKerb(false);
+    const spot = kerbGraph() ? null : this.findSpot(false);
+    if (!spot && !k) {
       life.clock.defer('filmShoot', life.now, 6);
       return;
     }
-    this.start(spot[0], spot[1], spot[2], spot[3]);
+    if (k) this.start(0, 0, 0, 0, k);
+    else this.start(spot![0], spot![1], spot![2], spot![3]);
   }
 
   /** A kerb mid-block round the player with nothing parked there and nothing to keep clear of. `forced`: nearest, anywhere, in view or not. */
@@ -231,14 +244,56 @@ export class FilmShoots implements Scene {
     return best;
   }
 
-  private start(ix: number, iz: number, dir: Dir, along: number): Shoot {
+  /**
+   * On a road graph: a kerb round the player as findSpot's (null on the
+   * grid, or none will do), clear of the junctions, scored the same way.
+   */
+  private findKerb(forced: boolean): KerbSpot | null {
+    const life = this.life;
+    const g = kerbGraph();
+    if (!g) return null;
+    const at = life.d.focus();
+    const [lo, hi] = forced ? [12, 80] : PICK;
+    return pickKerb(
+      g,
+      at.x,
+      at.z,
+      lo,
+      hi,
+      GRAPH_CLEAR,
+      SET_OFFSET - ROAD_WIDTH / 2,
+      (p) => {
+        if (!forced && (life.inView(p.x, p.z, 12) || districtAt(p.x, p.z) !== FILM_DISTRICT)) return -1;
+        if (life.crowded(p.x, p.z, SET_HALF[0] + 1) || !clearOf(p.x, p.z, life.d.avoid)) return -1;
+        for (const b of life.stops) if (len2(b.x - p.x, b.z - p.z) < 22) return -1;
+        return forced ? life.distance(p.x, p.z) : life.d.rand();
+      },
+      this.kerb,
+    );
+  }
+
+  /**
+   * Set up at (ix, iz, dir) `along` (the grid), or at `kerb` on a road
+   * graph: there the grid's offsets from the centreline become offsets from
+   * the kerb, and `along + k` (back down the road) becomes `s − k`.
+   */
+  private start(ix: number, iz: number, dir: Dir, along: number, kerb: KerbSpot | null = null): Shoot {
     const life = this.life;
     life.clock.start('filmShoot', life.now);
     const rand = life.d.rand;
-    const heading = dirHeading(dir);
-    const c = roadPoint(ix, iz, dir, along, SET_OFFSET, { x: 0, z: 0 });
+    const g = kerbGraph();
+    const k0 = kerb ? copyKerb(kerb, newKerb()) : null;
+    const at = (k: number, off: number, out: { x: number; z: number }): { x: number; z: number } => {
+      if (!k0 || !g) return roadPoint(ix, iz, dir, along + k, off, out);
+      const p = kerbPose(g, k0.lane, k0.s - k, off - ROAD_WIDTH / 2, this.kerb);
+      out.x = p.x;
+      out.z = p.z;
+      return out;
+    };
+    const heading = k0 ? k0.heading : dirHeading(dir);
+    const c = at(0, SET_OFFSET, { x: 0, z: 0 });
     const car = (k: number, archetype: 'sports' | 'sedan', paint: string): Vehicle => {
-      const p = roadPoint(ix, iz, dir, along + k, PARK_OFFSET, this.p);
+      const p = at(k, PARK_OFFSET, this.p);
       const v = life.placeCar(archetype, paint, p.x, p.z, heading);
       // Parked for the shoot: nobody at the wheel.
       v.ai = null;
@@ -247,7 +302,7 @@ export class FilmShoots implements Scene {
     const hero = car(5, 'sports', HERO_PAINT);
     const picture = car(-5, 'sedan', PICTURE_PAINT);
     // The crew on the pavement side of the set.
-    const crewAt = (k: number): { x: number; z: number } => roadPoint(ix, iz, dir, along + k, ROAD_WIDTH / 2 + 1.4, { x: 0, z: 0 });
+    const crewAt = (k: number): { x: number; z: number } => at(k, ROAD_WIDTH / 2 + 1.4, { x: 0, z: 0 });
     const d = crewAt(0);
     const director = life.addPed(d.x, d.z, heading, DIRECTOR, streetBody(life, true));
     const k = crewAt(-2.5);
@@ -270,7 +325,7 @@ export class FilmShoots implements Scene {
       place: (i, out) => {
         const end = i % 2 ? 1 : -1;
         const row = i >> 1;
-        const p = roadPoint(ix, iz, dir, along + end * (SET_HALF[0] + 1.2 + (row >> 1) * 0.9), ROAD_WIDTH / 2 + 1 + (row & 1) * 1.2, this.p);
+        const p = at(end * (SET_HALF[0] + 1.2 + (row >> 1) * 0.9), ROAD_WIDTH / 2 + 1 + (row & 1) * 1.2, this.p);
         out.x = p.x;
         out.z = p.z;
         out.heading = Math.atan2(c.x - p.x, c.z - p.z);

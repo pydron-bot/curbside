@@ -25,12 +25,16 @@ import {
   playerStrikes,
   runsFor,
   turfBorders,
+  graphTurfBorders,
   type Crew,
   type Side,
   type Skirmish,
   type TurfBorder,
 } from '../../systems/turfWar';
-import type { CrowdPed } from '../population';
+import { inRect, type CrowdPed } from '../population';
+import { kerbGraph } from '../../world/kerbside';
+import { districtAt } from '../../world/districts';
+import { SIDEWALK_W } from '../../world/lowKey';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { len2 } from '../../core/len';
 
@@ -68,13 +72,17 @@ interface Flare {
 }
 
 export class TurfWar implements Scene {
+  /** Runs on Low Key too (world/kerbside.ts finds its places there). */
+  readonly island = true;
   readonly borders: TurfBorder[];
   flare: Flare | null = null;
   private tick = 0;
   private readonly standing: [number, number] = [0, 0];
 
   constructor(private readonly life: SceneCtx) {
-    this.borders = turfBorders();
+    // On a road graph (Low Key) the areas are the turfs: borders down its pavements where they change hands.
+    const g = kerbGraph();
+    this.borders = g ? graphTurfBorders(g, districtAt, SIDEWALK_W / 2, (x, z) => life.d.city.obstacles.some((o) => inRect(x, z, o, 0.4))) : turfBorders();
     life.clock.define('turf', { every: [140, 260], cap: 1, first: 75, range: START_RING[1], hold: BUSY, pace: WANTED_PACE });
     const bus = life.d.bus;
     bus.on('punch', (e) => {

@@ -80,7 +80,9 @@ Street event `roadRage` (a horn), scanner topic `roadRage`; labels
 test file). Every 100–180 s, at most one, first after 50 s, 25–100 m
 from the player (in view ×3); `BUSY` and `WANTED_PACE`. An ordinary car
 (not a bike, service car or limo; short enough to tow) mid-block (22 m
-from the junction) and 40 m from any other site in the road.
+from the junction) and 40 m from any other site in the road. On Low Key
+the site and the pull-in point are a mid-block kerb ahead (`kerbAhead`,
+[low-key.md](low-key.md) *Kerbside scenes*).
 
 1. **Limp:** half stop dead in the lane, half pull in against the parked
    cars 12 m on (`breakdownStyle`).

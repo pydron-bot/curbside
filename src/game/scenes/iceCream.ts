@@ -18,6 +18,8 @@ import type { Obstacle } from '../../systems/traffic';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, ROAD_WIDTH, SIDEWALK, isCarPark, lotBytes } from '../../world/city';
 import { dirHeading, type Dir } from '../../world/roads';
 import { BUS_PULL_IN, roadPoint, segmentValid } from '../../world/streetSpots';
+import { KERB_VAN, kerbAhead, kerbGraph, newKerb, pickKerb } from '../../world/kerbside';
+import { districtAt } from '../../world/districts';
 import type { SceneDriver, Vehicle } from '../population';
 import { SCENE_RANGE, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, labelMembers, type LabelSink } from '../debugLabels';
@@ -40,6 +42,8 @@ const BETWEEN = [30, 60] as const;
 const SHOW_RANGE = 110;
 /** Chance it stops beside a block that isn't a park or plaza (once it's due). */
 const PLAIN_STOP = 0.25;
+/** On a road graph: pitches at least this far from either junction, m. */
+const GRAPH_CLEAR = 20;
 /** Chance per second someone pushes in at a queue of three or more. */
 const JUMP_CHANCE = 0.02;
 const PULL_SPEED = 7;
@@ -75,6 +79,7 @@ export class IceCream implements Scene {
   private readonly driver: SceneDriver;
   /** Per block (bx * BLOCKS_PER_SIDE + bz): a park or an open plaza (something to stop by). */
   private readonly nice: Uint8Array;
+  private readonly kerb = newKerb();
 
   constructor(
     private readonly life: SceneCtx,
@@ -157,18 +162,30 @@ export class IceCream implements Scene {
     let bx = 0;
     let bz = 0;
     let bh = 0;
-    for (let ix = Math.round(p.x / BLOCK_SIZE) - 1; ix <= Math.round(p.x / BLOCK_SIZE) + 1; ix++)
-      for (let iz = Math.round(p.z / BLOCK_SIZE) - 1; iz <= Math.round(p.z / BLOCK_SIZE) + 1; iz++)
-        for (let dir = 0 as Dir; dir < 4; dir++) {
-          if (!segmentValid(ix, iz, dir)) continue;
-          const at = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
-          const d = Math.hypot(at.x - p.x, at.z - p.z);
-          if (d < 10 || d > best) continue;
-          best = d;
-          bx = at.x;
-          bz = at.z;
-          bh = dirHeading(dir);
-        }
+    const g = kerbGraph();
+    if (g) {
+      // On the graph: the nearest kerb.
+      const k = pickKerb(g, p.x, p.z, 10, 60, GRAPH_CLEAR, KERB_VAN, (c) => life.distance(c.x, c.z), this.kerb);
+      if (k) {
+        best = 0;
+        bx = k.x;
+        bz = k.z;
+        bh = k.heading;
+      }
+    } else {
+      for (let ix = Math.round(p.x / BLOCK_SIZE) - 1; ix <= Math.round(p.x / BLOCK_SIZE) + 1; ix++)
+        for (let iz = Math.round(p.z / BLOCK_SIZE) - 1; iz <= Math.round(p.z / BLOCK_SIZE) + 1; iz++)
+          for (let dir = 0 as Dir; dir < 4; dir++) {
+            if (!segmentValid(ix, iz, dir)) continue;
+            const at = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
+            const d = Math.hypot(at.x - p.x, at.z - p.z);
+            if (d < 10 || d > best) continue;
+            best = d;
+            bx = at.x;
+            bz = at.z;
+            bh = dirHeading(dir);
+          }
+    }
     if (best === Infinity) return false;
     const v = life.placeCar('ice_cream_van', VAN_PAINTS[0], bx, bz, bh);
     const van = this.track(v, 0);
@@ -240,6 +257,23 @@ export class IceCream implements Scene {
     const ai = v.ai;
     if (!ai || ai.phase !== 'approach' || life.now < van.next) return;
     if (life.distance(v.sim.x, v.sim.z) > SHOW_RANGE) return;
+    const g = kerbGraph();
+    if (g) {
+      // On the graph: the kerb a little way on, mid-block; by the beach for choice, now and then anywhere.
+      const k = kerbAhead(g, ai.lanes, 14, GRAPH_CLEAR, KERB_VAN, this.kerb);
+      if (!k) return;
+      if (districtAt(k.x, k.z) !== 'arts' && life.d.rand() > PLAIN_STOP) {
+        van.next = life.now + 8;
+        return;
+      }
+      if (life.crowded(k.x, k.z, 4.5)) return;
+      van.phase = 'pull';
+      van.timer = 0;
+      van.x = k.x;
+      van.z = k.z;
+      van.heading = k.heading;
+      return;
+    }
     // How far before the node it's driving to: room to stop mid-block, clear of the junction.
     const along = Math.abs(ai.ix * BLOCK_SIZE - v.sim.x) + Math.abs(ai.iz * BLOCK_SIZE - v.sim.z);
     if (along < 34 || along > 56) return;

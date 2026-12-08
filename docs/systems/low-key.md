@@ -117,7 +117,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   kerbside parked cars kept out of their bays. Units and fire trucks leave
   from them as in the city ([heat.md](heat.md),
   [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs just
-  FireCrews here (`main.ts` `islandScenes`).
+  the scenes flagged `island` here.
 - **Guards for an empty grid**: `placeSprayShops`, `placeStation` and
   `placeHospital` return the island's stand-ins when the city has no
   blocks; the pickup crates' instance colours exist even with no pickups.
@@ -220,6 +220,25 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   water (ripples.ts) so they read as floating, not as cones.
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
   `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
+- **Kerbside scenes** (`world/kerbside.ts` through `useKerbs`, tested in
+  `tests/kerbside.test.ts`; null on the grid, so the city's paths are
+  untouched): `kerbPose`/`inLane` put a car at the kerb or in a lane,
+  `kerbAhead` finds a mid-block kerb ahead of a lane driver (not turning,
+  clear of both junctions, never on a causeway), `pickKerb` the best kerb
+  within a ring of a point, `nearestDoor` the nearest lot door (`lotDoors`:
+  shops and motels are shop doors). Breakdowns, double parking (the courier
+  to the nearest door, else the back of the pavement), cash runs, the ice
+  cream van (a "nice" stop is SUNSET BEACH), film shoots (THE STRIP, the
+  `downtown` slot), funerals and buses stop by these. Accidents and road
+  rage use `sameLane`/`toJunction` (trafficScenes.ts) for the lane graph;
+  races run to a finish junction 280–520 m off (`finishLine`), no RACE
+  CRASHER. Turf borders are where the crew changes along a pavement
+  (`graphTurfBorders`). Tows take only cars on the carriageway and line up
+  on the side with more room (the median counts).
+- **Bus stops** (`world/islandStops.ts`, from islandWorld.ts): up to ten
+  shelters (nine on seed 1337) at the middle of the longest boulevard and
+  street lanes, 140 m apart, 28 m from junctions, clear of the stations,
+  pickups and props; `BusStop.lane`/`laneS` give the bay on the graph.
 
 ## Budget
 
@@ -232,10 +251,14 @@ road queries allocates.
 
 ## Gaps
 
-- Traffic doesn't overtake or change lanes; the scenes that put cars in
-  particular places (cityLife) are off.
-- Of the city scenes (cityLife) only the fires and fire trucks run; no
-  pigeons' perches or packages. Walkers don't
+- Traffic doesn't overtake or change lanes: on a one-lane-each-way street
+  a queue waits behind a stopped truck or wreck (LaneBlock passes on the
+  inner lane only where there are two).
+- Tows don't take cars from car parks or driveways (every parked car is
+  in one), so the island's tows are wrecks and abandoned cars; a towed car
+  trails wide round corners.
+- Races have no RACE CRASHER and end at a junction, not a line.
+- No pigeons' perches or packages. Walkers don't
   wait for the lights or gaps at the junctions.
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark

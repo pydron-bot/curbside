@@ -118,14 +118,18 @@ of the three runs at a time (`incident(life)` in `scenes/chases.ts`).
   (`trash_bin`) to the truck and back. Not on a lane with road works
   (`kerbWorks`), within 18 m of a bus stop, or near a landmark or spray
   bay (`CityLifeDeps.avoid`). With no truck about one is brought into
-  traffic off-screen and stops once it finds a spot.
+  traffic off-screen and stops once it finds a spot. On Low Key it stops at
+  a mid-block kerb (`kerbAhead`) and the courier goes to the nearest lot
+  door ([low-key.md](low-key.md) *Kerbside scenes*).
 - **The queue behind** (`scenes/laneBlock.ts`, for the trucks and the
   crashed cars): traffic queues as it does behind anything; anyone stopped
   2.5 s honks (`horn` events, every 3–7 s); the front of the queue decides
   once whether to go round (60%) and does when the oncoming lane is empty
   for 60 m (`canPassAround`), traffic's own overtaking held on until it's
   3 m past the front (`tests/trafficScenes.test.ts` drives a sedan round a
-  garbage truck: no contact).
+  garbage truck: no contact). On Low Key the front goes round in the
+  inner lane where the road has two each way; on a one-lane street it
+  waits.
 
 ```ts
 life.chases.begin(kind?) · .pursue(v) · .chases · .ended   // 'car' | 'bike' | 'foot'; counts by outcome

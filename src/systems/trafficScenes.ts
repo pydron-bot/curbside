@@ -7,12 +7,35 @@
  * logic, no three.js, tested in tests/trafficScenes.test.ts.
  */
 import type { VehicleState } from '../entities/vehicle';
+import type { AiDriver } from './traffic';
 import { BLOCK_SIZE } from '../world/city';
-import { DIR_VEC, LANE_OFFSET, canLeave, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
+import { kerbGraph } from '../world/kerbside';
+import { DIR_VEC, LANE_OFFSET, canLeave, entryPoint, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
 import { len2 } from '../core/len';
 
 /** The bits of a vehicle these rules read. */
 export type Pose = Pick<VehicleState, 'x' | 'z' | 'vx' | 'vz' | 'heading'>;
+
+// --- Lanes ---------------------------------------------------------------------
+
+/** Do `a` and `b` drive the same lane: the grid's segment, or a road graph's lane (neither turning through a junction)? */
+export function sameLane(a: AiDriver, b: AiDriver): boolean {
+  const la = a.lanes;
+  const lb = b.lanes;
+  if (la || lb) return !!la && !!lb && la.lane === lb.lane && !la.turning && !lb.turning;
+  return a.ix === b.ix && a.iz === b.iz && a.dir === b.dir;
+}
+
+const END = { x: 0, z: 0 };
+
+/** Metres from (x, z), `ai`'s car, to the junction it's driving to: the lane's end (on a road graph: along it; 0 while turning). */
+export function toJunction(ai: AiDriver, x: number, z: number): number {
+  const g = kerbGraph();
+  const r = ai.lanes;
+  if (g && r) return r.turning ? 0 : Math.max(0, g.laneEnd(r.lane) - r.s);
+  const e = entryPoint(ai.ix, ai.iz, ai.dir, END);
+  return len2(e.x - x, e.z - z);
+}
 
 // --- Chases -------------------------------------------------------------------
 

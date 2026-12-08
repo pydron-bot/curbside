@@ -21,7 +21,9 @@
  * How often: a due race goes ahead with raceOdds(hour) (every one in the
  * dead of night, a quarter by day), else it's put off.
  */
-import { CRUISE_SPEED, TURN_SPEED, createDriver, driveAi, type Obstacle } from '../../systems/traffic';
+import { CRUISE_SPEED, TURN_SPEED, aimLanes, createDriver, driveAi, type Obstacle } from '../../systems/traffic';
+import { inLane, kerbGraph, newKerb } from '../../world/kerbside';
+import type { RoadGraph } from '../../world/roadGraph';
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import {
   NITRO_CHANCE,
@@ -55,6 +57,9 @@ const GRID_GAP = 10;
 const RACE_TIMEOUT = 90;
 /** The police turn up this far into a race they're coming to, s. */
 const POLICE_AFTER = [7, 14] as const;
+/** On a road graph: the race is to a junction this far on (as the crow flies, the leader's way), m; through it within this, m. */
+const GRAPH_FINISH = [280, 520] as const;
+const FINISH_REACH = 22;
 /** One model (the sports car) in the racers' own paint: at most one draw call (and its shadow) for the pack. */
 const RACE_CARS: readonly VehicleArchetype[] = ['sports'];
 const RACE_PAINTS = ['#ff2e88', '#2ee6ff', '#c6ff3a', '#ff8a1a', '#a64dff', '#f2f2f2', '#ffd23f'];
@@ -87,6 +92,8 @@ export interface StreetRace {
   police: number;
   /** The player, once they've pulled onto its line: the junction they're driving to (route.length: through the last). */
   crasher: { next: number; out: boolean; won: boolean } | null;
+  /** On a road graph: no route of the grid's junctions, a race to this junction (the first through it wins). */
+  finish?: { x: number; z: number };
 }
 
 /** The race car handed over to the player who won (RACE CRASHER). */
@@ -109,6 +116,7 @@ export class StreetRaces implements Scene {
   /** The racer subject() is on. */
   private watched: Vehicle | null = null;
   private readonly out: VehicleControls = { throttle: 0, steer: 0, handbrake: false, boost: false };
+  private readonly kerb = newKerb();
   /** The car the player won, waiting for them (kept from the city: CityLife.keeps). */
   prize: Prize | null = null;
   /** Races the player joined / won (diagnostics, tests). */
@@ -149,7 +157,7 @@ export class StreetRaces implements Scene {
           continue;
         }
         if (racer.nitro > 0) racer.nitro -= dt;
-        else if (racer.leg > 0 && forwardSpeed(v.sim) > NITRO_FROM && v.ai?.phase === 'approach' && v.ai.next === v.ai.dir && life.d.rand() < NITRO_CHANCE * dt) racer.nitro = NITRO_SECONDS;
+        else if ((racer.leg > 0 || r.finish) && forwardSpeed(v.sim) > NITRO_FROM && v.ai?.phase === 'approach' && v.ai.next === v.ai.dir && life.d.rand() < NITRO_CHANCE * dt) racer.nitro = NITRO_SECONDS;
         left++;
         if (!lead || racer.leg > 0) lead = v;
       }
@@ -226,29 +234,41 @@ export class StreetRaces implements Scene {
       return false;
     }
     const ai = lead.ai;
-    // From the junction the leader is driving to, then the legs on from it.
+    const g = kerbGraph();
+    const finish = g ? finishLine(g, lead.sim.x, lead.sim.z, lead.sim.heading) : undefined;
+    // From the junction the leader is driving to, then the legs on from it (on a road graph, none: a finish instead).
     const legs = LEGS[0] + Math.floor(rand() * (LEGS[1] - LEGS[0] + 1));
-    const route = [{ ix: ai.ix, iz: ai.iz, dir: ai.dir }, ...raceRoute(ai.ix, ai.iz, ai.dir, legs, rand)];
-    if (route.length < 4) {
+    const route = g ? [] : [{ ix: ai.ix, iz: ai.iz, dir: ai.dir }, ...raceRoute(ai.ix, ai.iz, ai.dir, legs, rand)];
+    if (g ? !finish : route.length < 4) {
       life.retire(lead);
       life.clock.defer('race', life.now, 5);
       return false;
     }
     life.clock.start('race', life.now);
-    const race: StreetRace = { route, racers: [], age: 0, winner: null, police: Infinity, crasher: null };
+    const race: StreetRace = { route, racers: [], age: 0, winner: null, police: Infinity, crasher: null, finish };
     this.enter(race, lead);
     // The rest of the grid, nose to tail behind the leader, out of view.
     const n = RACERS[0] + Math.floor(rand() * (RACERS[1] - RACERS[0] + 1));
     const s = lead.sim;
     const fx = Math.sin(s.heading);
     const fz = Math.cos(s.heading);
+    const lanes = ai.lanes;
     for (let i = 1; i < n; i++) {
       const back = GRID_GAP * i;
-      const x = s.x - fx * back;
-      const z = s.z - fz * back;
+      let x = s.x - fx * back;
+      let z = s.z - fz * back;
+      let h = s.heading;
+      if (g && lanes && !lanes.turning) {
+        // Back down the leader's lane, round its bends (not back past the junction behind).
+        if (lanes.s - back < g.laneStart(lanes.lane)) break;
+        const p = inLane(g, lanes.lane, lanes.s - back, (lanes.k + i) % 2, this.kerb);
+        x = p.x;
+        z = p.z;
+        h = p.heading;
+      }
       if (life.crowded(x, z, 3.5) || life.inView(x, z, 4)) continue;
-      const v = life.placeCar(RACE_CARS[Math.floor(rand() * RACE_CARS.length)], RACE_PAINTS[Math.floor(rand() * RACE_PAINTS.length)], x, z, s.heading);
-      v.ai = createDriver(ai.ix, ai.iz, ai.dir, rand);
+      const v = life.placeCar(RACE_CARS[Math.floor(rand() * RACE_CARS.length)], RACE_PAINTS[Math.floor(rand() * RACE_PAINTS.length)], x, z, h);
+      if (!g) v.ai = createDriver(ai.ix, ai.iz, ai.dir, rand);
       this.enter(race, v);
     }
     if (rand() < RACE_CHASED) race.police = POLICE_AFTER[0] + rand() * (POLICE_AFTER[1] - POLICE_AFTER[0]);
@@ -280,11 +300,17 @@ export class StreetRaces implements Scene {
         for (const racer of r.racers) {
           if (racer.v !== v || racer.done) continue;
           const ai = v.ai;
+          const f = r.finish;
+          if (f) {
+            // On a road graph: the roads to the finish, through it first wins.
+            aimLanes(ai, f.x, f.z);
+            if (Math.hypot(f.x - v.sim.x, f.z - v.sim.z) < FINISH_REACH) this.finish(r, racer);
+          }
           const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
           // Which route node it's driving to: further on is progress; off the route past the last one, it's home.
-          const k = routeIndex(r.route, ai.ix, ai.iz);
+          const k = f ? -1 : routeIndex(r.route, ai.ix, ai.iz);
           if (k > racer.leg) racer.leg = k;
-          else if (k < 0 && racer.leg === r.route.length - 1) this.finish(r, racer);
+          else if (!f && k < 0 && racer.leg === r.route.length - 1) this.finish(r, racer);
           // At each junction, the route's way (driveAi picks at random).
           if (!racer.done && k >= 0 && ai.phase === 'approach') ai.next = routeTurn(r.route, k) ?? ai.next;
           // Copied out: driveAi's controls are shared, and only this car boosts.
@@ -346,7 +372,8 @@ export class StreetRaces implements Scene {
     const p = life.d.player;
     const v = p.driving;
     const c = r.crasher;
-    if (c?.out) return false;
+    // On a road graph there's no route of junctions to join (yet).
+    if (c?.out || r.finish) return false;
     if (!v || !p.alive || p.arrested || !life.d.playing()) {
       if (c) this.crasherOut(r, false);
       return false;
@@ -484,4 +511,26 @@ export class StreetRaces implements Scene {
       v.ai.overtaking = 0;
     }
   }
+}
+
+/**
+ * On a road graph, where a race from (x, z) heading `heading` finishes: the
+ * junction GRAPH_FINISH m off that lies most the leader's way (not back
+ * behind it), or none.
+ */
+function finishLine(g: RoadGraph, x: number, z: number, heading: number): { x: number; z: number } | undefined {
+  const fx = Math.sin(heading);
+  const fz = Math.cos(heading);
+  let best: { x: number; z: number } | undefined;
+  let bestAhead = 0;
+  for (const n of g.nodes) {
+    const d = Math.hypot(n.x - x, n.z - z);
+    if (d < GRAPH_FINISH[0] || d > GRAPH_FINISH[1] || n.edges.length < 2) continue;
+    const along = ((n.x - x) * fx + (n.z - z) * fz) / d;
+    if (along > bestAhead) {
+      bestAhead = along;
+      best = { x: n.x, z: n.z };
+    }
+  }
+  return best;
 }
