@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.37.0',
+    date: '2026-12-08',
+    title: 'Low Key',
+    notes: [
+      'A second map: Low Key, an island town on winding roads, with palms, piers, a marina, a lighthouse and a beach. Pick LOW KEY on the title screen (THE CITY takes you back); each keeps its own save.',
+      'Traffic follows the curves and stops at the island\'s traffic lights, and pulls over for sirens. The police chase you along the roads and set up roadblocks ahead of you.',
+      'Drive into the sea and your car sinks: swim back to shore. Swim too far out and a shark comes for you.',
+      'Settings → View: Top-down, or Angled to see the sides of buildings, cars and people (buildings between you and the camera are cut away).',
+    ],
+  },
+  {
     version: '0.36.2',
     date: '2026-12-08',
     title: 'See-Through (try-out)',

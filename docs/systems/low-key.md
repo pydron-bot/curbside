@@ -75,10 +75,22 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   into it (not flying over it) splashes (`splash` event: sound), slows
   hard, is out of play (no AI, not enterable), its driver bails out at
   0.6 s, it sinks over 5 s and is retired. On foot in the water the player
-  swims (`SWIM`, slower and sluggish) drawn 1.2 m down so the sea hides all
-  but the head and shoulders (`PeoplePose` `swimDepth`, eased); rings
-  spread round swimmers and sinking cars (`render/island/ripples.ts`,
-  glows). Past 80 m out a current carries a swimmer back.
+  swims (`SWIM`, under their control, slower than walking; facing the way
+  they swim, no aiming, shooting or punching) drawn 1.2 m down so the sea
+  hides all but the head and shoulders (`PeoplePose` `swimDepth`, eased);
+  rings spread round swimmers and sinking cars (`render/island/ripples.ts`,
+  glows). No tyre marks on the water (`useWetGround`, fxDriving.ts).
+- **The shark** (`systems/shark.ts`, tested in `tests/shark.test.ts`):
+  `water.offshore(x, z)` is the distance to the nearest place to climb out
+  (the coast, a causeway's road, a pier deck). Past 45 m a menace builds
+  (0.12/s, +0.01/s per metre further); at 0.15 a fin shows 16 m off and
+  circles, tightening to 6 m; at 1 it charges (13 m/s) and bites: the
+  player dies (`shark` event: HUD notice, sound). Back inside 37 m the
+  menace ebbs (0.3/s) and it swims off. Drawn as a contact shadow under
+  the surface (what the overhead camera sees), a fin mesh (one draw,
+  parked underwater when idle so the warm-up compiles it;
+  `render/island/sharkFin.ts`) and a wake ring. In god mode a current
+  past 120 m still carries a swimmer back.
 - **Map choice and save**: the title has a LOW KEY / THE CITY entry
   (`switchWorld`, a reload). Low Key saves under `curbside.save.lowkey`,
   and doesn't inherit the city's legacy best.
@@ -108,7 +120,17 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   LOD ticks). **Lights**: a signal junction's arms in two groups by axis,
   11 s green, 3 s amber, 1.5 s all-red, an offset per junction; stepped in
   `simulate` with the city's; drawn as glows on the kerb at each stop line
-  (`render/island/signalGlows.ts`).
+  (`render/island/signalGlows.ts`). A driver given a goal (`aimLanes`,
+  pursuit's route mode) takes `stepToward` at each junction, so the police
+  follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
+  heat.ts): 2 m toward the kerb (kept on the road) at 3 m/s.
+- **Police roadblocks** (`systems/graphRoadblock.ts` through
+  `useRoadblocks` in police.ts): the road ahead of the player followed
+  straight on through junctions, 120-170 m out of view, clear of the
+  junctions; cars across it.
+- **Radar waypoint line** (`ui/graphRoute.ts` through `useRouter` in
+  radarRoute.ts): onto the nearest road, the shortest way round the graph
+  (`distancesTo` from both ends of the target's road), then in.
 
 ## Budget
 
@@ -120,12 +142,11 @@ road queries allocates.
 
 ## Gaps
 
-- **Police** spawn on the island's roads and chase (pursuit steering), but
-  their road driving wanders the lanes rather than routing to you
-  (`stepToward`), and roadblocks and the like still assume the grid.
-  Stage 4.
-- Traffic doesn't overtake, pull over for sirens or change lanes; the
-  scenes that put cars in particular places (cityLife) are off.
-- The radar's waypoint line (`radarRoute.ts`) routes on the grid.
-- No crowds, city scenes, pigeons' perches or packages.
-- Tyre marks carry on over the water; a swimmer can still use weapons.
+- Traffic doesn't overtake or change lanes; the scenes that put cars in
+  particular places (cityLife) are off.
+- No crowds, city scenes, pigeons' perches or packages; no weapon
+  pickups, stunt ramps or respray shop yet (axis-aligned ramps would fit
+  the ~30 straight east-west stretches; ramps.ts assumes axis headings).
+- Everything is code-drawn: the models asked for are
+  [BLENDER_TODO.md](../BLENDER_TODO.md) §16 (boats, shark, beach props,
+  flame tree, power poles, lighthouse, pier ramp).
