@@ -14,6 +14,7 @@
 import { Color, Vector3, Vector4, type IUniform } from 'three';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type City } from '../world/city';
 import { SHADER_LOOK_FLOATS, shaderLookGlsl } from './lookTuning';
+import { SEE_THROUGH_STUB } from './seeThrough';
 import { DARK_LAMP_SLOTS, LAMP_ARM, LAMP_HEIGHT, LAMP_OFFSET, LAMP_REACH2, LAMP_SPACING, lampsNear } from '../world/streetLamps';
 
 export const worldUniforms = {
@@ -45,6 +46,12 @@ export const worldUniforms = {
   uDarkLamps: { value: Array.from({ length: DARK_LAMP_SLOTS }, () => new Vector4()) },
   /** How many of uDarkLamps are in use (0: the lattice as ever). */
   uDarkCount: { value: 0 },
+  /**
+   * See-through (seeThrough.ts): where the player is (x, y, z) and the radius
+   * (m) of the cylinder toward the eye in which buildings, roofs and trees
+   * are cut away so they never hide them; radius 0 cuts nothing.
+   */
+  uSeeThrough: { value: new Vector4() },
   /** The LOOK panel's shader sliders (lookTuning SHADER_LOOK): each the distance from the code's value, read through LK_* macros. */
   uLook: { value: new Float32Array(SHADER_LOOK_FLOATS) },
 } satisfies Record<string, IUniform>;
@@ -68,6 +75,51 @@ export function setDarkLamps(city: City): void {
   }
   worldUniforms.uDarkCount.value = n;
 }
+
+/**
+ * The see-through cut, for fragment shaders of things that can stand between
+ * the camera and the player (buildings, roof boxes, props, trees): call
+ * seeThroughCut('worldPos') first thing in main(). Inside a cylinder from the player
+ * toward the eye (and above a low stub, so a building keeps its outline on
+ * the ground) the surface is discarded, its edge dithered (4×4 Bayer) so it
+ * stays opaque: no sorting, no blending, the shadow pass untouched.
+ */
+let seeThroughOn = false;
+
+/**
+ * Build the cut into the shaders (the tilted view, before the first frame
+ * compiles them). Off, they have no discard at all: on Apple's GPUs a
+ * shader that can discard costs hidden-surface removal even when it doesn't.
+ */
+export function enableSeeThrough(): void {
+  seeThroughOn = true;
+}
+
+/** The call that cuts at world position `pos` (a GLSL expression), or nothing with the cut off. */
+export function seeThroughCut(pos: string): string {
+  return seeThroughOn ? `ubSeeThroughCut(${pos});` : '';
+}
+
+export const UB_SEE_THROUGH = /* glsl */ `
+uniform vec4 uSeeThrough;
+float ubSeeThroughK(vec3 p) {
+  float r = uSeeThrough.w;
+  if (r <= 0.0) return 0.0;
+  vec3 dir = normalize(cameraPosition - uSeeThrough.xyz);
+  vec3 d = p - uSeeThrough.xyz;
+  float t = dot(d, dir);
+  float perp = length(d - dir * t);
+  return (1.0 - smoothstep(r * 0.65, r, perp)) * smoothstep(0.3, 1.5, t) * smoothstep(${f(SEE_THROUGH_STUB)}, ${f(SEE_THROUGH_STUB + 0.6)}, p.y);
+}
+void ubSeeThroughCut(vec3 p) {
+  float k = ubSeeThroughK(p);
+  if (k <= 0.0) return;
+  ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+  // 4×4 Bayer threshold.
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  if (k * 16.0 > float(m[q.y * 4 + q.x]) + 0.5) discard;
+}
+`;
 
 /** Declarations + helpers; include once per shader stage that needs them. */
 export const UB_COMMON = /* glsl */ `

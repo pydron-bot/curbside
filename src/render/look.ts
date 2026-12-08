@@ -26,6 +26,7 @@ import { getQuality, onQualityChange } from './quality';
 import { look } from './lookLive';
 import { SceneLighting } from './sceneLighting';
 import { worldUniforms } from './shaderLib';
+import { SEE_THROUGH_AIM_CAR, SEE_THROUGH_AIM_FOOT, seeThroughRadius } from './seeThrough';
 import { driveMarker, type DriveMarker } from './playerMarker';
 import { SunShadow } from './sunShadow';
 import { TimeOfDay } from './timeOfDay';
@@ -100,6 +101,8 @@ export class Look {
    * this rather than the exposure (post.ts setExposure).
    */
   exposureBoost = 1;
+  /** Cut a hole round the player in the tilted view (Observe's free camera turns it off). */
+  seeThrough = true;
   /** Metres added to the fog's near and far each frame (Observe mode's high camera; 0 in play). */
   fogPush = 0;
 
@@ -237,6 +240,7 @@ export class Look {
     this.dt = 0;
     this.pickups.update(worldUniforms.uTime.value, this.glows, view);
     camera.getWorldPosition(this.eyeAt);
+    this.aimSeeThrough(p);
     this.glows.eye.x = this.eyeAt.x;
     this.glows.eye.y = this.eyeAt.y;
     this.glows.eye.z = this.eyeAt.z;
@@ -329,6 +333,19 @@ export class Look {
       touched[i].frustumCulled = state[i * 2];
       touched[i].visible = state[i * 2 + 1];
     }
+  }
+
+  /** The tilted view: open a hole round the player through whatever stands between them and the eye. */
+  private aimSeeThrough(p: PlayerView | null): void {
+    const u = worldUniforms.uSeeThrough.value;
+    if (!this.seeThrough || !this.rig.angled || !p || !p.alive) {
+      u.w = 0;
+      return;
+    }
+    const y = p.driving ? SEE_THROUGH_AIM_CAR : SEE_THROUGH_AIM_FOOT;
+    const e = this.eyeAt;
+    const dist = Math.hypot(e.x - p.x, e.y - y, e.z - p.z);
+    u.set(p.x, y, p.z, seeThroughRadius(dist, p.driving ? p.reach : 0));
   }
 
   /** On foot: a pulsing ring and a heading chevron; driving: a ring round the car that dims at speed, and a chevron ahead. */

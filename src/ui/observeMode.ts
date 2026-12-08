@@ -129,7 +129,7 @@ export interface ObserveDeps {
   time: { hour: number; set(hour: number): void };
   weather: WeatherCycle;
   /** look: its fog is pushed out from high up. */
-  look: { fogPush: number };
+  look: { fogPush: number; seeThrough: boolean };
   tier(): QualityTierName;
   /** The rig's height ranges: the title's cruise, on foot, in a car. */
   heights: { title: readonly [number, number]; foot: readonly [number, number]; car: readonly [number, number] };
@@ -409,6 +409,8 @@ export class ObserveMode implements Panel {
     this.savedFocusX = d.rig.focusX;
     this.savedFocusZ = d.rig.focusZ;
     this.savedHeight = d.rig.currentHeight;
+    // The free camera isn't looking at the player: no hole round them.
+    d.look.seeThrough = false;
     this.savedVisible = d.playerModel.root.visible;
     this.savedHour = d.time.hour;
     const w = d.weather;
@@ -471,6 +473,7 @@ export class ObserveMode implements Panel {
     window.clearTimeout(this.noteTimer);
     this.noteEl.textContent = '';
     d.look.fogPush = 0;
+    d.look.seeThrough = true;
     rig.yaw = 0;
     rig.opts.zoomRate = this.savedZoomRate;
     const w = d.weather;

@@ -168,7 +168,7 @@ import { emptyCounts, formatCounts } from './core/sceneCounts';
 import { EventTrail } from './core/eventTrail';
 import { SceneCensus } from './render/sceneCensus';
 import { snapshotView } from './render/snapshot';
-import { worldUniforms } from './render/shaderLib';
+import { enableSeeThrough, worldUniforms } from './render/shaderLib';
 import { addBugReportButton, BugReportSheet } from './ui/bugReport';
 import { ObserveMode } from './ui/observeMode';
 import type { MapEditor } from './ui/mapEditor';
@@ -240,6 +240,7 @@ const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
 const rand = mulberry32(Date.now() >>> 0);
 const rig = new CameraRig(1);
 rig.angled = viewAngleFromUrl(location.search);
+if (rig.angled) enableSeeThrough();
 expose('rig', rig);
 // Lights, time of day, ground, city, props, and the batched people/car/glow renderers.
 const look = new Look(renderer, scene, city, rig, pickups, app, dressing.street);

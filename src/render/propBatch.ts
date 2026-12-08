@@ -23,7 +23,7 @@ import { SIGNAL_GLSL } from '../world/signals';
 import { uploadRange } from './glowSprites';
 import { VERTS_PER_ROW, chunkSize, chunksOf } from './propChunks';
 import { SURF, type PropModels } from './propModels';
-import { UB_COMMON, UB_LAMP_LIST, UB_STREET_LIGHT, after, lampList, replace, useWorldUniforms, worldUniforms } from './shaderLib';
+import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, lampList, replace, useWorldUniforms, worldUniforms } from './shaderLib';
 
 /** Floats per static prop: matrix (16), aProp (4), aTint (3), aLamps (4). */
 const STRIDE = 27;
@@ -703,8 +703,11 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>): Mes
       flat varying vec4 vPropLamps;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
-      ${UB_LAMP_LIST}`,
+      ${UB_LAMP_LIST}
+      ${UB_SEE_THROUGH}`,
     );
+    // Ramp decks stay: you drive on them.
+    shader.fragmentShader = replace(shader.fragmentShader, 'void main() {', `void main() {\n  if (abs(vPropSurf - 9.0) > 0.5) { ${seeThroughCut('vPropWorld')} }`);
     shader.fragmentShader = replace(
       shader.fragmentShader,
       '#include <color_fragment>',

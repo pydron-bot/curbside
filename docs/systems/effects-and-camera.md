@@ -59,9 +59,16 @@ focusZ, playing)` once per frame after placing cars and people.
   Try-out steep view (`?view=tilt`, `viewAngle.ts` → `rig.angled`): the
   camera looks down at `&pitch=` degrees from vertical (default 50) through
   a `&fov=` lens (default 30), pulled back to see as much ground across as
-  the overhead view. Known gaps: tall blocks hide the street behind them
-  (no wall fade), and the title/Observe framing maths still assume the
-  overhead tilt.
+  the overhead view. **See-through** (`seeThrough.ts`, shaderLib
+  `UB_SEE_THROUGH`): buildings, city roof boxes and props.glb families are
+  cut away inside a cylinder from the player toward the eye (radius 0.16 ×
+  the eye distance, 5–14 m, wider for long vehicles), above a 0.9 m wall
+  stub, the edge dithered 4×4 so it stays opaque; ramp decks stay. Fed by
+  `Look` (`worldUniforms.uSeeThrough`), off in Observe. The discard is
+  compiled in only with `?view=tilt` (`enableSeeThrough`): on Apple GPUs
+  a shader that can discard costs hidden-surface removal even unused.
+  Shadows ignore the cut (the hole's floor sits in its building's shadow).
+  Known gap: the title/Observe framing maths still assume the overhead tilt.
   `prefers-reduced-motion` keeps a third of the shake, no roll or FOV
   punches, and softer exposure and combo-edge flashes. A blast out of
   sight (over 55 m from the view centre) doesn't flash the screen.
