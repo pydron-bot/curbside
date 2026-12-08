@@ -30,7 +30,7 @@ import { lineOfSight, sees } from './sight';
 import { createDaze, driveDazed, stepDaze, type Daze, type SmokeView } from './smoke';
 import { knockDown, resumeWalking, spawnPed, type PedRole } from './crowd';
 import { createPursuit, drivePursuit, isPursuitHopeless, type PursuitDriver, type PursuitTarget } from './pursuit';
-import { CRUISE_SPEED, TURN_SPEED, createDriver, rerouteAi, spawnAi, type AiDriver, type Obstacle } from './traffic';
+import { CRUISE_SPEED, TURN_SPEED, createDriver, rerouteAi, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 
 // --- Tunables -------------------------------------------------------------
@@ -52,8 +52,12 @@ const SPAWN_EVERY = [0, 5, 3, 2, 1.6, 1.2] as const;
 const FIRST_SPAWN = 0.6;
 /** New units appear this far away, m (off-screen, see VIEW_MARGIN). */
 export const SPAWN_RANGE = [75, 140] as const;
-/** New units arrive already doing this, m/s. */
+/** New units arrive already doing this, m/s... */
 const SPAWN_SPEED = 16;
+/** ...or, from the station, pull out at this. */
+const LEAVE_SPEED = 8;
+/** Out of sight and further than the station is from the player by this much: swapped for a fresh unit from the station, m. */
+const STATION_SWAP = 60;
 /** Spawns stay this far outside the visible ground, m. */
 const VIEW_MARGIN = 8;
 /** A unit this far away and out of sight is recycled (it fell behind), m. */
@@ -174,6 +178,17 @@ export interface PoliceContext {
   rand: () => number;
   /** Smoke grenades' clouds: nobody sees through them, and cars in them get lost. */
   smoke?: SmokeView;
+  /** The police station: every unit drives out of it (its door on the pavement, heading out to the road). Unset: units arrive off-screen near the player. */
+  station?: StationDoor | null;
+  /** Is a car already on the road at (x, z)? (A unit waits to pull out.) */
+  occupied?(x: number, z: number): boolean;
+}
+
+/** A station's door: on its pavement, `heading` pointing out to the road. */
+export interface StationDoor {
+  x: number;
+  z: number;
+  heading: number;
 }
 
 /** Fire a shot from (x, z) along unit (dx, dz) (the game traces and resolves it). */
@@ -439,9 +454,11 @@ export class PoliceForce {
     // mostly ahead.
     const t = this.target;
     const ahead = this.seen ? 0.3 : 0.65;
-    const spot = policeSpawnPoint(t.x, t.z, t.vx, t.vz, ctx.view, ctx.rand, (x, z) => this.crowded(x, z), ahead);
+    const crowded = (x: number, z: number) => this.crowded(x, z) || (ctx.occupied?.(x, z) ?? false);
+    // With a station, every unit pulls out of it (the next try comes with the next spawn tick).
+    const spot = ctx.station ? stationSpawnPoint(ctx.station, ctx.rand, crowded) : policeSpawnPoint(t.x, t.z, t.vx, t.vz, ctx.view, ctx.rand, crowded, ahead);
     if (!spot) return null;
-    const v = this.borrowCar(kind, spot.x, spot.z, spot.heading, SPAWN_SPEED, ctx.rand);
+    const v = this.borrowCar(kind, spot.x, spot.z, spot.heading, ctx.station ? LEAVE_SPEED : SPAWN_SPEED, ctx.rand);
     return this.addUnit(v, kind, 'pursuit', spot.driver);
   }
 
@@ -576,7 +593,10 @@ export class PoliceForce {
     // units searching the last sighting aren't swapped out while they look.
     const t = this.target;
     const behind = len2(v.sim.x - t.x, v.sim.z - t.z);
-    if (!onScreen && !u.seesPlayer && (behind > DESPAWN_RANGE || isPursuitHopeless(u.driver))) {
+    // Left behind: recycled, unless it all comes from the station and it's still nearer than a fresh one would be.
+    const st = ctx.station;
+    const farBehind = behind > DESPAWN_RANGE && (!st || behind > len2(st.x - t.x, st.z - t.z) + STATION_SWAP);
+    if (!onScreen && !u.seesPlayer && (farBehind || isPursuitHopeless(u.driver))) {
       this.removeUnit(u, true);
       return;
     }
@@ -884,6 +904,23 @@ export class PoliceForce {
  */
 export function holdsFire(role: PedRole, stars: number): boolean {
   return role === 'cop' && stars <= 0;
+}
+
+/**
+ * Where a unit pulls out of the station: on the road outside its door, in
+ * the near lane (right-hand traffic: the door on its right), heading along
+ * the road. Null while a car's in the way there.
+ */
+export function stationSpawnPoint(
+  st: StationDoor,
+  rand: () => number,
+  crowded: (x: number, z: number) => boolean,
+): { x: number; z: number; heading: number; driver: AiDriver } | null {
+  const fx = Math.sin(st.heading);
+  const fz = Math.cos(st.heading);
+  const spot = spawnAiAt(st.x, st.z, Math.atan2(-fz, fx), rand);
+  if (!spot || crowded(spot.x, spot.z)) return null;
+  return spot;
 }
 
 /** Placement for a new unit: on a lane, out of view, heading the player's way. */

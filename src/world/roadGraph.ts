@@ -430,6 +430,32 @@ export class RoadGraph {
     return best >= 0 ? best : from ^ 1;
   }
 
+  /**
+   * Arriving at node `at` on lane `from`, the lane out that leads nearest a
+   * point on edge `edge`, `s` m along it from its a end: by either end of
+   * that road, or straight onto it (no U-turn unless it's a dead end).
+   */
+  stepTowardPoint(from: number, edge: number, s: number): number {
+    const at = this.laneTo(from);
+    const E = this.edges[edge];
+    const da = this.distancesTo(E.a);
+    const db = this.distancesTo(E.b);
+    let best = -1;
+    let bd = Infinity;
+    for (const lane of this.lanesFrom(at, LANES)) {
+      const e = laneEdge(lane);
+      if (e === laneEdge(from) && this.nodes[at].edges.length > 1) continue;
+      let d: number;
+      if (e === edge) d = laneBack(lane) === 0 ? s : E.length - s;
+      else {
+        const n = this.laneTo(lane);
+        d = this.laneLength(lane) + Math.min(da[n] + s, db[n] + E.length - s);
+      }
+      if (d < bd) ((bd = d), (best = lane));
+    }
+    return best >= 0 ? best : from ^ 1;
+  }
+
   /** Pick a lane out at the end of `from`, weighted toward straight on; never a U-turn unless it's a dead end. */
   chooseNext(from: number, rand: () => number): number {
     const at = this.laneTo(from);

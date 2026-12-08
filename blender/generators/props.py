@@ -141,6 +141,10 @@ def mats():
         "red_cross": material("red_cross", (210, 36, 32), 0.6),
         "flag_red": material("flag_red", (220, 44, 36), 0.7),
         "blossom": material("blossom", (226, 62, 30), 0.85),
+        # The fire station.
+        "fire_brick": material("fire_brick", (158, 46, 36), 0.9),
+        "fire_door": material("fire_door", (196, 34, 30), 0.5),
+        "window_glow": material("window_glow", (60, 70, 82), 0.2),
         "blossom_orange": material("blossom_orange", (244, 112, 32), 0.85),
         "blossom_deep": material("blossom_deep", (186, 34, 28), 0.85),
         "pole_wood": material("pole_wood", (108, 90, 74), 0.95),
@@ -1105,6 +1109,51 @@ def pier_ramp(m):
     return parts
 
 
+def fire_station(m):
+    # A two-bay firehouse: origin on the ground at the middle of its front (doors toward game +Z,
+    # Blender -Y), 13 m across and 11 m back, with a 9 m concrete apron in front where the engines
+    # stand. FIRE across the flat roof, the top of the letters toward the back so it reads from
+    # overhead. The doors' window strips are `window_glow` (lit warm at night).
+    W, D, H, apron = 13.0, 11.0, 6.2, 9.0
+    parts = [
+        open_box("fire_station_walls", (W, D, H), (0, D / 2, H / 2), m["fire_brick"]),
+        box("fire_station_roof", (W + 0.3, D + 0.3, 0.3), (0, D / 2, H + 0.15), m["tar_roof"]),
+        box("fire_station_trim", (W + 0.1, 0.2, 0.55), (0, -0.06, H - 0.75), m["white"]),
+        box("fire_station_apron", (W, apron, 0.04), (0, -apron / 2, 0.02), m["concrete"]),
+    ]
+    for x in (-3.2, 3.2):
+        tag = f"{x:+.0f}"
+        parts += [
+            box(f"fire_station_frame{tag}", (4.8, 0.1, 4.5), (x, -0.05, 2.25), m["white"]),
+            box(f"fire_station_door{tag}", (4.3, 0.12, 4.1), (x, -0.1, 2.05), m["fire_door"]),
+            box(f"fire_station_windows{tag}", (3.7, 0.04, 0.5), (x, -0.17, 2.9), m["window_glow"]),
+            box(f"fire_station_lamp{tag}", (0.5, 0.3, 0.16), (x, -0.25, 4.85), m["lamp"]),
+            # Bay lines on the apron either side of the door.
+            box(f"fire_station_line{tag}l", (0.14, apron - 0.6, 0.02), (x - 2.3, -apron / 2, 0.05), m["skip_paint"]),
+            box(f"fire_station_line{tag}r", (0.14, apron - 0.6, 0.02), (x + 2.3, -apron / 2, 0.05), m["skip_paint"]),
+        ]
+        for i in range(3):
+            parts.append(box(f"fire_station_rib{tag}{i}", (4.2, 0.04, 0.05), (x, -0.18, 0.7 + i * 0.6), m["white"]))
+    # FIRE on the roof in strokes: (width, height, x, y) in glyph metres, y up the glyph (Blender +Y).
+    z = H + 0.32
+    g, gh = 0.6, 3.4  # stroke, glyph height
+    glyphs = {
+        "f": [(g, gh, -1.0, 0), (2.4, g, -0.1, gh / 2 - g / 2), (1.9, g, -0.35, 0.1)],
+        "i": [(g, gh, 0, 0)],
+        "r": [(g, gh, -1.0, 0), (2.2, g, -0.2, gh / 2 - g / 2), (2.2, g, -0.2, 0.1), (g, gh / 2, 0.8, gh / 4)],
+        "e": [(g, gh, -1.0, 0), (2.4, g, -0.1, gh / 2 - g / 2), (2.0, g, -0.3, 0), (2.4, g, -0.1, -gh / 2 + g / 2)],
+    }
+    centres = {"f": -4.5, "i": -2.2, "r": 0.4, "e": 3.9}
+    for ch, strokes in glyphs.items():
+        for k, (sx, sy, x, y) in enumerate(strokes):
+            parts.append(box(f"fire_station_{ch}{k}", (sx, sy, 0.06), (centres[ch] + x, D / 2 + y, z), m["white"]))
+    # R's leg: from the bowl's foot down to the bottom right.
+    leg = box("fire_station_rleg", (g, 2.0, 0.06), (centres["r"] + 0.35, D / 2 - gh / 4 - 0.1, z), m["white"])
+    rotate(leg, (0, 0, 32), pivot=(centres["r"] + 0.35, D / 2 - gh / 4 - 0.1, z))
+    parts.append(leg)
+    return parts
+
+
 PROPS = {
     "streetlamp": streetlamp, "traffic_light": traffic_light, "hydrant": hydrant, "bench": bench,
     "trash_bin": trash_bin, "dumpster": dumpster, "bollard": bollard, "newspaper_box": newspaper_box,
@@ -1129,6 +1178,8 @@ PROPS = {
     "flame_tree": flame_tree, "power_pole": power_pole, "power_pole_transformer": power_pole_transformer,
     "pier_lamp": pier_lamp, "traffic_signal_island": traffic_signal_island, "flag_string": flag_string,
     "lighthouse": lighthouse, "pier_ramp": pier_ramp,
+    # The fire station (both maps).
+    "fire_station": fire_station,
 }
 
 

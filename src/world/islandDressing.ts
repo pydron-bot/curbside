@@ -141,6 +141,15 @@ export function dressIsland(island: LowKeyIsland, water: DressingWater): IslandD
   const lh = island.lots.find((l) => l.kind === 'lighthouse');
   if (lh) landmarks.push({ kind: 'lighthouse', x: lh.x, z: lh.z, y: 0, heading: seaward(lh.x, lh.z) + Math.PI, sx: 1, sy: 1, sz: 1 });
 
+  // --- The stations: the firehouse model on its lot's front (the lot is its walls), the POLICE sign and blue lamp over the station's door.
+  const fire = island.fire;
+  if (fire) landmarks.push({ kind: 'fire_station', x: fire.frontX, z: fire.frontZ, y: 0, heading: fire.heading, sx: 1, sy: 1, sz: 1 });
+  const police = island.lots.find((l) => l.kind === 'police');
+  if (police) {
+    const fx = Math.sin(police.rot), fz = Math.cos(police.rot);
+    landmarks.push({ kind: 'police_sign', x: police.x + fx * (police.d / 2), z: police.z + fz * (police.d / 2), y: 0, heading: police.rot, sx: 1, sy: 1, sz: 1 });
+  }
+
   // --- The beach: lifeguard towers, then umbrellas with a lounger or two, all looking out to sea.
   const beach = island.beach;
   let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;

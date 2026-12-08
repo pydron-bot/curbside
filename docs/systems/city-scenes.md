@@ -93,7 +93,10 @@ people in).
   burns 75 s and dies down over the last 12 (a blast within 5 m feeds it
   instead); 6 at most (a new one takes the oldest's place). After 4 s a
   fire within 150 m with 20 s still to burn calls a fire truck
-  (ServiceRun, `#c3191c`, lights and siren). It pulls up, the siren stops
+  (ServiceRun, `#c3191c`, lights and siren). It always pulls out of the
+  fire station (`depot`: `world/landmarks.ts` placeFireStation, on the
+  road at its door; never one claimed from traffic), cruising at 18 m/s,
+  top 25, given 150 s to get there. It pulls up, the siren stops
   (lights on), two firefighters (`ped_stocky`, tan coat, yellow helmet)
   step down, walk to either side of the fire and hose it: 7 s for a full
   fire with one hose, half that with two (hosed down, it never flares
@@ -340,3 +343,15 @@ red-light rule: 7 of 14). **Budget:** no mesh, program or batch: the
 riders are traffic scooters, the dogs the pack's, the box, goods and
 leads the props' `things` family, the rings the glow batch, the spill
 the soft pool. Draw calls 54–74 through the run (64 before the first).
+
+## Station bays
+
+The police station's cruisers (2 on the kerb in the city, 3 nose-in in
+Low Key's lot) and the fire station's two engines on its apron
+(`stationBays` in `world/landmarks.ts`) are parked cars:
+`CityLife.maintainBays` (both maps, with population upkeep) fills an
+empty bay within 150 m of the player while it's out of view, through
+`Population.parkAtBay` (flagged `parked` and `bay`: outside
+PARKED_COUNT, recycled when far like any parked car, never towed). They
+can be stolen like any parked car; the units that answer a call are
+fresh ones from the door, not these.

@@ -347,6 +347,18 @@ describe('population: kerbside parking and city scenes', () => {
     expect(vehicles.length).toBeLessThanOrEqual(Population.maxVehicles(TRAFFIC_COUNT, PARKED_COUNT));
   });
 
+  it("parks a station's cars in its bays outside the kerbside count, and recycles them when far", () => {
+    const { pop } = setup(14);
+    for (let i = 0; i < PARKED_COUNT; i++) pop.parkCar({ archetype: 'sedan', paint: '#fff', x: 100 + i * 7, z: 6.9, heading: 0 });
+    const bay = { archetype: 'police' as const, paint: '#f2f2f2', x: 70, z: 6.9, heading: Math.PI / 2 };
+    const v = pop.parkAtBay(bay)!;
+    expect(v.parked && v.bay).toBe(true);
+    expect(pop.parkedCount).toBe(PARKED_COUNT);
+    expect(pop.parkAtBay(bay)).toBe(null);
+    pop.maintain(ctx(-400, -400));
+    expect(v.bay).toBe(false);
+  });
+
   it('far-off parked cars are recycled like any other, and come back unflagged', () => {
     const { pop, vehicles } = setup(12);
     const v = pop.parkCar({ archetype: 'van', paint: '#fff', x: 70, z: 6.9, heading: 0 })!;

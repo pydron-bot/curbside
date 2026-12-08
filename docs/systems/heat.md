@@ -33,11 +33,20 @@ your real position for 2 s after each sighting.
 **Response** (`systems/police.ts`): units by stars 2 / 3 / 4 / 6 / 7 (at
 1–2★ half of them may be a police bike, one officer, never more than one
 on the road; from 3★ half the cars are police SUVs; SWAT trucks from 4★,
-220 HP), arriving one at a time on a lane 75–140 m
-away from where the police believe you are (your real position only
-while they're seeing or tracking you, so breaking line of sight works),
-out of view, heading your way and already rolling (mostly ahead on a
-fresh call, from all round mid-chase, so outrunning them can work). Sight:
+220 HP), arriving one at a time. Every unit pulls out of the police
+station (`stationSpawnPoint`: on the road at its door, the near lane,
+rolling at 8 m/s; `spawnAiAt` in traffic.ts works on the grid and the
+graph), so the response is slower the further you are from it; it waits
+while another car stands in the way (`occupied`), and a unit only
+recycles once it is both 210 m from the last sighting and further from it
+than the station is (+60 m), so one driving out isn't swapped straight
+back. Without a station (`ctx.station` unset, as in the tests) units come
+in on a lane 75–140 m away from where the police believe you are, out of
+view, heading your way. The radio picture still counts (your real
+position only while they're seeing or tracking you, so breaking line of
+sight works). Roadblocks and the helicopter still turn up near you, and
+the city scenes' police (a chase, shots fired) as before. The station's
+own cruisers stand in its bays (City life, *Station bays*). Sight:
 each car sees you within 20 m, or 62 m with a clear line past buildings
 (officers 15 / 40 m), checked 4×/s per unit (one ray per car) and shared
 over the radio. Units 210 m from the last sighting out of view, or wedged

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateLowKey, insidePoly, lowKeyAreaOf, obbCorners, obbOverlap, polyDistance } from '../src/world/lowKey';
 import { laneOf } from '../src/world/roadGraph';
+import { FIREHOUSE_D, FIREHOUSE_W } from '../src/world/landmarks';
 
 const island = generateLowKey(1337);
 
@@ -84,5 +85,27 @@ describe('Low Key', () => {
     expect(at(lot('lighthouse').x, lot('lighthouse').z)).toBe('oldtown');
     expect(at(island.beach[0], island.beach[1])).toBe('arts');
     expect(at(-380, 20)).toBe('residential');
+  });
+
+  it('turns a shop on each side of town into the police station and the fire station', () => {
+    const police = island.lots.filter((l) => l.kind === 'police');
+    const fire = island.lots.filter((l) => l.kind === 'fire');
+    expect(police).toHaveLength(1);
+    expect(fire).toHaveLength(1);
+    expect(fire[0].w).toBe(FIREHOUSE_W);
+    expect(fire[0].d).toBe(FIREHOUSE_D);
+    const ps = island.police!;
+    const fs = island.fire!;
+    // East and west of the spawn, a short drive from it, doors on the road.
+    expect(ps.x).toBeGreaterThan(island.spawn.x);
+    expect(fs.x).toBeLessThan(island.spawn.x);
+    for (const st of [ps, fs]) {
+      expect(Math.hypot(st.x - island.spawn.x, st.z - island.spawn.z)).toBeLessThan(200);
+      expect(island.graph.nearest(st.x, st.z, 18, { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 })).not.toBeNull();
+    }
+    expect(ps.bays).toHaveLength(3);
+    expect(fs.bays).toHaveLength(2);
+    // Their bays are their own: no ordinary car parked in them.
+    for (const b of [...ps.bays!, ...fs.bays!]) for (const p of island.parked) expect(Math.hypot(p.x - b.x, p.z - b.z)).toBeGreaterThan(3);
   });
 });

@@ -568,14 +568,30 @@ describe('the guard in the city', () => {
     w.run(0.1);
     // As if someone had got in: the claim would take it but for the guard.
     truck.ai = driverFor(truck.sim, random(3));
-    const run = ServiceRun.call(w.life, FIRE_TRUCK, 9.5, 60);
+    // The claim itself (fire trucks now always come from the station: tried without it).
+    const CLAIMS = { ...FIRE_TRUCK, depot: undefined };
+    const run = ServiceRun.call(w.life, CLAIMS, 9.5, 60);
     expect(run?.v).not.toBe(truck);
     run?.end();
     // Not the player's any more: claimed.
     w.player.enter(w.car('sedan', 12, 40, 0));
     w.run(0.1);
-    const again = ServiceRun.call(w.life, FIRE_TRUCK, 9.5, 60);
+    const again = ServiceRun.call(w.life, CLAIMS, 9.5, 60);
     expect(again?.v).toBe(truck);
+    again?.end();
+  });
+
+  it('a fire call sends a truck out of the fire station, never one already on the road', () => {
+    const w = world();
+    const fs = w.life.fireStation!;
+    expect(fs).not.toBeNull();
+    const nearby = w.car('firetruck', 9.5, 40, 0);
+    nearby.ai = driverFor(nearby.sim, random(4));
+    const run = ServiceRun.call(w.life, FIRE_TRUCK, 9.5, 60)!;
+    expect(run).not.toBeNull();
+    expect(run.v).not.toBe(nearby);
+    expect(Math.hypot(run.v.sim.x - fs.x, run.v.sim.z - fs.z)).toBeLessThan(16);
+    run.end();
   });
 });
 

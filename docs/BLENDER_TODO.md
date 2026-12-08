@@ -459,6 +459,13 @@ only `paint` / `trim` / `tyre`.
   - `police_sign` (72 tris): origin on the ground at the wall face, with a
     blue `police_lamp` at 3.4 m and a POLICE board at 3 m, both sticking out
     toward +Z. Glow `police_lamp` at night, the way `lamp` glows.
+  - `fire_station` (418 tris, budget 600; added 0.42.0 in `props.py`):
+    origin on the ground at the middle of the building's front face, the
+    13 × 11 × 6.2 m firehouse behind it (−Z) and the 9 m concrete apron in
+    front (+Z), two red doors 3.2 m either side of the middle with a
+    `window_glow` strip and a `lamp` over each (glow), FIRE on the roof in
+    white strokes reading from the road side. Placement leans on the
+    footprint (`FIREHOUSE_W/D/APRON/DOOR_X` in `world/landmarks.ts`).
 
 **8. Second round (same day).** All seven items are done, pigeon included.
 `check_assets.py` knows the new clips, files and budgets.

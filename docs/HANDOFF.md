@@ -35,8 +35,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   strokes for footsteps, pigeons kept off the sea. 0.41.0: the seaside
   (surf and gull cries), gulls round the piers, barriers closing the
   causeways, rings round the buoys. **Ask the owner** how the surf and
-  gulls sound on the phone. Next: walkers
-  waiting at the junctions, the city's scenes on the island. **Ask the owner**
+  gulls sound on the phone. 0.42.0 (both maps): a police station and a
+  fire station that every unit and fire truck drives out of, their
+  cruisers and engines parked in the bays, the island's fire trucks on
+  ([HISTORY.md](HISTORY.md) *Since 0.29.0*); props cast full shadows,
+  rain dims the sun. **Ask the owner** whether the slower response (units
+  from the station, not round the corner) feels right; roadblocks, the
+  helicopter and the scenes' police still appear near the player. Next:
+  walkers waiting at the junctions, the rest of the city's scenes on the
+  island. **Ask the owner**
   how it looks on the phone and whether the island's size feels right.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from

@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   DataTexture,
   DataUtils,
+  DoubleSide,
   DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -138,7 +139,11 @@ export class PropBatch {
     this.kRadius = new Float32Array(n);
     this.kReach = new Float32Array(n);
     const sway: IUniform<number> = { value: opts.sway ? 1 : 0 };
-    this.mesh = new InstancedMesh(new BufferGeometry(), propMaterial(this.verts, sway), 1);
+    const material = propMaterial(this.verts, sway);
+    // The models leave out the faces nobody sees (box bottoms, the underside of a canopy), and
+    // the shadow pass draws back faces: both sides, or an umbrella casts only its pole.
+    material.shadowSide = DoubleSide;
+    this.mesh = new InstancedMesh(new BufferGeometry(), material, 1);
     this.mesh.name = `props_${name}`;
     this.allocate(1);
     this.mesh.count = 0;

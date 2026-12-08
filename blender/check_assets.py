@@ -52,6 +52,10 @@ PROP_BUDGET_OVERRIDE.update(LOW_KEY_PROPS)
 NEEDS_GLOW |= {"boat_cruiser", "buoy", "pier_lamp", "traffic_signal_island", "lighthouse"}
 REQUIRED_ROOTS["island.glb"] = set(LOW_KEY_ISLAND)
 REQUIRED_ROOTS["props.glb"] |= set(LOW_KEY_PROPS)
+# The fire station (both maps): a whole small building, its door windows lit at night.
+PROP_BUDGET_OVERRIDE["fire_station"] = 600
+NEEDS_GLOW |= {"fire_station"}
+REQUIRED_ROOTS["props.glb"] |= {"fire_station"}
 # Named child nodes the code reads (wire anchors, the shark's bones).
 REQUIRED_NODES = {
     "power_pole": {"wire_l", "wire_c", "wire_r"},

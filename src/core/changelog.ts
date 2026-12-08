@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.42.0',
+    date: '2026-12-08',
+    title: 'Stations',
+    notes: [
+      'A fire station in The City and on Low Key: fire trucks pull out of it with the siren going, and its engines wait in the bays.',
+      'The police drive out of the police station now, with cruisers parked out front. Stay near it and they\'re on you fast; get far away and they take longer.',
+      'Low Key gets its police station, and its fires get fire trucks.',
+      'Fire trucks on Low Key take the right street to the fire instead of driving past it.',
+      'Umbrellas, awnings and other props cast their full shadow, not just a pole.',
+      'Rain clouds dim the sun and soften the shadows.',
+    ],
+  },
+  {
     version: '0.41.0',
     date: '2026-12-08',
     title: 'Seaside',

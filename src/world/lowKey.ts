@@ -14,13 +14,14 @@ import { len2 } from '../core/len';
 import { mulberry32 } from './random';
 import { RoadGraph, sampleCurve, type EdgeSpec, type NodeSpec } from './roadGraph';
 import type { Obb, Rect } from './city';
+import { FIREHOUSE_APRON, FIREHOUSE_D, FIREHOUSE_DOOR_X, FIREHOUSE_W, type FireStation, type Station } from './landmarks';
 import type { District } from './districts';
 
 export type { Obb } from './city';
 import type { StreetProp, StreetPropKind } from './streetProps';
 import { LAMP_ARM } from './streetLamps';
 
-export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse';
+export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse' | 'police' | 'fire';
 
 export interface Lot {
   kind: LotKind;
@@ -97,6 +98,9 @@ export interface LowKeyIsland {
   spawn: ParkSpot;
   /** Where each causeway's road ends at its barrier: the middle of the line across it, the heading out along the road, the road's width. */
   roadEnds: Array<{ x: number; z: number; heading: number; width: number }>;
+  /** The police station (its door on the boulevard's sidewalk, its cruisers' bays) and the fire station (the `fire_station` model), or null. */
+  police: Station | null;
+  fire: FireStation | null;
   /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' end barriers. */
   obstacles: Rect[];
   /** Everything worth drawing, with a margin: the ground and the sea extend past it. */
@@ -126,10 +130,12 @@ export const SIGNS: ReadonlyArray<{ name: string; colour: string }> = [
   { name: 'PALM MOTEL', colour: '#ff5a7a' },
   { name: 'MARINA', colour: '#3fe0ff' },
   { name: 'RESPRAY', colour: '#5dff9a' },
+  { name: 'POLICE', colour: '#4fa8ff' },
 ];
 export const SIGN_MOTEL = 18;
 export const SIGN_MARINA = 19;
 export const SIGN_RESPRAY = 20;
+export const SIGN_POLICE = 21;
 
 /** Wall paints (sRGB): Florida pastels and a few whites. */
 export const WALLS: readonly string[] = ['#f4c7b8', '#f7e3a1', '#b9e4d0', '#a9d2ef', '#f2b5c9', '#efe9dc', '#d9c2ef', '#f6d0a0', '#c9e8a8', '#ffffff', '#e5d3b3', '#9fd8e0'];
@@ -477,7 +483,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     if (!onLand(b.cx, b.cz, margin) || !roadClear(b.cx, b.cz, SIDEWALK_W + 0.5)) return false;
     return !boxes.some((o) => obbOverlap(o, b));
   };
-  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY));
+  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY && i !== SIGN_POLICE));
   let nextSign = 0;
   let motel = false;
 
@@ -707,6 +713,13 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   };
   for (let i = 0; i < 5200; i++) tryTree(bx0 + rand() * (bx1 - bx0), bz0 + rand() * (bz1 - bz0));
 
+  // --- The stations: two of the boulevard's shops taken over (no draws, so nothing else moves) ---
+  const spawnAt = F.at(L * 0.45, 0);
+  const stations = takeStations(lots, boxes, pads, spawnAt);
+  const parkedKept = parked.filter((p) => !stations.cleared.some((c) => len2(p.x - c.x, p.z - c.z) < c.r));
+  parked.length = 0;
+  parked.push(...parkedKept);
+
   // --- Collision ---
   const obstacles: Rect[] = [
     ...boxes.map(obbRect),
@@ -747,7 +760,92 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   }
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
 
-  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, roadEnds, obstacles, bounds };
+  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, roadEnds, police: stations.police, fire: stations.fire, obstacles, bounds };
+}
+
+/** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */
+const POLICE_EAST = 130;
+const FIRE_WEST = 110;
+/** Its cruisers stand in its car park's bays this far either side of the middle, m. */
+const CRUISER_ALONG = [-4.2, 0, 4.2] as const;
+
+/**
+ * Turn two boulevard shops into the stations, in place: the police (white
+ * walls, a POLICE sign, its car park kept for cruisers) and the fire
+ * station (the `fire_station` model on the lot's front, its apron over the
+ * car park, the lot's box shrunk to the firehouse's walls). Their car
+ * parks' parked cars go (`cleared`). Not the respray's (islandExtras.ts
+ * takes a shop 220 m west of the spawn) or USED CARS (its flags).
+ */
+function takeStations(lots: Lot[], boxes: Obb[], pads: Pad[], spawn: { x: number; z: number }) {
+  const cleared: Array<{ x: number; z: number; r: number }> = [];
+  const used = new Set<number>();
+  const pick = (tx: number, tz: number, ok: (l: Lot) => boolean): number => {
+    let best = -1;
+    let bestD = Infinity;
+    lots.forEach((l, i) => {
+      if (l.kind !== 'shop' || used.has(i) || SIGNS[l.sign]?.name === 'USED CARS' || !ok(l)) return;
+      const d = len2(l.x - tx, l.z - tz);
+      if (d < bestD) ((bestD = d), (best = i));
+    });
+    if (best >= 0) used.add(best);
+    return best;
+  };
+  // A lot's car park: in front, facing the same way.
+  const padOf = (l: Lot) => pads.find((p) => Math.abs(p.rot - l.rot) < 1e-6 && len2(p.x - l.x, p.z - l.z) < l.d / 2 + p.d + 2 && p.bays) ?? null;
+  // The door: the sidewalk's middle in front of the car park, facing the road.
+  const doorOf = (l: Lot, pad: Pad) => {
+    const fx = Math.sin(l.rot);
+    const fz = Math.cos(l.rot);
+    const out = pad.d / 2 + SIDEWALK_W / 2 - 0.5;
+    return { x: pad.x + fx * out, z: pad.z + fz * out, heading: l.rot };
+  };
+
+  let police: Station | null = null;
+  const pi = pick(spawn.x + POLICE_EAST, spawn.z, (l) => l.w >= 15 && padOf(l) !== null);
+  if (pi >= 0) {
+    const l = lots[pi];
+    const pad = padOf(l)!;
+    l.kind = 'police';
+    l.sign = SIGN_POLICE;
+    l.wall = WALLS.indexOf('#ffffff');
+    l.roof = ROOFS.indexOf('#4f6a7a');
+    l.h = Math.max(l.h, 5.2);
+    pad.bays = true;
+    const fx = Math.sin(l.rot), fz = Math.cos(l.rot);
+    const tx = fz, tz = -fx;
+    cleared.push({ x: pad.x, z: pad.z, r: Math.max(pad.w, pad.d) / 2 + 1 });
+    // Nose in to the building, as the shops' cars park.
+    const bays = CRUISER_ALONG.map((a) => ({ x: pad.x + fx * 1.5 + tx * a, z: pad.z + fz * 1.5 + tz * a, heading: l.rot + Math.PI }));
+    police = { ...doorOf(l, pad), bays };
+  }
+
+  let fire: FireStation | null = null;
+  // North of the boulevard (facing south, down the screen), so FIRE on its roof reads upright.
+  const fi = pick(spawn.x - FIRE_WEST, spawn.z, (l) => l.w >= FIREHOUSE_W + 1 && l.d >= FIREHOUSE_D && Math.cos(l.rot) > 0.7 && padOf(l) !== null);
+  if (fi >= 0) {
+    const l = lots[fi];
+    const pad = padOf(l)!;
+    const fx = Math.sin(l.rot), fz = Math.cos(l.rot);
+    const frontX = l.x + fx * (l.d / 2);
+    const frontZ = l.z + fz * (l.d / 2);
+    // The firehouse's walls, back from the lot's front.
+    l.kind = 'fire';
+    l.sign = -1;
+    l.w = FIREHOUSE_W;
+    l.d = FIREHOUSE_D;
+    l.x = frontX - fx * (FIREHOUSE_D / 2);
+    l.z = frontZ - fz * (FIREHOUSE_D / 2);
+    boxes[fi] = { cx: l.x, cz: l.z, hx: FIREHOUSE_W / 2, hz: FIREHOUSE_D / 2, rot: l.rot };
+    pad.bays = false;
+    cleared.push({ x: pad.x, z: pad.z, r: Math.max(pad.w, pad.d) / 2 + 1 });
+    const tx = fz, tz = -fx;
+    const apron = FIREHOUSE_APRON / 2;
+    // Engines nose out on the apron, one before each door.
+    const bays = [-FIREHOUSE_DOOR_X, FIREHOUSE_DOOR_X].map((a) => ({ x: frontX + fx * apron + tx * a, z: frontZ + fz * apron + tz * a, heading: l.rot }));
+    fire = { ...doorOf(l, pad), bays, frontX, frontZ };
+  }
+  return { police, fire, cleared };
 }
 
 const HIT = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };

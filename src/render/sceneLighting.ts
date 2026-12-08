@@ -28,6 +28,22 @@ export function lateness(hour: number): number {
   return 0;
 }
 
+/** At full rain the cloud takes this share of the sun (moon) off, and the sky's fill gains this much... */
+export const RAIN_SUN_CUT = 0.55;
+const RAIN_FILL_GAIN = 0.2;
+/** ...and the shadows keep this share of their darkness: soft, not the hard ones of a clear day. */
+export const RAIN_SHADOW_KEEP = 0.35;
+
+/** How much of the clear sky's direct light gets through rain falling at `rain` (0..1). */
+export function rainSun(rain: number): number {
+  return 1 - RAIN_SUN_CUT * Math.min(1, Math.max(0, rain));
+}
+
+/** How dark shadows are in rain, as a share of the clear sky's. */
+export function rainShadow(rain: number): number {
+  return 1 - (1 - RAIN_SHADOW_KEEP) * Math.min(1, Math.max(0, rain));
+}
+
 export class SceneLighting {
   readonly sun = new DirectionalLight('#ffffff', 2);
   readonly hemi = new HemisphereLight('#bcd2ff', '#6b5a48', 0.9);
@@ -44,16 +60,17 @@ export class SceneLighting {
     scene.background = this.background;
   }
 
-  /** Apply the sky at `hour`. */
-  apply(hour: number): SkyState {
+  /** Apply the sky at `hour`, overcast by `rain` (0..1, how hard it's falling). */
+  apply(hour: number, rain = 0): SkyState {
     const s = sampleSky(hour, this.sky);
     this.toLight.set(s.lightDir[0], s.lightDir[1], s.lightDir[2]);
     worldUniforms.uSunDir.value.copy(this.toLight);
     this.sun.color.setRGB(s.lightColor[0], s.lightColor[1], s.lightColor[2], SRGBColorSpace);
-    this.sun.intensity = s.lightIntensity;
+    // Rain comes with cloud: no hard sunshine through a downpour.
+    this.sun.intensity = s.lightIntensity * rainSun(rain);
     this.hemi.color.setRGB(s.skyColor[0], s.skyColor[1], s.skyColor[2], SRGBColorSpace);
     this.hemi.groundColor.setRGB(s.groundColor[0], s.groundColor[1], s.groundColor[2], SRGBColorSpace);
-    this.hemi.intensity = s.hemiIntensity;
+    this.hemi.intensity = s.hemiIntensity * (1 + RAIN_FILL_GAIN * Math.min(1, Math.max(0, rain)));
     this.fog.color.setRGB(s.fogColor[0], s.fogColor[1], s.fogColor[2], SRGBColorSpace);
     this.fog.near = s.fogNear;
     this.fog.far = s.fogFar;

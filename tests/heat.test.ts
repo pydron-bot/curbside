@@ -293,6 +293,8 @@ describe('heat: police response', () => {
     w.heat.wanted.force(5);
     w.runUntil(() => w.heat.police.heli.sees, 30);
     expect(w.heat.police.heli.active).toBe(true);
+    // The helicopter's sighting goes out over the radio on the next step.
+    w.step();
     expect(w.heat.police.seen).toBe(true);
   });
 });

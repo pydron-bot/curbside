@@ -68,10 +68,9 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
   const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
 
-  // The police work out of the first shop on the boulevard east of the spawn, for now (stage 4 builds a station).
-  const front = island.lots.filter((l) => l.kind === 'shop').sort((a, b) => Math.abs(a.x - island.spawn.x - 120) - Math.abs(b.x - island.spawn.x - 120))[0];
-  const station = front ? { x: front.x + Math.sin(front.rot) * (front.d / 2 + 2), z: front.z + Math.cos(front.rot) * (front.d / 2 + 2), heading: front.rot } : { x: island.spawn.x, z: island.spawn.z, heading: 0 };
-  const city: City = { seed, blocks: [], buildings: [], trees: [], obstacles: island.obstacles, station, sprayShops: extras.sprayShops };
+  // The stations on the boulevard (world/lowKey.ts takeStations); the spawn stands in if a seed had no shop to spare.
+  const station = island.police ?? { x: island.spawn.x, z: island.spawn.z, heading: 0 };
+  const city: City = { seed, blocks: [], buildings: [], trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, sprayShops: extras.sprayShops };
 
   // A share of the island's parking spots get a car; the rest stay empty for the ones people drive in.
   const parked: ParkingSpot[] = [];

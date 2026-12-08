@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { HELI_FROM, SPOT_RADIUS, stepHelicopter, type Helicopter } from '../src/systems/helicopter';
 import { createVehicleState } from '../src/entities/vehicle';
 import type { CrowdPed, Vehicle } from '../src/game/population';
-import { PoliceForce, SPAWN_RANGE, policeSpawnPoint, roadblockSpot, type PoliceContext } from '../src/systems/police';
+import { PoliceForce, SPAWN_RANGE, policeSpawnPoint, roadblockSpot, stationSpawnPoint, type PoliceContext } from '../src/systems/police';
+import { placeStation } from '../src/world/landmarks';
 import { createDamage } from '../src/systems/damage';
 import { lineOfSight, sees } from '../src/systems/sight';
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, generateCity, type Rect } from '../src/world/city';
@@ -64,6 +65,22 @@ describe('police spawns', () => {
 
   it('respects a crowded check', () => {
     expect(policeSpawnPoint(0, 0, 0, 0, viewAround(0, 0), random(1), () => true)).toBeNull();
+  });
+
+  it('from the station: on the road at its door, driving along it', () => {
+    const st = placeStation(city);
+    const rand = random(6);
+    for (let i = 0; i < 20; i++) {
+      const s = stationSpawnPoint(st, rand, () => false)!;
+      expect(s).not.toBeNull();
+      expect(Math.hypot(s.x - st.x, s.z - st.z)).toBeLessThan(16);
+      // On a road band, pointing along it.
+      const offX = Math.abs(s.x - Math.round(s.x / BLOCK_SIZE) * BLOCK_SIZE);
+      const offZ = Math.abs(s.z - Math.round(s.z / BLOCK_SIZE) * BLOCK_SIZE);
+      expect(Math.min(offX, offZ)).toBeLessThan(ROAD_WIDTH / 2);
+      expect(Math.abs(Math.sin(2 * s.heading))).toBeLessThan(1e-6);
+    }
+    expect(stationSpawnPoint(st, rand, () => true)).toBeNull();
   });
 
   it('sends reinforcements to where the player was last seen, not where they really are', () => {

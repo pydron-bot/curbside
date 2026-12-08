@@ -18,7 +18,7 @@ import { NO_EDITS, blockEditKey, blockSeed, type BlockEdit, type MapEdits } from
 import { mulberry32 } from './random';
 import { roadRules, setRoadRules } from './roadRules';
 import { len2 } from '../core/len';
-import type { SprayShop } from './landmarks';
+import type { FireStation, SprayShop, Station } from './landmarks';
 
 export const BLOCK_SIZE = 64;
 export const ROAD_WIDTH = 16;
@@ -148,8 +148,10 @@ export interface City {
   obstacles: Rect[];
   /** The map edits it was built with (W3-D): the dressing, the radar and the checks read their roads, spots and props. */
   edits?: MapEdits;
-  /** Low Key (no grid blocks): its police station's door, which placeStation takes. */
-  station?: { x: number; z: number; heading: number };
+  /** Low Key (no grid blocks): its police station, which placeStation takes. */
+  station?: Station;
+  /** Low Key: its fire station, which placeFireStation takes. */
+  fireStation?: FireStation;
   /** Low Key: its respray bays, which placeSprayShops takes. */
   sprayShops?: SprayShop[];
 }

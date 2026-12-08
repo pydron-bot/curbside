@@ -3,7 +3,7 @@
  * is one draw, the gable roofs one, the shop signs one (the boats and the
  * lighthouse are models: world/islandDressing.ts). Facades are painted in the shader from each box's local
  * coordinates: doors and windows on the houses, glass shopfronts, the
- * motel's two floors of doors, plank decks; windows light up at night and
+ * motel's two floors of doors, the police station's blue band, plank decks; windows light up at night and
  * the signs turn to neon. Same lighting as the city's (lamps, sirens,
  * blasts, the see-through cut in the tilted view).
  */
@@ -30,7 +30,7 @@ import { ROOFS, SIGNS, WALLS, type LotKind, type LowKeyIsland } from '../../worl
 import { DECK_TOP } from '../../world/islandWater';
 
 /** Facade kinds (aBox.x). */
-const KIND: Record<LotKind | 'wood', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6 };
+const KIND: Record<LotKind | 'wood', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8 };
 const ROW_PX = 112;
 /** The lighthouse model's lantern room, m up. */
 const LANTERN_Y = 19.8;
@@ -60,7 +60,8 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
   const gables: Box[] = [];
   const signs: Array<Box & { row: number; neon: string }> = [];
   for (const l of island.lots) {
-    if (l.kind === 'lighthouse') continue;
+    // Models (world/islandDressing.ts): the lighthouse, the firehouse.
+    if (l.kind === 'lighthouse' || l.kind === 'fire') continue;
     const wall = WALLS[l.wall];
     const roof = ROOFS[l.roof];
     boxes.push({ x: l.x, y: 0, z: l.z, rot: l.rot, w: l.w, h: l.h, d: l.d, kind: KIND[l.kind], seed: l.seed, wall, roof });
@@ -404,7 +405,7 @@ vec3 facade(vec3 wall, inout vec3 glow) {
   float h = vLocal.y * vSize.y;
   // Roof tops (flat roofs): the roof's colour, with a parapet line.
   if (n.y > 0.5) {
-    if (kind > 5.5) return wall * (0.85 + 0.15 * step(0.5, fract(vLocal.x * vSize.x / 0.3 + 0.5)));
+    if (kind > 5.5 && kind < 6.5) return wall * (0.85 + 0.15 * step(0.5, fract(vLocal.x * vSize.x / 0.3 + 0.5)));
     float edge = min(0.5 - abs(vLocal.x), 0.5 - abs(vLocal.z)) * min(vSize.x, vSize.z);
     vec3 r = vRoofC * (0.85 + 0.1 * ubNoise(vWorldI.xz * 0.7));
     // Rooftop units on the bigger roofs.
@@ -475,6 +476,18 @@ vec3 facade(vec3 wall, inout vec3 glow) {
     } else {
       winMask = pane(bay, lv, 0.0, 1.6, 0.3, 0.4) * (back ? 1.0 : 0.0);
       idx = floor(u / 3.6 + 0.5) + floor_ * 40.0 + 80.0;
+    }
+  } else if (kind > 6.5 && kind < 7.5) {
+    // Police station: white, a blue band round it, glass double doors in the middle of the front, a row of windows.
+    float band = step(abs(v - 3.35), 0.22);
+    c = mix(c, vec3(0.1, 0.22, 0.55), band);
+    if (front) {
+      glass = pane(u, v, 0.0, 1.2, 1.1, 1.2);
+      winMask = pane(fract(u / 3.0 + 0.5) - 0.5, v, 0.0, 1.6, 0.85, 0.55) * step(1.9, abs(u)) * step(abs(u), width * 0.5 - 0.9);
+      idx = floor(u / 3.0 + 0.5) + 50.0;
+    } else {
+      winMask = pane(fract(u / 3.0 + 0.5) - 0.5, v, 0.0, 1.7, 0.5, 0.45) * step(abs(u), width * 0.5 - 1.0) * (back ? 0.0 : 1.0);
+      idx = floor(u / 3.0 + 0.5) + 60.0 + n.x * 5.0;
     }
   } else if (kind < 3.5) {
     // Trailer: a stripe down the side, small windows, a door.

@@ -45,7 +45,12 @@ the first time it comes into view.
   `DirectionalLight`, one `HemisphereLight` and a faint ambient.
   `sunShadow.ts` fits an orthographic PCF shadow box to the visible ground
   every frame, snapped to whole texels (no shimmer); map size comes from the
-  tier (2048 / 1024 / off). Tone mapping is ACES plus a grade
+  tier (2048 / 1024 / off). The props families cast with both faces
+  (`shadowSide = DoubleSide`: the models leave out faces nobody sees, a
+  box's bottom or a canopy's underside, and the shadow pass draws back
+  faces, so an umbrella cast only its pole). Rain is overcast: as
+  `uRain` rises the sun dims to 45% (`rainSun`), the sky fill lifts 20%
+  and shadows fade to 35% of their strength (`rainShadow`). Tone mapping is ACES plus a grade
   (`post.ts`, installed as `CustomToneMapping`: no extra pass).
 - **Surfaces.** `shaderLib.ts` holds the shared uniforms (`uTime`,
   `uNight`, and `uWetness`, which the weather in `fxWeather.ts` drives)

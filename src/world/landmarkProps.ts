@@ -1,7 +1,8 @@
 /**
  * The landmarks as props.glb models: a spray-booth shell over each Pay 'n'
  * Spray bay and the export garage over the docks' bay (both open toward the
- * road, walls solid), the POLICE sign on the station's wall, the roller door
+ * road, walls solid), the POLICE sign on the station's wall, the firehouse
+ * on its lot (world/landmarks.ts placeFireStation), the roller door
  * over the safehouse, a payphone at each mission phone, a chequered gantry
  * over every race's first straight with jersey barriers and cones beside it,
  * and the ramp and kicker models on the stunt ramps. Pure data, derived from
@@ -9,7 +10,7 @@
  * game/modes/races.ts, world/ramps.ts), so model, glow and rule agree.
  */
 import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK, type City, type Rect } from './city';
-import type { SprayShop, Station } from './landmarks';
+import { firehouseRect, type FireStation, type SprayShop, type Station } from './landmarks';
 import type { Ramp } from './ramps';
 import type { Knockable } from './streetProps';
 
@@ -39,6 +40,8 @@ export interface LandmarkInput {
   shops: readonly SprayShop[];
   docks: SprayShop;
   station: Station;
+  /** The fire station (null: no lot had room). */
+  fireStation?: FireStation | null;
   safehouse: { x: number; z: number };
   payphones: ReadonlyArray<{ x: number; z: number }>;
   /** Each race's start crossing and the heading of its first leg. */
@@ -95,6 +98,13 @@ export function placeLandmarkProps(input: LandmarkInput): Landmarks {
   const st = input.station;
   const signWall = wallBehind(input.city, st.x, st.z, st.heading);
   put('police_sign', st.x, signWall.z, st.heading, 1, 1, 1, 0);
+  // The firehouse on its lot, its walls solid (the apron's open).
+  const fire = input.fireStation;
+  if (fire) {
+    put('fire_station', fire.frontX, fire.frontZ, fire.heading);
+    solids.push(firehouseRect(fire));
+    avoid.push({ x: fire.frontX, z: fire.frontZ, r: 13 });
+  }
   // The door faces the road its pavement runs along (north, as generated; the map edits can move it).
   const home = input.safehouse;
   const door = inward(home.x, home.z);

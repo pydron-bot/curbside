@@ -120,8 +120,8 @@ export class WorldProps {
   readonly trees = new PropBatch('trees', ['tree_round', 'tree_tall', 'palm', 'flame_tree'], 400, { receiveShadows: false, sway: true });
   readonly landmarks = new PropBatch(
     'landmarks',
-    // Then Low Key's: its boats (island.glb), lighthouse, lifeguard towers and the pier's jump.
-    ['spray_booth', 'export_bay', 'police_sign', 'safehouse_door', 'start_gantry', 'ramp', 'kicker', 'boat_skiff', 'boat_cruiser', 'lighthouse', 'lifeguard_tower', 'pier_ramp'],
+    // Then Low Key's: its boats (island.glb), lighthouse, lifeguard towers and the pier's jump; the firehouse (both maps).
+    ['spray_booth', 'export_bay', 'police_sign', 'safehouse_door', 'start_gantry', 'ramp', 'kicker', 'boat_skiff', 'boat_cruiser', 'lighthouse', 'lifeguard_tower', 'pier_ramp', 'fire_station'],
     128,
   );
   /** Dynamic: refilled every frame by whoever draws pickups, packages, gems and roadblocks. */

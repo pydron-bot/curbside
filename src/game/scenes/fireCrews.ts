@@ -3,8 +3,9 @@
  * wreck burning, and a grenade or rocket going off against a building sets
  * the wall alight (systems/emergency.ts FireBoard: they flare up, burn for
  * FIRE_LIFE and die down; MAX_FIRES at once). A fire near the player calls
- * a fire truck (ServiceRun: one in traffic close by, else one from
- * off-screen with lights and siren). It pulls up, the siren stops (the
+ * a fire truck (ServiceRun): it pulls out of the fire station
+ * (world/landmarks.ts placeFireStation) with lights and siren and drives
+ * across town (one from off-screen on a map without one). It pulls up, the siren stops (the
  * lights keep flashing), two firefighters step down and hose it out
  * (render/emergencyLook.ts draws the flames, the water and the steam),
  * walk back, and it drives off. Unattended fires burn out on their own.
@@ -55,11 +56,14 @@ export const FIRE_TRUCK: ServiceSpec = {
   paint: '#c3191c',
   claimRange: 140,
   emergency: true,
-  cruise: 16,
-  top: 24,
+  cruise: 18,
+  top: 25,
   arrive: 22,
-  timeout: 80,
+  // Time to come across town from the station.
+  timeout: 150,
   aheadShare: 0.4,
+  // Out of the fire station (scenes/service.ts), where the map has one.
+  depot: (life) => life.fireStation,
 };
 
 /** On site: the crew walking out, hosing, walking back. */

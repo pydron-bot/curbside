@@ -189,7 +189,7 @@ export class Tows implements Scene, SceneDriver {
     let best: Vehicle | null = null;
     let bestScore = 0;
     for (const v of life.d.vehicles) {
-      if (v === p.driving || v.ai || v.police || v.ambient || v.scene || v.exported || v.tipped || !v.mesh.root.visible) continue;
+      if (v === p.driving || v.ai || v.police || v.ambient || v.bay || v.scene || v.exported || v.tipped || !v.mesh.root.visible) continue;
       if (isBike(v.archetype) || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) continue;
       // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
       if (life.accidents.waiting(v)) continue;

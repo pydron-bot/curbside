@@ -160,7 +160,8 @@ import { signalGlows } from './render/island/signalGlows';
 import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
-import { CityLife } from './game/cityLife';
+import { CityLife, type Scene as CityScene } from './game/cityLife';
+import { FireCrews } from './game/scenes/fireCrews';
 import { CrasherBlips } from './game/crasherBlips';
 import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
@@ -666,7 +667,13 @@ const cityLife = new CityLife({
 expose('cityLife', cityLife);
 /** How much of the city the player has seen (systems/inViewMeter.ts): per-kind seconds in view, starts, seen, unseen. */
 expose('inView', () => cityLife.inViewMeter.report());
-if (!lowKey) maintainCity = (seed) => cityLife.maintain(seed);
+// Kerbside parking upkeep is the grid city's (Low Key parks its PARKED list); both maps stock the stations' bays.
+maintainCity = (seed) => {
+  if (!lowKey) cityLife.maintain(seed);
+  cityLife.maintainBays();
+};
+/** Low Key runs only these of the city's scenes so far: fires and the trucks from its fire station. */
+const islandScenes: ReadonlySet<CityScene> | null = lowKey ? new Set<CityScene>([FireCrews.of(cityLife)!]) : null;
 // A chain the player set off in the city pays DOMINO ×N (systems/mess.ts).
 events.on('domino', (e) => {
   if (player.alive && !player.arrested) award(dominoAward(score, e));
@@ -1318,7 +1325,7 @@ function simulate(dt: number) {
   prof.end(P_COMBAT);
   prof.begin(P_SCENES);
   // Low Key's scenes come with its traffic and crowds (docs/LOW_KEY.md stages 2–5).
-  if (!lowKey) cityLife.step(dt);
+  cityLife.step(dt, islandScenes);
   prof.end(P_SCENES);
   // Cash, the Chaos Run clock and the free-roam activities.
   if (!hold) progress.step(dt);

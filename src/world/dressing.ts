@@ -13,7 +13,7 @@ import { placeDocks, placeFrenzyTokens, placePayphones, placeSafehouse } from '.
 import { NO_EDITS } from './mapEdits';
 import { RACES, legDir, nodeX, nodeZ } from '../game/modes/races';
 import type { City, Rect } from './city';
-import { placeSprayShops, placeStation, shopRect } from './landmarks';
+import { firehouseRect, placeFireStation, placeSprayShops, placeStation, shopRect } from './landmarks';
 import { placeLandmarkProps, type Landmarks } from './landmarkProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { Ramp } from './ramps';
@@ -38,11 +38,12 @@ export function dressCity(city: City, pickups: ReadonlyArray<{ x: number; z: num
   const shops = placeSprayShops(city);
   const docks = placeDocks(city);
   const station = placeStation(city);
+  const fireStation = placeFireStation(city);
   const edits = city.edits ?? NO_EDITS;
   const safehouse = placeSafehouse(edits);
   const payphones = placePayphones(edits);
   const raceStarts = RACES.map((r) => ({ x: nodeX(r.nodes[0]), z: nodeZ(r.nodes[0]), heading: dirHeading(legDir(r.nodes[0], r.nodes[1])) }));
-  const landmarks = placeLandmarkProps({ city, shops, docks, station, safehouse, payphones, raceStarts, ramps });
+  const landmarks = placeLandmarkProps({ city, shops, docks, station, fireStation, safehouse, payphones, raceStarts, ramps });
   const avoid = [
     ...landmarks.avoid,
     ...pickups.map((p) => ({ x: p.x, z: p.z, r: 1.6 })),
@@ -50,6 +51,7 @@ export function dressCity(city: City, pickups: ReadonlyArray<{ x: number; z: num
     ...payphones.map((p) => ({ x: p.x, z: p.z, r: 2 })),
     { x: safehouse.x, z: safehouse.z, r: 3.5 },
     { x: station.x, z: station.z, r: 4 },
+    ...(station.bays ?? []).map((b) => ({ x: b.x, z: b.z, r: 3.5 })),
     ...raceStarts.map((r) => ({ x: r.x, z: r.z, r: 10 })),
   ];
   // The bays and a lane in front of each mouth, out to the road.
@@ -65,6 +67,11 @@ export function dressCity(city: City, pickups: ReadonlyArray<{ x: number; z: num
       maxZ: Math.max(r.maxZ, r.maxZ + fz * reach),
     };
   });
+  // The firehouse, and its apron and the pavement in front out to the road.
+  if (fireStation) {
+    const r = firehouseRect(fireStation);
+    keepOut.push({ minX: r.minX - 1, minZ: r.minZ - 1, maxX: r.maxX + 1, maxZ: fireStation.z + 3 });
+  }
   // Things in the road keep off the spawn corner (its parked cars), the ramps' run-ups and every car a mission parks.
   const reserve = [{ x: 0, z: 0, r: 70 }, ...ramps.map((r) => ({ x: r.x, z: r.z, r: 30 }))];
   for (const m of buildMissions(docks, safehouse, edits)) {

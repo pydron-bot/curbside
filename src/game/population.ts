@@ -63,6 +63,8 @@ export interface Vehicle {
   scene?: SceneDriver | null;
   /** Parked at the kerb by upkeep: counted apart from abandoned cars and wrecks. */
   parked?: boolean;
+  /** Parked at a station's bay (a cruiser, an engine): `parked`, but outside PARKED_COUNT. */
+  bay?: boolean;
   /** Left in the road by a city scene (a crash, a getaway): a tow truck may take it (scenes/accidents.ts). */
   towable?: boolean;
   /** Its driver's tick clock (systems/simLod.ts); without one it thinks every step. */
@@ -302,8 +304,21 @@ export class Population {
   /** Cars parked by upkeep right now. */
   get parkedCount(): number {
     let n = 0;
-    for (const v of this.vehicles) if (v.parked) n++;
+    for (const v of this.vehicles) if (v.parked && !v.bay) n++;
     return n;
+  }
+
+  /**
+   * Park a station's own car in its bay (world/landmarks.ts ParkBay), flagged
+   * `parked` and `bay`: outside PARKED_COUNT, recycled like any parked car.
+   * Null when something stands in the bay.
+   */
+  parkAtBay(spot: ParkingSpot): Vehicle | null {
+    const scratch = this.idle;
+    scratch.length = 0;
+    const v = this.park(spot, scratch);
+    if (v) v.parked = v.bay = true;
+    return v;
   }
 
   /**
@@ -510,6 +525,7 @@ export class Population {
     v.ambient = false;
     v.scene = null;
     v.parked = false;
+    v.bay = false;
     v.towable = false;
     v.mesh.siren = false;
     v.mesh.root.visible = false;

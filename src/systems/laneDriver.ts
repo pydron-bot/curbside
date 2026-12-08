@@ -39,6 +39,9 @@ export interface LaneRoute {
   deadEnd: boolean;
   /** The node it's making for (a pursuit), or −1 to wander. */
   goal: number;
+  /** Or the point it's making for, on this edge (−1: none) this far along it a→b, m. */
+  goalEdge: number;
+  goalS: number;
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
@@ -74,11 +77,14 @@ const controls: VehicleControls = { throttle: 0, steer: 0, handbrake: false };
 const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 const Q: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+/** A point aimed at within this of a road makes for that road, m; it's re-aimed once it moves this far along it, m. */
+const AIM_REACH = 40;
+const AIM_SLACK = 4;
 /** Routing toward a goal draws nothing. */
 const NO_RAND = (): number => 0.5;
 
 export function newRoute(): LaneRoute {
-  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, goal: -1 };
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, goal: -1, goalEdge: -1, goalS: 0 };
 }
 
 /** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has; `shift` more toward the kerb, staying on the road. */
@@ -90,7 +96,8 @@ function offsetOf(g: RoadGraph, lane: number, k: number, shift = 0): number {
 
 /** Pick the lane after `r.lane` (toward the goal if it has one); at a dead end, flag it. */
 function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
-  r.next = r.goal >= 0 ? g.stepToward(r.lane, r.goal) : g.chooseNext(r.lane, rand);
+  r.next =
+    r.goalEdge >= 0 ? g.stepTowardPoint(r.lane, r.goalEdge, r.goalS) : r.goal >= 0 ? g.stepToward(r.lane, r.goal) : g.chooseNext(r.lane, rand);
   r.deadEnd = laneEdge(r.next) === laneEdge(r.lane);
 }
 
@@ -389,9 +396,9 @@ function isPlayerAhead(car: VehicleState, obstacles: Obstacle[]): boolean {
  */
 export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks {
   return {
-    spawn(x, z, rand) {
+    spawn(x, z, rand, heading) {
       const r = newRoute();
-      if (!routeFrom(g, x, z, rand() * Math.PI * 2, rand, r, 45)) return null;
+      if (!routeFrom(g, x, z, heading ?? rand() * Math.PI * 2, rand, r, 45)) return null;
       // Off the junctions, a few metres into the lane.
       const lo = g.laneStart(r.lane) + 6;
       const hi = g.laneEnd(r.lane) - 6;
@@ -410,7 +417,7 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
     },
     reroute(ai, car, rand) {
       const r = (ai.lanes ??= newRoute());
-      r.goal = -1;
+      r.goal = r.goalEdge = -1;
       routeFrom(g, car.x, car.z, car.heading, rand, r);
       ai.stuck = 0;
       ai.reversing = 0;
@@ -421,9 +428,19 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
     aimAt(ai, x, z) {
       const r = ai.lanes;
       if (!r) return;
-      const goal = g.nearestNode(x, z);
-      if (goal === r.goal) return;
-      r.goal = goal;
+      // The road the point is on, so it turns into it rather than passing the junction nearest it.
+      const hit = g.nearest(x, z, AIM_REACH, HIT);
+      if (hit && hit.node < 0) {
+        if (r.goalEdge === hit.edge && Math.abs(r.goalS - hit.s) < AIM_SLACK) return;
+        r.goal = -1;
+        r.goalEdge = hit.edge;
+        r.goalS = hit.s;
+      } else {
+        const goal = hit ? hit.node : g.nearestNode(x, z);
+        if (goal === r.goal && r.goalEdge < 0) return;
+        r.goal = goal;
+        r.goalEdge = -1;
+      }
       // Re-pick the coming turn now, unless already in it.
       if (!r.turning) chooseNext(g, r, NO_RAND);
     },

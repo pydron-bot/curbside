@@ -104,6 +104,20 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   and doesn't inherit the city's legacy best.
 - **main.ts**: `lowKey` (world/islandWorld.ts) stands in for the city,
   pickups, ramps and dressing; the spawn and parked cars are the island's.
+- **Stations** (`takeStations` in lowKey.ts, after the lots, with no
+  draws from the seed's stream so nothing else moves): the shop (15 m+
+  wide, with a car park) nearest 130 m east of the spawn becomes the
+  police station (`police` lot: white walls, a blue band, glass doors,
+  the POLICE sign board in the shop-sign shuffle's place, `police_sign` on
+  the wall; three cruiser bays nose-in in its lot), the north-side shop
+  nearest 110 m west the fire station (`fire` lot, shrunk to the
+  13 × 11 m firehouse at the back of its lot, drawn by the `fire_station`
+  model, not the code-drawn walls; two engine bays on the apron). Their
+  doors are on the pavement in front (`island.police`, `island.fire`), the
+  kerbside parked cars kept out of their bays. Units and fire trucks leave
+  from them as in the city ([heat.md](heat.md),
+  [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs just
+  FireCrews here (`main.ts` `islandScenes`).
 - **Guards for an empty grid**: `placeSprayShops`, `placeStation` and
   `placeHospital` return the island's stand-ins when the city has no
   blocks; the pickup crates' instance colours exist even with no pickups.
@@ -131,8 +145,12 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   signalled lane 1 m back from its stop line, facing the traffic (its
   lenses dark glass, `SURF.lens`), lit by glows on the lens, on its top
   and on the road (`render/island/signalGlows.ts`). A driver given a goal (`aimLanes`,
-  pursuit's route mode) takes `stepToward` at each junction, so the police
-  follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
+  pursuit's route mode) aims at the road the point is on (`nearest`
+  within 40 m, re-aimed after 4 m) and takes `stepTowardPoint` at each
+  junction: the shortest way to either end of that road or straight onto
+  it, so a fire truck turns into the fire's street rather than passing
+  the junction nearest it (inside a junction disc, or off the roads, it
+  makes for a node with `stepToward`). The police follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
   heat.ts): 2 m toward the kerb (kept on the road) at 3 m/s.
 - **Police roadblocks** (`systems/graphRoadblock.ts` through
   `useRoadblocks` in police.ts): the road ahead of the player followed
@@ -216,7 +234,8 @@ road queries allocates.
 
 - Traffic doesn't overtake or change lanes; the scenes that put cars in
   particular places (cityLife) are off.
-- No city scenes (cityLife), pigeons' perches or packages. Walkers don't
+- Of the city scenes (cityLife) only the fires and fire trucks run; no
+  pigeons' perches or packages. Walkers don't
   wait for the lights or gaps at the junctions.
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark

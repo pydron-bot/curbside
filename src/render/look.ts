@@ -24,7 +24,7 @@ import { PickupMesh } from './pickupMesh';
 import { PostEffects, getExposure, mountNeonFilter, mountVignette, precompile, setExposure } from './post';
 import { getQuality, onQualityChange } from './quality';
 import { look } from './lookLive';
-import { SceneLighting } from './sceneLighting';
+import { SceneLighting, rainShadow } from './sceneLighting';
 import { setSeeThrough, worldUniforms } from './shaderLib';
 import { SEE_THROUGH_AIM_CAR, SEE_THROUGH_AIM_FOOT, seeThroughRadius } from './seeThrough';
 import { driveMarker, type DriveMarker } from './playerMarker';
@@ -251,13 +251,14 @@ export class Look {
     this.time.update(dt);
     worldUniforms.uTime.value += dt;
     this.flyovers.update(dt, this.time.hour, player?.x ?? 0, player?.z ?? 0);
-    const sky = this.lighting.apply(this.time.hour);
+    const rain = worldUniforms.uRain.value;
+    const sky = this.lighting.apply(this.time.hour, rain);
     setExposure(getExposure() * this.exposureBoost);
     // Observe mode's wide zoom: the haze starts as far over the street as it does from play height.
     const fog = this.lighting.fog;
     fog.near += this.fogPush;
     fog.far += this.fogPush;
-    this.sunShadow.setStrength(Math.min(1, sky.shadowStrength * look.shadowDarkness));
+    this.sunShadow.setStrength(Math.min(1, sky.shadowStrength * look.shadowDarkness * rainShadow(rain)));
     this.cars.envIntensity = sky.envIntensity;
     this.post.setNight(sky.night, look.bloom);
     this.city?.update(sky.night);

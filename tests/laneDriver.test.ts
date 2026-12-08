@@ -8,6 +8,7 @@ import { mulberry32 } from '../src/world/random';
 import { RoadGraph, type RoadHit } from '../src/world/roadGraph';
 
 const DT = 1 / 60;
+const P = { x: 0, z: 0, tx: 0, tz: 1 };
 const hit = (): RoadHit => ({ edge: 0, s: 0, lateral: 0, dist: 0, node: -1 });
 
 /** A signalled crossroads at the origin, arms 100 m. */
@@ -71,6 +72,33 @@ describe('lane drivers on Low Key', () => {
       closest = Math.min(closest, Math.hypot(sim.x - G.x, sim.z - G.z));
     }
     expect(closest).toBeLessThan(G.radius + 6);
+  });
+
+  it('make for a point on a road by turning into that road, not just its nearest junction', () => {
+    const hooks = laneHooks(g, signals);
+    const h = hit();
+    // The middles of long roads a way off.
+    const far = g.edges
+      .map((E, i) => ({ E, i }))
+      .filter(({ E }) => E.length > 70 && Math.hypot(g.nodes[E.a].x - island.spawn.x, g.nodes[E.a].z - island.spawn.z) > 150)
+      .map(({ i }) => i);
+    expect(far.length).toBeGreaterThan(2);
+    for (const [seed, e] of [[1, far[0]], [2, far[Math.floor(far.length / 2)]], [3, far[far.length - 1]]]) {
+      const mid = g.edges[e].length / 2;
+      g.centre(e, mid, P);
+      const gx = P.x, gz = P.z;
+      const { ai, sim, rand } = carOn(g, island.spawn.x, island.spawn.z, island.spawn.heading, seed);
+      // Passing the point on that road (either lane) counts.
+      let reached = false;
+      for (let t = 0; t < 120 && !reached; t += DT) {
+        hooks.aimAt(ai, gx, gz);
+        signals.step(DT);
+        stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+        const on = g.nearest(sim.x, sim.z, 20, h);
+        reached = on !== null && on.node < 0 && on.edge === e && Math.abs(on.s - mid) < 10;
+      }
+      expect(reached, `seed ${seed}, edge ${e}`).toBe(true);
+    }
   });
 
   it('spawn on a lane, facing along it', () => {

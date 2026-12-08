@@ -13,7 +13,8 @@
  *
  * call() claims a vehicle of that model already in traffic within
  * `claimRange` of the point (if any), else brings one in off-screen on a
- * lane 75–140 m from the player in its livery (`paint`: the batch's
+ * lane 75–140 m from the player; with a `depot` (the fire trucks), it
+ * always pulls out of that station instead. In its livery (`paint`: the batch's
  * per-instance tint; a model the scene lacks can borrow the nearest one
  * in a distinct tint). On the way it drives the police's pursuit logic
  * toward the point standing still (systems/pursuit.ts via Errand: lanes
@@ -32,6 +33,7 @@ import { CRUISE_SPEED, TURN_SPEED, clearDistance, driveAi, driverFor, rerouteAi,
 import type { SceneDriver, Vehicle } from '../population';
 import { SCENE_RANGE, type SceneCtx } from '../cityLife';
 import { len2 } from '../../core/len';
+import type { Station } from '../../world/landmarks';
 
 export interface ServiceSpec {
   archetype: VehicleArchetype;
@@ -54,6 +56,8 @@ export interface ServiceSpec {
   dwell?: number;
   /** Share of spawns placed ahead of a moving player (police: 0.65). */
   aheadShare?: number;
+  /** Its station: it always pulls out of there (never claimed from traffic); null or unset, brought in off-screen. */
+  depot?: (life: SceneCtx) => Station | null;
 }
 
 /** Driving off: done when this close to where it's going, m. */
@@ -83,7 +87,8 @@ export class ServiceRun implements SceneDriver {
   /** Send one to (x, z): claimed from traffic or brought in. Null when there's none to send (try again later). */
   static call(life: SceneCtx, spec: ServiceSpec, x: number, z: number): ServiceRun | null {
     let v: Vehicle | null = null;
-    const range = spec.claimRange ?? 0;
+    const depot = spec.depot?.(life) ?? null;
+    const range = depot ? 0 : (spec.claimRange ?? 0);
     if (range > 0) {
       const p = life.d.player;
       for (const o of life.d.vehicles) {
@@ -94,7 +99,7 @@ export class ServiceRun implements SceneDriver {
       }
     }
     const claimed = v !== null;
-    v ??= life.spawnCar(spec.archetype, spec.paint, spec.aheadShare ?? 0.5);
+    v ??= depot ? life.spawnCarAt(depot, spec.archetype, spec.paint) : life.spawnCar(spec.archetype, spec.paint, spec.aheadShare ?? 0.5);
     if (!v) return null;
     const run = new ServiceRun(life, spec, v, claimed);
     run.goTo(x, z);

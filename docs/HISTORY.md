@@ -947,3 +947,20 @@ most this.
   ripple's first cut re-fired on every creep up a queue (broke a honk test)
   and on left-turners leaving a give-way (stranded two cars in the junction
   Monte Carlo), hence the 1.5 s stand-still and give-way exclusions.
+- **0.42.0 (2026-12-08), Stations.** From the owner's beach screenshots
+  ("a few shadow issues") and their ask for a fire station the trucks come
+  from and a police station the cars spawn from; they chose both maps and
+  "always from the station". Shadows: umbrellas and canopies cast only
+  their poles (one-sided models, back-face shadow pass), fixed with
+  `shadowSide = DoubleSide` on the props families; rain had never dimmed
+  the sun, now overcast. The city's firehouse is a new `fire_station`
+  model on an open block (first try overlapped a fountain plaza, whose
+  fountain isn't an obstacle, hence the plaza rule); Low Key converts two
+  of its shops after generation so the seed's stream (and every other
+  building) stays put. Headless checks: police units first seen 5–11 m from
+  the door on both maps; a city fire truck at the fire in ~15 s; on Low Key
+  the truck drove through the junction nearest the fire and looped the
+  island (68 s), fixed by routing to the point's road (`stepTowardPoint`,
+  28 s). The core-city pins moved for the station's bays and the
+  firehouse's driveway only (props diffed).
+

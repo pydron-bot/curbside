@@ -42,7 +42,8 @@ import { SceneClock, busyCap, type SceneWorld } from '../systems/cityScenes';
 import { RouteAhead, onRoute, routeAheadSpot, type RouteSpot } from '../systems/routeAhead';
 import type { QualityTierName } from '../render/quality';
 import { PUNCH_REACH, dropWalkPlans, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
-import { policeSpawnPoint } from '../systems/police';
+import { policeSpawnPoint, stationSpawnPoint } from '../systems/police';
+import { placeFireStation, placeStation, stationBays, type FireStation, type Station, type StationBay } from '../world/landmarks';
 import { driverFor } from '../systems/traffic';
 import type { Crime } from '../systems/wanted';
 import type { WeaponKind } from '../systems/weapons';
@@ -117,6 +118,8 @@ const PARK_SEED_RING = [12, 150] as const;
 /** Parking spots tried per maintain() call (more on a fresh fill). */
 const PARK_TRIES = 3;
 const PARK_SEED_TRIES = 80;
+/** Station bays (cruisers, engines) are kept filled within this distance of the player, m, while out of view. */
+const BAY_RANGE = 150;
 /** Share of picks that try a car-park bay (when one is in range) rather than a kerb. */
 const LOT_SHARE = 0.45;
 /** What's parked: ordinary cars, the odd van or pickup. */
@@ -254,6 +257,10 @@ export class CityLife {
   readonly d: CityLifeDeps;
   readonly clock: SceneClock;
   hospital: Hospital;
+  /** Where the fire trucks pull out from (world/landmarks.ts; null: none, they come in off-screen). */
+  fireStation: FireStation | null;
+  /** The police station's and firehouse's bays, each with the car it keeps. */
+  stationBays: StationBay[];
   /** The bus shelters (world/streetStops.ts, via deps.busStops); deps.avoid keeps parked cars out of their bays. */
   stops: readonly BusStop[];
   /** The car parks' bays. */
@@ -327,6 +334,8 @@ export class CityLife {
     this.d = d;
     this.clock = new SceneClock(d.rand);
     this.hospital = placeHospital(d.city);
+    this.fireStation = placeFireStation(d.city);
+    this.stationBays = stationBays(placeStation(d.city), this.fireStation);
     this.stops = d.busStops;
     this.parkAvoid = [...d.avoid, { x: this.hospital.bayX, z: this.hospital.bayZ, r: 14 }];
     this.bays = carParkBays(d.city);
@@ -422,11 +431,13 @@ export class CityLife {
   }
 
   /** One sim step: every scene, armed people's dropped guns, the player picking them up. */
-  step(dt: number): void {
+  /** `only`: step just these scenes (Low Key runs the fire crews alone so far). */
+  step(dt: number, only: ReadonlySet<Scene> | null = null): void {
     const now = this.now;
     // Wanted: the busy scenes' clocks run slower (never stop).
     this.clock.tick(dt, this.d.playing() ? this.d.stars() : 0, this.featured);
     for (const s of this.scenes) {
+      if (only && !only.has(s)) continue;
       s.step(dt);
       // The road ahead is only for the scene that asked this step.
       this.armed = false;
@@ -451,6 +462,20 @@ export class CityLife {
         this.drops.take(drop);
         this.d.bus.emit({ type: 'pickup', kind: drop.kind, x: drop.x, z: drop.z });
       }
+    }
+  }
+
+  /**
+   * With population upkeep (4×/s), both maps: a station near the player has
+   * its cruisers and engines in their bays, put back while out of view (and
+   * recycled with the other parked cars once the player is far off).
+   */
+  maintainBays(): void {
+    const at = this.d.focus();
+    const view = this.view;
+    for (const b of this.stationBays) {
+      if (len2(b.x - at.x, b.z - at.z) > BAY_RANGE || inRect(b.x, b.z, view, 6)) continue;
+      this.d.population.parkAtBay(b);
     }
   }
 
@@ -501,6 +526,8 @@ export class CityLife {
     d.busStops = next.busStops;
     d.vendors = next.vendors;
     this.hospital = placeHospital(d.city);
+    this.fireStation = placeFireStation(d.city);
+    this.stationBays = stationBays(placeStation(d.city), this.fireStation);
     this.stops = d.busStops;
     this.parkAvoid = [...d.avoid, { x: this.hospital.bayX, z: this.hospital.bayZ, r: 14 }];
     this.bays = carParkBays(d.city);
@@ -627,6 +654,24 @@ export class CityLife {
       if (spot) this.routeAhead.used(this.now);
     }
     spot ??= policeSpawnPoint(at.x, at.z, at.vx, at.vz, this.view, this.d.rand, crowded, aheadShare);
+    if (!spot) return null;
+    const v = this.d.population.takeVehicle(archetype, paint);
+    v.police = false;
+    v.ambient = true;
+    Object.assign(v.sim, createVehicleState(spot.x, spot.z, spot.heading));
+    Object.assign(v.prev, v.sim);
+    v.ai = spot.driver;
+    this.owned.push(v);
+    return v;
+  }
+
+  /**
+   * A vehicle for a scene pulling out of `station` onto the road outside its
+   * door (systems/police.ts stationSpawnPoint), `ambient`; null while
+   * something's in the way there (try again later).
+   */
+  spawnCarAt(station: Station, archetype: VehicleArchetype, paint: string): Vehicle | null {
+    const spot = stationSpawnPoint(station, this.d.rand, (x, z) => this.crowded(x, z, 6));
     if (!spot) return null;
     const v = this.d.population.takeVehicle(archetype, paint);
     v.police = false;

@@ -41,6 +41,8 @@ export const SPRAY_SECONDS = 2;
 export const SPRAY_COST = 400;
 /** Slower than this in the bay counts as stopped, m/s. */
 const SPRAY_SPEED = 4;
+/** A unit waits to pull out of the station while a car is this close to its spot (each axis), m. */
+const PULL_OUT_GAP = 6;
 const RESPRAY_PAINTS = ['#c8342b', '#2f6fc0', '#e8b923', '#3d7a4a', '#7a2f5a', '#c86a2b', '#e5e5e5', '#1f2328', '#2fb5a8', '#d94f8a'];
 /** Road ragers: how hard and fast they come at you. */
 const RAGE_CRUISE = 24;
@@ -149,7 +151,18 @@ export class Heat {
     );
     this.shops = placeSprayShops(deps.city);
     this.station = placeStation(deps.city);
-    this.ctx = { stars: 0, tracked: false, suspect: this.suspect, view: deps.view(), grid: deps.grid, rand: deps.rand, smoke: deps.smoke };
+    this.ctx = {
+      stars: 0,
+      tracked: false,
+      suspect: this.suspect,
+      view: deps.view(),
+      grid: deps.grid,
+      rand: deps.rand,
+      smoke: deps.smoke,
+      // Every unit drives out of the station.
+      station: this.station,
+      occupied: (x, z) => deps.vehicles.some((v) => v.mesh.root.visible && Math.abs(v.sim.x - x) < PULL_OUT_GAP && Math.abs(v.sim.z - z) < PULL_OUT_GAP),
+    };
 
     // --- Crimes, as the simulation reports them ---
     bus.on('pedDown', (e) => {
@@ -315,6 +328,7 @@ export class Heat {
   remap(): void {
     this.shops = placeSprayShops(this.deps.city);
     this.station = placeStation(this.deps.city);
+    this.ctx.station = this.station;
     this.shop = null;
     this.sprayProgress = 0;
   }

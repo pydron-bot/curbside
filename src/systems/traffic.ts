@@ -123,8 +123,8 @@ export interface AiDriver {
  * boot, it spawns, drives and reroutes every driver in place of the grid.
  */
 export interface LaneHooks {
-  /** A driver and where to put its car, on a road near (x, z); null if none suits. */
-  spawn(x: number, z: number, rand: () => number): { driver: AiDriver; x: number; z: number; heading: number } | null;
+  /** A driver and where to put its car, on a road near (x, z) (going `heading`'s way, if given); null if none suits. */
+  spawn(x: number, z: number, rand: () => number, heading?: number): { driver: AiDriver; x: number; z: number; heading: number } | null;
   drive(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number): VehicleControls;
   reroute(ai: AiDriver, car: VehicleState, rand: () => number): void;
   /** Take the turns that lead toward (x, z) from now on (a pursuit following the roads). */
@@ -281,6 +281,32 @@ export function spawnAi(
     z: p.z,
     heading: dirHeading(dir),
   };
+}
+
+/** spawnAiAt keeps this far from a junction's middle, m (as spawnAi does). */
+const AT_JUNCTION = 12;
+
+/**
+ * A driver and its car's place on the road nearest (x, z), going as near
+ * `heading`'s way as the road allows (a station's vehicle pulling out):
+ * the lane on that side of the road, kept off the junctions. Null when
+ * the road there is off the map or closed.
+ */
+export function spawnAiAt(x: number, z: number, heading: number, rand: () => number): { driver: AiDriver; x: number; z: number; heading: number } | null {
+  if (laneHooks) return laneHooks.spawn(x, z, rand, heading);
+  // The grid: the road line nearest, then the way along it nearer `heading`.
+  const kx = Math.round(x / BLOCK_SIZE);
+  const kz = Math.round(z / BLOCK_SIZE);
+  const alongX = Math.abs(z - kz * BLOCK_SIZE) <= Math.abs(x - kx * BLOCK_SIZE);
+  const dir: Dir = alongX ? (Math.sin(heading) >= 0 ? 1 : 3) : Math.cos(heading) >= 0 ? 2 : 0;
+  const v = DIR_VEC[dir];
+  const at = alongX ? x : z;
+  // The junction ahead, and how far short of it the car starts.
+  const next = v.x + v.z > 0 ? Math.floor(at / BLOCK_SIZE) + 1 : Math.ceil(at / BLOCK_SIZE) - 1;
+  const ix = alongX ? next : kx;
+  const iz = alongX ? kz : next;
+  const short = Math.min(BLOCK_SIZE - AT_JUNCTION, Math.max(AT_JUNCTION, Math.abs(next * BLOCK_SIZE - at)));
+  return spawnAi(ix, iz, dir, (BLOCK_SIZE - short) / (BLOCK_SIZE - AT_JUNCTION), rand);
 }
 
 /** A fresh driver heading for intersection (ix, iz) in `dir` (place the car yourself). */
