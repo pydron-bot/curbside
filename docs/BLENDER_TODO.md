@@ -58,15 +58,19 @@ contracts:
   Anything else counts as "other" (fixed colour).
   - Front wheels are named `<arch>_wheel_FL` / `_FR`, with their origin at
     the hub; they steer about that origin in the shader. A wheel may mix
-    materials (the sedan's tyre, `chrome` rim and `trim` hub are one object).
-  - **Decals** (the sedan so far): a root with the custom property
-    `decals` = 1 keeps its `paint` faces' UVs, which sample
-    `public/assets/vehicle_decals.png`, one 512×256 atlas shared by every
-    car (RGB = marking colour, alpha = how much it covers the paint). The
-    generator paints the atlas and projects the UVs (`DECAL_REGIONS` in
-    `vehicles.py`: side, top, front and rear regions at 64 px/m), so to give
-    another car markings, build it at the same scale and set `decals`, or
-    give it its own regions in the atlas. Other roots' UVs are ignored.
+    materials (every car's and truck's tyre, `chrome` rim and `trim` hub are one object).
+  - **Decals** (every car and truck; not the bikes): a root with the custom
+    property `decals` = 1 keeps its `paint` faces' UVs, which sample
+    `public/assets/vehicle_decals.png`, one 2048×1024 atlas shared by every
+    vehicle (RGB = marking colour, alpha = how much it covers the paint).
+    `blender/lib/decals.py` gives each vehicle five regions (both sides,
+    top, front, rear; 64 px/m for cars, 40 for trucks, shrunk together if
+    the atlas overflows), projects faces into them by normal, and draws in
+    the vehicle's own metres (rects, discs, a 5×7 pixel font; side text
+    reads the right way round on both sides). The painters are
+    `paint_car` / `paint_truck` in `vehicles.py`. Other roots' UVs are
+    ignored. Liveries assume the spawn paint (police and police_suv white,
+    taxi yellow, and so on, see `LIVERY` in `src/game/population.ts`).
   - Every car of one archetype is one instanced draw call (up to 48).
 - **Units and axes**: 1 unit = 1 m, glTF Y-up, models face Blender −Y (game
   +Z), origin at ground centre. Flat-shaded low-poly; colour comes from
@@ -459,7 +463,7 @@ only `paint` / `trim` / `tyre`.
   - `police_sign` (72 tris): origin on the ground at the wall face, with a
     blue `police_lamp` at 3.4 m and a POLICE board at 3 m, both sticking out
     toward +Z. Glow `police_lamp` at night, the way `lamp` glows.
-  - `fire_station` (418 tris, budget 600; added 0.42.0 in `props.py`):
+  - `fire_station` (418 tris, budget 600; added 0.43.0 in `props.py`):
     origin on the ground at the middle of the building's front face, the
     13 × 11 × 6.2 m firehouse behind it (−Z) and the 9 m concrete apron in
     front (+Z), two red doors 3.2 m either side of the middle with a

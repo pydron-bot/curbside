@@ -947,7 +947,7 @@ most this.
   ripple's first cut re-fired on every creep up a queue (broke a honk test)
   and on left-turners leaving a give-way (stranded two cars in the junction
   Monte Carlo), hence the 1.5 s stand-still and give-way exclusions.
-- **0.42.0 (2026-12-08), Stations.** From the owner's beach screenshots
+- **0.43.0 (2026-12-08), Stations.** From the owner's beach screenshots
   ("a few shadow issues") and their ask for a fire station the trucks come
   from and a police station the cars spawn from; they chose both maps and
   "always from the station". Shadows: umbrellas and canopies cast only

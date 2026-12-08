@@ -18,7 +18,7 @@ the first time it comes into view.
   below), all cars one instanced mesh
   per model (`vehicleBatch.ts`: paint, steering, brake lights, charring and
   sirens are per-instance attributes; a car whose GLB root has the
-  `decals` extra, the sedan so far, lays `vehicle_decals.png` markings
+  `decals` extra (every car and truck) lays `vehicle_decals.png` markings
   over its paint through per-vertex `aDecalUv`, see `docs/BLENDER_TODO.md`),
   all contact shadows one mesh
   (`contactShadows.ts`) and all faked lights one additive mesh

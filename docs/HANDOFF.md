@@ -35,7 +35,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   strokes for footsteps, pigeons kept off the sea. 0.41.0: the seaside
   (surf and gull cries), gulls round the piers, barriers closing the
   causeways, rings round the buoys. **Ask the owner** how the surf and
-  gulls sound on the phone. 0.42.0 (both maps): a police station and a
+  gulls sound on the phone. 0.43.0 (both maps): a police station and a
   fire station that every unit and fire truck drives out of, their
   cruisers and engines parked in the bays, the island's fire trucks on
   ([HISTORY.md](HISTORY.md) *Since 0.29.0*); props cast full shadows,

@@ -41,7 +41,7 @@ export interface CarDims {
  * pivot. CarBatch draws every car of an archetype from it in a single
  * instanced draw call, tinting paint and steering wheels in the shader.
  *
- * A root with the `decals` extra (the sedan so far) keeps its paint UVs: they
+ * A root with the `decals` extra (every car and truck) keeps its paint UVs: they
  * sample `decals`, the shared marking atlas (seams, grille, plates) the shader
  * lays over the paint.
  */

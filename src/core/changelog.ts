@@ -15,7 +15,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '0.42.0',
+    version: '0.43.0',
     date: '2026-12-08',
     title: 'Stations',
     notes: [
@@ -25,6 +25,18 @@ export const CHANGELOG: readonly Release[] = [
       'Fire trucks on Low Key take the right street to the fire instead of driving past it.',
       'Umbrellas, awnings and other props cast their full shadow, not just a pole.',
       'Rain clouds dim the sun and soften the shadows.',
+    ],
+  },
+  {
+    version: '0.42.0',
+    date: '2026-12-08',
+    title: 'Coachwork II',
+    notes: [
+      'Every car is rebuilt like the sedan: real bonnets, boots, wheel arches and bumpers, pillars, mirrors and silver rims. The compact is a hatchback, the sports car a low wedge with a wing, the muscle car has a scoop and racing stripes, the van is a proper panel van and the pickup has an open bed.',
+      'Painted-on detail everywhere: door lines and handles, grilles, plates, wipers and sunroofs.',
+      'Liveries: black-and-white police cruisers with a unit number on the roof, a police SUV with a blue band, a checkered taxi, and lettering on the ambulance, fire engine, SWAT truck, tow truck, ice cream van, bus and garbage truck.',
+      'Trucks get raked windscreens, mirrors, rims and dark wheel wells.',
+      'Sloping glass no longer flares white from above.',
     ],
   },
   {

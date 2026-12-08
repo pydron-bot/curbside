@@ -1,11 +1,15 @@
-"""Parametric low-poly vehicles, one root per archetype in vehicles.glb.
+"""Parametric vehicles, one root per archetype in vehicles.glb.
 
-Per archetype: a bevelled lower body, a tapered glass cabin with a paint roof
-slab on top, four wheels (separate objects, origin at the hub, rotation
-applied so the game can yaw front wheels freely) and light bars.
+Cars (CARS) are shaped: a side profile (sloped bonnet and boot, bumpers, real
+wheel arches) extruded across the width with rounded shoulders, a tumblehome
+greenhouse with pillars, mirrors and rimmed wheels. Trucks (TRUCKS) are cab
+and body kits. Both carry decals: their faces get UVs into
+vehicle_decals.png (lib/decals.py), painted here per archetype (seams,
+grilles, plates, liveries, lettering); a root with the custom property
+"decals" tells the game to use them. Bikes (BIKES) have none.
 
 Material names are a contract with the game (src/render/vehicleModels.ts):
-  "paint"      tinted per car at runtime
+  "paint"      tinted per car at runtime (decals lie over it)
   "glass", "tyre", "headlight", "taillight", "trim", fixed colours
 Wheel objects are named "<arch>_wheel_FL/FR/RL/RR".
 """
@@ -16,34 +20,91 @@ import bmesh
 import bpy
 
 from lib.common import box, cylinder, export_glb, hull, ico, material, render_thumbnail, reset_scene, rotate, shade_flat
+from lib.decals import CarDecals, decal_uvs, pack, save_png
 
 THUMBS = Path(__file__).resolve().parents[1] / "thumbs"
 
-# Dimensions in metres. Length runs along Blender Y (front = -Y).
-ARCHETYPES = {
-    "sedan": dict(length=4.4, width=1.9, body_h=0.62, clearance=0.32, cabin_len=2.2, cabin_off=0.2,
-                  cabin_h=0.58, taper=0.32, wheelbase=2.7, wheel_r=0.34),
-    "compact": dict(length=3.8, width=1.75, body_h=0.62, clearance=0.3, cabin_len=2.0, cabin_off=0.15,
-                    cabin_h=0.62, taper=0.25, wheelbase=2.4, wheel_r=0.31),
-    "sports": dict(length=4.4, width=1.95, body_h=0.48, clearance=0.24, cabin_len=1.6, cabin_off=0.35,
-                   cabin_h=0.42, taper=0.45, wheelbase=2.6, wheel_r=0.34),
-    # Short bonnet up front, tall box to the back: from above, the low end reads as the nose.
-    "van": dict(length=4.8, width=2.0, body_h=0.95, clearance=0.38, cabin_len=3.95, cabin_off=0.33,
-                cabin_h=0.85, taper=0.12, wheelbase=3.0, wheel_r=0.38),
-    "police": dict(length=4.5, width=1.9, body_h=0.62, clearance=0.32, cabin_len=2.2, cabin_off=0.2,
-                   cabin_h=0.58, taper=0.32, wheelbase=2.75, wheel_r=0.34, lightbar=True),
-    "taxi": dict(length=4.5, width=1.9, body_h=0.62, clearance=0.32, cabin_len=2.2, cabin_off=0.2,
-                 cabin_h=0.58, taper=0.32, wheelbase=2.75, wheel_r=0.34, taxi_sign=True),
-    # Cab up front (-Y), open bed behind it.
-    "pickup": dict(length=4.9, width=2.0, body_h=0.7, clearance=0.42, cabin_len=1.7, cabin_off=-0.75,
-                   cabin_h=0.7, taper=0.18, wheelbase=3.0, wheel_r=0.4, bed=True),
-    "police_suv": dict(length=4.9, width=2.0, body_h=0.85, clearance=0.42, cabin_len=2.9, cabin_off=0.25,
-                       cabin_h=0.66, taper=0.14, wheelbase=2.9, wheel_r=0.4, lightbar=True, police_livery=True),
-    # Long bonnet, short fastback cabin set well back, bonnet scoop and a ducktail.
-    "muscle": dict(length=4.8, width=1.95, body_h=0.55, clearance=0.28, cabin_len=1.7, cabin_off=0.55,
-                   cabin_h=0.48, taper=0.4, wheelbase=2.85, wheel_r=0.36, scoop=True, spoiler=True),
-    "limo": dict(length=6.8, width=1.95, body_h=0.6, clearance=0.3, cabin_len=4.3, cabin_off=0.3,
-                 cabin_h=0.56, taper=0.12, wheelbase=4.6, wheel_r=0.34, chrome=True),
+# Decal densities, pixels per metre (pack() shrinks them together if the atlas overflows).
+CAR_PPM, TRUCK_PPM = 64, 40
+
+# Cabin side cells: paint (pillars) or glass, cut along the greenhouse from windscreen to rear window.
+P, G = "paint", "glass"
+
+# Dimensions in metres; Blender Y runs along the car, front = -Y. Profile keys (all z are heights):
+#   floor    underside        bump  bumper line      tail  top of the tail     deck  boot lid
+#   deck_y   rear-window base cowl  windscreen base  hood_r/hood_f bonnet at the cowl / at the nose
+#   nose     top of the nose  axle  half the wheelbase
+# cab: greenhouse from (cowl, z0) up to a roof from yt0 to yt1 at zt, narrowing from hw_low to hw_top.
+# doors: door shut lines along y (front edge of the first door ... back edge of the last).
+SEDAN = dict(
+    length=4.4, width=1.9, wheel_r=0.34, axle=1.35, floor=0.3,
+    bump=0.58, tail=0.78, deck=0.94, deck_y=1.3, cowl=-0.85, hood_r=0.93, hood_f=0.8, nose=0.7,
+    cab=dict(z0=0.91, yt0=-0.28, yt1=0.78, zt=1.4, hw_low=0.83, hw_top=0.66,
+             cuts=((0, P), (0.07, G), (0.5, P), (0.55, G), (0.84, P))),
+    doors=(-0.86, 0.18, 1.05), sunroof=True,
+)
+
+CARS = {
+    "sedan": SEDAN,
+    # Two-door hatch: short bonnet, roof running back to a steep tailgate.
+    "compact": dict(
+        length=3.8, width=1.75, wheel_r=0.31, axle=1.2, floor=0.28,
+        bump=0.52, tail=0.84, deck=0.9, deck_y=1.74, cowl=-0.55, hood_r=0.88, hood_f=0.76, nose=0.66,
+        cab=dict(z0=0.86, yt0=-0.02, yt1=1.42, zt=1.52, hw_low=0.78, hw_top=0.64,
+                 cuts=((0, P), (0.08, G), (0.6, P), (0.66, G), (0.88, P))),
+        doors=(-0.52, 0.55), hatch=True,
+    ),
+    # Low wedge: long bonnet, small cabin, fastback to a short tail, a wing, side intakes.
+    "sports": dict(
+        length=4.4, width=1.95, wheel_r=0.31, axle=1.3, floor=0.24, arch_gap=0.07, bevel=0.06,
+        bump=0.46, tail=0.66, deck=0.76, deck_y=1.6, cowl=-0.6, hood_r=0.78, hood_f=0.72, nose=0.6,
+        cab=dict(z0=0.74, yt0=-0.05, yt1=0.6, zt=1.13, hw_low=0.84, hw_top=0.6,
+                 cuts=((0, P), (0.1, G), (0.58, P))),
+        doors=(-0.56, 0.62), wing=True, intakes=True,
+    ),
+    # Long bonnet with a scoop, short fastback cabin set well back, ducktail, racing stripes.
+    "muscle": dict(
+        length=4.8, width=1.95, wheel_r=0.35, axle=1.425, floor=0.28,
+        bump=0.52, tail=0.76, deck=0.88, deck_y=1.5, cowl=-0.3, hood_r=0.9, hood_f=0.82, nose=0.72,
+        cab=dict(z0=0.86, yt0=0.2, yt1=0.95, zt=1.3, hw_low=0.82, hw_top=0.64,
+                 cuts=((0, P), (0.08, G), (0.62, P), (0.68, G), (0.86, P))),
+        doors=(-0.26, 0.95), scoop=True, ducktail=True, stripes=True,
+    ),
+    "taxi": dict(SEDAN, length=4.5, axle=1.375, sunroof=False, taxi=True),
+    "police": dict(SEDAN, length=4.5, axle=1.375, sunroof=False, police=True, pushbar=True),
+    # Tall boxy SUV: near-vertical tailgate, roof rails, push bar, light bar.
+    "police_suv": dict(
+        length=4.9, width=2.0, wheel_r=0.4, axle=1.45, floor=0.42,
+        bump=0.8, tail=1.12, deck=1.24, deck_y=2.3, cowl=-1.15, hood_r=1.24, hood_f=1.12, nose=1.02,
+        cab=dict(z0=1.22, yt0=-0.55, yt1=2.18, zt=1.93, hw_low=0.9, hw_top=0.8,
+                 cuts=((0, P), (0.07, G), (0.36, P), (0.4, G), (0.68, P), (0.72, G), (0.95, P))),
+        doors=(-1.1, 0.0, 1.05), police=True, pushbar=True, rails=True, tall_lamps=True,
+    ),
+    # Cab up front, open bed behind it: the profile steps down to the bed floor.
+    "pickup": dict(
+        length=4.9, width=2.0, wheel_r=0.4, axle=1.5, floor=0.42, arch_gap=0.06,
+        bump=0.8, tail=0.97, deck=1.14, deck_y=0.12, cowl=-1.15, nose=0.98,
+        high=[(2.42, 0.55), (2.45, 0.8), (2.43, 0.97), (0.14, 0.97), (0.12, 1.14),
+              (-1.15, 1.15), (-1.75, 1.1), (-2.32, 1.05), (-2.44, 0.98), (-2.45, 0.72), (-2.39, 0.52)],
+        cab=dict(z0=1.12, yt0=-0.55, yt1=0.04, zt=1.84, hw_low=0.9, hw_top=0.8,
+                 cuts=((0, P), (0.1, G), (0.62, P), (0.68, G), (0.9, P))),
+        doors=(-1.1, 0.0), bed=True, tall_lamps=True,
+    ),
+    # Panel van: short steep bonnet, tall body to a flat back, glass only in the cab doors.
+    "van": dict(
+        length=4.8, width=2.0, wheel_r=0.38, axle=1.5, floor=0.38,
+        bump=0.64, tail=1.3, deck=1.34, deck_y=2.36, cowl=-1.5, hood_r=1.3, hood_f=1.06, nose=0.94,
+        cab=dict(z0=1.28, yt0=-0.8, yt1=2.34, zt=2.18, hw_low=0.96, hw_top=0.9,
+                 cuts=((0, P), (0.04, G), (0.22, P)), rear_glass=False),
+        doors=(-1.48, -0.55), van=True, tall_lamps=True,
+    ),
+    # Stretched sedan: three side windows, chrome strip.
+    "limo": dict(
+        SEDAN, length=6.8, width=1.95, axle=2.3, deck_y=2.35, cowl=-1.95, sunroof=False, chrome=True,
+        cab=dict(z0=0.91, yt0=-1.4, yt1=1.85, zt=1.4, hw_low=0.82, hw_top=0.68,
+                 cuts=((0, P), (0.05, G), (0.3, P), (0.33, G), (0.62, P), (0.65, G), (0.9, P))),
+        doors=(-1.95, -0.85, 0.75, 1.9),
+    ),
 }
 
 # Cab-over-body vehicles: built by build_truck(); wheels list axle Y positions (front first).
@@ -66,26 +127,16 @@ TRUCKS = {
                           axles=(-2.85, 2.0, 3.35), cab_len=2.3, cab_h=1.35, kind="garbage"),
 }
 
-
-def tapered_box(name, length, width, height, taper, z0, y_center, mat):
-    """Box whose top face is inset by `taper` (fraction) front/back and a bit at the sides."""
-    mesh = bpy.data.meshes.new(name)
-    bm = bmesh.new()
-    hl, hw = length / 2, width / 2
-    tl, tw = hl * (1 - taper), hw * (1 - taper * 0.35)
-    bottom = [(-hw, -hl, 0), (hw, -hl, 0), (hw, hl, 0), (-hw, hl, 0)]
-    top = [(-tw, -tl, height), (tw, -tl, height), (tw, tl, height), (-tw, tl, height)]
-    vs = [bm.verts.new((x, y + y_center, z + z0)) for x, y, z in bottom + top]
-    for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-        bm.faces.new([vs[i] for i in f])
-    bm.normal_update()
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    obj.data.materials.append(mat)
-    shade_flat(obj)
-    return obj, tl * 2, tw * 2
+# Decal colours (sRGB, alpha = how much they cover the paint).
+SEAM = (0.03, 0.03, 0.04, 0.6)
+DARK = (0.05, 0.05, 0.055, 0.92)
+GLINT = (1, 1, 1, 0.22)
+BLACK = (0.035, 0.035, 0.04, 1)
+WHITE = (0.95, 0.95, 0.93, 1)
+GLASSY = (0.08, 0.1, 0.14, 1)
+WELL = (0.04, 0.04, 0.045, 0.95)
+RED = (0.78, 0.08, 0.07, 1)
+AMBER = (0.98, 0.78, 0.12, 1)
 
 
 def wheel(name, radius, width, location, mat):
@@ -99,78 +150,348 @@ def wheel(name, radius, width, location, mat):
     return obj
 
 
-def build_vehicle(arch, p, mats):
+def rimmed_wheel(name, radius, width, location, side, mats):
+    """Tyre with a silver rim and dark hub on its outer face; one object, origin at the hub."""
+    tyre = wheel(name, radius, width, location, mats["tyre"])
+    tyre.data.materials.append(mats["chrome"])
+    tyre.data.materials.append(mats["trim"])
+    bm = bmesh.new()
+    bm.from_mesh(tyre.data)
+    for r, n, off, mat in ((radius * 0.66, 12, 0.006, 1), (radius * 0.24, 6, 0.012, 2)):
+        x = side * (width / 2 + off)
+        ring = [bm.verts.new((x, r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)))
+                for i in range(n)]
+        # Counter-clockwise seen from outside, so the disc faces out.
+        bm.faces.new(ring if side > 0 else ring[::-1]).material_index = mat
+    bm.normal_update()
+    bm.to_mesh(tyre.data)
+    bm.free()
+    shade_flat(tyre)
+    return tyre
+
+
+def _apply_modifiers(obj):
+    bpy.context.view_layer.objects.active = obj
+    for mod in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def _mesh(name, bm, mats):
+    mesh = bpy.data.meshes.new(name)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    for m in mats:
+        obj.data.materials.append(m)
+    shade_flat(obj)
+    return obj
+
+
+# ---------------------------------------------------------------- shaped cars
+
+def _arch(yc, r, zc, floor, steps=8):
+    """Wheel-arch cut-out along the underside: a half circle over the hub."""
+    pts = [(yc - r, floor)] if zc > floor + 0.005 else []
+    for i in range(steps + 1):
+        a = math.pi * (1 - i / steps)
+        pts.append((yc + r * math.cos(a), max(zc + r * math.sin(a), floor)))
+    return pts + ([(yc + r, floor)] if zc > floor + 0.005 else [])
+
+
+def car_profile(s):
+    """The upper outline (y, z), rear bumper over the roofline to the front bumper."""
+    if "high" in s:
+        return s["high"]
+    hl, fl, cowl = s["length"] / 2, s["floor"], s["cowl"]
+    pts = [(hl - 0.03, fl + 0.1), (hl, s["bump"]), (hl - 0.03, s["tail"])]
+    if s["deck_y"] < hl - 0.35:
+        pts.append((hl - 0.17, s["deck"] - 0.04))
+    pts.append((s["deck_y"], s["deck"]))
+    return pts + [(cowl, s["hood_r"]), (cowl - (cowl + hl) * 0.6, (s["hood_r"] + s["hood_f"]) / 2 + 0.01),
+                  (-hl + 0.13, s["hood_f"]), (-hl + 0.01, s["nose"]), (-hl, s["bump"] - 0.06),
+                  (-hl + 0.06, fl + 0.08)]
+
+
+def profile_z(high, y):
+    """Height of the upper outline at y (the highest segment over it)."""
+    zs = []
+    for (y0, z0), (y1, z1) in zip(high, high[1:]):
+        if min(y0, y1) <= y <= max(y0, y1) and abs(y1 - y0) > 1e-6:
+            zs.append(z0 + (z1 - z0) * (y - y0) / (y1 - y0))
+    return max(zs) if zs else None
+
+
+def car_body(arch, s, mats):
+    """Profile extruded across the width; shoulders, nose and tail rounded, arches left sharp."""
+    hl, fl, hw = s["length"] / 2, s["floor"], s["width"] / 2
+    wr, r, bevel = s["wheel_r"], s["wheel_r"] + s.get("arch_gap", 0.08), s.get("bevel", 0.075)
+    high = car_profile(s)
+    for yc in (-s["axle"], s["axle"]):  # an arch over the outline would fold the side panel
+        for k in range(9):
+            y = yc - r + 2 * r * k / 8
+            top = profile_z(high, y)
+            if top is None or top - bevel - 0.01 < wr + math.sqrt(max(r * r - (y - yc) ** 2, 0)):
+                raise ValueError(f"{arch}: wheel arch at y={y:.2f} reaches the profile ({top})")
+    low = [(-hl + 0.12, fl)] + _arch(-s["axle"], r, wr, fl) + _arch(s["axle"], r, wr, fl) + [(hl - 0.1, fl)]
+    pts = low + high
+    n, n_low = len(pts), len(low)
+    bm = bmesh.new()
+    left = [bm.verts.new((-hw, y, z)) for y, z in pts]
+    right = [bm.verts.new((hw, y, z)) for y, z in pts]
+    bm.faces.new(left)
+    bm.faces.new(list(reversed(right)))
+    for i in range(n):
+        j = (i + 1) % n
+        f = bm.faces.new((left[i], left[j], right[j], right[i]))
+        f.material_index = 1 if (i < n_low and j < n_low and j != 0) else 0  # underside, wheel wells: trim
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    rim = [bm.edges.get((side[i], side[(i + 1) % n])) for side in (left, right) for i in range(n_low, n - 1)]
+    bmesh.ops.bevel(bm, geom=rim, offset=bevel, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    return _mesh(f"{arch}_body", bm, [mats["paint"], mats["trim"]])
+
+
+def car_cabin(arch, s, mats):
+    """Greenhouse: glass with paint pillars (the cab's cuts), a roof rail and the roof."""
+    c = s["cab"]
+    z0, zt, hw_low, hw_top = c["z0"], c["zt"], c["hw_low"], c["hw_top"]
+    yb0, yb1, yt0, yt1 = s["cowl"], s["deck_y"], c["yt0"], c["yt1"]
+    PAINT, GLASS = 0, 1
+    bm = bmesh.new()
+
+    def lerp(a, b, t):
+        return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
+
+    cuts = list(c["cuts"]) + [(1.0, None)]
+    for sx in (-1, 1):
+        b0, b1 = (sx * hw_low, yb0, z0), (sx * hw_low, yb1, z0)
+        t0, t1 = (sx * hw_top, yt0, zt), (sx * hw_top, yt1, zt)
+        for (u0, kind), (u1, _) in zip(cuts, cuts[1:]):
+            for v0, v1, band in ((0.0, c.get("rail", 0.86), kind), (c.get("rail", 0.86), 1.0, P)):
+                quad = [lerp(lerp(b0, b1, u), lerp(t0, t1, u), v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+                bm.faces.new([bm.verts.new(q) for q in quad]).material_index = PAINT if band == P else GLASS
+    for yb, yt, mat in ((yb0, yt0, GLASS), (yb1, yt1, GLASS if c.get("rear_glass", True) else PAINT)):
+        quad = [(-hw_low, yb, z0), (hw_low, yb, z0), (hw_top, yt, zt), (-hw_top, yt, zt)]
+        bm.faces.new([bm.verts.new(q) for q in quad]).material_index = mat
+    roof = [(-hw_top, yt0, zt), (hw_top, yt0, zt), (hw_top, yt1, zt), (-hw_top, yt1, zt)]
+    bm.faces.new([bm.verts.new(q) for q in roof]).material_index = PAINT
+    # Loose faces: orient each outward from the greenhouse's middle.
+    centre = (0.0, (yb0 + yb1 + yt0 + yt1) / 4, (z0 + zt) / 2)
+    for f in bm.faces:
+        f.normal_update()
+        m = f.calc_center_median()
+        if sum(f.normal[k] * (m[k] - centre[k]) for k in range(3)) < 0:
+            f.normal_flip()
+    return _mesh(f"{arch}_cabin", bm, [mats["paint"], mats["glass"]])
+
+
+def build_car(arch, s, mats):
     root = bpy.data.objects.new(arch, None)
     bpy.context.scene.collection.objects.link(root)
-    parts = []
+    W, hl, hw, fl = s["width"], s["length"] / 2, s["width"] / 2, s["floor"]
+    c = s["cab"]
+    high = car_profile(s)
+    parts = [car_body(arch, s, mats), car_cabin(arch, s, mats)]
 
-    L, W = p["length"], p["width"]
-    z_body = p["clearance"]
-    body_top = z_body + p["body_h"]
-    paint = mats["trim"] if arch == "police" else mats["paint"]
+    for sx in (-1, 1):
+        side = "L" if sx > 0 else "R"
+        parts.append(box(f"{arch}_head_{side}", (W * 0.242, 0.1, 0.12), (sx * W * 0.305, -hl - 0.01, s["nose"] - 0.035),
+                         mats["headlight"], bevel=0.02))
+        if s.get("tall_lamps"):  # upright lamps on the rear corners
+            parts.append(box(f"{arch}_tail_{side}", (0.16, 0.08, 0.36), (sx * (hw - 0.13), hl + 0.01, s["tail"] - 0.25),
+                             mats["taillight"], bevel=0.02))
+        else:
+            parts.append(box(f"{arch}_tail_{side}", (W * 0.263, 0.08, 0.13), (sx * W * 0.316, hl + 0.015, s["tail"] - 0.09),
+                             mats["taillight"], bevel=0.02))
+        parts.append(box(f"{arch}_mirror_{side}", (0.13, 0.09, 0.1), (sx * (hw - 0.03), s["cowl"] + 0.19, c["z0"] + 0.09),
+                         mats["paint"], bevel=0.02))
+        parts.append(box(f"{arch}_mirror_glass_{side}", (0.1, 0.01, 0.07), (sx * (hw - 0.025), s["cowl"] + 0.24, c["z0"] + 0.09),
+                         mats["trim"]))
+    parts.append(box(f"{arch}_lip_F", (W * 0.92, 0.12, 0.08), (0, -hl + 0.02, fl + 0.05), mats["trim"]))
+    parts.append(box(f"{arch}_lip_R", (W * 0.9, 0.12, 0.1), (0, hl - 0.02, fl + 0.06), mats["trim"]))
 
-    # Lower body; police get a white-door band via a second, slightly wider box.
-    parts.append(box(f"{arch}_body", (W, L, p["body_h"]), (0, 0, z_body + p["body_h"] / 2), mats["paint"], bevel=0.06))
-    if p.get("police_livery"):
-        paint = mats["trim"]
-        parts.append(box(f"{arch}_doors", (W + 0.02, p["cabin_len"] * 0.75, p["body_h"] * 0.55),
-                         (0, p["cabin_off"], z_body + p["body_h"] * 0.5), mats["trim"]))
-        parts.append(box(f"{arch}_pushbar", (W * 0.7, 0.12, p["body_h"] * 0.7),
-                         (0, -L / 2 - 0.07, z_body + p["body_h"] * 0.4), mats["trim"]))
-    if p.get("scoop"):
-        parts.append(box(f"{arch}_scoop", (0.55, 0.9, 0.1), (0, -L / 2 + 1.1, body_top + 0.05), mats["trim"]))
-    if p.get("spoiler"):
-        parts.append(box(f"{arch}_spoiler", (W * 0.92, 0.25, 0.08), (0, L / 2 - 0.15, body_top + 0.04), mats["paint"]))
-    if p.get("chrome"):
+    roof_mid = (c["yt0"] + c["yt1"]) / 2
+    if s.get("police"):
+        # Towards the front of the roof, leaving room behind it for the unit number.
+        parts += lightbar(arch, c["yt0"] + (0.45 if s.get("rails") else 0.22), c["zt"] + 0.08, mats)
+    if s.get("pushbar"):
+        parts.append(box(f"{arch}_pushbar", (W * 0.62, 0.1, 0.36), (0, -hl - 0.1, fl + 0.32), mats["trim"]))
+        for x in (-0.4, 0.4):
+            parts.append(box(f"{arch}_pushpost{x:+.1f}", (0.07, 0.14, 0.07), (x * W / 1.9, -hl - 0.03, fl + 0.32),
+                             mats["trim"]))
+    if s.get("taxi"):
+        parts.append(box(f"{arch}_sign", (0.7, 0.22, 0.2), (0, roof_mid, c["zt"] + 0.1), mats["headlight"], bevel=0.03))
+    if s.get("rails"):
         for x in (-1, 1):
-            parts.append(box(f"{arch}_chrome_{'L' if x > 0 else 'R'}", (0.02, L * 0.8, 0.05),
-                             (x * (W / 2 + 0.005), 0, z_body + p["body_h"] * 0.55), mats["chrome"]))
-    if arch == "police":
-        parts.append(box(f"{arch}_doors", (W + 0.02, L * 0.42, p["body_h"] * 0.7),
-                         (0, -p["cabin_off"] * 0.5, z_body + p["body_h"] * 0.45), mats["trim"]))
-
-    cabin, top_len, top_w = tapered_box(f"{arch}_cabin", p["cabin_len"], W * 0.9, p["cabin_h"], p["taper"],
-                                        body_top, p["cabin_off"], mats["glass"])
-    parts.append(cabin)
-    parts.append(box(f"{arch}_roof", (top_w * 0.98, top_len * 0.98, 0.05),
-                     (0, p["cabin_off"], body_top + p["cabin_h"] + 0.02), paint))
-
-    # Lights: front is -Y.
-    for x in (-W * 0.32, W * 0.32):
-        parts.append(box(f"{arch}_head_{'L' if x > 0 else 'R'}", (0.38, 0.06, 0.14),
-                         (x, -L / 2 - 0.01, z_body + p["body_h"] * 0.6), mats["headlight"]))
-        parts.append(box(f"{arch}_tail_{'L' if x > 0 else 'R'}", (0.38, 0.06, 0.14),
-                         (x, L / 2 + 0.01, z_body + p["body_h"] * 0.6), mats["taillight"]))
-
-    if p.get("taxi_sign"):
-        roof_z = body_top + p["cabin_h"] + 0.14
-        parts.append(box(f"{arch}_sign", (0.7, 0.22, 0.2), (0, p["cabin_off"], roof_z), mats["headlight"]))
-
-    if p.get("bed"):
-        # Low walls and tailgate around the load bed, behind the cab.
-        bed_front = p["cabin_off"] + p["cabin_len"] / 2
-        bed_len = L / 2 - bed_front
+            parts.append(box(f"{arch}_rail_{'L' if x > 0 else 'R'}", (0.05, c["yt1"] - c["yt0"] - 0.2, 0.05),
+                             (x * (c["hw_top"] - 0.08), roof_mid, c["zt"] + 0.04), mats["trim"]))
+    if s.get("wing"):
+        wy = hl - 0.22
+        wz = profile_z(high, wy) + 0.11
+        parts.append(box(f"{arch}_wing", (W * 0.8, 0.24, 0.04), (0, wy, wz), mats["paint"], bevel=0.01))
+        for x in (-0.55, 0.55):
+            parts.append(box(f"{arch}_wingpost{x:+.1f}", (0.05, 0.1, 0.11), (x, wy, wz - 0.065), mats["trim"]))
+    if s.get("scoop"):
+        sy = (s["cowl"] - hl) / 2
+        parts.append(box(f"{arch}_scoop", (0.55, 0.85, 0.1), (0, sy, profile_z(high, sy) + 0.04), mats["trim"], bevel=0.02))
+    if s.get("ducktail"):
+        parts.append(box(f"{arch}_spoiler", (W * 0.9, 0.24, 0.07), (0, hl - 0.18, s["deck"] - 0.02), mats["paint"]))
+    if s.get("bed"):
+        bed_front, bed_z, wall_h = 0.14, 0.97, 0.19
+        bed_len = hl - 0.06 - bed_front
         bed_mid = bed_front + bed_len / 2
-        wall_h = 0.3
         for x in (-1, 1):
             parts.append(box(f"{arch}_bedwall_{'L' if x > 0 else 'R'}", (0.08, bed_len, wall_h),
-                             (x * (W / 2 - 0.04), bed_mid, body_top + wall_h / 2), mats["paint"]))
-        parts.append(box(f"{arch}_tailgate", (W, 0.08, wall_h), (0, L / 2 - 0.04, body_top + wall_h / 2), mats["paint"]))
-        parts.append(box(f"{arch}_bedfloor", (W - 0.16, bed_len - 0.1, 0.02), (0, bed_mid, body_top + 0.01), mats["trim"]))
+                             (x * (hw - 0.04), bed_mid, bed_z + wall_h / 2), mats["paint"]))
+        parts.append(box(f"{arch}_tailgate", (W, 0.08, wall_h), (0, hl - 0.06, bed_z + wall_h / 2), mats["paint"]))
+        parts.append(box(f"{arch}_bedfloor", (W - 0.16, bed_len - 0.05, 0.02), (0, bed_mid, bed_z + 0.01), mats["trim"]))
 
-    if p.get("lightbar"):
-        roof_z = body_top + p["cabin_h"] + 0.1
-        parts.append(box(f"{arch}_bar_red", (0.5, 0.25, 0.12), (-0.28, p["cabin_off"], roof_z), mats["siren_red"]))
-        parts.append(box(f"{arch}_bar_blue", (0.5, 0.25, 0.12), (0.28, p["cabin_off"], roof_z), mats["siren_blue"]))
-
-    r = p["wheel_r"]
+    r = s["wheel_r"]
     for tag, x, y in (("FL", 1, -1), ("FR", -1, -1), ("RL", 1, 1), ("RR", -1, 1)):
         # Blender +X is the car's left when it faces -Y.
-        parts.append(wheel(f"{arch}_wheel_{tag}", r, 0.26, (x * (W / 2 - 0.1), y * p["wheelbase"] / 2, r), mats["tyre"]))
-
+        parts.append(rimmed_wheel(f"{arch}_wheel_{tag}", r, 0.24, (x * (hw - 0.12), y * s["axle"], r), x, mats))
     for obj in parts:
         obj.parent = root
-    return root, parts
+    return root, parts, lambda d: paint_car(d, s, high)
+
+
+def _plate(d, region, x, z):
+    d.end(region, x - 0.24, x + 0.24, z - 0.015, z + 0.125, (0.08, 0.08, 0.09, 1))
+    d.end(region, x - 0.23, x + 0.23, z, z + 0.11, (0.9, 0.9, 0.86, 1))
+    for i in range(6):  # unreadable glyph blocks: no real plate text
+        gx = x - 0.18 + i * 0.065
+        d.end(region, gx, gx + 0.04, z + 0.03, z + 0.08, (0.12, 0.14, 0.3, 1))
+
+
+def paint_car(d, s, high):
+    W, hl, fl, hw = s["width"], s["length"] / 2, s["floor"], s["width"] / 2
+    c, doors, cowl, deck_y = s["cab"], s["doors"], s["cowl"], s["deck_y"]
+    r = s["wheel_r"] + s.get("arch_gap", 0.08)
+
+    def belt(y):
+        return min(profile_z(high, y) or c["z0"], c["z0"] + 0.03)
+
+    def seam_floor(y):
+        for yc in (-s["axle"], s["axle"]):
+            if abs(y - yc) < r:
+                return s["wheel_r"] + math.sqrt(r * r - (y - yc) ** 2) + 0.03
+        return fl + 0.07
+
+    crease = fl + 0.56 * (c["z0"] - fl)
+
+    # Liveries go down first; seams and fittings draw over them.
+    if s.get("police") and not s.get("rails"):
+        # Black and white: dark wings, bonnet, boot and ends; white doors and roof.
+        d.side(-hl - 0.1, doors[0], fl - 0.05, c["z0"] + 0.05, BLACK)
+        d.side(doors[-1], hl + 0.1, fl - 0.05, c["z0"] + 0.05, BLACK)
+        d.top(-hl - 0.1, cowl, -hw - 0.1, hw + 0.1, BLACK)
+        d.top(deck_y, hl + 0.1, -hw - 0.1, hw + 0.1, BLACK)
+        for end in ("front", "rear"):
+            d.end(end, -hw - 0.1, hw + 0.1, fl - 0.05, c["z0"] + 0.05, BLACK)
+    if s.get("rails") and s.get("police"):
+        # SUV: dark bonnet and sills, a blue band.
+        d.top(-hl - 0.1, cowl, -hw - 0.1, hw + 0.1, BLACK)
+        d.end("front", -hw - 0.1, hw + 0.1, fl - 0.05, c["z0"] + 0.05, BLACK)
+        d.side(-hl - 0.1, hl + 0.1, fl - 0.05, fl + 0.24, BLACK)
+        d.side(-hl, hl, c["z0"] - 0.2, c["z0"] - 0.13, (0.1, 0.25, 0.75, 1))
+    if s.get("stripes"):
+        for x0 in (-0.3, 0.1):
+            d.top(-hl - 0.1, hl + 0.1, x0, x0 + 0.2, (0.96, 0.96, 0.94, 0.95))
+            for end in ("front", "rear"):
+                d.end(end, x0, x0 + 0.2, s["bump"] - 0.05, 1.5, (0.96, 0.96, 0.94, 0.95))
+
+    # Sides: door shut lines and handles, sill, crease, fuel flap.
+    for y in doors:
+        d.side(y, y + 0.03, seam_floor(y), belt(y), SEAM)
+    d.side(doors[0], doors[-1], fl + 0.06, fl + 0.09, SEAM)
+    for y_next in doors[1:]:
+        hy = y_next - 0.32
+        d.side(hy, hy + 0.16, belt(hy) - 0.135, belt(hy) - 0.1, DARK)
+        d.side(hy, hy + 0.16, belt(hy) - 0.1, belt(hy) - 0.085, GLINT)
+    d.side(-s["axle"] + r, s["axle"] - r, fl, fl + 0.11, (0, 0, 0, 0.38))
+    d.side(-hl + 0.05, hl - 0.05, crease, crease + 0.016, (0, 0, 0, 0.22))
+    d.side(-hl + 0.05, hl - 0.05, crease + 0.016, crease + 0.032, (1, 1, 1, 0.2))
+    fy = s["axle"] + 0.22
+    if not s.get("bed") and fy + 0.17 < deck_y + 0.6:
+        z1 = belt(fy) - 0.07
+        for y0, y1, z0_, z1_ in ((fy, fy + 0.16, z1 - 0.1, z1 - 0.085), (fy, fy + 0.16, z1, z1 + 0.015),
+                                 (fy, fy + 0.015, z1 - 0.1, z1), (fy + 0.16, fy + 0.175, z1 - 0.1, z1 + 0.015)):
+            d.side(y0, y1, z0_, z1_, SEAM)
+
+    # Top: bonnet shut lines, cowl and wipers, boot lid, sunroof.
+    for x in (-hw + 0.19, hw - 0.22):
+        d.top(-hl + 0.1, cowl - 0.08, x, x + 0.03, SEAM)
+    d.top(cowl - 0.08, cowl - 0.01, -hw + 0.15, hw - 0.15, (0, 0, 0, 0.55))
+    d.top(cowl - 0.12, cowl - 0.09, -W * 0.36, -0.06, DARK)
+    d.top(cowl - 0.12, cowl - 0.09, 0.06, W * 0.36, DARK)
+    if deck_y < hl - 0.4 and not s.get("bed"):
+        d.top(deck_y + 0.04, deck_y + 0.07, -hw + 0.19, hw - 0.17, SEAM)
+        for x in (-hw + 0.19, hw - 0.22):
+            d.top(deck_y + 0.04, hl - 0.12, x, x + 0.03, SEAM)
+    if s.get("sunroof"):
+        m = (c["yt0"] + c["yt1"]) / 2 - 0.05
+        d.top(m - 0.28, m + 0.28, -0.44, 0.44, (0.03, 0.03, 0.035, 1))
+        d.top(m - 0.26, m + 0.26, -0.42, 0.42, (0.08, 0.1, 0.14, 1))
+        d.top(m - 0.2, m - 0.05, -0.36, 0.36, (0.3, 0.36, 0.45, 0.6))
+    if s.get("police") and not s.get("rails"):
+        d.top_text("12", (c["yt0"] + 0.36 + c["yt1"]) / 2, 0, 0.34, BLACK)
+    if s.get("police") and s.get("rails"):
+        d.top_text("21", c["yt1"] - 0.6, 0, 0.42, BLACK)
+
+    # Front: grille with slats, lower intake, plate.
+    nose = s["nose"]
+    d.end("front", -W * 0.263, W * 0.263, nose - 0.2, nose - 0.07, (0.05, 0.05, 0.06, 1))
+    for k in range(3):
+        z = nose - 0.17 + k * 0.035
+        d.end("front", -W * 0.25, W * 0.25, z, z + 0.016, (0.28, 0.29, 0.31, 1))
+    d.end("front", -W * 0.35, W * 0.35, fl + 0.03, fl + 0.16, DARK)
+    if s.get("intakes"):
+        for x in (-1, 1):
+            d.end("front", x * W * 0.3 - 0.15, x * W * 0.3 + 0.15, fl + 0.03, fl + 0.18, DARK)
+    _plate(d, "front", 0, fl + 0.045)
+
+    # Rear: boot lip or tailgate, plate, diffuser, reflectors.
+    if s.get("van"):
+        d.end("rear", -0.015, 0.015, s["bump"] + 0.02, c["zt"] - 0.08, SEAM)
+        for x0 in (-0.85, 0.08):
+            d.end("rear", x0, x0 + 0.77, c["z0"] + 0.3, c["zt"] - 0.18, GLASSY)
+        _plate(d, "rear", 0, s["bump"] + 0.06)
+    elif s.get("hatch") or s.get("bed") or s.get("rails"):
+        d.end("rear", -hw + 0.12, hw - 0.12, s["bump"] + 0.02, s["bump"] + 0.05, SEAM)
+        _plate(d, "rear", 0, s["bump"] + 0.1)
+    else:
+        d.end("rear", -hw + 0.09, hw - 0.09, s["tail"] + 0.02, s["tail"] + 0.05, SEAM)
+        _plate(d, "rear", 0, s["bump"] - 0.06)
+    d.end("rear", -W * 0.43, W * 0.43, fl, fl + 0.13, (0, 0, 0, 0.5))
+    for x in (-W * 0.42, W * 0.38):
+        d.end("rear", x, x + 0.08, fl + 0.15, fl + 0.18, (0.6, 0.05, 0.04, 1))
+
+    # Model touches over the seams.
+    if s.get("police"):
+        mid = (doors[0] + doors[1]) / 2 if s.get("rails") else (doors[0] + doors[-1]) / 2
+        d.side_text("POLICE", mid, (fl + c["z0"]) / 2 + 0.04, 0.13, BLACK if not s.get("rails") else (0.1, 0.25, 0.75, 1))
+    if s.get("taxi"):
+        cell = 0.05
+        n = int((doors[-1] - doors[0]) / cell)
+        for i in range(n):
+            for row in range(2):
+                y = doors[0] + i * cell
+                z = crease + 0.05 + row * cell
+                d.side(y, y + cell, z, z + cell, BLACK if (i + row) % 2 else WHITE)
+        d.side_text("TAXI", (doors[1] + doors[2]) / 2, fl + 0.24, 0.12, BLACK)
+    if s.get("intakes"):
+        y0 = doors[-1] + 0.12
+        d.side(y0, y0 + 0.34, fl + 0.14, fl + 0.3, DARK)
+        for k in range(3):
+            d.side(y0, y0 + 0.34, fl + 0.17 + k * 0.045, fl + 0.185 + k * 0.045, (0.3, 0.31, 0.33, 1))
+    if s.get("chrome"):
+        d.side(-hl + 0.1, hl - 0.1, crease + 0.035, crease + 0.065, (0.82, 0.84, 0.88, 0.95))
+    if s.get("van"):
+        for y in (0.1, 1.2):
+            d.side(y, y + 0.03, seam_floor(y), c["zt"] - 0.28, SEAM)
+        d.side(0.1, 1.23, c["zt"] - 0.3, c["zt"] - 0.27, SEAM)
+        d.side(0.9, 1.06, c["z0"] - 0.14, c["z0"] - 0.1, DARK)
 
 
 def lights(arch, W, L, z, mats, size=(0.38, 0.06, 0.14)):
@@ -188,7 +509,7 @@ def axle_wheels(arch, W, axles, r, mats, width=0.32):
     for i, y in enumerate(axles):
         tags = ("FL", "FR") if i == 0 else ((f"RL{i}", f"RR{i}") if i > 1 else ("RL", "RR"))
         for tag, x in zip(tags, (1, -1)):
-            parts.append(wheel(f"{arch}_wheel_{tag}", r, width, (x * (W / 2 - width / 2 + 0.06), y, r), mats["tyre"]))
+            parts.append(rimmed_wheel(f"{arch}_wheel_{tag}", r, width, (x * (W / 2 - width / 2 + 0.06), y, r), x, mats))
     return parts
 
 
@@ -200,23 +521,37 @@ def lightbar(arch, y, z, mats, width=1.2):
 
 
 def cab(arch, p, mats):
-    """Truck cab at the front: tall body, near-vertical windscreen, flat roof."""
+    """Truck cab at the front: tall body, a raked windscreen, flat roof, mirrors on arms."""
     W, L = p["width"], p["length"]
     z0, cab_len, cab_h = p["clearance"], p["cab_len"], p["cab_h"]
     y = -L / 2 + cab_len / 2
     glass_h = cab_h * 0.55
+    zb, zt = z0 + cab_h - 0.02, z0 + cab_h + glass_h
+    yf, rake = -L / 2 + 0.12, 0.32  # the glasshouse's front foot, and how far its top sits back
+    yb = -L / 2 + cab_len
+    hw = W / 2
     parts = [
         box(f"{arch}_cab", (W, cab_len, cab_h), (0, y, z0 + cab_h / 2), mats["paint"], bevel=0.05),
-        box(f"{arch}_cabtop", (W, cab_len - 0.3, glass_h), (0, y + 0.15, z0 + cab_h + glass_h / 2), mats["paint"],
-            bevel=0.04),
-        box(f"{arch}_windscreen", (W - 0.2, 0.06, glass_h * 0.8), (0, -L / 2 + 0.14, z0 + cab_h + glass_h * 0.45),
-            mats["glass"]),
+        hull(f"{arch}_cabtop", [(x * hw, yy, zb) for x in (-1, 1) for yy in (yf, yb)]
+             + [(x * (hw - 0.06), yy, zt) for x in (-1, 1) for yy in (yf + rake, yb - 0.04)], mats["paint"]),
         box(f"{arch}_grille", (W * 0.5, 0.05, cab_h * 0.4), (0, -L / 2 - 0.01, z0 + cab_h * 0.35), mats["trim"]),
         box(f"{arch}_bumper", (W + 0.04, 0.16, 0.22), (0, -L / 2 - 0.04, z0 + 0.1), mats["trim"]),
     ]
+    # Windscreen: a thin slab lying on the raked face, a little proud of it.
+    ny, nz = -glass_h, rake
+    k = 0.015 / math.hypot(ny, nz)
+    pts = []
+    for t in (0.1, 0.9):
+        py, pz = yf + rake * t + ny * k, zb + glass_h * t + nz * k
+        for x in (-1, 1):
+            pts += [(x * (hw - 0.14), py, pz), (x * (hw - 0.14), py - ny * k * 0.7, pz - nz * k * 0.7)]
+    parts.append(hull(f"{arch}_windscreen", pts, mats["glass"]))
     for x in (-1, 1):
-        parts.append(box(f"{arch}_sidewin_{'L' if x > 0 else 'R'}", (0.04, cab_len * 0.55, glass_h * 0.75),
-                         (x * (W / 2 + 0.005), y, z0 + cab_h + glass_h * 0.45), mats["glass"]))
+        side = "L" if x > 0 else "R"
+        parts.append(box(f"{arch}_sidewin_{side}", (0.04, cab_len * 0.5, glass_h * 0.7),
+                         (x * (hw + 0.005), y + 0.12, z0 + cab_h + glass_h * 0.45), mats["glass"]))
+        parts.append(box(f"{arch}_mirrorarm_{side}", (0.2, 0.03, 0.03), (x * (hw + 0.08), yf + 0.3, zb + 0.15), mats["trim"]))
+        parts.append(box(f"{arch}_mirror_{side}", (0.07, 0.1, 0.32), (x * (hw + 0.19), yf + 0.3, zb + 0.12), mats["trim"]))
     return parts, z0 + cab_h + glass_h
 
 
@@ -243,6 +578,12 @@ def build_truck(arch, p, mats):
         parts.append(box(f"{arch}_sign", (W * 0.7, 0.05, 0.25), (0, -L / 2 - 0.02, H - 0.2), mats["sign"]))
         parts.append(box(f"{arch}_bumper", (W + 0.04, 0.16, 0.25), (0, -L / 2 - 0.05, z0 + 0.12), mats["trim"]))
         parts.append(box(f"{arch}_ac", (1.6, 2.4, 0.3), (0, 2.5, H + 0.25), mats["trim"]))
+        for x in (-1, 1):  # mirrors on long arms, hanging forward of the windscreen
+            side = "L" if x > 0 else "R"
+            parts.append(box(f"{arch}_mirrorarm_{side}", (0.06, 0.4, 0.04), (x * (W / 2 - 0.1), -L / 2 - 0.2, H - 0.35),
+                             mats["trim"]))
+            parts.append(box(f"{arch}_mirror_{side}", (0.12, 0.08, 0.4), (x * (W / 2 + 0.02), -L / 2 - 0.4, H - 0.55),
+                             mats["trim"]))
         parts += lights(arch, W, L, z0 + 0.45, mats)
     else:
         cab_parts, cab_top = cab(arch, p, mats)
@@ -346,8 +687,6 @@ def build_truck(arch, p, mats):
             parts.append(ico(f"{arch}_scoop_a", 0.44, (0, body_mid, roof + 1.25), mats["scoop_pink"], subdiv=1))
             parts.append(ico(f"{arch}_scoop_b", 0.32, (0.05, body_mid - 0.05, roof + 1.65), mats["scoop_cream"],
                              subdiv=1))
-            parts.append(box(f"{arch}_sign", (0.05, body_len * 0.7, 0.3), (-(W / 2 + 0.01), body_mid, z0 + body_h * 0.8),
-                             mats["awning_pink"]))
         elif kind == "garbage":
             parts.append(hull(f"{arch}_body", [(-W / 2, body_front, z0 + 0.2), (W / 2, body_front, z0 + 0.2),
                                                 (-W / 2, body_front, H), (W / 2, body_front, H),
@@ -373,7 +712,101 @@ def build_truck(arch, p, mats):
     parts += axle_wheels(arch, W, p["axles"], p["wheel_r"], mats)
     for obj in parts:
         obj.parent = root
-    return root, parts
+    return root, parts, lambda d: paint_truck(d, p)
+
+
+def _hazard_band(d, region_fn, a0, a1, b0, b1, colour, period=0.3):
+    """Diagonal stripes of `colour` over a band (region_fn(a0, a1, b0, b1, rgba) draws one rect)."""
+    step = 0.03
+    a = a0
+    while a < a1:
+        for k in range(int((b1 - b0) / step) + 1):
+            b = b0 + k * step
+            if ((a - b) % period) < period / 2:
+                region_fn(a, min(a + step, a1), b, min(b + step, b1), colour)
+        a += step
+
+
+def paint_truck(d, p):
+    W, L, H, z0, r = p["width"], p["length"], p["height"], p["clearance"], p["wheel_r"]
+    hl, hw, kind = L / 2, W / 2, p["kind"]
+    body_h = H - z0
+    # Dark wheel wells over every axle.
+    for y in p["axles"]:
+        d.side_disc(y, r, r + 0.1, WELL, upper_only=True)
+    cab_len, cab_h = p.get("cab_len", 0), p.get("cab_h", 0)
+    body_front = -hl + cab_len + 0.12
+    body_len = hl - body_front
+    body_mid = body_front + body_len / 2
+    door_mid = -hl + cab_len / 2 + 0.1
+    if kind != "bus":
+        # Cab door: shut lines, handle, step.
+        y0, y1 = -hl + 0.42, -hl + cab_len - 0.1
+        top = z0 + cab_h + cab_h * 0.5
+        for y in (y0, y1):
+            d.side(y, y + 0.03, z0 + 0.1, top, SEAM)
+        d.side(y1 - 0.32, y1 - 0.14, z0 + cab_h - 0.14, z0 + cab_h - 0.1, DARK)
+        d.side(y1 - 0.32, y1 - 0.14, z0 + cab_h - 0.1, z0 + cab_h - 0.085, GLINT)
+        d.side(y0, y1, z0 + 0.06, z0 + 0.14, (0, 0, 0, 0.5))
+    _plate(d, "rear", 0, z0 + 0.25)
+
+    if kind == "bus":
+        d.side(-hl + 0.1, hl - 0.1, z0 + 0.32, z0 + 0.56, (0.12, 0.13, 0.15, 0.92))
+        d.side(-hl + 0.1, hl - 0.1, z0 + 0.6, z0 + 0.64, WHITE)
+        d.side_text("CITY", hl - 2.4, z0 + 1.05, 0.34, (0.12, 0.13, 0.15, 1))
+        for k in range(6):  # engine grille
+            d.end("rear", -0.8, 0.8, z0 + 0.55 + k * 0.1, z0 + 0.6 + k * 0.1, DARK)
+        d.end("rear", -hw + 0.25, hw - 0.25, H - 1.15, H - 0.35, GLASSY)
+        d.end("front", -0.7, 0.7, z0 + 0.3, z0 + 0.5, DARK)
+        _plate(d, "front", 0, z0 + 0.52)
+    elif kind == "box":  # ambulance
+        d.side_text("AMBULANCE", body_mid, z0 + body_h * 0.74, 0.26, RED)
+        cell = 0.18
+        for i in range(int((W - 0.1) / cell)):
+            for row in range(2):
+                x = -hw + 0.05 + i * cell
+                zz = z0 + 0.4 + row * cell
+                d.end("rear", x, x + cell, zz, zz + cell, RED if (i + row) % 2 else AMBER)
+    elif kind == "fire":
+        d.side(-hl + 0.05, hl - 0.05, z0 + 0.3, z0 + 0.4, WHITE)
+        d.side(-hl + 0.05, hl - 0.05, z0 + 0.4, z0 + 0.43, (0.95, 0.75, 0.2, 1))
+        d.side_text("FIRE", door_mid, z0 + cab_h * 0.5, 0.24, WHITE)
+        _hazard_band(d, lambda a0, a1, b0, b1, c: d.end("rear", a0, a1, b0, b1, c),
+                     -hw + 0.05, hw - 0.05, z0 + 0.5, z0 + 1.1, AMBER)
+    elif kind == "swat":
+        d.side_text("SWAT", body_mid, z0 + body_h * 0.42, 0.42, WHITE)
+        d.side_text("POLICE", door_mid, z0 + cab_h * 0.48, 0.1, WHITE)
+        d.end_text("front", "SWAT", 0, z0 + cab_h * 0.82, 0.12, WHITE)
+    elif kind == "tow":
+        d.side_text("TOW", door_mid, z0 + cab_h * 0.48, 0.22, BLACK)
+        _hazard_band(d, lambda a0, a1, b0, b1, c: d.side(a0, a1, b0, b1, c),
+                     body_front, hl - 0.05, z0 + 0.04, z0 + 0.46, BLACK)
+        _hazard_band(d, lambda a0, a1, b0, b1, c: d.end("rear", a0, a1, b0, b1, c),
+                     -hw + 0.05, hw - 0.05, z0 + 0.04, z0 + 0.46, BLACK)
+    elif kind == "icecream":
+        import random
+        rng = random.Random(7)
+        sprinkles = [(0.95, 0.35, 0.55, 1), (0.35, 0.75, 0.95, 1), (0.98, 0.85, 0.3, 1), (0.5, 0.85, 0.45, 1),
+                     (0.98, 0.98, 0.95, 1), (0.6, 0.4, 0.85, 1)]
+        for _ in range(220):
+            y = rng.uniform(body_front + 0.1, hl - 0.15)
+            z = rng.uniform(z0 + 0.18, z0 + 0.62)
+            d.side(y, y + 0.07, z, z + 0.03, rng.choice(sprinkles))
+        # Sign on the road side (the hatch is on the kerb side, +X).
+        a0, _ = d.local("xneg", (0, body_mid - body_len * 0.36, 0))
+        a1, _ = d.local("xneg", (0, body_mid + body_len * 0.36, 0))
+        zs = z0 + body_h * 0.8
+        d.rect_local("xneg", a0, a1, zs - 0.2, zs + 0.2, (0.94, 0.43, 0.63, 1))
+        a, _ = d.local("xneg", (0, body_mid, 0))
+        d.text_local("xneg", "ICE CREAM", a, zs, 0.24, WHITE)
+    elif kind == "garbage":
+        rib_top, rib_bot = H - 0.15, H - 0.75
+        y = body_front + 0.25
+        while y < hl - 1.3:
+            d.side(y, y + 0.05, rib_bot, rib_top, (0, 0, 0, 0.28))
+            y += 0.55
+        d.side_text("CITY", body_front + (body_len - 1.2) / 2, z0 + 1.25, 0.4, WHITE)
+
 
 
 # Two-wheelers (§9): one wheel on the centre line front (_wheel_FL, steers) and back (_wheel_RL), no rider;
@@ -449,275 +882,18 @@ def build_bike(arch, p, mats):
     return root, parts + [seat]
 
 
-# ---------------------------------------------------------------- shaped sedan + decal atlas
-#
-# The sedan is the first car built for detail rather than as stacked boxes: an
-# extruded side profile (sloped bonnet and boot, bumpers, real wheel arches),
-# rounded shoulders, a tumblehome greenhouse with pillars, mirrors, rimmed
-# wheels. Its paint faces carry UVs into vehicle_decals.png, a shared atlas of
-# markings (seams, grille, plates, handles, sunroof) that the car shader lays
-# over the per-car paint. A root with the custom property "decals" tells the
-# game its paint UVs are real (every other root's are Blender defaults).
 
-DECALS_W, DECALS_H = 512, 256
-DECAL_PX_PER_M = 64
-# Atlas regions (pixels, Blender image origin bottom-left): where each planar
-# projection lands, and the world axes (index, origin) it maps u and v from.
-DECAL_REGIONS = {
-    "side": dict(px=(2, 2), size=(301, 58), u=(1, -2.35), v=(2, 0.15)),
-    "top": dict(px=(2, 64), size=(301, 134), u=(1, -2.35), v=(0, -1.05)),
-    "front": dict(px=(310, 2), size=(134, 58), u=(0, -1.05), v=(2, 0.15)),
-    "rear": dict(px=(310, 64), size=(134, 58), u=(0, -1.05), v=(2, 0.15)),
-}
-
-
-def _decal_px(region, a, b):
-    """World coordinates along a region's (u, v) axes -> atlas pixel (x, y)."""
-    r = DECAL_REGIONS[region]
-    return (r["px"][0] + (a - r["u"][1]) * DECAL_PX_PER_M, r["px"][1] + (b - r["v"][1]) * DECAL_PX_PER_M)
-
-
-def decal_uvs(obj):
-    """Planar-project every face of obj into its atlas region by its dominant normal axis."""
-    me = obj.data
-    if not me.uv_layers:
-        me.uv_layers.new(name="UVMap")
-    uvs = me.uv_layers.active.data
-    mw = obj.matrix_world
-    rot = mw.to_3x3()
-    for poly in me.polygons:
-        n = rot @ poly.normal
-        axis = max(range(3), key=lambda i: abs(n[i]))
-        region = "side" if axis == 0 else "top" if axis == 2 else ("front" if n[1] < 0 else "rear")
-        r = DECAL_REGIONS[region]
-        for li in poly.loop_indices:
-            co = mw @ me.vertices[me.loops[li].vertex_index].co
-            x, y = _decal_px(region, co[r["u"][0]], co[r["v"][0]])
-            x = min(max(x, r["px"][0]), r["px"][0] + r["size"][0])
-            y = min(max(y, r["px"][1]), r["px"][1] + r["size"][1])
-            uvs[li].uv = (x / DECALS_W, y / DECALS_H)
-
-
-def paint_decal_atlas(path):
-    """Paint vehicle_decals.png: RGB is the marking's colour, alpha how much it covers the paint."""
-    import numpy as np
-
-    img = np.zeros((DECALS_H, DECALS_W, 4), np.float32)
-
-    def rect(region, a0, a1, b0, b1, rgba):
-        x0, y0 = _decal_px(region, min(a0, a1), min(b0, b1))
-        x1, y1 = _decal_px(region, max(a0, a1), max(b0, b1))
-        xa, ya = int(round(x0)), int(round(y0))
-        img[ya:max(int(round(y1)), ya + 1), xa:max(int(round(x1)), xa + 1)] = rgba
-
-    px = 1 / DECAL_PX_PER_M
-    seam = (0.03, 0.03, 0.04, 0.6)
-    dark = (0.05, 0.05, 0.055, 0.92)
-    glint = (1, 1, 1, 0.22)
-
-    def plate(region, cx, z0):
-        rect(region, cx - 0.24, cx + 0.24, z0 - px, z0 + 0.11 + px, (0.08, 0.08, 0.09, 1))
-        rect(region, cx - 0.23, cx + 0.23, z0, z0 + 0.11, (0.9, 0.9, 0.86, 1))
-        for i in range(6):  # unreadable glyph blocks: no real plate text
-            gx = cx - 0.18 + i * 0.065
-            rect(region, gx, gx + 0.04, z0 + 0.03, z0 + 0.08, (0.12, 0.14, 0.3, 1))
-
-    # Sides (u = y along the car, v = height): doors, handles, skirt, crease, fuel flap.
-    for y in (-0.86, 0.18):
-        rect("side", y, y + 2 * px, 0.37, 0.93, seam)
-    rect("side", 1.05, 1.05 + 2 * px, 0.66, 0.93, seam)
-    rect("side", -0.86, 1.05, 0.36, 0.36 + 2 * px, seam)
-    for y0 in (-0.14, 0.84):
-        rect("side", y0, y0 + 0.16, 0.795, 0.83, dark)
-        rect("side", y0, y0 + 0.16, 0.83, 0.83 + px, glint)
-    rect("side", -0.92, 0.92, 0.30, 0.41, (0, 0, 0, 0.38))
-    rect("side", -2.15, 2.15, 0.655, 0.655 + px, (0, 0, 0, 0.22))
-    rect("side", -2.15, 2.15, 0.655 + px, 0.655 + 2 * px, (1, 1, 1, 0.2))
-    rect("side", 1.56, 1.72, 0.76, 0.76 + px, seam)
-    rect("side", 1.56, 1.72, 0.86, 0.86 + px, seam)
-    rect("side", 1.56, 1.56 + px, 0.76, 0.86, seam)
-    rect("side", 1.72, 1.72 + px, 0.76, 0.86 + px, seam)
-
-    # Top (u = y, v = x): bonnet and boot shut lines, cowl and wipers, a sunroof.
-    for x in (-0.76, 0.76):
-        rect("top", -2.1, -0.93, x, x + 2 * px, seam)
-        rect("top", 1.34, 2.08, x, x + 2 * px, seam)
-    rect("top", 1.34, 1.34 + 2 * px, -0.76, 0.78, seam)
-    rect("top", -0.93, -0.86, -0.8, 0.8, (0, 0, 0, 0.55))
-    rect("top", -0.97, -0.94, -0.68, -0.06, dark)
-    rect("top", -0.97, -0.94, 0.06, 0.68, dark)
-    rect("top", -0.18, 0.36, -0.44, 0.44, (0.03, 0.03, 0.035, 1))
-    rect("top", -0.16, 0.34, -0.42, 0.42, (0.08, 0.1, 0.14, 1))
-    rect("top", -0.1, 0.05, -0.36, 0.36, (0.3, 0.36, 0.45, 0.6))  # sky in the glass
-
-    # Front (u = x, v = height): grille with slats, lower intake and a plate.
-    rect("front", -0.5, 0.5, 0.5, 0.63, (0.05, 0.05, 0.06, 1))
-    for z in (0.53, 0.565, 0.6):
-        rect("front", -0.48, 0.48, z, z + px, (0.28, 0.29, 0.31, 1))
-    rect("front", -0.66, 0.66, 0.33, 0.46, dark)
-    plate("front", 0.0, 0.345)
-
-    # Rear (u = x, v = height): boot lip, plate, diffuser, reflectors.
-    rect("rear", -0.86, 0.86, 0.8, 0.8 + 2 * px, seam)
-    plate("rear", 0.0, 0.52)
-    rect("rear", -0.82, 0.82, 0.3, 0.43, (0, 0, 0, 0.5))
-    for x in (-0.8, 0.72):
-        rect("rear", x, x + 0.08, 0.45, 0.48, (0.6, 0.05, 0.04, 1))
-
-    image = bpy.data.images.new("vehicle_decals", DECALS_W, DECALS_H, alpha=True)
-    image.alpha_mode = "STRAIGHT"
-    image.pixels.foreach_set(img.ravel())
-    image.filepath_raw = str(path)
-    image.file_format = "PNG"
-    image.save()
-    print(f"painted {path}")
-
-
-def _apply_modifiers(obj):
-    bpy.context.view_layer.objects.active = obj
-    for mod in list(obj.modifiers):
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-
-
-def _mesh(name, bm, mats):
-    mesh = bpy.data.meshes.new(name)
-    bm.normal_update()
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    for m in mats:
-        obj.data.materials.append(m)
-    shade_flat(obj)
-    return obj
-
-
-def _arch(yc, r, zc=0.34, floor=0.3, steps=8):
-    pts = [(yc - r, floor)]
-    for i in range(steps + 1):
-        a = math.pi * (1 - i / steps)
-        pts.append((yc + r * math.cos(a), zc + r * math.sin(a)))
-    return pts + [(yc + r, floor)]
-
-
-def sedan_body(name, mats, hw=0.95):
-    """Side profile (y, z; front = -Y) extruded across the width, shoulders rounded."""
-    low = [(-2.08, 0.3)] + _arch(-1.35, 0.43) + _arch(1.35, 0.43) + [(2.1, 0.3)]
-    high = [(2.22, 0.4), (2.25, 0.58), (2.22, 0.78), (2.08, 0.9), (1.3, 0.94),
-            (-0.85, 0.93), (-1.7, 0.88), (-2.12, 0.8), (-2.24, 0.7), (-2.26, 0.52), (-2.2, 0.38)]
-    pts = low + high
-    n, n_low = len(pts), len(low)
-    bm = bmesh.new()
-    left = [bm.verts.new((-hw, y, z)) for y, z in pts]
-    right = [bm.verts.new((hw, y, z)) for y, z in pts]
-    bm.faces.new(left)
-    bm.faces.new(list(reversed(right)))
-    for i in range(n):
-        j = (i + 1) % n
-        f = bm.faces.new((left[i], left[j], right[j], right[i]))
-        # Underside and wheel wells: dark trim, not paint.
-        f.material_index = 1 if (i < n_low and j < n_low and j != 0) else 0
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # Round the shoulders, nose and tail (the outline above the bumpers), not the arches.
-    rim = [bm.edges.get((side[i], side[(i + 1) % n])) for side in (left, right) for i in range(n_low, n - 1)]
-    bmesh.ops.bevel(bm, geom=rim, offset=0.075, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
-    return _mesh(name, bm, [mats["paint"], mats["trim"]])
-
-
-def sedan_cabin(name, mats, z0=0.91, hw_low=0.83, hw_top=0.66):
-    """Greenhouse: glass with paint A/B/C pillars, a roof rail and the roof."""
-    yb0, yb1 = -0.85, 1.32  # windscreen and rear-window bases
-    yt0, yt1 = -0.28, 0.78  # roof front and back
-    zt = 1.4
-    PAINT, GLASS = 0, 1
-    bm = bmesh.new()
-
-    def lerp(a, b, t):
-        return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
-
-    cuts_u = [(0.0, PAINT), (0.07, GLASS), (0.5, PAINT), (0.55, GLASS), (0.84, PAINT), (1.0, None)]
-    cuts_v = (0.0, 0.86, 1.0)
-    for s in (-1, 1):
-        b0, b1 = (s * hw_low, yb0, z0), (s * hw_low, yb1, z0)
-        t0, t1 = (s * hw_top, yt0, zt), (s * hw_top, yt1, zt)
-        for (u0, kind), (u1, _) in zip(cuts_u, cuts_u[1:]):
-            for vi in range(2):
-                v0, v1 = cuts_v[vi], cuts_v[vi + 1]
-                quad = [lerp(lerp(b0, b1, u), lerp(t0, t1, u), v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
-                f = bm.faces.new([bm.verts.new(c) for c in quad])
-                f.material_index = PAINT if vi == 1 else kind  # the top band is the roof rail
-    for yb, yt in ((yb0, yt0), (yb1, yt1)):
-        quad = [(-hw_low, yb, z0), (hw_low, yb, z0), (hw_top, yt, zt), (-hw_top, yt, zt)]
-        bm.faces.new([bm.verts.new(c) for c in quad]).material_index = GLASS
-    roof = [(-hw_top, yt0, zt), (hw_top, yt0, zt), (hw_top, yt1, zt), (-hw_top, yt1, zt)]
-    bm.faces.new([bm.verts.new(c) for c in roof]).material_index = PAINT
-    # Separate faces (no shared verts), so orient each one outward from the cabin's middle.
-    centre = (0.0, 0.25, (z0 + zt) / 2)
-    for f in bm.faces:
-        f.normal_update()
-        c = f.calc_center_median()
-        if sum(f.normal[k] * (c[k] - centre[k]) for k in range(3)) < 0:
-            f.normal_flip()
-    return _mesh(name, bm, [mats["paint"], mats["glass"]])
-
-
-def rimmed_wheel(name, radius, width, location, side, mats):
-    """Tyre with a silver rim and dark hub on its outer face; one object, origin at the hub."""
-    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=radius, depth=width, location=location,
-                                        rotation=(0, 1.5707963, 0))
-    tyre = bpy.context.active_object
-    tyre.name = name
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    tyre.data.materials.append(mats["tyre"])
-    discs = []
-    for r, depth, mat, verts in ((radius * 0.66, 0.03, mats["chrome"], 12), (radius * 0.24, 0.05, mats["trim"], 6)):
-        x = location[0] + side * (width / 2 + depth / 2 - 0.01)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth,
-                                            location=(x, location[1], location[2]), rotation=(0, 1.5707963, 0))
-        disc = bpy.context.active_object
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        disc.data.materials.append(mat)
-        discs.append(disc)
-    bpy.ops.object.select_all(action="DESELECT")
-    for d in discs:
-        d.select_set(True)
-    tyre.select_set(True)
-    bpy.context.view_layer.objects.active = tyre
-    bpy.ops.object.join()
-    shade_flat(tyre)
-    return tyre
-
-
-def build_sedan(arch, p, mats):
-    root = bpy.data.objects.new(arch, None)
-    bpy.context.scene.collection.objects.link(root)
-    root["decals"] = 1
-    W = p["width"]
-    parts = [sedan_body(f"{arch}_body", mats, W / 2), sedan_cabin(f"{arch}_cabin", mats)]
-
-    # Lamps sit on the sloped nose and tail.
-    for x in (-0.58, 0.58):
-        side = "L" if x > 0 else "R"
-        parts.append(box(f"{arch}_head_{side}", (0.46, 0.1, 0.12), (x, -2.21, 0.665), mats["headlight"], bevel=0.02))
-        parts.append(box(f"{arch}_tail_{side}", (0.5, 0.08, 0.13), (x, 2.215, 0.69), mats["taillight"], bevel=0.02))
-    # Bumper lips and side mirrors.
-    parts.append(box(f"{arch}_lip_F", (1.75, 0.12, 0.08), (0, -2.19, 0.35), mats["trim"]))
-    parts.append(box(f"{arch}_lip_R", (1.7, 0.12, 0.1), (0, 2.17, 0.36), mats["trim"]))
-    for s in (-1, 1):
-        side = "L" if s > 0 else "R"
-        parts.append(box(f"{arch}_mirror_{side}", (0.13, 0.09, 0.1), (s * 0.92, -0.66, 1.0), mats["paint"], bevel=0.02))
-        parts.append(box(f"{arch}_mirror_glass_{side}", (0.1, 0.01, 0.07), (s * 0.925, -0.61, 1.0), mats["trim"]))
-
-    r = p["wheel_r"]
-    for tag, x, y in (("FL", 1, -1), ("FR", -1, -1), ("RL", 1, 1), ("RR", -1, 1)):
-        # Blender +X is the car's left when it faces -Y.
-        parts.append(rimmed_wheel(f"{arch}_wheel_{tag}", r, 0.24, (x * (W / 2 - 0.12), y * 1.35, r), x, mats))
-
+def _paint_bounds(parts):
+    """Bounding box (root frame) of an archetype's paint-carrying parts: what the decal regions cover."""
+    lo, hi = [1e9] * 3, [-1e9] * 3
     for obj in parts:
-        _apply_modifiers(obj)
-        decal_uvs(obj)
-        obj.parent = root
-    return root, parts
+        if not any(m and m.name == "paint" for m in obj.data.materials):
+            continue
+        for v in obj.data.vertices:
+            p = obj.matrix_world @ v.co
+            for k in range(3):
+                lo[k], hi[k] = min(lo[k], p[k]), max(hi[k], p[k])
+    return lo, hi
 
 
 def build(out_dir: Path, thumbs: bool = False):
@@ -744,21 +920,36 @@ def build(out_dir: Path, thumbs: bool = False):
         "awning_pink": material("awning_pink", (240, 110, 160), 0.6),
         "awning_white": material("awning_white", (245, 245, 245), 0.6),
     }
+    # Everything is built at the origin (decal UVs are taken in each root's frame), then laid out.
+    built = []  # (root, parts, painter, pixels per metre)
+    for arch, spec in CARS.items():
+        built.append((*build_car(arch, spec, mats), CAR_PPM))
+    for arch, params in TRUCKS.items():
+        built.append((*build_truck(arch, params, mats), TRUCK_PPM))
+    bikes = [build_bike(arch, params, mats) for arch, params in BIKES.items()]
+
+    bpy.context.view_layer.update()
+    decals = []
+    for root, parts, painter, ppm in built:
+        for obj in parts:
+            _apply_modifiers(obj)
+        decals.append(CarDecals(root.name, *_paint_bounds(parts), ppm))
+    img = pack(decals)
+    for (root, parts, painter, _ppm), d in zip(built, decals):
+        painter(d)
+        for obj in parts:
+            decal_uvs(obj, d, obj.matrix_world)
+        root["decals"] = 1
+
     objects = []
-    for i, (arch, params) in enumerate(ARCHETYPES.items()):
-        root, parts = (build_sedan if arch == "sedan" else build_vehicle)(arch, params, mats)
+    for i, (root, parts, _painter, _ppm) in enumerate(built):
         objects += [root, *parts]
-        root.location.x = i * 3.0  # side by side in the .blend / thumbnail; the game re-centres
-    for j, (arch, params) in enumerate(TRUCKS.items()):
-        root, parts = build_truck(arch, params, mats)
-        objects += [root, *parts]
-        root.location.x = (len(ARCHETYPES) + j * 1.2) * 3.0
-    for k, (arch, params) in enumerate(BIKES.items()):
-        root, parts = build_bike(arch, params, mats)
+        root.location.x = i * 3.6  # side by side in the .blend / thumbnail; the game re-centres
+    for k, (root, parts) in enumerate(bikes):
         objects += [root, *parts]
         root.location.x = -(k + 1) * 3.0
 
     export_glb(out_dir / "vehicles.glb", objects)
-    paint_decal_atlas(out_dir / "vehicle_decals.png")
+    save_png(img, out_dir / "vehicle_decals.png", bpy)
     if thumbs:
         render_thumbnail(THUMBS / "vehicles.png", target_height=6)
