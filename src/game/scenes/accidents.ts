@@ -151,6 +151,8 @@ const TOWABLE_REACH = 3.3;
 const SERVICE: ReadonlySet<string> = new Set(['ambulance', 'firetruck', 'tow_truck', 'garbage_truck', 'ice_cream_van', 'bus']);
 
 export class Accidents implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly list: Accident[] = [];
   /** The player's crashes the city took over (at most one). */
   readonly mine: Mess[] = [];

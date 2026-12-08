@@ -88,6 +88,8 @@ export interface Breakdown {
 }
 
 export class Breakdowns implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   /** Its people-scene id (the TEST menu's force()). */
   readonly kind = 'breakdown';
   readonly list: Breakdown[] = [];

@@ -102,6 +102,8 @@ export interface Prize {
 }
 
 export class StreetRaces implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly races: StreetRace[] = [];
   private scan = 0;
   /** The racer subject() is on. */

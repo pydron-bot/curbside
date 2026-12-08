@@ -19,11 +19,22 @@ const K_WALK = 2;
 const K_PARK = 3;
 const K_DRIVE = 4;
 
-/** Heights over the ground, m: coplanar layers drawn in order. */
-const Y_WALK = 0.03;
-const Y_PAD = 0.035;
-const Y_ROAD = 0.05;
-const Y_JUNCTION = 0.06;
+/**
+ * Height over the ground, m. The layers are stacked by draw order, not
+ * height (the mesh writes no depth): kept under the tyre marks (1.8 cm),
+ * contact shadows and ground glows (the player's ring), which draw over it.
+ */
+const Y_PAVE = 0.008;
+const Y_WALK = Y_PAVE;
+const Y_PAD = Y_PAVE;
+const Y_ROAD = Y_PAVE;
+const Y_JUNCTION = Y_PAVE;
+
+/** Draw order, bottom up: sidewalks, car parks and driveways, roads, junctions. */
+const L_WALK = 0;
+const L_PAD = 1;
+const L_ROAD = 2;
+const L_JUNCTION = 3;
 
 class Builder {
   pos: number[] = [];
@@ -33,7 +44,14 @@ class Builder {
   a1: number[] = [];
   /** distance to a stop line at the start and at the end (m; negative: none), junction flags */
   a2: number[] = [];
-  idx: number[] = [];
+  /** Triangles per layer (L_*), joined bottom up. */
+  layers: number[][] = [[], [], [], []];
+  idx: number[] = this.layers[L_WALK];
+
+  /** Add triangles to `layer` from now on. */
+  on(layer: number): void {
+    this.idx = this.layers[layer];
+  }
 
   vert(x: number, y: number, z: number, kind: number, u: number, v: number, p1: number[], p2: number[]): number {
     this.pos.push(x, y, z);
@@ -56,7 +74,7 @@ class Builder {
     g.setAttribute('aSurf', new BufferAttribute(new Float32Array(this.a0), 4));
     g.setAttribute('aRoad', new BufferAttribute(new Float32Array(this.a1), 4));
     g.setAttribute('aStops', new BufferAttribute(new Float32Array(this.a2), 4));
-    g.setIndex(this.idx);
+    g.setIndex(this.layers.flat());
     g.computeBoundingSphere();
     return g;
   }
@@ -90,6 +108,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       const rx = -P.tz, rz = P.tx;
       const L = b.vert(P.x - rx * hw, Y_ROAD, P.z - rz * hw, K_ROAD, -hw, s, p1, p2);
       const R = b.vert(P.x + rx * hw, Y_ROAD, P.z + rz * hw, K_ROAD, hw, s, p1, p2);
+      b.on(L_ROAD);
       if (i > 0) b.quad(prevL, prevR, R, L);
       prevL = L;
       prevR = R;
@@ -103,6 +122,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
         b.vert(P.x + rx * hw, Y_WALK, P.z + rz * hw, K_WALK, 0, s, none, none),
         b.vert(P.x + rx * (hw + SIDEWALK_W), Y_WALK, P.z + rz * (hw + SIDEWALK_W), K_WALK, SIDEWALK_W, s, none, none),
       ];
+      b.on(L_WALK);
       if (i > 0) {
         b.quad(prevWL[0], wl[0], wl[1], prevWL[1]);
         b.quad(prevWR[0], prevWR[1], wr[1], wr[0]);
@@ -138,11 +158,14 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       // The hull runs anticlockwise in (x, z); from above (+y) that's clockwise: wind c, k+1, k.
       for (let k = 0; k < ring.length; k++) b.idx.push(c, ring[(k + 1) % ring.length], ring[k]);
     };
-    if (!causeway) fan(walk, K_WALK, Y_WALK - 0.005, SIDEWALK_W);
+    b.on(L_WALK);
+    if (!causeway) fan(walk, K_WALK, Y_WALK, SIDEWALK_W);
+    b.on(L_JUNCTION);
     fan(road, K_JUNCTION, Y_JUNCTION, 0);
   }
 
   // Car parks and driveways.
+  b.on(L_PAD);
   for (const p of island.pads) {
     const s = Math.sin(p.rot), c = Math.cos(p.rot);
     const kind = p.bays ? K_PARK : K_DRIVE;
@@ -156,7 +179,9 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
   }
 
   const geo = b.build();
-  const mat = new MeshLambertMaterial({ color: '#ffffff' });
+  // Drawn after the ground (renderOrder), its layers in index order; no depth
+  // written, so marks on the road a centimetre up still draw over it.
+  const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite: false });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     shader.vertexShader = after(

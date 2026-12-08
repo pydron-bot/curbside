@@ -50,6 +50,8 @@ const SHEEPISH = 1.9;
 const SHOUTS = 0.4;
 
 export class Joggers implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'joggers';
   /** Joggers near the player now (refreshed twice a second). */
   readonly joggers: CrowdPed[] = [];
@@ -176,6 +178,8 @@ interface Oops {
 }
 
 export class PhoneZombies implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'phones';
   /** People on their phone near the player now (refreshed 4× a second). */
   readonly phones: CrowdPed[] = [];

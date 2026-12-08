@@ -64,6 +64,8 @@ export interface Phone {
 }
 
 export class Witnesses implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'witnesses';
   readonly phones: Phone[] = [];
   /** The nearest who saw it (reused for each crime). */

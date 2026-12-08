@@ -241,6 +241,8 @@ export function watch(out: Subject, x: number, z: number, vx = 0, vz = 0): true 
  */
 export interface Scene {
   step(dt: number): void;
+  /** Runs on Low Key too (main.ts steps only these there): it finds its places on the island's roads and sidewalks. */
+  readonly island?: boolean;
   /** How many are running (the clock's cap). */
   readonly running: number;
   /** Stop everything now (a fresh run, the title): hand back what it holds. */

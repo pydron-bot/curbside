@@ -95,6 +95,8 @@ export interface Round {
 }
 
 export class CashRuns implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'cashRun';
   readonly rounds: Round[] = [];
   /** The cash in the road (any round's). */

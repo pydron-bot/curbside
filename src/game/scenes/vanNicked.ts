@@ -44,6 +44,8 @@ interface Chaser {
 }
 
 export class VanNicked implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'vanNicked';
   readonly chasers: Chaser[] = [];
   /** The van they're after. */

@@ -68,6 +68,8 @@ export interface Burst {
 }
 
 export class Hydrants implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'hydrant';
   readonly bursts: Burst[] = [];
   /** When each person was last bowled over (so the spray knocks once in a while, not every step). */

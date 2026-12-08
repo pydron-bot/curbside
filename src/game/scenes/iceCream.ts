@@ -63,6 +63,8 @@ interface Van {
 }
 
 export class IceCream implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'iceCream';
   readonly vans: Van[] = [];
   private scan = 0;

@@ -48,6 +48,8 @@ export interface Fight {
 }
 
 export class Fights implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'fights';
   readonly fights: Fight[] = [];
   private scan = 0;

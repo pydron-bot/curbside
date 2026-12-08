@@ -109,6 +109,8 @@ export interface Rage {
 }
 
 export class RoadRage implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   /** Its people-scene id (the TEST menu's force()). */
   readonly kind = 'roadRage';
   readonly list: Rage[] = [];

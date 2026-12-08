@@ -161,7 +161,6 @@ import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
-import { FireCrews } from './game/scenes/fireCrews';
 import { CrasherBlips } from './game/crasherBlips';
 import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
@@ -672,8 +671,9 @@ maintainCity = (seed) => {
   if (!lowKey) cityLife.maintain(seed);
   cityLife.maintainBays();
 };
-/** Low Key runs only these of the city's scenes so far: fires and the trucks from its fire station. */
-const islandScenes: ReadonlySet<CityScene> | null = lowKey ? new Set<CityScene>([FireCrews.of(cityLife)!]) : null;
+/** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
+const islandScenes: ReadonlySet<CityScene> | null =
+  lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
 // A chain the player set off in the city pays DOMINO ×N (systems/mess.ts).
 events.on('domino', (e) => {
   if (player.alive && !player.arrested) award(dominoAward(score, e));
