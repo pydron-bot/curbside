@@ -15,6 +15,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.36.1',
+    date: '2026-12-08',
+    title: 'Tilted View (try-out)',
+    notes: [
+      'A try-out camera that looks at the city from an angle, so you see the sides of buildings, cars and people. Add ?view=tilt to the address to try it (50°), or ?view=tilt&pitch=45 for another angle (0–75°). The normal view is unchanged.',
+    ],
+  },
+  {
     version: '0.36.0',
     date: '2026-12-07',
     title: 'Walk Signal',

@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.36.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.36.1** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -20,6 +20,14 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   checks it: tests, types, GLB contracts, smoke test) and merges to `main` to
   deploy. Old stream branches are kept on GitHub; everything shipped is in
   `main`'s history.
+- **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
+  `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
+  the owner's "what would it look like at a tilted angle, like a retro
+  game I saw". Off by default. **Ask the owner** which angle they like on
+  the phone; making it the real camera needs walls near the player to fade
+  (tall blocks hide the street), and a turned (diagonal) view would need
+  the controls and look-ahead turned with it. They also liked the
+  reference's pixel-art look and saturated colours: a later step.
 - **0.36.0:** people wait at the kerb to cross (their green at lights, a
   gap elsewhere, a reaction ripple stepping off), drivers wait for people
   in the road rather than pushing through, everyone pulls away from a

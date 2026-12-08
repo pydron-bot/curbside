@@ -56,6 +56,12 @@ focusZ, playing)` once per frame after placing cars and people.
   fight. Mouse aim leans the view toward the cursor (`rig.aimAt`: 30% of
   the cursor's ground offset, at most 8 m, eased), so you see what you
   shoot at.
+  Try-out steep view (`?view=tilt`, `viewAngle.ts` → `rig.angled`): the
+  camera looks down at `&pitch=` degrees from vertical (default 50) through
+  a `&fov=` lens (default 30), pulled back to see as much ground across as
+  the overhead view. Known gaps: tall blocks hide the street behind them
+  (no wall fade), and the title/Observe framing maths still assume the
+  overhead tilt.
   `prefers-reduced-motion` keeps a third of the shake, no roll or FOV
   punches, and softer exposure and combo-edge flashes. A blast out of
   sight (over 55 m from the view centre) doesn't flash the screen.
