@@ -106,8 +106,11 @@ describe('Low Key water', () => {
     const fx = Math.sin(p.rot), fz = Math.cos(p.rot);
     const ex = p.x + fx * (p.length - 2), ez = p.z + fz * (p.length - 2);
     expect(water.wet(ex, ez)).toBe(false);
+    expect(water.deck(ex, ez)).toBe(true);
     // Off to the side of the deck's end.
     expect(water.wet(ex + fz * (p.width + 4), ez - fx * (p.width + 4))).toBe(true);
+    expect(water.deck(ex + fz * (p.width + 4), ez - fx * (p.width + 4))).toBe(false);
+    expect(water.deck(island.spawn.x, island.spawn.z)).toBe(false);
   });
 
   it('measures how far out a swimmer is to the nearest place to climb out', () => {

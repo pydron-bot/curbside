@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceWalk, buildWalks, faceAlong, nearestWalk, walkTarget } from '../src/systems/sidewalks';
+import { advanceWalk, buildWalks, faceAlong, nearestWalk, walkSpot, walkTarget } from '../src/systems/sidewalks';
 import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
 import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
@@ -63,5 +63,23 @@ describe("Low Key's sidewalks", () => {
     expect(p.dir).toBe(1);
     faceAlong(w, p, h + Math.PI);
     expect(p.dir).toBe(-1);
+  });
+
+  it('give pigeons a spot on a sidewalk, never out at sea', () => {
+    const rand = mulberry32(9);
+    const b = island.bounds;
+    let found = 0;
+    for (let n = 0; n < 400; n++) {
+      const x = b.minX + rand() * (b.maxX - b.minX);
+      const z = b.minZ + rand() * (b.maxZ - b.minZ);
+      const spot = walkSpot(w, x, z, 40);
+      if (!spot) continue;
+      found++;
+      expect(Math.hypot(spot.x - x, spot.z - z)).toBeLessThanOrEqual(40);
+      expect(water.wet(spot.x, spot.z)).toBe(false);
+    }
+    expect(found).toBeGreaterThan(20);
+    // Far out to sea: no sidewalk in reach.
+    expect(walkSpot(w, b.minX - 200, b.minZ - 200, 40)).toBeNull();
   });
 });

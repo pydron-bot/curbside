@@ -142,3 +142,33 @@ export function faceAlong(w: Walks, p: WalkPlace, heading: number): void {
   const along = (k.xs[i1] - k.xs[i0]) * Math.sin(heading) + (k.zs[i1] - k.zs[i0]) * Math.cos(heading);
   p.dir = along >= 0 ? 1 : -1;
 }
+
+/**
+ * Where pigeons land on the island (systems/pigeons.ts usePigeonSpots): the
+ * sidewalk point nearest (x, z) within `reach`, strung out along whichever
+ * axis the sidewalk runs nearer. Never the sea: the walks keep off it.
+ */
+export function walkSpot(w: Walks, x: number, z: number, reach: number): { x: number; z: number; open: boolean; alongX: boolean } | null {
+  let best = reach * reach;
+  let walk = -1;
+  let at = 0;
+  for (let j = 0; j < w.walks.length; j++) {
+    const k = w.walks[j];
+    for (let i = 0; i < k.xs.length; i++) {
+      const dx = k.xs[i] - x;
+      const dz = k.zs[i] - z;
+      const d = dx * dx + dz * dz;
+      if (d < best) {
+        best = d;
+        walk = j;
+        at = i;
+      }
+    }
+  }
+  if (walk < 0) return null;
+  const k = w.walks[walk];
+  const i0 = at > 0 ? at - 1 : at;
+  const i1 = at > 0 ? at : at + 1;
+  const alongX = Math.abs(k.xs[i1] - k.xs[i0]) >= Math.abs(k.zs[i1] - k.zs[i0]);
+  return { x: k.xs[at], z: k.zs[at], open: false, alongX };
+}

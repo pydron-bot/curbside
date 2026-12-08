@@ -28,7 +28,7 @@ describe("Low Key's set dressing (the §16 models)", () => {
     }
     const towers = d.landmarks.filter((p) => p.kind === 'lifeguard_tower');
     expect(towers.length).toBeGreaterThanOrEqual(1);
-    expect(d.solids).toHaveLength(towers.length);
+    expect(d.solids.length).toBeGreaterThanOrEqual(towers.length);
     for (const t of towers) {
       // A step out the front (+Z) is nearer the sea.
       expect(water.shore(t.x + Math.sin(t.heading) * 4, t.z + Math.cos(t.heading) * 4)).toBeLessThan(water.shore(t.x, t.z));
@@ -42,6 +42,8 @@ describe("Low Key's set dressing (the §16 models)", () => {
     expect(boats.length).toBeGreaterThan(island.boats.length * 0.6);
     for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) expect(Math.hypot(boats[i].x - boats[j].x, boats[i].z - boats[j].z)).toBeGreaterThan(3);
     expect(d.landmarks.filter((p) => p.kind === 'lighthouse')).toHaveLength(1);
+    // Each boat is solid: a box round its hull.
+    for (const b of boats) expect(d.solids.some((o) => o.obb && Math.hypot(o.obb.cx - b.x, o.obb.cz - b.z) < 0.01)).toBe(true);
   });
 
   it('hangs a signal head over every signalled lane, facing its traffic', () => {

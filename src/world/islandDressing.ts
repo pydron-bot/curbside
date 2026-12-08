@@ -34,7 +34,7 @@ export interface IslandDressing {
   props: StreetProp[];
   /** Big ones (boats, the lighthouse, lifeguard towers). */
   landmarks: LandmarkProp[];
-  /** What you can't walk or drive through (the towers' legs). */
+  /** What you can't walk, swim or drive through (the towers' legs, the boats' hulls). */
   solids: Rect[];
 }
 
@@ -109,6 +109,8 @@ export function dressIsland(island: LowKeyIsland, water: DressingWater): IslandD
       if (decks.some((d) => obbOverlap(d, hull)) || hulls.some((h) => obbOverlap(h, hull))) continue;
       hulls.push(hull);
       landmarks.push({ kind, x: b.x, z: b.z, y: 0, heading: b.rot, sx: s, sy: s, sz: s });
+      // Solid: you swim (or drive) round a hull, not through it.
+      solids.push(obbRect({ cx: b.x, cz: b.z, hx: hx * s, hz: hz * s, rot: b.rot }));
       break;
     }
   }

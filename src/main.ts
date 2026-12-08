@@ -13,6 +13,7 @@ import { expose, exposeGetter, installDebugHandle } from './core/debugHandle';
 import { UpdateGate } from './core/updateGate';
 import { PLAYER_ON_FOOT, copyPedState, stepPedestrian } from './entities/pedestrian';
 import { SWIM, SWIM_DEPTH, Sinking, type SinkHooks } from './systems/water';
+import { DECK_TOP } from './world/islandWater';
 import { Shark, type SharkHooks } from './systems/shark';
 import { SharkFin } from './render/island/sharkFin';
 import { rippleGlows, type Ripple } from './render/island/ripples';
@@ -50,7 +51,8 @@ import { FxDirector } from './render/fxDirector';
 import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
-import { buildWalks } from './systems/sidewalks';
+import { buildWalks, walkSpot } from './systems/sidewalks';
+import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
 import { SIDEWALK_W } from './world/lowKey';
 import { useWetGround } from './render/fxDriving';
@@ -233,7 +235,10 @@ if (lowKey) {
   useRoadblocks((px, pz, vx, vz, view) => graphRoadblockSpot(g, px, pz, vx, vz, view));
   // People walk the sidewalks (systems/sidewalks.ts), not round blocks.
   const obstacles = lowKey.island.obstacles;
-  useWalks(buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4))));
+  const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4)));
+  useWalks(walks);
+  // Pigeons land on the sidewalks too (the grid city's blocks would put them anywhere, the sea included).
+  usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
 }
 /** Low Key's share of the city's traffic (a small town). */
 const ISLAND_TRAFFIC = 0.6;
@@ -691,7 +696,7 @@ const people = new PeoplePose({
   locked: () => combat.lock !== null,
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
-  swimDepth: () => (playerSwimming() ? SWIM_DEPTH : 0),
+  standY: () => (playerSwimming() ? -SWIM_DEPTH : playerOnDeck() ? DECK_TOP : 0),
 });
 expose('people', people);
 
@@ -1032,6 +1037,10 @@ const sharkHooks: SharkHooks = {
 /** On foot in Low Key's sea: no aiming, shooting or punching there. */
 function playerSwimming(): boolean {
   return lowKey !== null && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z);
+}
+/** On foot on one of Low Key's pier decks (stood on top of it, not in it). */
+function playerOnDeck(): boolean {
+  return lowKey !== null && !player.driving && lowKey.water.deck(player.ped.x, player.ped.z);
 }
 /** Past the shark (god mode): the current carries a swimmer back toward the island, off the map's edge. */
 const OPEN_SEA = -120;
@@ -1641,6 +1650,7 @@ function frame(now: number) {
   audioFrame.z = focus.z;
   audioFrame.car = player.driving && controls ? describeCar(audioCar, player.driving.sim, controls, player.driving.archetype) : null;
   audioFrame.footSpeed = player.driving || attract.active ? 0 : len2(ped.vx, ped.vz);
+  audioFrame.swimming = playerSwimming();
   audioFrame.health = player.health;
   audioFrame.playerCar = player.driving;
   audioFrame.lastCar = player.lastDriven;
@@ -1675,7 +1685,7 @@ const frameNow: FrameContext = { real: 0, world: 0, sim: 0, view: { minX: 0, min
 const aimInput: AimInput = { heading: null, reach: 0, ground: null };
 const driveByOnly = (k: WeaponKind) => WEAPONS[k].driveBy;
 
-const playerView: PlayerView = { x: 0, z: 0, heading: 0, driving: false, speed: 0, alive: true, reach: 0 };
+const playerView: PlayerView = { x: 0, z: 0, heading: 0, driving: false, speed: 0, alive: true, reach: 0, y: 0 };
 /** Where the player marker goes this frame (the interpolated positions just set). */
 function viewOfPlayer(): PlayerView {
   const v = player.driving;
@@ -1687,6 +1697,8 @@ function viewOfPlayer(): PlayerView {
   playerView.speed = v ? speed(v.sim) : len2(player.ped.vx, player.ped.vz);
   playerView.alive = player.alive && !attract.active; // no marker over the title
   playerView.reach = v ? (v.sim.body ?? CAR_BODY).reach : 0;
+  // On a pier's deck the ring goes on the deck (in the water it stays on the surface).
+  playerView.y = v ? 0 : Math.max(0, o.position.y);
   return playerView;
 }
 

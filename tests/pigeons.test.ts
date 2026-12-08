@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FLOCK_DROP, MAX_FLOCKS, Pigeons, SETTLE_RANGE, type Pigeon, type PigeonThreat, type PigeonWorld } from '../src/systems/pigeons';
+import { FLOCK_DROP, MAX_FLOCKS, Pigeons, SETTLE_RANGE, usePigeonSpots, type Pigeon, type PigeonThreat, type PigeonWorld } from '../src/systems/pigeons';
+import { buildWalks, walkSpot } from '../src/systems/sidewalks';
+import { bakeIslandField } from '../src/world/islandField';
+import { islandWater } from '../src/world/islandWater';
+import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, generateCity, type BlockKind } from '../src/world/city';
 import { random } from './helpers';
 
@@ -140,6 +144,24 @@ describe('pigeons', () => {
       const x = (k - 3) * 140;
       settle(p, world([], x, 60));
       for (const f of p.flocks) for (const b of f.birds) expect(blocked(b.x, b.z, 0.1), `${b.x},${b.z}`).toBe(false);
+    }
+  });
+
+  it('on Low Key, flocks land on the sidewalks, never out on the water', () => {
+    const island = generateLowKey(1337);
+    const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
+    const walks = buildWalks(island.graph, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
+    usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
+    try {
+      const p = setup('buildings', 4);
+      const { x, z } = island.spawn;
+      for (let k = 0; k < 4; k++) {
+        settle(p, world([], x + k * 30, z));
+        expect(p.flocks.length).toBeGreaterThan(0);
+        for (const f of p.flocks) for (const b of f.birds) expect(water.wet(b.x, b.z), `${b.x},${b.z}`).toBe(false);
+      }
+    } finally {
+      usePigeonSpots(null);
     }
   });
 });

@@ -27,6 +27,7 @@ import { UB_COMMON, UB_SEE_THROUGH, UB_STREET_LIGHT, after, replace, seeThroughC
 import { GLOW, type GlowSprites } from '../glowSprites';
 import type { Rect } from '../../world/city';
 import { ROOFS, SIGNS, WALLS, type LotKind, type LowKeyIsland } from '../../world/lowKey';
+import { DECK_TOP } from '../../world/islandWater';
 
 /** Facade kinds (aBox.x). */
 const KIND: Record<LotKind | 'wood', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6 };
@@ -94,9 +95,9 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
   }
   for (const p of island.piers) {
     const fx = Math.sin(p.rot), fz = Math.cos(p.rot);
-    // Deck: from 1 m inland out to its length, 0.7 m over the water.
+    // Deck: from 1 m inland out to its length, its top DECK_TOP over the water.
     const mid = (p.length - 1) / 2;
-    boxes.push({ x: p.x + fx * mid, y: 0.45, z: p.z + fz * mid, rot: p.rot, w: p.width, h: 0.3, d: p.length + 1, kind: KIND.wood, seed: 0.3, wall: '#9a7656', roof: '#9a7656' });
+    boxes.push({ x: p.x + fx * mid, y: DECK_TOP - 0.3, z: p.z + fz * mid, rot: p.rot, w: p.width, h: 0.3, d: p.length + 1, kind: KIND.wood, seed: 0.3, wall: '#9a7656', roof: '#9a7656' });
     for (let a = 3; a < p.length; a += 4) {
       for (const side of [-1, 1]) {
         const ox = Math.cos(p.rot) * side * (p.width / 2 - 0.1);

@@ -85,6 +85,20 @@ export interface PigeonGround {
   blocked(x: number, z: number, r: number): boolean;
 }
 
+/** Somewhere a flock can land: its middle, open ground (spread round) or pavement (strung out along x or z). */
+export interface PigeonSpot {
+  x: number;
+  z: number;
+  open: boolean;
+  alongX: boolean;
+}
+
+/** Low Key: spots off its sidewalks in place of the grid city's blocks (null: the grid). */
+let spotFinder: ((x: number, z: number) => PigeonSpot | null) | null = null;
+export function usePigeonSpots(find: ((x: number, z: number) => PigeonSpot | null) | null): void {
+  spotFinder = find;
+}
+
 // --- Tunables -------------------------------------------------------------
 /** Flocks kept around the action, and birds per flock. */
 export const MAX_FLOCKS = 3;
@@ -393,7 +407,11 @@ export class Pigeons {
    * Somewhere to land near (x, z): open ground inside a park or plaza, else
    * the kerb side of the pavement (clear of the walkers' line).
    */
-  private spotNear(x: number, z: number): { x: number; z: number; open: boolean; alongX: boolean } | null {
+  private spotNear(x: number, z: number): PigeonSpot | null {
+    if (spotFinder) {
+      const spot = spotFinder(x, z);
+      return spot && !this.ground.blocked(spot.x, spot.z, 1.2) ? spot : null;
+    }
     const bx = Math.floor((x + HALF_EXTENT) / BLOCK_SIZE);
     const bz = Math.floor((z + HALF_EXTENT) / BLOCK_SIZE);
     if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) return null;

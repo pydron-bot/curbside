@@ -56,15 +56,15 @@ export interface PeoplePoseDeps {
   playing(): boolean;
   /** The ground the camera sees, written into `out`; without it everyone is posed. */
   view?(out: Rect): Rect;
-  /** How far down the player sits in the water (swimming, Low Key), m; 0 on dry land. */
-  swimDepth?(): number;
+  /** Where the player's feet are, m: below 0 swimming, up on a pier's deck (Low Key); 0 on the ground. */
+  standY?(): number;
 }
 
 export class PeoplePose {
   /** The car the player is ducking into (shown at its door until the clip ends). */
   private boardCar: Vehicle | null = null;
-  /** How far down the player is drawn in the water, eased, m. */
-  private swim = 0;
+  /** The player's feet over the ground (down in the water, up on a deck), eased, m. */
+  private standY = 0;
   private boardTime = 0;
   private boardFor = 0;
   private readonly boardFrom = { x: 0, z: 0, heading: 0 };
@@ -107,10 +107,10 @@ export class PeoplePose {
     this.sinceShot += dt;
     if (this.boardCar) this.stepBoard(dt);
     else {
-      // Into and out of the water over a moment, not in a step.
-      const deep = this.d.swimDepth?.() ?? 0;
-      this.swim += (deep - this.swim) * Math.min(1, dt * 5);
-      m.root.position.set(lerp(p.prev.x, ped.x, alpha), -this.swim, lerp(p.prev.z, ped.z, alpha));
+      // Into and out of the water over a moment, not in a step; up onto a deck quicker (it's a step up).
+      const y = this.d.standY?.() ?? 0;
+      this.standY += (y - this.standY) * Math.min(1, dt * (y > this.standY ? 12 : 5));
+      m.root.position.set(lerp(p.prev.x, ped.x, alpha), this.standY, lerp(p.prev.z, ped.z, alpha));
       // Upright with only the facing: riding a bike, the root took the bike's lean and pitch
       // (streetLife.ts sit), and setting y alone kept them after a fall off it.
       m.root.rotation.set(0, lerpAngle(p.prev.heading, ped.heading, alpha), 0);

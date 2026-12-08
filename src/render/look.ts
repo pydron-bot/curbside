@@ -53,6 +53,8 @@ export interface PlayerView {
   alive: boolean;
   /** Driving: how far the vehicle's body reaches (CarBody.reach), sizing the ring. */
   reach: number;
+  /** On foot: the ground under them, m (a pier's deck; 0 elsewhere). */
+  y?: number;
 }
 
 /** Marker colour (linear): a warm gold that reads on asphalt, paving and grass. */
@@ -408,10 +410,11 @@ export class Look {
     if (!p.driving) {
       const k = 0.55 + 0.35 * pulse;
       const size = 1.7 + 0.25 * pulse;
-      this.glows.addFlat(p.x, 0.05, p.z, 0, size, size, r * k, g * k, b * k, GLOW.ring);
+      const y = p.y ?? 0;
+      this.glows.addFlat(p.x, y + 0.05, p.z, 0, size, size, r * k, g * k, b * k, GLOW.ring);
       const fx = Math.sin(p.heading);
       const fz = Math.cos(p.heading);
-      this.glows.addFlat(p.x + fx * 1.25, 0.06, p.z + fz * 1.25, p.heading, 0.7, 0.55, r * 0.9, g * 0.9, b * 0.9, GLOW.chevron);
+      this.glows.addFlat(p.x + fx * 1.25, y + 0.06, p.z + fz * 1.25, p.heading, 0.7, 0.55, r * 0.9, g * 0.9, b * 0.9, GLOW.chevron);
     } else {
       // The ring fades as the car picks up speed, but not out: among
       // same-coloured traffic you'd lose your own car. At speed a chevron

@@ -953,6 +953,24 @@ export function footstep(v: Voice, sprint: boolean): void {
   noiseHit(v, v.bank.white, t + 0.004, 'highpass', 2500, 0.7, 0.15, 0.004, 0.02);
 }
 
+/** A swimming stroke: an arm sweeping through the water, then a few drips off it. */
+export function swimStroke(v: Voice): void {
+  const t = v.t;
+  const len = 0.32;
+  const n = v.noise(v.bank.pink, t, t + len + 0.05);
+  const bp = v.filter('bandpass', 500, 1.4);
+  sweep(bp.frequency, t, rnd(380, 520), rnd(1300, 1700), len);
+  const g = v.gain();
+  v.chain(n, bp, g, v.input);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.7, t + 0.12);
+  g.gain.linearRampToValueAtTime(0, t + len);
+  for (let i = 0; i < 3; i++) {
+    const at = t + len * 0.7 + i * rnd(0.04, 0.08);
+    noiseHit(v, v.bank.white, at, 'bandpass', rnd(1800, 3200), 6, 0.18, 0.001, 0.012);
+  }
+}
+
 /** WASTED: a slam, the theme's hook over a minor chord sagging like a dying tape machine (stings.ts), and a bell. */
 export function wasted(v: Voice, key: number): void {
   const t = v.t;

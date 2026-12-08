@@ -75,6 +75,8 @@ export interface AudioFrame {
   car: CarSound | null;
   /** Walking / running speed on foot, m/s (footsteps). */
   footSpeed: number;
+  /** On foot in the sea (Low Key): strokes through the water, not footsteps. */
+  swimming?: boolean;
   /** Player health 0..100 (a heartbeat creeps in when low). */
   health: number;
   /** Cars to scan for fires near the listener, and for radios on foot. */
@@ -85,7 +87,7 @@ export interface AudioFrame {
 }
 
 export function createAudioFrame(vehicles: ReadonlyArray<FireSource> = []): AudioFrame {
-  return { x: 0, z: 0, car: null, footSpeed: 0, health: 100, vehicles, playerCar: null, lastCar: null };
+  return { x: 0, z: 0, car: null, footSpeed: 0, swimming: false, health: 100, vehicles, playerCar: null, lastCar: null };
 }
 
 type Category =
@@ -1539,7 +1541,8 @@ export class GameAudio {
   }
 
   private updateFootsteps(f: AudioFrame, dt: number): void {
-    const stride = f.footSpeed > 4 ? 1.5 : 0.75;
+    // A swimmer's stroke carries further than a step.
+    const stride = f.swimming ? 1.6 : f.footSpeed > 4 ? 1.5 : 0.75;
     if (f.car || f.footSpeed < 0.6 || this.dead) {
       this.stepDistance = stride * 0.6; // first step lands soon after setting off
       return;
@@ -1547,6 +1550,10 @@ export class GameAudio {
     this.stepDistance += f.footSpeed * dt;
     if (this.stepDistance < stride) return;
     this.stepDistance = 0;
+    if (f.swimming) {
+      this.oneShot('foot', null, FALLOFF.near, 0.4, 0.15, sfx.swimStroke);
+      return;
+    }
     const sprint = f.footSpeed > 4;
     this.oneShot('foot', null, FALLOFF.near, sprint ? 0.5 : 0.36, 0.05, (v) => sfx.footstep(v, sprint));
   }

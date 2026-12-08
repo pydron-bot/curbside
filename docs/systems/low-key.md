@@ -80,7 +80,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   they swim, no aiming, shooting or punching) drawn 1.2 m down so the sea
   hides all but the head and shoulders (`PeoplePose` `swimDepth`, eased);
   rings spread round swimmers and sinking cars (`render/island/ripples.ts`,
-  glows). No tyre marks on the water (`useWetGround`, fxDriving.ts).
+  glows). Swimming sounds strokes in place of footsteps (`AudioFrame.swimming`,
+  `sfx.swimStroke`). On a pier's deck (`water.deck`) the player stands
+  `DECK_TOP` (0.75 m) up, the marker ring with them (`PeoplePose` `standY`,
+  eased, quicker up than down); the crowd and cars still sit at 0 there.
+  No tyre marks on the water (`useWetGround`, fxDriving.ts).
 - **The shark** (`systems/shark.ts`, tested in `tests/shark.test.ts`):
   `water.offshore(x, z)` is the distance to the nearest place to climb out
   (the coast, a causeway's road, a pier deck). Past 45 m a menace builds
@@ -174,7 +178,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   sea; a third of the yard trees by houses and every other median palm
   become `flame_tree`s; `flag_string` pennants over the USED CARS lot;
   the signal heads; the boats as `boat_skiff` / `boat_cruiser` (a skiff
-  or nothing where a cruiser's hull would hit a deck or another boat); the
+  or nothing where a cruiser's hull would hit a deck or another boat; each
+  hull a solid box, so you swim and drive round it); the
   `lighthouse` (beam at its lantern, 19.8 m). Street props go in with the
   island's; the boats, towers and lighthouse are landmarks. island.glb
   (boats, buoy, shark) loads with props.glb on Low Key only
@@ -190,6 +195,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   turquoise to deep blue by depth. The sky's tint at a glancing look and
   sparkles where the ripples catch the sun. Caustics, seagrass and the
   sparkle are skipped where they can't show (the sea fills the screen).
+- **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
+  `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
 
 ## Budget
 

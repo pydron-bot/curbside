@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.39.2',
+    date: '2026-12-08',
+    title: 'Dry Feet',
+    notes: [
+      'You walk on top of Low Key\'s piers now, not through them.',
+      'Boats are solid: you swim or drive round them.',
+      'Swimming sounds like swimming, not footsteps.',
+      'Pigeons land on the island\'s sidewalks, not out on the open water.',
+    ],
+  },
+  {
     version: '0.39.1',
     date: '2026-12-08',
     title: 'Paddling',
