@@ -876,3 +876,88 @@ instanced mesh as before, with the blinking light moved 0.096 m along the charge
 onto the detonator box (checked in game at headings 0°, 90° and 180°). `charge_glow` is drawn
 flat; the blinking sprite over it is the light. `STAND_INS.charge` is gone from
 `heldWeapons.ts`. The debris panels and Pike's coat needed no code change.
+
+## 16. Low Key, the island (requested 2026-12-08)
+
+Low Key is the second map ([*Low Key*](systems/low-key.md); chosen on the
+title screen, `?world=lowkey` to jump straight in): an island town on
+curved roads, Curbside's neon over a Florida Keys palette (pastel walls,
+palms, piers, a marina, a lighthouse, sand). Everything on it is drawn in
+code today: the buildings, boats and lighthouse are shaded boxes
+(`src/render/island/islandBuildings.ts`), the kerbside reuses the city's
+`palm` and `streetlamp`, and the shark is one code-built fin
+(`src/render/island/sharkFin.ts`). These models are what would lift it
+most, in priority order.
+
+Same contract as §3 and §10 unless an entry says otherwise: one root per
+model, origin on the ground (or the waterline for anything afloat) at the
+middle of the footprint, game +Z is the **front**, Y up, metres, flat
+colours, no textures, `_glow` material suffix for faces lit at night.
+Kerbside models join the `street` family (`props.glb`), so the §10 budgets
+apply: ≤ 60 tris for small, frequent ones.
+
+**Code side.** Unlike §10, most of these have no stand-in of the same name
+yet, so a root does not appear in the game by itself: each entry names the
+hook the code side will switch over once the model is in. Please add the
+roots in any order; the code side picks them up as they land.
+
+Afloat and on the water (`island.glb`, a new file; one root per model):
+
+- **`boat_skiff`**: a 5 m open fishing skiff, white hull with a teal or
+  coral stripe (`stripe_*`), outboard at the back (−Z), a centre console.
+  Waterline at y = 0, ~0.5 m freeboard. ≤ 300 tris. Replaces the hull and
+  cabin boxes for `island.boats` with `length < 7`.
+- **`boat_cruiser`**: a 9 m cabin cruiser, white with a dark band of
+  windows (`window_glow`), flybridge rail. ≤ 600 tris. `island.boats` with
+  `length ≥ 7`.
+- **`shark`**: a 3 m reef shark, slate grey above, pale below, mouth shut,
+  posed swimming (a gentle S-bend). Origin at the dorsal fin's root, the
+  fin breaking the surface at y = 0 (the body below it, under the water).
+  ≤ 400 tris. Replaces `SharkFin`'s mesh (`sharkFin.ts`; the game raises and
+  lowers it with `show`, so only the fin need clear the water). A bone
+  `tail` (root, `spine`, `tail`) if it's cheap; the code can wag it.
+- **`buoy`**: a red-and-white channel marker buoy, ~1.4 m above the water,
+  a small light on top (`lamp_glow`). ≤ 120 tris. New: dotted along the
+  causeways and off the pier ends.
+
+On the shore and the beach (`props.glb`, `street` family):
+
+- **`beach_umbrella`**: a 2.4 m tilted umbrella, striped canopy (`stripe_*`
+  in two of: coral, teal, yellow), white pole. ≤ 60 tris.
+- **`beach_lounger`**: a 2 m sun lounger, white frame, a coloured cushion.
+  ≤ 60 tris.
+- **`lifeguard_tower`**: a raised hut on legs, ~4 m to the roof, a ramp
+  down the front (+Z), red cross on the side, a flag. ≤ 300 tris. One or
+  two on the beach; people will stand on it later.
+- **`flame_tree`**: a royal poinciana: a short trunk, a wide flat umbrella
+  crown ~7 m across of red-orange blossom (two or three shades), some green
+  showing. ≤ 400 tris (it's few and big). New: in house yards and the
+  boulevard's median.
+- **`power_pole`**: a 9 m wooden utility pole with one crossarm, three
+  insulators, and a transformer can on some (`power_pole_transformer` as a
+  second root). Origin at the foot; the crossarm across local X. ≤ 120
+  tris each. The wires are drawn in code between poles; please put an
+  empty `wire_l`, `wire_c`, `wire_r` at each insulator's tip so the code
+  hangs them there.
+- **`pier_lamp`**: a short nautical lamp post for the pier ends, ~3 m, a
+  caged glass head (`lamp_glow`). ≤ 80 tris. Replaces `streetlamp` on the
+  piers (the pools of light on the water are already code-drawn).
+- **`traffic_signal_island`**: a span-wire signal: a single yellow
+  three-light head hanging from a wire, ~5.5 m up, lenses as
+  `signal_red_glow`, `signal_amber_glow`, `signal_green_glow` (the code
+  lights one at a time). ≤ 120 tris. Low Key's junctions draw only the
+  lights' glows today (`src/render/island/signalGlows.ts`).
+- **`flag_string`**: a sagging string of triangular used-car-lot pennants,
+  10 m long between two short poles, alternating red, yellow, blue.
+  ≤ 120 tris. For the USED CARS lot and the respray shop.
+
+Landmarks (`props.glb`, `landmarks` family):
+
+- **`lighthouse`**: a 22 m tapering white tower with a red band, a
+  gallery rail at the top and a glass lantern room (`lantern_glow`; the
+  code sweeps the beam). Footprint ~6 m. ≤ 800 tris. Replaces the
+  lighthouse box (`islandBuildings.ts`, `KIND.lighthouse`).
+- **`pier_ramp`**: a wooden stunt ramp for the end of a pier: planks over
+  a frame, 6 m long, 3.2 m wide, rising to a 1.6 m lip at the front (+Z),
+  the same footprint as `ramp` so it drives the same. ≤ 200 tris. For the
+  jump off a pier into the sea.
