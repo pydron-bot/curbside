@@ -202,6 +202,25 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `CrowdPed.islander`), released when recycled; an anonymous day tripper
   only if nobody's out. `MaintainContext.hour` carries the clock. Nobody
   dies in Curbside (KO'd people get up), so `gone` is unused for now.
+- **Barks** (`game/barks.ts`, `game/islandBarks.ts`, `ui/speechOverlay.ts`,
+  words in `game/barkLines.ts`, cues in `game/barkTypes.ts`; tested in
+  `tests/barks.test.ts`): islanders on the street say one-liners in a speech
+  bubble over their head (their first name over the line). `IslandBarks`
+  polls the islanders within 32 m four times a second (a `sim` frame
+  system) and listens for the player's `shot` and `carjack`: hello the first
+  time the player stops by someone on foot, smalltalk after (rain when it's
+  raining), bumped, wanted, speeding past, admire (a flash car rolling up),
+  nearMiss (crowd.ts `dodged`, consumed here since Reactions doesn't run on
+  the island), fleeing now and then, hurt on getting up with the player
+  near, gunfire and carjack for the nearest two witnesses. `Barks` picks
+  the line: fits the speaker (temper ×3, local or tourist, a job for
+  `{place}` lines, the hour), never the line they said last, fills in
+  `{first}`, `{job}`, `{place}`, `{time}`. Limits: 3 bubbles, 0.7 s between
+  any two (urgent cues skip it), 12 s before the same person speaks again;
+  a knocked-down speaker is hushed. The overlay is a pool of 3 DOM bubbles
+  moved by transform after the render (like the playtest labels), later
+  ones stacked over earlier ones they'd overlap; nothing allocated in
+  steady play, no draws. ~240 lines over 12 cues.
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
   a pole every 32 m down the other side of each street from its lamps
   (`power_pole` street props, every fourth `power_pole_transformer`, each

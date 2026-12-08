@@ -53,6 +53,11 @@ import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
 import { buildWalks, walkSpot } from './systems/sidewalks';
 import { IslanderRoster, buildIslanders } from './game/islanders';
+import { Barks } from './game/barks';
+import { BARK_LINES } from './game/barkLines';
+import { IslandBarks } from './game/islandBarks';
+import { SpeechOverlay } from './ui/speechOverlay';
+import { flashCar } from './systems/passersBy';
 import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
 import { SIDEWALK_W } from './world/lowKey';
@@ -1699,6 +1704,7 @@ function frame(now: number) {
   // Copied in the same task as the draw, only on the frame a life's better stamp lands.
   moment.afterRender();
   labels.update(frameSeconds, viewW, viewH, playing);
+  speech?.update(viewW, viewH, playing);
   resolution.sample(elapsed);
   const jsMs = performance.now() - t0;
   if (!spannedHidden) {
@@ -1867,6 +1873,26 @@ expose('labels', {
   overlay: labels,
 });
 labels.bindKey(window);
+// Low Key: the islanders' barks (game/islandBarks.ts) and their speech bubbles (ui/speechOverlay.ts).
+const barks = islanders ? new Barks(BARK_LINES, islanders.people, rand) : null;
+const islandBarks = barks
+  ? new IslandBarks({
+      crowd: population.crowd,
+      barks,
+      bus: events,
+      player: () => {
+        const at = player.position;
+        return { x: at.x, z: at.z, vx: at.vx, vz: at.vz, driving: player.driving, wanted: heat.wanted.level };
+      },
+      hour: () => look.time.hour,
+      raining: () => fx.weather.isRaining,
+      flash: (v) => flashCar(v.archetype),
+      rand,
+    })
+  : null;
+const speech = barks && islanders ? new SpeechOverlay(app, { camera: () => rig.camera, barks, people: islanders.people, crowd: population.crowd }) : null;
+if (islandBarks) frameSystems.add('islandBarks', 'sim', (dt) => !attract.active && islandBarks.update(dt));
+expose('barks', barks);
 const frontDoor = new FrontDoor(document.body, document.getElementById('paused')!, input, audio, {
   startGame,
   enterTitle,

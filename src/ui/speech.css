@@ -1,0 +1,58 @@
+/* --- Speech bubbles over Low Key's islanders (src/ui/speechOverlay.ts): over the canvas, under the HUD --- */
+#speech {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* Moved by transform only: the outer box across, the inner one down
+   (`translate` then centres it over its anchor and sits it on it). */
+.say {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+}
+
+/* The bubble: a cream card, dark ink, the speaker's name over the line, a tail under it. */
+.say > div {
+  position: relative;
+  width: max-content;
+  max-width: 190px;
+  padding: 3px 8px 4px;
+  border-radius: 9px;
+  background: rgb(255 248 232 / 0.94);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  translate: -50% calc(-100% - 5px);
+  will-change: transform;
+}
+
+.say > div::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-bottom: 0;
+  border-top-color: rgb(255 248 232 / 0.94);
+}
+
+.say b,
+.say span {
+  display: block;
+}
+
+.say b {
+  font: 700 9px/1.2 var(--hud-font, system-ui, sans-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d6338a;
+}
+
+.say span {
+  font: 600 11.5px/1.25 var(--hud-font, system-ui, sans-serif);
+  color: #1d1a22;
+}
