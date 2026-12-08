@@ -91,6 +91,13 @@ export class CameraRig {
    * run on ahead of a frozen car and spring back; shake keeps real time.
    */
   timeScale = 1;
+  /**
+   * Experimental steep view (`?view=tilt`, viewAngle.ts): the camera looks
+   * down at `pitch` radians from vertical instead of the near-overhead tilt,
+   * with a narrower FOV pulled back to see about as much ground. Null: the
+   * shipped camera.
+   */
+  angled: { pitch: number; fov: number } | null = null;
 
   constructor(
     aspect: number,
@@ -277,8 +284,15 @@ export class CameraRig {
   }
 
   private apply(): void {
-    const h = this.height + this.liftNow;
-    const back = h * this.opts.tilt;
+    let h = this.height + this.liftNow;
+    let back = h * this.opts.tilt;
+    const a = this.angled;
+    if (a) {
+      // Same ground across the screen as the overhead view: pull back as the FOV narrows.
+      const dist = (h * Math.tan((this.baseFov * DEG) / 2)) / Math.tan((a.fov * DEG) / 2);
+      back = dist * Math.sin(a.pitch);
+      h = dist * Math.cos(a.pitch);
+    }
     const s = this.trauma.shake * (this.reducedMotion ? 0.35 : 1);
     const t = this.noiseTime;
     const amp = s * h * this.opts.shakeOffset;
@@ -293,7 +307,7 @@ export class CameraRig {
     const uz = -Math.cos(roll);
     this.camera.up.set(ux * cy + uz * sy, 0, uz * cy - ux * sy);
     this.camera.lookAt(this.x + jx, 0, this.z + jz);
-    const fov = this.baseFov + this.fov.value;
+    const fov = (a ? a.fov : this.baseFov) + this.fov.value;
     if (Math.abs(fov - this.camera.fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

@@ -43,6 +43,7 @@ import { ProgressDirector } from './game/progressDirector';
 import { CROWD_DESPAWN, Population, type CrowdPed, type ParkingSpot, type Vehicle } from './game/population';
 import { Effects } from './render/effects';
 import { FxDirector } from './render/fxDirector';
+import { viewAngleFromUrl } from './render/viewAngle';
 import { CameraRig } from './render/cameraRig';
 import { DynamicResolution } from './render/dynamicResolution';
 import { GpuLayers } from './render/gpuLayers';
@@ -238,6 +239,7 @@ expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
 const rand = mulberry32(Date.now() >>> 0);
 const rig = new CameraRig(1);
+rig.angled = viewAngleFromUrl(location.search);
 expose('rig', rig);
 // Lights, time of day, ground, city, props, and the batched people/car/glow renderers.
 const look = new Look(renderer, scene, city, rig, pickups, app, dressing.street);
