@@ -59,8 +59,8 @@ export class GullLook {
   private readonly gulls: readonly GullSpec[];
   private readonly pose: GullPose = { x: 0, y: 0, z: 0, heading: 0, bank: 0, gliding: true, flap: 0 };
 
-  constructor(scene: Scene, look: Look, seed: number) {
-    this.gulls = planGulls(seed);
+  constructor(scene: Scene, look: Look, seed: number, flocks?: ReadonlyArray<{ x: number; z: number }>) {
+    this.gulls = planGulls(seed, flocks);
     const geometry = gullGeometry();
     this.wing = new InstancedBufferAttribute(new Float32Array(CAPACITY * 2), 2);
     this.wing.setUsage(DynamicDrawUsage);
@@ -94,6 +94,29 @@ export class GullLook {
     this.mesh.name = 'gulls';
     scene.add(this.mesh);
     look.addGlowSource((_glows, view) => this.flush(look, view));
+  }
+
+  /** The nearest gull to (x, z) within `reach` m, by day, written into `out` (for its cry); false if none. */
+  nearest(x: number, z: number, reach: number, out: { x: number; z: number }): boolean {
+    if (1 - worldUniforms.uNight.value < 0.3) return false;
+    const t = worldUniforms.uTime.value;
+    const g = this.pose;
+    let best = reach * reach;
+    let found = false;
+    for (const spec of this.gulls) {
+      // Cheap first: the whole circle is out of reach.
+      const dc = Math.hypot(spec.cx - x, spec.cz - z) - spec.r - spec.dr;
+      if (dc > reach) continue;
+      gullPose(spec, t, g);
+      const d = (g.x - x) ** 2 + (g.z - z) ** 2;
+      if (d < best) {
+        best = d;
+        out.x = g.x;
+        out.z = g.z;
+        found = true;
+      }
+    }
+    return found;
   }
 
   /** The gulls in view this frame, and their shadows. */

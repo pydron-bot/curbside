@@ -64,4 +64,28 @@ describe("Low Key's set dressing (the §16 models)", () => {
   it('strings pennants over the used-car lot', () => {
     expect(of('flag_string').length).toBeGreaterThan(0);
   });
+
+  it("closes each causeway's end with a row of barriers right across the road, solid", () => {
+    expect(island.roadEnds).toHaveLength(2);
+    for (const end of island.roadEnds) {
+      const row = d.landmarks.filter((p) => p.kind === 'road_barrier_long' && Math.hypot(p.x - end.x, p.z - end.z) < end.width);
+      // Spanning the road and a little past either edge.
+      expect(row.length * 4).toBeGreaterThanOrEqual(end.width + 2);
+      // A car on the road's middle, at the line, hits the barrier's solid.
+      expect(island.obstacles.some((o) => o.obb && Math.hypot(o.obb.cx - end.x, o.obb.cz - end.z) < 0.01 && o.obb.hx >= end.width / 2)).toBe(true);
+      // Flashing barrels in front, on the road (not in the water).
+      const barrels = of('traffic_barrel').filter((p) => Math.hypot(p.x - end.x, p.z - end.z) < end.width);
+      expect(barrels.length).toBe(5);
+      for (const b of barrels) expect(water.wet(b.x, b.z)).toBe(false);
+    }
+  });
+
+  it("sends the gulls round the piers' ends, spread along the shore", () => {
+    expect(d.gulls.length).toBeGreaterThanOrEqual(4);
+    for (const f of d.gulls) {
+      expect(water.wet(f.x, f.z)).toBe(true);
+      expect(water.offshore(f.x, f.z)).toBeLessThan(15);
+      for (const o of d.gulls) if (o !== f) expect(Math.hypot(o.x - f.x, o.z - f.z)).toBeGreaterThan(60);
+    }
+  });
 });

@@ -39,6 +39,13 @@ only creates it, feeds it one mutable `AudioFrame` per frame and forwards pause.
   node and voice counts. Continuous voices push parameters at ~45 Hz.
 - **Events.** It subscribes to every `GameEvent` on the bus (`src/core/events.ts`);
   nothing in the simulation calls it directly.
+- **The seaside** (Low Key). `setSea(amount)` each frame (main.ts: 1 at the
+  water's edge, 0 by 70 m inland) drives `SurfVoice` (loops.ts): a pink-noise
+  wash swelling on the beach's 7 s wave, foam hiss a beat behind it, a low
+  roar; duller in a car, retired once quiet (like the rain). By day a gull
+  near the listener (`GullLook.nearest`, 60 m) cries every 3–9 s
+  (`gullCry`, `sfx.gullCry`). Swimming plays `sfx.swimStroke` every 1.6 m in
+  place of footsteps (`AudioFrame.swimming`).
 - **Title theme and stings.** The game has a tune of its own: a two-bar
   hook in A minor (`themes.ts`: a falling call on a 3+3+2, the flat sixth
   sighing on to the fifth, then a climb home), written out note for note

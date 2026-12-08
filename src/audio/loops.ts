@@ -273,6 +273,65 @@ export class RainVoice {
 }
 
 /**
+ * The sea from the shore (Low Key): a wash of surf swelling and falling back
+ * on the beach's 7 s wave, foam hissing on top, a low roar under it; duller
+ * from inside a car. `amount` is how near the water the listener is.
+ */
+export class SurfVoice {
+  readonly v: Voice;
+  private readonly wash: GainNode;
+  private readonly foam: GainNode;
+  private readonly roar: GainNode;
+  private readonly lp: BiquadFilterNode;
+
+  constructor(ctx: BaseAudioContext, bank: NoiseBank, dest: AudioNode, now: number) {
+    const v = (this.v = new Voice(ctx, bank, now, 1));
+    v.out.connect(dest);
+    // The swell: a slow sine on the wash's gain (and, a beat behind, the foam's).
+    const swell = v.osc('sine', 1 / SURF_PERIOD, now);
+    const pink = v.noise(bank.pink, now, undefined, 0.9, true);
+    this.lp = v.filter('lowpass', 1100, 0.5);
+    const washMod = v.gain(0);
+    this.wash = v.gain(0);
+    v.chain(pink, this.lp, washMod, this.wash, v.out);
+    const washDepth = v.gain(0.5);
+    v.chain(swell, washDepth);
+    washDepth.connect(washMod.gain);
+    washMod.gain.value = 0.5;
+    const white = v.noise(bank.white, now, undefined, 1, true);
+    const hp = v.filter('highpass', 2800, 0.5);
+    const foamMod = v.gain(0);
+    this.foam = v.gain(0);
+    v.chain(white, hp, foamMod, this.foam, v.out);
+    const lag = ctx.createDelay(2);
+    lag.delayTime.value = 1.1;
+    const foamDepth = v.gain(0.5);
+    v.chain(swell, lag, foamDepth);
+    foamDepth.connect(foamMod.gain);
+    foamMod.gain.value = 0.5;
+    const brown = v.noise(bank.brown, now, undefined, 1, true);
+    const rlp = v.filter('lowpass', 180, 0.6);
+    this.roar = v.gain(0);
+    v.chain(brown, rlp, this.roar, v.out);
+  }
+
+  /** `amount` 0..1: how near the sea (1 at the water's edge or in it). */
+  apply(amount: number, inCar: boolean, now: number): void {
+    const a = clamp01(amount);
+    to(this.wash.gain, a * (inCar ? 0.05 : 0.11), now, 0.5);
+    to(this.foam.gain, a * a * (inCar ? 0.006 : 0.022), now, 0.5);
+    to(this.roar.gain, a * (inCar ? 0.05 : 0.08), now, 0.5);
+    to(this.lp.frequency, inCar ? 600 : 1100, now, 0.5);
+  }
+
+  release(now: number): number {
+    return this.v.release(now, 1.5);
+  }
+}
+/** The surf's swell, s: the beach's waves come in every 7 s (render/island/islandGround.ts). */
+const SURF_PERIOD = 7;
+
+/**
  * The city at night: a soft filtered wash that drifts, a low rumble, brighter
  * and fuller on foot, duller from inside a car.
  */

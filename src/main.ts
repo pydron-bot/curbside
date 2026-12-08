@@ -314,8 +314,8 @@ expose('stunts', stunts);
 /** Pigeon flocks on plazas, parks and pavements that scatter at cars, runners and gunfire (one draw call). */
 const pigeons = new PigeonLook(scene, look, city, collision, events, mulberry32((Date.now() ^ 0x5eed) >>> 0));
 expose('pigeons', pigeons);
-/** Seagulls wheeling over the docks' shore by day (one draw call while any is in view). */
-const gulls = new GullLook(scene, look, city.seed);
+/** Seagulls wheeling over the docks' shore (Low Key's piers) by day (one draw call while any is in view). */
+const gulls = new GullLook(scene, look, city.seed, lowKey?.gulls);
 expose('gulls', gulls);
 /** Traffic lights: their clock runs with the sim; traffic stops on red, the lenses show it. */
 const signals = new TrafficSignals();
@@ -707,6 +707,15 @@ const audioFrame = createAudioFrame(vehicles);
 // Shopfronts that play music on foot, picked from the city's plans once.
 audio.streetShops(city.buildings, look.plans);
 const audioCar = createCarSound();
+// A gull near the listener cries now and then (by day; they roost at night).
+const gullAt = { x: 0, z: 0 };
+let gullCryIn = 2;
+frameSystems.add('gullCries', 'real', (dt) => {
+  if ((gullCryIn -= dt) > 0) return;
+  gullCryIn = GULL_CRY_EVERY[0] + Math.random() * (GULL_CRY_EVERY[1] - GULL_CRY_EVERY[0]);
+  const at = attract.active ? attract : player.position;
+  if (gulls.nearest(at.x, at.z, GULL_CRY_REACH, gullAt)) audio.gullCry(gullAt.x, gullAt.z);
+});
 mountRadioToast(document.body, audio);
 const streetLife = new StreetLife({
   vehicles,
@@ -995,8 +1004,9 @@ const sinkHooks: SinkHooks<Vehicle> = {
   },
 };
 if (graphSignals) look.addGlowSource(signalGlows(lowKey!.island.graph, graphSignals));
-// Rings on the water round the swimming player and the cars going down.
+// Rings on the water round the swimming player, the cars going down and the buoys.
 const ripples: Ripple[] = [];
+const buoys = lowKey ? lowKey.island.props.filter((p) => p.kind === 'buoy') : [];
 if (lowKey) {
   look.addGlowSource(
     rippleGlows(() => {
@@ -1004,6 +1014,8 @@ if (lowKey) {
       if (!player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) ripples.push(swimRipple(player.ped.x, player.ped.z, 1));
       for (const v of vehicles) if (sinking!.sinking(v)) ripples.push(swimRipple(v.sim.x, v.sim.z, 3));
       if (shark && shark.show > 0.3) ripples.push(swimRipple(shark.x, shark.z, 1.4));
+      // The buoys float: from overhead, without a ring they read as cones on the water.
+      for (let i = 0; i < buoys.length; i++) ripples.push(swimRipple(buoys[i].x, buoys[i].z, 0.7));
       return ripples;
     }),
   );
@@ -1038,6 +1050,10 @@ const sharkHooks: SharkHooks = {
 function playerSwimming(): boolean {
   return lowKey !== null && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z);
 }
+/** The surf is heard this far inland, m; a nearby gull cries every few seconds (s), heard this far off (m). */
+const SURF_REACH = 70;
+const GULL_CRY_EVERY = [3, 9] as const;
+const GULL_CRY_REACH = 60;
 /** On foot on one of Low Key's pier decks (stood on top of it, not in it). */
 function playerOnDeck(): boolean {
   return lowKey !== null && !player.driving && lowKey.water.deck(player.ped.x, player.ped.z);
@@ -1651,6 +1667,8 @@ function frame(now: number) {
   audioFrame.car = player.driving && controls ? describeCar(audioCar, player.driving.sim, controls, player.driving.archetype) : null;
   audioFrame.footSpeed = player.driving || attract.active ? 0 : len2(ped.vx, ped.vz);
   audioFrame.swimming = playerSwimming();
+  // Low Key's surf: loudest at the water's edge (or in it), gone SURF_REACH m inland.
+  if (lowKey) audio.setSea(1 - Math.min(1, Math.max(0, lowKey.water.shore(focus.x, focus.z)) / SURF_REACH));
   audioFrame.health = player.health;
   audioFrame.playerCar = player.driving;
   audioFrame.lastCar = player.lastDriven;

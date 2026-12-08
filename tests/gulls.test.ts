@@ -46,4 +46,11 @@ describe('seagulls over the docks', () => {
   it('is the same every time for the same seed', () => {
     expect(planGulls(1337)).toEqual(gulls);
   });
+
+  it("circle whatever flocks they are given (Low Key's shore)", () => {
+    const flocks = [{ x: 500, z: -300 }, { x: -200, z: 40 }];
+    const island = planGulls(1337, flocks);
+    expect(island.length).toBeGreaterThanOrEqual(6);
+    for (const g of island) expect(Math.min(...flocks.map((f) => Math.hypot(g.cx - f.x, g.cz - f.z)))).toBeLessThan(10);
+  });
 });

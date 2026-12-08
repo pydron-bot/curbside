@@ -32,7 +32,10 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   on the sidewalks and power lines (0.38.0); the beach's water (swash,
   breakers, wet sand) and the §16 models in (0.39.0). 0.40.1 fixes the
   owner's water reports: standing on pier decks, solid boats, swim
-  strokes for footsteps, pigeons kept off the sea. Next: walkers
+  strokes for footsteps, pigeons kept off the sea. 0.41.0: the seaside
+  (surf and gull cries), gulls round the piers, barriers closing the
+  causeways, rings round the buoys. **Ask the owner** how the surf and
+  gulls sound on the phone. Next: walkers
   waiting at the junctions, the city's scenes on the island. **Ask the owner**
   how it looks on the phone and whether the island's size feels right.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,

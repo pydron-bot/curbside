@@ -26,8 +26,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   Roads: the boulevard down the spine (24 m, a 4 m planted median, two
   lanes each way), a street either side, cross streets (some lined up into
   crossroads with lights), loops round both tips, and a causeway off each
-  end over the water (the mainland's bridges are out: barriers at the far
-  ends). Lots are offered along every road side and kept if they're on
+  end over the water (the mainland's bridges are out: `roadEnds`, a solid
+  line across each far end, drawn as jersey barriers with flashing barrels
+  in front, islandDressing.ts). Lots are offered along every road side and kept if they're on
   land, off the sand, clear of every road and every other lot (oriented
   boxes, separating axes): shops behind car parks on the boulevard, a
   motel, houses and trailers with driveways on the streets, a boathouse at
@@ -195,6 +196,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   turquoise to deep blue by depth. The sky's tint at a glancing look and
   sparkles where the ripples catch the sun. Caustics, seagrass and the
   sparkle are skipped where they can't show (the sea fills the screen).
+- **Gulls** (`systems/gulls.ts` given `IslandWorld.gulls`): up to six
+  flocks off the piers' ends, longest first, 70 m apart; their cries and the
+  surf are in [audio.md](audio.md) *The seaside*. The buoys get a ring on the
+  water (ripples.ts) so they read as floating, not as cones.
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
   `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
 

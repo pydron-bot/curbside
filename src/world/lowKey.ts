@@ -95,7 +95,9 @@ export interface LowKeyIsland {
   lamps: number[];
   parked: ParkSpot[];
   spawn: ParkSpot;
-  /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' ends. */
+  /** Where each causeway's road ends at its barrier: the middle of the line across it, the heading out along the road, the road's width. */
+  roadEnds: Array<{ x: number; z: number; heading: number; width: number }>;
+  /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' end barriers. */
   obstacles: Rect[];
   /** Everything worth drawing, with a margin: the ground and the sea extend past it. */
   bounds: Rect;
@@ -325,6 +327,9 @@ export function obbRect(b: Obb): Rect & { obb: Obb } {
 // --- The generator ---
 
 const headingOf = (x: number, z: number): number => Math.atan2(x, z);
+/** A causeway's end barrier: this far back from the road's end, m, and this far past either edge. */
+const ROAD_END_BACK = 1;
+const ROAD_END_OVER = 2;
 
 export function generateLowKey(seed = 1337): LowKeyIsland {
   const rand = mulberry32(seed ^ 0x10e4e1);
@@ -708,10 +713,16 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     ...trees.map((t) => ({ minX: t.x - 0.4, minZ: t.z - 0.4, maxX: t.x + 0.4, maxZ: t.z + 0.4 })),
     ...solids,
   ];
-  // Barriers across the causeways' far ends (the mainland's bridges are out).
-  for (const n of [westFar, eastFar]) {
-    const N = graph.nodes[n];
-    obstacles.push({ minX: N.x - 10, minZ: N.z - 10, maxX: N.x + 10, maxZ: N.z + 10 });
+  // Barriers across the causeways' far ends (the mainland's bridges are out): a
+  // line across the road just short of its end, a little past either edge.
+  const roadEnds: LowKeyIsland['roadEnds'] = [];
+  for (let e = 0; e < graph.edges.length; e++) {
+    const E = graph.edges[e];
+    if (E.kind !== 'causeway') continue;
+    const P = graph.centre(e, E.length - ROAD_END_BACK, { x: 0, z: 0, tx: 0, tz: 1 });
+    const heading = headingOf(P.tx, P.tz);
+    roadEnds.push({ x: P.x, z: P.z, heading, width: E.width });
+    obstacles.push(obbRect({ cx: P.x, cz: P.z, hx: E.width / 2 + ROAD_END_OVER, hz: 0.5, rot: heading }));
   }
 
   // Lamps at the piers' ends.
@@ -736,7 +747,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   }
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
 
-  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, obstacles, bounds };
+  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, roadEnds, obstacles, bounds };
 }
 
 const HIT = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };

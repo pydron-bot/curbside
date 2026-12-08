@@ -22,6 +22,11 @@ export const SIGNAL_LENS_Y = [5.78, 5.5, 5.22] as const;
 const CRUISER_FROM = 7.5;
 /** The hulls' half beam and half length (island.glb), m. */
 const HULL = { boat_cruiser: [1.6, 4.5], boat_skiff: [0.95, 2.5] } as const;
+/** Gull flocks round the shore, and how far apart, m. */
+const GULL_FLOCKS = 6;
+const GULL_APART = 70;
+/** A jersey barrier's length (road_barrier_long, along its x), m, with a little gap. */
+const ROAD_BARRIER_LEN = 4.2;
 /** Buoys down the causeways: this far apart, and out from the road's edge, m. */
 const BUOY_EVERY = 48;
 const BUOY_OUT = 8;
@@ -36,6 +41,8 @@ export interface IslandDressing {
   landmarks: LandmarkProp[];
   /** What you can't walk, swim or drive through (the towers' legs, the boats' hulls). */
   solids: Rect[];
+  /** Where the gulls wheel (systems/gulls.ts): off the ends of the piers, the longest first, spread round the shore. */
+  gulls: Array<{ x: number; z: number }>;
 }
 
 /** Where a lane's signal head hangs (over the lane, back from its stop line), and its facing (toward the traffic). */
@@ -93,6 +100,21 @@ export function dressIsland(island: LowKeyIsland, water: DressingWater): IslandD
       const off = E.width / 2 + BUOY_OUT;
       const x = P.x - P.tz * off * side, z = P.z + P.tx * off * side;
       if (water.wet(x, z) && water.shore(x, z) < -6) prop('buoy', x, z, rand() * 6.28);
+    }
+  }
+
+  // --- The causeways' ends: a row of jersey barriers across the road (the solid
+  // is lowKey.ts's), flashing barrels in front of them.
+  for (const end of island.roadEnds) {
+    const fx = Math.sin(end.heading), fz = Math.cos(end.heading);
+    const n = Math.ceil((end.width + 4) / ROAD_BARRIER_LEN);
+    for (let k = 0; k < n; k++) {
+      const off = (k - (n - 1) / 2) * ROAD_BARRIER_LEN;
+      landmarks.push({ kind: 'road_barrier_long', x: end.x + fz * off, z: end.z - fx * off, y: 0, heading: end.heading, sx: 1, sy: 1, sz: 1 });
+    }
+    for (let k = 0; k < 5; k++) {
+      const off = (k - 2) * (end.width / 5);
+      prop('traffic_barrel', end.x - fx * 1.6 + fz * off, end.z - fz * 1.6 - fx * off, rand() * 6.28);
     }
   }
 
@@ -209,7 +231,14 @@ export function dressIsland(island: LowKeyIsland, water: DressingWater): IslandD
     prop('traffic_signal_island', P.x, P.z, heading);
   }
 
-  return { props, landmarks, solids };
+  // --- Gulls: a flock off the end of a pier, the longest first, none crowding another.
+  const gulls: IslandDressing['gulls'] = [];
+  for (const p of [...island.piers].sort((a, b) => b.length - a.length)) {
+    const x = p.x + Math.sin(p.rot) * (p.length + 6), z = p.z + Math.cos(p.rot) * (p.length + 6);
+    if (gulls.length < GULL_FLOCKS && gulls.every((f) => Math.hypot(f.x - x, f.z - z) > GULL_APART)) gulls.push({ x, z });
+  }
+
+  return { props, landmarks, solids, gulls };
 }
 
 /** Is (x, z) at least `r` clear of the pier's deck? */

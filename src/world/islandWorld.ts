@@ -35,6 +35,8 @@ export interface IslandWorld {
   extras: IslandExtras;
   /** Poles (among the street props) and the wires between them (world/islandPower.ts). */
   power: PowerLines;
+  /** Where the gulls wheel: off the piers' ends (world/islandDressing.ts). */
+  gulls: Array<{ x: number; z: number }>;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -81,5 +83,5 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
   useAreas(LOW_KEY_AREAS, lowKeyAreaOf(island));
-  return { island, field, lamps, city, dressing, parked, water, extras, power };
+  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls };
 }

@@ -14,7 +14,7 @@ import { BREACH_RADIUS_CAP } from '../systems/breaches';
 import type { Award } from '../systems/score';
 import type { CarSound } from './carSound';
 import { ChaosMeter, MAX_INTENSITY } from './chaos';
-import { AmbientBed, EngineVoice, FireVoice, RainVoice, RotorVoice, SirenVoice, StreetChain, TyreVoice, type SirenStyle } from './loops';
+import { AmbientBed, EngineVoice, FireVoice, RainVoice, RotorVoice, SirenVoice, StreetChain, SurfVoice, TyreVoice, type SirenStyle } from './loops';
 import {
   AIR_FILTER_BELOW,
   Dip,
@@ -256,6 +256,9 @@ export class GameAudio {
   private rain: RainVoice | null = null;
   private rainAmount = 0;
   private rainIdle = 0;
+  private surf: SurfVoice | null = null;
+  private seaAmount = 0;
+  private surfIdle = 0;
   private readonly sirens: SirenVoice[] = [];
   private rotorVoice: RotorVoice | null = null;
   /** Released continuous voices, disconnected once they've faded. */
@@ -362,6 +365,7 @@ export class GameAudio {
     if (push) {
       this.updateFire(f.vehicles, this.paramDt, now);
       this.updateRain(f.car !== null, this.paramDt, now);
+      this.updateSurf(f.car !== null, this.paramDt, now);
       this.updateSirens(this.paramDt, now);
       this.paramDt = 0;
     }
@@ -435,6 +439,16 @@ export class GameAudio {
   /** How hard it's raining, 0..1 (a weather loop; 0 fades it out). Call whenever it changes. */
   setRain(amount: number): void {
     this.rainAmount = clamp01(amount);
+  }
+
+  /** How near the sea the listener is, 0..1 (Low Key's surf; 0 fades it out). Call every frame or whenever it changes. */
+  setSea(amount: number): void {
+    this.seaAmount = clamp01(amount);
+  }
+
+  /** A gull crying at (x, z). */
+  gullCry(x: number, z: number): void {
+    this.oneShot('ambient', { x, z }, FALLOFF.horn, 0.35, 0.3, sfx.gullCry);
   }
 
   /** The ice cream van's jingle at (x, z). */
@@ -869,6 +883,7 @@ export class GameAudio {
       rotor: this.rotorVoice !== null,
       fire: this.fire !== null,
       rain: this.rain !== null,
+      surf: this.surf !== null,
       engine: m ? { archetype: this.engine!.archetype, rpm: Math.round(m.rpm), gear: m.gear, load: +m.load.toFixed(2), cranking: m.cranking } : null,
       music: music
         ? {
@@ -935,7 +950,7 @@ export class GameAudio {
     this.streetChain?.v.dispose();
     for (const s of this.sirens) s.v.dispose();
     this.rotorVoice?.v.dispose();
-    for (const x of [this.engine, this.tyres, this.fire, this.ambient, this.rain]) x?.v.dispose();
+    for (const x of [this.engine, this.tyres, this.fire, this.ambient, this.rain, this.surf]) x?.v.dispose();
     this.ctx?.close().catch(() => {});
     this.ctx = null;
   }
@@ -1578,6 +1593,18 @@ export class GameAudio {
     if (this.fire.idle > 4) {
       this.retire(this.fire.v, this.fire.release(now));
       this.fire = null;
+    }
+  }
+
+  private updateSurf(inCar: boolean, dt: number, now: number): void {
+    const amount = this.seaAmount;
+    if (amount > 0.01 && !this.surf) this.surf = new SurfVoice(this.ctx!, this.bank!, this.worldIn, now);
+    if (!this.surf) return;
+    this.surf.apply(amount, inCar, now);
+    this.surfIdle = amount > 0.005 ? 0 : this.surfIdle + dt;
+    if (this.surfIdle > 3) {
+      this.retire(this.surf.v, this.surf.release(now));
+      this.surf = null;
     }
   }
 

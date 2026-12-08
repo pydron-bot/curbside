@@ -1,7 +1,7 @@
 /**
  * Seagulls over the docks (pure; tests/gulls.test.ts): a few small flocks
  * wheeling over the water's edge along the industrial quarter's coast (the
- * city's south-east sides), each gull on its own wide, slowly breathing
+ * city's south-east sides; Low Key's piers, marina and beach), each gull on its own wide, slowly breathing
  * circle, mostly gliding with a bout of wing beats now and then, banked
  * into the turn. Where a gull is is a function of time alone: nothing to
  * step, nothing to save. render/gullMesh.ts draws them.
@@ -50,13 +50,16 @@ const FLOCKS: ReadonlyArray<readonly [number, number]> = [
   [1, 0.3],
 ];
 
-export function planGulls(seed: number): GullSpec[] {
+/** The city's flocks: over the water's edge, on the shore line or its corner. */
+export function cityGullFlocks(): Array<{ x: number; z: number }> {
+  return FLOCKS.map(([fx, fz]) => ({ x: fx >= 1 ? SHORE : fx * HALF_EXTENT, z: fz >= 1 ? SHORE : fz * HALF_EXTENT }));
+}
+
+/** A few birds wheeling round each of `flocks` (the city's docks unless given: Low Key passes its shore's). */
+export function planGulls(seed: number, flocks: ReadonlyArray<{ x: number; z: number }> = cityGullFlocks()): GullSpec[] {
   const rand = mulberry32((seed ^ 0x6a11) >>> 0);
   const out: GullSpec[] = [];
-  for (const [fx, fz] of FLOCKS) {
-    // Over the water's edge: on the shore line, or the corner.
-    const cx = fx >= 1 ? SHORE : fx * HALF_EXTENT;
-    const cz = fz >= 1 ? SHORE : fz * HALF_EXTENT;
+  for (const { x: cx, z: cz } of flocks) {
     const n = 3 + Math.floor(rand() * 3);
     const dir = rand() < 0.5 ? -1 : 1;
     for (let i = 0; i < n; i++) {

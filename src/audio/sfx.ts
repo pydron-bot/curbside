@@ -971,6 +971,28 @@ export function swimStroke(v: Voice): void {
   }
 }
 
+/** A herring gull's cry: a nasal "kee-ow", rising then falling, two or three in a row now and then. */
+export function gullCry(v: Voice): void {
+  const n = rnd(0, 1) < 0.4 ? 2 + Math.floor(rnd(0, 2)) : 1;
+  let t = v.t;
+  for (let i = 0; i < n; i++) {
+    const len = rnd(0.26, 0.42);
+    const f0 = rnd(1300, 1600);
+    const o = v.osc('sawtooth', f0, t, t + len + 0.02);
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.linearRampToValueAtTime(f0 * 1.55, t + len * 0.3);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.85, t + len);
+    const bp = v.filter('bandpass', 2400, 2.5);
+    const g = v.gain();
+    v.chain(o, bp, g, v.input);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.32, t + 0.03);
+    g.gain.setValueAtTime(0.28, t + len * 0.6);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    t += len + rnd(0.08, 0.16);
+  }
+}
+
 /** WASTED: a slam, the theme's hook over a minor chord sagging like a dying tape machine (stings.ts), and a bell. */
 export function wasted(v: Voice, key: number): void {
   const t = v.t;

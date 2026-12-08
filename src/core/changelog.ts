@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.41.0',
+    date: '2026-12-08',
+    title: 'Seaside',
+    notes: [
+      'Hear the sea on Low Key: surf rolling in louder as you near the shore, and gulls crying overhead.',
+      'Seagulls wheel round the island\'s piers by day.',
+      'The bridges off the island end at a line of barriers with flashing lamps.',
+      'The buoys along the causeways float with a ring on the water, so they don\'t look like stray cones.',
+    ],
+  },
+  {
     version: '0.40.1',
     date: '2026-12-08',
     title: 'Dry Feet',
