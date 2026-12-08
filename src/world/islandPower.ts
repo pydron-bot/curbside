@@ -13,9 +13,12 @@ import type { StreetProp } from './streetProps';
 const SPACING = 32;
 /** Out from the road's edge (the kerb line, as the lamps), m. */
 const KERB = 0.6;
-/** Wires hang from the insulators: across the pole (local x) and up, m. */
-export const WIRE_X = [-0.95, 0, 0.95] as const;
-export const WIRE_Y = 8.45;
+/** Wires hang from the insulators (props.glb's `wire_l`, `wire_c`, `wire_r`): across the pole (local x) and up, m. */
+export const WIRES: ReadonlyArray<readonly [x: number, y: number]> = [
+  [-1.05, 8.68],
+  [0, 9.24],
+  [1.05, 8.68],
+];
 /** Poles further apart than this (a gap where one was left out) aren't wired, m. */
 const MAX_SPAN = SPACING * 1.6;
 

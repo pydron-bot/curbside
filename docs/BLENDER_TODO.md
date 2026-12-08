@@ -939,10 +939,9 @@ On the shore and the beach (`props.glb`, `street` family):
   tris each. The poles are in the game now with a box stand-in
   (`STAND_INS.power_pole`, `src/render/propStandIns.ts`), so this root
   swaps in by name with no code change. The wires are drawn in code
-  (`render/island/powerLines.ts`) from the insulator tips at local x =
-  −0.95, 0, +0.95 m, y = 8.45 m (`WIRE_X`, `WIRE_Y` in
-  `world/islandPower.ts`): please put the insulators there, or say where
-  they ended up and the code side moves the constants.
+  (`render/island/powerLines.ts`) from the insulator tips, `WIRES` in
+  `world/islandPower.ts` (matched to the model's `wire_*` empties, see the
+  §16 notes).
 - **`pier_lamp`**: a short nautical lamp post for the pier ends, ~3 m, a
   caged glass head (`lamp_glow`). ≤ 80 tris. Replaces `streetlamp` on the
   piers (the pools of light on the water are already code-drawn).
