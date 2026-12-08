@@ -23,10 +23,12 @@ import {
   KEBAB_CLOCK,
   KEBAB_SECONDS,
   KEBAB_DISTRICTS,
+  KEBAB_HOURS,
   TAXI_EVERY,
   TAXI_QUEUE,
   kebabPhase,
   kebabTarget,
+  inHours,
   kebabTime,
   kerbOf,
   type Kerb,
@@ -109,6 +111,8 @@ export interface Kebab {
 }
 
 export class Kebabs implements Scene {
+  /** Runs on Low Key too: at the late bars on the boulevard (ShopSpot.late). */
+  readonly island = true;
   readonly kind = 'kebab';
   readonly list: Kebab[] = [];
   private scan = 0;
@@ -117,7 +121,8 @@ export class Kebabs implements Scene {
   private seekZ = 0;
   private readonly pickable = (i: number): boolean => {
     const s = this.life.streetMood.spots[i];
-    if (!s.neon || !KEBAB_DISTRICTS.includes(s.district)) return false;
+    // A late place anywhere (Low Key's bars), else a lit shopfront in the nightlife districts.
+    if (!s.neon || !(s.late || KEBAB_DISTRICTS.includes(s.district))) return false;
     const d = len2(s.x - this.seekX, s.z - this.seekZ);
     return d > PICK[0] && !this.life.crowded(s.x, s.z, 3);
   };
@@ -195,7 +200,9 @@ export class Kebabs implements Scene {
     const life = this.life;
     const at = life.d.focus();
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
-    if (!kebabTime(hour, districtAt(at.x, at.z)) || !roomFor(life, 6)) {
+    // Where the shops say which places are open late (Low Key), it's the hour that counts, not the district.
+    const late = life.streetMood.spots.some((s) => s.late);
+    if (!(late ? inHours(hour, KEBAB_HOURS) : kebabTime(hour, districtAt(at.x, at.z))) || !roomFor(life, 6)) {
       life.clock.defer('kebab', life.now, 10);
       return;
     }

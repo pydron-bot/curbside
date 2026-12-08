@@ -17,6 +17,7 @@ import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
 import { placePowerLines, type PowerLines } from './islandPower';
 import { dressIsland } from './islandDressing';
 import { planSeaside, type SeasidePlan } from './seaside';
+import { islandCarts } from './islandSpots';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -60,13 +61,16 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   // The §16 models: pier lamps, buoys, the beach, flame trees, pennants, signal heads, boats, the lighthouse.
   const dressed = dressIsland(island, water);
   island.props.push(...dressed.props);
+  // A few food carts behind the sidewalks, by the beach and on the boulevard (game/scenes/vendors.ts staffs them).
+  const carts = islandCarts(island, (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 1.5)) && !dressed.solids.some((o) => inRect(o, x, z, 1.5)));
+  island.props.push(...carts.props);
   const knockables: KnockableItem[] = [];
-  const solids: City['obstacles'] = [...power.solids, ...dressed.solids];
+  const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...carts.solids];
   island.props.forEach((p, i) => {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
-  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: [], busStops: [], propEditProblems: [] };
+  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: carts.vendors, busStops: [], propEditProblems: [] };
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
   const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
   const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };

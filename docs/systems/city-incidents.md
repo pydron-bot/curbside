@@ -261,7 +261,9 @@ you're wanted; `IN_PLAY` for the hydrant and the film shoot).
   (`Fights.start`: the shove, the fists, a ring watching). Then they drift
   home. **Join in:** they're drunk, half of them `fighter`s: shove one and
   it's on (provoked, they're let go swinging: `people.ts` letGo). The
-  shop's strip light spills warm onto the pavement at night.
+  shop's strip light spills warm onto the pavement at night. On Low Key
+  it's Low Key's late bars and takeaways (`ShopSpot.late`), anywhere on the
+  island, at the same hours ([low-key.md](low-key.md) *The pavement scenes*).
 - **Funeral procession** (`scenes/funeral.ts`, 09:00–16:00, every
   240–400 s): a black `limo` for the hearse and two or three black sedans
   at 5.5 m/s, 8.5 m apart; the hearse drives as calm traffic (lights,
@@ -293,7 +295,8 @@ you're wanted; `IN_PLAY` for the hydrant and the film shoot).
   and a third of the line piles in (`setOn` the fighters), rejoining the
   tail after; a blast, a hard crash or a knockout of yours within 45 m and
   the whole line stops and cheers. Drive through them and those flattened
-  drop out. 70–110 s, then they go on their way.
+  drop out. 70–110 s, then they go on their way. On Low Key the leader
+  walks the sidewalks (over at the junctions) from a point on one.
 - **Film shoot** (`scenes/filmShoot.ts`, 08:00–23:00 in Glass Heights,
   every 240–400 s): a set roped off at a kerb out of view 30–110 m off
   (the parking strip and the pavement, `SET_HALF` 18 × 5.2 m, so the lane

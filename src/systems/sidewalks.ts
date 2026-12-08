@@ -144,6 +144,35 @@ export function faceAlong(w: Walks, p: WalkPlace, heading: number): void {
 }
 
 /**
+ * A runner's way along the walks from (x, z) (a mugger, a shoplifter): the
+ * nearest walk point within `reach`, going the way along that leads away
+ * from (fromX, fromZ), and the one after if that's behind them (or under their feet). Into
+ * `out`; null with no walk in reach.
+ */
+export function fleeWalk(w: Walks, x: number, z: number, fromX: number, fromZ: number, reach: number, out: WalkPlace): WalkPlace | null {
+  if (!nearestWalk(w, x, z, reach, ZERO, out)) return null;
+  faceAlong(w, out, Math.atan2(x - fromX, z - fromZ));
+  const k = w.walks[out.walk];
+  const j = out.i + out.dir;
+  if (j >= 0 && j < k.xs.length && (k.xs[out.i] - x) * (k.xs[j] - k.xs[out.i]) + (k.zs[out.i] - z) * (k.zs[j] - k.zs[out.i]) <= 0) out.i = j;
+  return out;
+}
+
+/** The point someone on `p` at (x, z) makes for, moved on (over the road at a walk's end too: advanceWalk) once within `reach`; into `to`. */
+export function walkOnward(w: Walks, p: WalkPlace, x: number, z: number, reach: number, rand: () => number, to: { x: number; z: number }): { x: number; z: number } {
+  walkTarget(w, p, to);
+  const dx = to.x - x;
+  const dz = to.z - z;
+  if (dx * dx + dz * dz < reach * reach) {
+    advanceWalk(w, p, rand);
+    walkTarget(w, p, to);
+  }
+  return to;
+}
+
+const ZERO = (): number => 0;
+
+/**
  * Where pigeons land on the island (systems/pigeons.ts usePigeonSpots): the
  * sidewalk point nearest (x, z) within `reach`, strung out along whichever
  * axis the sidewalk runs nearer. Never the sea: the walks keep off it.
