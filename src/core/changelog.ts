@@ -15,6 +15,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.36.2',
+    date: '2026-12-08',
+    title: 'See-Through (try-out)',
+    notes: [
+      'In the try-out tilted view (?view=tilt), buildings, rooftops and trees between the camera and you are cut away round you, so a tall block never hides you or the street you\'re on. The normal view is unchanged.',
+    ],
+  },
+  {
     version: '0.36.1',
     date: '2026-12-08',
     title: 'Tilted View (try-out)',
