@@ -57,9 +57,26 @@ function blankDecals(): Texture {
   return t;
 }
 
+/** Cars kept clean: the services' fleets and the limo. */
+const KEPT_CLEAN: ReadonlySet<VehicleArchetype> = new Set<VehicleArchetype>(['police', 'police_suv', 'swat', 'ambulance', 'firetruck', 'cop_bike', 'limo']);
+
+/**
+ * How worn a car looks (CarMesh.wear) from a roll in [0, 1): most a little
+ * grimy, one in five properly dirty, one in ten a rusting beater; fleets and
+ * the limo kept clean.
+ */
+export function carWear(archetype: VehicleArchetype, r: number): number {
+  if (KEPT_CLEAN.has(archetype)) return r * 0.15;
+  if (r < 0.7) return 0.05 + (r / 0.7) * 0.3;
+  if (r < 0.9) return 0.4 + ((r - 0.7) / 0.2) * 0.3;
+  return 0.75 + ((r - 0.9) / 0.1) * 0.25;
+}
+
 interface ArchetypeMesh {
   mesh: InstancedMesh;
   paint: InstancedBufferAttribute;
+  /** Wear, damage, a per-car seed (CarMesh.wear, .damage). */
+  wear: InstancedBufferAttribute;
   state: InstancedBufferAttribute;
   siren: InstancedBufferAttribute;
   dims: CarDims;
@@ -172,6 +189,7 @@ export class CarBatch {
   create(archetype: VehicleArchetype, paint: ColorRepresentation): CarMesh {
     const car = createCarMesh(archetype, new Color(paint));
     car.underglow = pickUnderglow(archetype, this.roll(), this.roll());
+    car.wear = carWear(archetype, this.wearRoll());
     this.records.push({ car, x: 0, z: 0, speed: 0, brake: 0, idle: LIGHTS_LINGER, tracked: false });
     return car;
   }
@@ -181,7 +199,18 @@ export class CarBatch {
     car.archetype = archetype;
     car.paint.set(paint);
     car.underglow = pickUnderglow(archetype, this.roll(), this.roll());
+    car.wear = carWear(archetype, this.wearRoll());
   }
+
+  /** A roll for a car's wear, on its own counter so the neon rolls are as they were. */
+  private wearRoll(): number {
+    let h = (this.wearRolls++ * 0x85ebca6b + 0x2545f491) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  }
+
+  private wearRolls = 0;
 
   /** A uniform roll in [0, 1) for the cars' looks: a hashed counter, so a session's cars repeat run to run. */
   private roll(): number {
@@ -272,6 +301,7 @@ export class CarBatch {
       am.paint.setXYZ(i, car.paint.r, car.paint.g, car.paint.b);
       am.state.setXYZW(i, car.frontWheels[0]?.rotation.y ?? 0, car.charred ? 0 : rec.brake, car.charred ? 1 : 0, lights);
       am.siren.setX(i, car.siren && !car.charred ? 1 : 0);
+      am.wear.setXYZ(i, car.wear, car.damage, car.paint.r * 7.13 + car.paint.b * 3.71 + car.wear * 11.3);
 
       const d = am.dims;
       const heading = Math.atan2(sin, cos);
@@ -294,6 +324,7 @@ export class CarBatch {
       uploadRange(am.paint, n);
       uploadRange(am.state, n);
       uploadRange(am.siren, n);
+      uploadRange(am.wear, n);
     }
     this.uploadAll = false;
     this.live = live;
@@ -404,7 +435,7 @@ export class CarBatch {
     mesh.count = 0;
     mesh.name = `cars_${archetype}`;
     const attr = (size: number) => new InstancedBufferAttribute(new Float32Array(PER_ARCHETYPE * size), size).setUsage(DynamicDrawUsage);
-    am = { mesh, paint: attr(3), state: attr(4), siren: attr(1), dims: dimsOf(this.placeholder), count: 0 };
+    am = { mesh, paint: attr(3), wear: attr(3), state: attr(4), siren: attr(1), dims: dimsOf(this.placeholder), count: 0 };
     this.meshes.set(archetype, am);
     this.meshList.push(am);
     this.useGeometry(am, archetype);
@@ -419,6 +450,7 @@ export class CarBatch {
     geo.setAttribute('aPaint', am.paint);
     geo.setAttribute('aState', am.state);
     geo.setAttribute('aSiren', am.siren);
+    geo.setAttribute('aWear', am.wear);
     const old = am.mesh.geometry;
     am.mesh.geometry = geo;
     if (old !== this.placeholder) old.dispose();
@@ -430,6 +462,47 @@ export class CarBatch {
 export function setSiren(vehicle: { mesh: CarMesh }, on: boolean): void {
   vehicle.mesh.siren = on;
 }
+
+/**
+ * A car's age and knocks (fragment; p = model space, y up, z along the car;
+ * wear = (wear, damage, seed, how much: 1 paint, 0.5 trim)): road grime
+ * rising from the sills, dust on the roof, rust round the arches on the
+ * beaters, and with damage, scuffs and scratches down to primer plus dents
+ * (out: carDent, the normal's crumple) toward the bumpers where cars hit.
+ */
+const CAR_WEAR_GLSL = /* glsl */ `
+float carNoise(vec3 p, float k, float seed) {
+  return (ubNoise(p.xy * k + seed) + ubNoise(p.zy * k + seed * 1.7 + 5.0) + ubNoise(p.xz * k + seed * 2.3 + 11.0)) / 3.0;
+}
+vec3 carWear(vec3 col, vec3 p, vec4 w, out float dent) {
+  float wear = w.x * w.w;
+  float dmg = w.y * w.w;
+  float seed = fract(w.z) * 40.0;
+  // Grime: a brown-grey film thickest low down, in blotches.
+  float low = 1.0 - smoothstep(0.25, 0.95, p.y);
+  float blotch = carNoise(p, 1.6, seed);
+  float grime = clamp(wear * (0.35 + 0.9 * low) * (0.55 + 0.9 * blotch), 0.0, 0.85);
+  vec3 dirt = vec3(0.16, 0.13, 0.1);
+  col = mix(col, dirt * (0.8 + 0.4 * blotch), grime * 0.75);
+  // Dust settles on the roof and bonnet: lighter, flatter.
+  col = mix(col, vec3(0.42, 0.39, 0.34), wear * 0.25 * smoothstep(1.0, 1.4, p.y) * blotch);
+  // Rust: orange-brown eating out from the sills and arches on the oldest cars.
+  float rustAt = carNoise(p, 7.0, seed + 3.0) + low * 0.3 - (0.72 + (1.0 - wear) * 0.4);
+  float rust = smoothstep(0.0, 0.03, rustAt) * step(0.55, wear);
+  col = mix(col, vec3(0.2, 0.06, 0.02) * (0.7 + 0.6 * carNoise(p, 11.0, seed)), rust);
+  // Damage shows all over (the camera sees the bonnet and roof), worst toward the ends (|z|) where cars hit.
+  float ends = smoothstep(0.2, 1.0, abs(p.z) / 2.4);
+  float hit = dmg * (0.6 + 0.4 * ends) * (0.6 + 0.8 * carNoise(p, 0.9, seed + 7.0));
+  // Scratches: bold scrapes along noise contours, down to bright primer.
+  float line = 1.0 - smoothstep(0.02, 0.05, abs(carNoise(p * vec3(0.35, 3.0, 0.35), 3.0, seed + 13.0) - 0.5));
+  float scratch = line * smoothstep(0.2, 0.55, hit);
+  col = mix(col, vec3(0.62, 0.62, 0.6), scratch * 0.85);
+  // Dents: dark creased patches, and scuffed, dulled paint where it's been hit hardest.
+  float crease = smoothstep(0.54, 0.6, carNoise(p, 2.2, seed + 17.0)) * smoothstep(0.25, 0.7, hit);
+  col *= (1.0 - 0.5 * crease) * (1.0 - 0.3 * smoothstep(0.45, 1.0, hit));
+  dent = 0.9 * smoothstep(0.3, 0.9, hit);
+  return col;
+}`;
 
 function carMaterial(): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
@@ -446,6 +519,7 @@ function carMaterial(): MeshStandardMaterial {
       attribute vec3 aPaint;
       attribute vec4 aState;
       attribute float aSiren;
+      attribute vec3 aWear;
       uniform float uTime;
       uniform float uNight;
       uniform float uWetness;
@@ -454,7 +528,9 @@ function carMaterial(): MeshStandardMaterial {
       varying vec3 vCarSurf;
       varying vec3 vCarWorld;
       varying vec3 vCarNormal;
-      varying vec3 vCarDecal;`,
+      varying vec3 vCarDecal;
+      varying vec3 vCarLocal;
+      varying vec4 vCarWear;`,
     );
     shader.vertexShader = replace(
       shader.vertexShader,
@@ -506,7 +582,10 @@ function carMaterial(): MeshStandardMaterial {
       vCarEmissive = emis * (1.0 - charred);
       vCarSurf = mix(surf, vec3(0.95, 0.0, 0.03), charred);
       vCarWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-      vCarNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);`,
+      vCarNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
+      // Wear and damage (CarMesh.wear, .damage) on the bodywork only (w: 1 paint, 0.5 trim), none on a burnt shell.
+      vCarLocal = transformed;
+      vCarWear = vec4(aWear, (kind == 0 ? 1.0 : kind == 5 ? 0.5 : 0.0) * (1.0 - charred));`,
     );
     shader.fragmentShader = after(
       shader.fragmentShader,
@@ -517,9 +596,12 @@ function carMaterial(): MeshStandardMaterial {
       varying vec3 vCarWorld;
       varying vec3 vCarNormal;
       varying vec3 vCarDecal;
+      varying vec3 vCarLocal;
+      varying vec4 vCarWear;
       uniform sampler2D uDecals;
       ${UB_COMMON}
-      ${UB_STREET_LIGHT}`,
+      ${UB_STREET_LIGHT}
+      ${CAR_WEAR_GLSL}`,
     );
     shader.fragmentShader = replace(
       shader.fragmentShader,
@@ -529,7 +611,15 @@ function carMaterial(): MeshStandardMaterial {
         vec4 mark = texture2D(uDecals, vCarDecal.xy);
         carCol = mix(carCol, mark.rgb, mark.a * vCarDecal.z);
       }
+      float carDent = 0.0;
+      if (vCarWear.w > 0.0) carCol = carWear(carCol, vCarLocal, vCarWear, carDent);
       diffuseColor.rgb = carCol * ubCloudShade(vCarWorld.xz);`,
+    );
+    // Dents: the normal crumpled where the damage is (glints and shading break up).
+    shader.fragmentShader = after(
+      shader.fragmentShader,
+      '#include <normal_fragment_begin>',
+      'if (carDent > 0.0) normal = normalize(normal + carDent * (vec3(ubNoise(vCarLocal.xy * 2.6 + 9.0), ubNoise(vCarLocal.zy * 2.6 + 3.0), ubNoise(vCarLocal.xz * 2.6)) - 0.5));',
     );
     shader.fragmentShader = after(shader.fragmentShader, '#include <roughnessmap_fragment>', 'roughnessFactor = vCarSurf.x;');
     shader.fragmentShader = after(shader.fragmentShader, '#include <metalnessmap_fragment>', 'metalnessFactor = vCarSurf.y;');
