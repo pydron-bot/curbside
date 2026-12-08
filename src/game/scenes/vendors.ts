@@ -40,6 +40,8 @@ interface Cart {
 }
 
 export class Vendors implements Scene {
+  /** Runs on Low Key too: the island's carts (world/islandSpots.ts islandCarts). */
+  readonly island = true;
   readonly kind = 'vendors';
   readonly stands: Cart[] = [];
   private readonly open = new Set<VendorSpot>();

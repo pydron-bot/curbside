@@ -116,8 +116,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   doors are on the pavement in front (`island.police`, `island.fire`), the
   kerbside parked cars kept out of their bays. Units and fire trucks leave
   from them as in the city ([heat.md](heat.md),
-  [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs just
-  FireCrews here (`main.ts` `islandScenes`).
+  [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs only the
+  scenes marked `Scene.island` here (`main.ts` `islandScenes`;
+  `?islandscenes=all` tries every one).
 - **Guards for an empty grid**: `placeSprayShops`, `placeStation` and
   `placeHospital` return the island's stand-ins when the city has no
   blocks; the pickup crates' instance colours exist even with no pickups.
@@ -220,6 +221,42 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   water (ripples.ts) so they read as floating, not as cones.
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
   `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
+- **The pavement scenes** (`Scene.island`; places from
+  `world/islandSpots.ts`, tested in `tests/islandSpots.test.ts`, handed over
+  by `useIslandScenes` in `game/islandScenes.ts`, one line in main.ts):
+  - *Shop doors* (`useShopSpots` in shopSpots.ts): one per boulevard shop
+    (not USED CARS or the respray), a metre out from its front between the
+    car park's bays, a clear way out to the sidewalk; `apron` (the car park
+    and sidewalk, 16 m) is how far out `inFrontOf` reaches, so walkers on
+    the sidewalk duck in out of the rain. All have neon; the bars and
+    takeaways are `late`: kebab chucking-out time spills out of them
+    whatever the district (it keys on the hour where any spot is late), and
+    a loitering group always takes one. StreetMood, Shoplifters, Kebabs,
+    Hydrants and Deliveries find them through `life.streetMood`.
+  - *Kerbs* (`useKerbs` in incidents.ts): `kerbOf` is the road straight out
+    from a door (`graphKerb`, short of a corner's junction), the lane pulled
+    in 2 m from its edge; `kerbAhead` is the kerbside lane a car pulls in
+    to 20 m on (`graphKerbAhead`): the ice cream van stops there, by the
+    beach or 25% of the time anywhere, its queue 2.9 m to its right (on the
+    sidewalk; it used the grid's blocks before and stopped in the road).
+  - *Runners* (`fleeWalk`, `walkOnward` in sidewalks.ts): the mugger and
+    the shoplifter run along the sidewalks away from the player, over the
+    roads at the junctions; the conga's leader walks them; stray dogs trot
+    them (`Dog.walk` in systems/dogs.ts, put down on `walkSpot`), crossing
+    at the ends and finding one again after a scare.
+  - *Jaywalks* (`useCrossings` in passersBy.ts, `graphCrossing`): straight
+    over a street mid-block (12 m from the junctions) to a walk opposite;
+    not the boulevard (its median is planted). Back on the far side they
+    walk on the way they were going (`rejoin` faces their walk along it).
+  - *Buskers* (`useBuskSpots`, `islandVerges`): open ground 2.2 m behind the
+    sidewalk every 15 m along the boulevard and on the sand side of the
+    beach roads, off the car parks and lawns' buildings and furniture;
+    the watchers stand on the sidewalk.
+  - *Food carts* (`islandCarts`, in `dressing.street.vendors`): six just
+    behind the sidewalk, serving it, three on the beach roads, three in the
+    gaps between the boulevard's shops (90 m apart; none on THE STRIP,
+    whose shops leave no gap), solid boxes.
+  - Reactions (photos, shoves) needed nothing.
 
 ## Budget
 
@@ -234,9 +271,11 @@ road queries allocates.
 
 - Traffic doesn't overtake or change lanes; the scenes that put cars in
   particular places (cityLife) are off.
-- Of the city scenes (cityLife) only the fires and fire trucks run; no
+- Of the city scenes (cityLife) only those marked `island` run; no
   pigeons' perches or packages. Walkers don't
-  wait for the lights or gaps at the junctions.
+  wait for the lights or gaps at the junctions. Nobody jaywalks over the
+  boulevard; there are no carts on THE STRIP; an argument's or a fight's
+  ring of onlookers can stand out in the road (a 3 m sidewalk).
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark
   doesn't open its mouth.

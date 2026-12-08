@@ -91,6 +91,8 @@ interface Dodger {
 }
 
 export class Reactions implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'reactions';
   readonly acts: Act[] = [];
   readonly snaps: Snap[] = [];

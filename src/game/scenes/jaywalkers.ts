@@ -14,7 +14,7 @@
  */
 import { CAR_BODY, speed } from '../../entities/vehicle';
 import { cornerPoint } from '../../systems/crowd';
-import { hardStop, jaywalkTarget, nearMiss, threatIn, type Crossing } from '../../systems/passersBy';
+import { hardStop, islandCrossing, jaywalkTarget, nearMiss, threatIn, type Crossing } from '../../systems/passersBy';
 import { HALF_EXTENT, ROAD_WIDTH, SIDEWALK } from '../../world/city';
 import type { CrowdPed, Vehicle } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
@@ -76,6 +76,8 @@ interface Jaywalker {
 }
 
 export class Jaywalkers implements Scene {
+  /** Runs on Low Key too: over a street mid-block (useCrossings). */
+  readonly island = true;
   readonly kind = 'jaywalkers';
   readonly walkers: Jaywalker[] = [];
   private readonly pool: Jaywalker[] = [];
@@ -158,6 +160,9 @@ export class Jaywalkers implements Scene {
   /** Where `c` would cross to, into this.cross; false if not mid-block on a road. */
   private crossing(c: CrowdPed): boolean {
     const a = c.agent;
+    // On the island: over a street mid-block, to the sidewalk opposite.
+    const island = islandCrossing(a.s.x, a.s.z, this.cross);
+    if (island !== null) return island;
     cornerPoint(a.bx, a.bz, 0, this.nw);
     cornerPoint(a.bx, a.bz, 2, this.se);
     if (!jaywalkTarget(a.s.x, a.s.z, this.nw.x, this.nw.z, this.se.x, this.se.z, WALK_INSET, this.cross)) return false;

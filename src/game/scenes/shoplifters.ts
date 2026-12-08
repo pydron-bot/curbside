@@ -17,7 +17,8 @@
  */
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import { BLOCKS_PER_SIDE } from '../../world/city';
-import { blockAt, cornerPoint } from '../../systems/crowd';
+import { activeWalks, blockAt, cornerPoint } from '../../systems/crowd';
+import { fleeWalk, walkOnward, type WalkPlace } from '../../systems/sidewalks';
 import { nextCorner } from '../../systems/streetPeople';
 import {
   GOODS_PICK_UP,
@@ -69,12 +70,16 @@ export interface Lift {
   bz: number;
   corner: number;
   cw: boolean;
+  /** On Low Key: running along the sidewalks (systems/sidewalks.ts), over the roads at the junctions. */
+  walk: WalkPlace | null;
   /** Dropped goods: where (also their label's spot), and till when (0: none, or handed back). */
   readonly goods: { x: number; z: number };
   until: number;
 }
 
 export class Shoplifters implements Scene {
+  /** Runs on Low Key too: out of a boulevard shop's door, away along the sidewalks. */
+  readonly island = true;
   readonly kind = 'shoplift';
   readonly lifts: Lift[] = [];
   /** The last HAVE-A-GO HERO from here (sim time). */
@@ -208,9 +213,14 @@ export class Shoplifters implements Scene {
       bz: 0,
       corner: 0,
       cw: life.d.rand() < 0.5,
+      walk: null,
       goods: { x: 0, z: 0 },
       until: 0,
     };
+    // On the island: out across the car park to the sidewalk, then along it away from the player.
+    const walks = activeWalks();
+    const at = life.d.focus();
+    l.walk = walks && fleeWalk(walks, s.x + s.outX * (s.apron ?? 0), s.z + s.outZ * (s.apron ?? 0), at.x, at.z, 60, { walk: 0, i: 0, dir: 1 });
     // The corner of this block furthest from the player first: away from them.
     const b = blockAt(s.x, s.z);
     l.bx = b.bx;
@@ -260,6 +270,12 @@ export class Shoplifters implements Scene {
       return;
     }
     if (a.mode !== 'arrest' && a.mode !== 'walk') return;
+    const walks = activeWalks();
+    if (walks && l.walk) {
+      walkOnward(walks, l.walk, a.s.x, a.s.z, 1.2, life.d.rand, this.corner);
+      life.walkTo(t, this.corner.x, this.corner.z);
+      return;
+    }
     const c = cornerPoint(l.bx, l.bz, l.corner, this.corner);
     if (len2(c.x - a.s.x, c.z - a.s.z) < 1.2) {
       const n = nextCorner(l.bx, l.bz, l.corner, l.cw, life.d.rand() < CROSS, BLOCKS_PER_SIDE, this.next);

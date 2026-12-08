@@ -1,0 +1,291 @@
+/**
+ * Low Key's places for the city's pavement scenes (game/islandScenes.ts
+ * hands them over at boot): shop doors from the boulevard's shops, the
+ * kerb out front of a door and one a car can pull in to ahead, a straight
+ * way over a street for a jaywalker, open ground behind the sidewalk for a
+ * busker, and a few food carts by the beach and on the boulevard. The grid
+ * city works these out from its blocks; the island has no blocks, only
+ * its road graph, lots and car parks. Pure, tested in
+ * tests/islandSpots.test.ts.
+ */
+import type { Kerb } from '../systems/incidents';
+import type { Crossing } from '../systems/passersBy';
+import type { Rect } from './city';
+import type { District } from './districts';
+import { SIDEWALK_W, SIGNS, insidePoly, obbRect, polyDistance, type LowKeyIsland, type Lot, type Pad } from './lowKey';
+import type { Pose, RoadGraph, RoadHit } from './roadGraph';
+import type { ShopSpot } from './shopSpots';
+import type { VendorKind, VendorSpot } from './streetStops';
+import type { StreetProp } from './streetProps';
+import { inRect } from './islandExtras';
+import { len2 } from '../core/len';
+
+/** Late places: chucking-out time spills out of these (ShopSpot.late). Every island shop has a neon sign. */
+const LATE = new Set(['LOW TIDE BAR', 'TIKI LOUNGE', 'BAIT & BEER', 'LIQUOR', 'SHRIMP HUT', 'SUNNY SIDE DINER']);
+/** Not a door people use: a car lot and the respray (its booth is on the car park). */
+const NO_DOOR = new Set(['USED CARS', 'RESPRAY']);
+/** The spot stands this far out from the shop's wall (under the awning band), m. */
+const DOOR_OUT = 1;
+/** A car pulled in to the kerb stands this far in from the road's edge, m. */
+const PULL_IN = 2;
+/** On the pavement at the kerb's edge: this far out from the road's edge, m (as the city's kerbOf). */
+const KERB_OUT = 0.7;
+
+const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+const KERB: Kerb = { x: 0, z: 0, laneX: 0, laneZ: 0, heading: 0 };
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+
+/** The car park in front of a shop lot (lowKey.ts lays one per boulevard shop), or null. */
+function padOf(island: LowKeyIsland, l: Lot): Pad | null {
+  for (const p of island.pads) if (p.bays && Math.abs(p.rot - l.rot) < 1e-6 && len2(p.x - l.x, p.z - l.z) < l.d / 2 + p.d + 2) return p;
+  return null;
+}
+
+/**
+ * A door per boulevard shop: on its front, between the car park's middle
+ * bay and one beside it (so walkers come in between the parked cars),
+ * `out` toward the road. Walkers on the sidewalk past the car park count
+ * as in front of it (`apron`).
+ */
+export function islandShopSpots(island: LowKeyIsland, areaAt: (x: number, z: number) => District): ShopSpot[] {
+  const out: ShopSpot[] = [];
+  for (const l of island.lots) {
+    const name = SIGNS[l.sign]?.name;
+    if (l.kind !== 'shop' || !name || NO_DOOR.has(name)) continue;
+    const pad = padOf(island, l);
+    if (!pad) continue;
+    const fx = Math.sin(l.rot);
+    const fz = Math.cos(l.rot);
+    // Along the front (the lot's local +x).
+    const ax = Math.cos(l.rot);
+    const az = -Math.sin(l.rot);
+    const apron = pad.d + SIDEWALK_W;
+    // Either gap between the bays (the seed's first), or the middle: one with a clear way out to the sidewalk.
+    const way = l.seed < 0.5 ? -1 : 1;
+    let x = 0;
+    let z = 0;
+    let found = false;
+    for (const along of [way * (l.w / 6.4), -way * (l.w / 6.4), 0]) {
+      x = l.x + fx * (l.d / 2 + DOOR_OUT) + ax * along;
+      z = l.z + fz * (l.d / 2 + DOOR_OUT) + az * along;
+      if ((found = clearWay(island, x, z, fx, fz, apron))) break;
+    }
+    // Its road straight out front (not a corner's, round the side).
+    if (!found || len2(graphKerb(island.graph, x, z, fx, fz, KERB).x - x, KERB.z - z) > apron + 10) continue;
+    out.push({ x, z, outX: fx, outZ: fz, alongX: ax, alongZ: az, half: 1.6, neon: true, late: LATE.has(name) || undefined, apron, district: areaAt(x, z) });
+  }
+  return out;
+}
+
+/** Nothing built (a wall, a trunk, a post) on the way from (x, z) `far` m out along (fx, fz)? */
+function clearWay(island: LowKeyIsland, x: number, z: number, fx: number, fz: number, far: number): boolean {
+  for (let k = 0; k <= far; k += 1) if (island.obstacles.some((o) => inRect(o, x + fx * k, z + fz * k, 0.4))) return false;
+  return true;
+}
+
+/** Fill `out` from the road `e` at P (centre and tangent), on `side` (+1 right of a→b), the way the kerbside lane runs. */
+function kerbAt(g: RoadGraph, e: number, side: number, out: Kerb): Kerb {
+  const half = g.edges[e].width / 2;
+  // Right of a→b is (−tz, tx).
+  const nx = -P.tz * side;
+  const nz = P.tx * side;
+  out.x = P.x + nx * (half + KERB_OUT);
+  out.z = P.z + nz * (half + KERB_OUT);
+  out.laneX = P.x + nx * (half - PULL_IN);
+  out.laneZ = P.z + nz * (half - PULL_IN);
+  // Traffic keeps right: on the right of a→b it runs a→b.
+  out.heading = side > 0 ? Math.atan2(P.tx, P.tz) : Math.atan2(-P.tx, -P.tz);
+  return out;
+}
+
+/**
+ * The kerb straight out from a shop door at (x, z) facing (outX, outZ), on
+ * the first road that way (within 40 m), into `out`; incidents.ts kerbOf on
+ * the island. No road that way: a step out from the door.
+ */
+export function graphKerb(g: RoadGraph, x: number, z: number, outX: number, outZ: number, out: Kerb): Kerb {
+  for (let k = 0; k <= 40; k += 1.5) {
+    const hit = g.nearest(x + outX * k, z + outZ * k, 24, HIT);
+    if (!hit || (hit.node < 0 && hit.dist > g.edges[hit.edge].width / 2)) continue;
+    // The road's point level with the door, on the door's side.
+    const e = hit.edge;
+    const at = g.nearest(x, z, k + 30, HIT);
+    const E = g.edges[e];
+    // Clear of the junctions (a corner shop's kerb is short of the corner).
+    const s = Math.max(g.nodes[E.a].radius + 2, Math.min(E.length - g.nodes[E.b].radius - 2, at && at.edge === e ? at.s : hit.s));
+    g.centre(e, s, P);
+    const side = (x - P.x) * -P.tz + (z - P.z) * P.tx >= 0 ? 1 : -1;
+    return kerbAt(g, e, side, out);
+  }
+  out.x = out.laneX = x + outX * 3;
+  out.z = out.laneZ = z + outZ * 3;
+  out.heading = Math.atan2(-outZ, outX);
+  return out;
+}
+
+/**
+ * Pulling in ahead: for a car at (x, z) heading `heading` along a road
+ * (within 20 m of it, not in a junction, not a causeway), the kerbside lane `ahead` m on,
+ * pulled in to the kerb on its right, into `out`; false if that's within
+ * `clear` m of a junction or off the road's end.
+ */
+export function graphKerbAhead(g: RoadGraph, x: number, z: number, heading: number, ahead: number, clear: number, out: Kerb): boolean {
+  const hit = g.nearest(x, z, 20, HIT);
+  if (!hit || hit.node >= 0) return false;
+  const e = hit.edge;
+  const E = g.edges[e];
+  if (E.kind === 'causeway') return false;
+  g.centre(e, hit.s, P);
+  const dir = Math.sin(heading) * P.tx + Math.cos(heading) * P.tz >= 0 ? 1 : -1;
+  const s = hit.s + dir * ahead;
+  if (s < g.nodes[E.a].radius + clear || s > E.length - g.nodes[E.b].radius - clear) return false;
+  g.centre(e, s, P);
+  kerbAt(g, e, dir, out);
+  return true;
+}
+
+/**
+ * A jaywalker at (x, z) on the walking line `inset` m out from a street's
+ * edge, at least `corner` m from either junction: the walking line straight
+ * over the road, into `out` (nx, nz: the way over). False in a junction,
+ * off the walking line, near a corner, or on the boulevard and the
+ * causeways (a planted median, and no sidewalk).
+ */
+export function graphCrossing(g: RoadGraph, x: number, z: number, inset: number, corner: number, out: Crossing): boolean {
+  const hit = g.nearest(x, z, 24, HIT);
+  if (!hit || hit.node >= 0) return false;
+  const E = g.edges[hit.edge];
+  if (E.kind === 'boulevard' || E.kind === 'causeway') return false;
+  const line = E.width / 2 + inset;
+  if (Math.abs(Math.abs(hit.lateral) - line) > 1.5) return false;
+  if (hit.s < g.nodes[E.a].radius + corner || hit.s > E.length - g.nodes[E.b].radius - corner) return false;
+  g.centre(hit.edge, hit.s, P);
+  const side = hit.lateral >= 0 ? 1 : -1;
+  // Toward the far side: against this side's outward normal.
+  out.nx = P.tz * side;
+  out.nz = -P.tx * side;
+  out.x = P.x + out.nx * line;
+  out.z = P.z + out.nz * line;
+  return true;
+}
+
+/** A place just behind a sidewalk, facing the road. */
+export interface Verge {
+  x: number;
+  z: number;
+  /** Toward the road (the game's (sin, cos)). */
+  heading: number;
+  /** Along the sidewalk, unit. */
+  alongX: number;
+  alongZ: number;
+  edge: number;
+  /** By the beach (else on the boulevard). */
+  beach: boolean;
+}
+
+/**
+ * Open ground `back` m behind the sidewalk, every `step` m along the
+ * boulevard and the roads by the beach, facing the road: on land
+ * (`clear`), off the car parks and driveways, clear of the buildings and
+ * the street furniture, with no other road nearer. Where buskers and food
+ * carts go.
+ */
+export function islandVerges(island: LowKeyIsland, back: number, step: number, clear: (x: number, z: number) => boolean): Verge[] {
+  const g = island.graph;
+  const out: Verge[] = [];
+  const near = 2.5;
+  for (let e = 0; e < g.edges.length; e++) {
+    const E = g.edges[e];
+    if (E.kind === 'causeway') continue;
+    const s0 = g.nodes[E.a].radius + 14;
+    const s1 = E.length - g.nodes[E.b].radius - 14;
+    for (const side of [1, -1]) {
+      const off = (E.width / 2 + SIDEWALK_W + back) * side;
+      for (let s = s0; s <= s1; s += step) {
+        g.centre(e, s, P);
+        const x = P.x - P.tz * off;
+        const z = P.z + P.tx * off;
+        // By the beach: on the sand side of the road, the sand a few steps off.
+        const beach = insidePoly(island.beach, x, z) || polyDistance(island.beach, x, z) < 8;
+        if (E.kind !== 'boulevard' && !beach) continue;
+        if (!clear(x, z)) continue;
+        const hit = g.nearest(x, z, 40, HIT);
+        if (!hit || hit.edge !== e || hit.node >= 0) continue;
+        if (island.pads.some((p) => inBox(p.x, p.z, p.rot, p.w / 2 + 1, p.d / 2 + 1, x, z))) continue;
+        if (island.lots.some((l) => inBox(l.x, l.z, l.rot, l.w / 2 + 2, l.d / 2 + 2, x, z))) continue;
+        if (island.props.some((p) => len2(p.x - x, p.z - z) < near)) continue;
+        // Facing the road: against the outward normal.
+        out.push({ x, z, heading: Math.atan2(P.tz * side, -P.tx * side), alongX: P.tx, alongZ: P.tz, edge: e, beach });
+      }
+    }
+  }
+  return out;
+}
+
+/** Is (x, z) inside the box at (cx, cz) turned `rot` with half-sizes hx (across) and hz (along its facing)? */
+function inBox(cx: number, cz: number, rot: number, hx: number, hz: number, x: number, z: number): boolean {
+  const dx = x - cx;
+  const dz = z - cz;
+  const s = Math.sin(rot);
+  const c = Math.cos(rot);
+  return Math.abs(dx * c - dz * s) <= hx && Math.abs(dx * s + dz * c) <= hz;
+}
+
+/** Cart sizes (half the width, half the depth), m: streetProps.ts SOLID_HALF. */
+const CART: Readonly<Record<VendorKind, readonly [number, number]>> = {
+  food_cart_hotdog: [0.8, 0.4],
+  food_cart_coffee: [0.75, 0.4],
+  fruit_stand: [1.0, 0.5],
+};
+/** Carts by the beach and on the boulevard, at least this far apart, m. */
+const CARTS_BEACH = 3;
+const CARTS_BOULEVARD = 3;
+const CART_GAP = 90;
+const BEACH_KINDS: readonly VendorKind[] = ['food_cart_hotdog', 'fruit_stand', 'food_cart_coffee'];
+const BOULEVARD_KINDS: readonly VendorKind[] = ['food_cart_coffee', 'food_cart_hotdog', 'fruit_stand'];
+
+/**
+ * A few food carts just behind the sidewalk, serving it (the island has no
+ * kerbside pavement wide enough to stand one on): by the beach and in the
+ * gaps between the boulevard's shops. The models (street props), their
+ * solids, and the spots for the vendors' scene (game/scenes/vendors.ts).
+ */
+export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) => boolean): { vendors: VendorSpot[]; props: StreetProp[]; solids: Rect[] } {
+  const vendors: VendorSpot[] = [];
+  const props: StreetProp[] = [];
+  const solids: Rect[] = [];
+  const verges = islandVerges(island, 1.1, 9, clear);
+  const take = (beach: boolean, n: number, kinds: readonly VendorKind[]) => {
+    let k = 0;
+    for (const v of verges) {
+      if (k >= n) return;
+      if (v.beach !== beach || vendors.some((c) => len2(c.x - v.x, c.z - v.z) < CART_GAP)) continue;
+      const kind = kinds[k % kinds.length];
+      const [half, depth] = CART[kind];
+      const fx = Math.sin(v.heading);
+      const fz = Math.cos(v.heading);
+      // The first customer just off the serving side; the queue along the sidewalk, away from the vendor at the cart's end.
+      const serve = depth + 0.75;
+      const way = k % 2 === 0 ? 1 : -1;
+      vendors.push({
+        kind,
+        x: v.x,
+        z: v.z,
+        heading: v.heading,
+        serveX: v.x + fx * serve,
+        serveZ: v.z + fz * serve,
+        queueX: v.alongX * way,
+        queueZ: v.alongZ * way,
+        vendorX: v.x - v.alongX * way * (half + 0.55),
+        vendorZ: v.z - v.alongZ * way * (half + 0.55),
+        setting: 'park',
+      });
+      props.push({ kind, x: v.x, z: v.z, heading: v.heading, scale: 1, phase: 0, eastWest: false });
+      solids.push(obbRect({ cx: v.x, cz: v.z, hx: half, hz: depth, rot: v.heading }));
+      k++;
+    }
+  };
+  take(true, CARTS_BEACH, BEACH_KINDS);
+  take(false, CARTS_BOULEVARD, BOULEVARD_KINDS);
+  return { vendors, props, solids };
+}

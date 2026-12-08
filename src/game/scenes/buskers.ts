@@ -42,6 +42,12 @@ export interface BuskSpot {
   heading: number;
 }
 
+/** Low Key's pitches (world/islandSpots.ts islandVerges: open ground behind the sidewalk), in place of the parks' and plazas' edges; null on the grid. */
+let pitches: readonly BuskSpot[] | null = null;
+export function useBuskSpots(spots: readonly BuskSpot[] | null): void {
+  pitches = spots;
+}
+
 export interface Tip {
   fromX: number;
   fromZ: number;
@@ -61,6 +67,8 @@ export interface Busker {
 }
 
 export class Buskers implements Scene {
+  /** Runs on Low Key too: on the open ground behind the sidewalks (useBuskSpots). */
+  readonly island = true;
   readonly kind = 'buskers';
   readonly spots: BuskSpot[] = [];
   readonly buskers: Busker[] = [];
@@ -98,6 +106,10 @@ export class Buskers implements Scene {
     const life = this.life;
     const city = life.d.city;
     this.spots.length = 0;
+    if (pitches) {
+      for (const p of pitches) if (!life.d.vendors.some((v) => len2(v.x - p.x, v.z - p.z) < 7)) this.spots.push(p);
+      return;
+    }
     const bytes = lotBytes(city);
     city.blocks.forEach((b, i) => {
       if (b.kind === 'buildings' || b.kind === 'lot' || isCarPark(city, bytes, i)) return;

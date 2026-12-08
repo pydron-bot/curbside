@@ -8,7 +8,8 @@
  * family.
  */
 import { DogPack, type Dog, type DogCar, type DogRunner, type DogWorld } from '../../systems/dogs';
-import { cornerPoint, scare } from '../../systems/crowd';
+import { activeWalks, cornerPoint, scare } from '../../systems/crowd';
+import { walkSpot, type Walks } from '../../systems/sidewalks';
 import { newSimClock } from '../../systems/simLod';
 import { StaticGrid } from '../../world/collision';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT } from '../../world/city';
@@ -38,6 +39,8 @@ const RUNNER_RANGE = 45;
 const RUNNER_SECONDS = 9;
 
 export class StrayDogs implements Scene {
+  /** Runs on Low Key too: the dogs trot the sidewalks (systems/dogs.ts). */
+  readonly island = true;
   readonly pack: DogPack;
   private readonly grid: StaticGrid;
   private readonly runners: DogRunner[] = [];
@@ -201,6 +204,8 @@ export class StrayDogs implements Scene {
 
   /** A dog on the pavement of the block at (x, z), as near `want` m from it as can be (within `slack`). */
   private putNear(x: number, z: number, want: number, slack: number): Dog | null {
+    const walks = activeWalks();
+    if (walks) return this.putNearOnWalks(walks, x, z, want, slack);
     const clamp = (v: number) => Math.max(0, Math.min(BLOCKS_PER_SIDE - 1, Math.floor((v + HALF_EXTENT) / BLOCK_SIZE)));
     const bx = clamp(x);
     const bz = clamp(z);
@@ -230,6 +235,25 @@ export class StrayDogs implements Scene {
     return this.pack.add(sx, sz, bx, bz, edge + 1, Math.floor(this.life.d.rand() * DOG_COATS));
   }
 
+  /** On the island: on the sidewalk point as near `want` m from (x, z) as can be (within `slack`). */
+  private putNearOnWalks(w: Walks, x: number, z: number, want: number, slack: number): Dog | null {
+    let best = slack;
+    let sx = 0;
+    let sz = 0;
+    for (const k of w.walks) {
+      for (let i = 0; i < k.xs.length; i++) {
+        const d = Math.abs(len2(k.xs[i] - x, k.zs[i] - z) - want);
+        if (d < best && !this.world.blocked(k.xs[i], k.zs[i], 0.5)) {
+          best = d;
+          sx = k.xs[i];
+          sz = k.zs[i];
+        }
+      }
+    }
+    if (best === slack) return null;
+    return this.pack.add(sx, sz, 0, 0, 0, Math.floor(this.life.d.rand() * DOG_COATS));
+  }
+
   /** Take off the dog furthest from (x, z) that's out of view. */
   private dropFurthest(x: number, z: number): void {
     let far: Dog | null = null;
@@ -252,6 +276,18 @@ export class StrayDogs implements Scene {
     const dist = DOG_RING[0] + r() * (DOG_RING[1] - DOG_RING[0]);
     const tx = x + Math.sin(a) * dist;
     const tz = z + Math.cos(a) * dist;
+    const walks = activeWalks();
+    if (walks) {
+      // On the island: the sidewalk nearest that point.
+      const p = r() > AREA[districtAt(tx, tz)] ? null : walkSpot(walks, tx, tz, 25);
+      if (!p || life.inView(p.x, p.z, 5) || this.world.blocked(p.x, p.z, 0.5)) {
+        life.clock.defer('dog', life.now, 0.5);
+        return;
+      }
+      this.pack.add(p.x, p.z, 0, 0, 0, Math.floor(r() * DOG_COATS));
+      life.clock.start('dog', life.now);
+      return;
+    }
     const bx = Math.floor((tx + HALF_EXTENT) / BLOCK_SIZE);
     const bz = Math.floor((tz + HALF_EXTENT) / BLOCK_SIZE);
     if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE || r() > AREA[districtAt(tx, tz)]) {

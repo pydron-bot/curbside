@@ -152,6 +152,7 @@ import { KnockFx } from './render/knockFx';
 import { dressCity } from './world/dressing';
 import { ISLAND, switchWorld } from './world/mapChoice';
 import { buildIslandWorld } from './world/islandWorld';
+import { useIslandScenes } from './game/islandScenes';
 import { useMapPainter } from './ui/cityMap';
 import { islandMapPainter } from './ui/islandMap';
 import { GraphSignals } from './world/graphSignals';
@@ -239,6 +240,8 @@ if (lowKey) {
   useWalks(walks);
   // Pigeons land on the sidewalks too (the grid city's blocks would put them anywhere, the sea included).
   usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
+  // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
+  useIslandScenes(lowKey, walks);
 }
 /** Low Key's share of the city's traffic (a small town). */
 const ISLAND_TRAFFIC = 0.6;

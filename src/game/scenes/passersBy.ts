@@ -4,7 +4,8 @@
  * something, and putting them back on their way afterwards, round the
  * block the way they were going rather than back to the nearest corner.
  */
-import { ARREST_STOP, blockAt, cornerPoint, type PedAgent } from '../../systems/crowd';
+import { ARREST_STOP, activeWalks, blockAt, cornerPoint, type PedAgent } from '../../systems/crowd';
+import { faceAlong, walkTarget } from '../../systems/sidewalks';
 import { walkOn, type WalkOn } from '../../systems/passersBy';
 import type { CrowdPed } from '../population';
 import type { SceneCtx } from '../cityLife';
@@ -62,6 +63,12 @@ export function rejoin(life: SceneCtx, c: CrowdPed, dirX: number, dirZ: number):
   if (a.mode === 'fight' || a.mode === 'shoot') return letGo(life, c);
   handBack(life, c);
   if (a.scene || a.mode !== 'walk') return;
+  // On the island: on along the sidewalk they're on now (handBack found it), the same way.
+  const walks = activeWalks();
+  if (walks) {
+    if (a.walk) faceAlong(walks, a.walk, Math.atan2(dirX, dirZ));
+    return;
+  }
   const { bx, bz } = blockAt(a.s.x, a.s.z);
   cornerPoint(bx, bz, 0, nw);
   cornerPoint(bx, bz, 2, se);
@@ -72,9 +79,12 @@ export function rejoin(life: SceneCtx, c: CrowdPed, dirX: number, dirZ: number):
   a.clockwise = on.clockwise;
 }
 
-/** The way `a` is walking round their block (toward the corner ahead), unit, into `out`. */
+/** The way `a` is walking round their block (toward the corner ahead; on the island, along their sidewalk), unit, into `out`. */
 export function heading(a: PedAgent, out: { x: number; z: number }): { x: number; z: number } {
-  cornerPoint(a.bx, a.bz, a.corner, out);
+  const walks = activeWalks();
+  // On the island: toward the sidewalk point they're making for.
+  if (walks && a.walk) walkTarget(walks, a.walk, out);
+  else cornerPoint(a.bx, a.bz, a.corner, out);
   const dx = out.x - a.s.x;
   const dz = out.z - a.s.z;
   const d = Math.sqrt(dx * dx + dz * dz) || 1;
