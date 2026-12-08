@@ -61,6 +61,13 @@ export function pickupLabel(kind: PickupKind): string {
   return `+ ${WEAPONS[kind].label}`;
 }
 
+/** A crate's kind, by the city's odds. */
+export function pickKind(rand: () => number): PickupKind {
+  let r = rand();
+  for (const [k, w] of KINDS) if ((r -= w) <= 0) return k;
+  return 'pistol';
+}
+
 /** `count` crates in the core city; a bigger city's ring gets as many again per core-sized area. */
 export function generatePickups(seed: number, count = CORE_COUNT): Pickup[] {
   const out: Pickup[] = [];
@@ -71,9 +78,7 @@ export function generatePickups(seed: number, count = CORE_COUNT): Pickup[] {
       const a = cornerPoint(bx, bz, edge);
       const b = cornerPoint(bx, bz, edge + 1);
       const t = 0.25 + rand() * 0.5;
-      let r = rand();
-      let kind: PickupKind = 'pistol';
-      for (const [k, w] of KINDS) if ((r -= w) <= 0) { kind = k; break; }
+      const kind = pickKind(rand);
       out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, kind, respawnAt: 0 });
     }
   };

@@ -258,9 +258,9 @@ const scene = new Scene();
 const city = lowKey ? lowKey.city : generateCity(1337, ACTIVE_MAP);
 expose('city', city);
 expose('lowKey', lowKey);
-const pickups = lowKey ? [] : placePickups(1337, ACTIVE_MAP);
+const pickups = lowKey ? lowKey.extras.pickups : placePickups(1337, ACTIVE_MAP);
 /** Stunt ramps and kickers: their sides and backs are solid. */
-const ramps = lowKey ? [] : placeCityRamps(1337, ACTIVE_MAP);
+const ramps = lowKey ? lowKey.extras.ramps : placeCityRamps(1337, ACTIVE_MAP);
 expose('ramps', ramps);
 /** Street furniture and landmark models: lamp posts, signal poles, bollards, booth walls... collide. */
 const dressing = lowKey ? lowKey.dressing : dressCity(city, pickups, ramps);

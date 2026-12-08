@@ -13,6 +13,7 @@ import { bakeIslandField, type IslandField } from './islandField';
 import { LOW_KEY_AREAS, generateLowKey, lowKeyAreaOf, type LowKeyIsland } from './lowKey';
 import { useAreas } from './districts';
 import { islandWater, type IslandWater } from './islandWater';
+import { placeIslandExtras, type IslandExtras } from './islandExtras';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -28,6 +29,8 @@ export interface IslandWorld {
   parked: ParkingSpot[];
   /** The sea you sink and swim in (not the causeways or the piers). */
   water: IslandWater;
+  /** Weapon crates, stunt ramps (and the pier jump) and the respray booth (world/islandExtras.ts). */
+  extras: IslandExtras;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -48,22 +51,25 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
   const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: [], busStops: [], propEditProblems: [] };
-  const dressing: Dressing = { street, landmarks: { props: [], solids: [], knockables: [], avoid: [] }, solids, knockables };
+  const water = islandWater(island, field);
+  const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
+  const landmarks = { props: extras.props, solids: extras.solids, knockables: [], avoid: [] };
+  const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
 
   // The police work out of the first shop on the boulevard east of the spawn, for now (stage 4 builds a station).
   const front = island.lots.filter((l) => l.kind === 'shop').sort((a, b) => Math.abs(a.x - island.spawn.x - 120) - Math.abs(b.x - island.spawn.x - 120))[0];
   const station = front ? { x: front.x + Math.sin(front.rot) * (front.d / 2 + 2), z: front.z + Math.cos(front.rot) * (front.d / 2 + 2), heading: front.rot } : { x: island.spawn.x, z: island.spawn.z, heading: 0 };
-  const city: City = { seed, blocks: [], buildings: [], trees: [], obstacles: island.obstacles, station };
+  const city: City = { seed, blocks: [], buildings: [], trees: [], obstacles: island.obstacles, station, sprayShops: extras.sprayShops };
 
   // A share of the island's parking spots get a car; the rest stay empty for the ones people drive in.
   const parked: ParkingSpot[] = [];
   let k = seed;
   const next = () => ((k = (k * 1103515245 + 12345) >>> 0) / 4294967296);
-  for (const s of island.parked) {
+  for (const s of extras.parked) {
     if (next() > 0.5) continue;
     const archetype = ARCHETYPES[Math.floor(next() * ARCHETYPES.length)];
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
   useAreas(LOW_KEY_AREAS, lowKeyAreaOf(island));
-  return { island, field, lamps, city, dressing, parked, water: islandWater(island, field) };
+  return { island, field, lamps, city, dressing, parked, water, extras };
 }

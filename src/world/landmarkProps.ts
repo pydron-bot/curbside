@@ -47,7 +47,7 @@ export interface LandmarkInput {
 }
 
 /** The spray booth's walls in its own frame (mouth at -z), thickened so nothing fast slips through, m. */
-const BOOTH_WALLS: readonly Rect[] = [
+export const BOOTH_WALLS: readonly Rect[] = [
   { minX: -3.15, minZ: -4.5, maxX: -2.7, maxZ: 4.65 },
   { minX: 2.7, minZ: -4.5, maxX: 3.15, maxZ: 4.65 },
   { minX: -3.15, minZ: 4.2, maxX: 3.15, maxZ: 4.65 },

@@ -51,8 +51,8 @@ const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
 export const SPRAY_SLOTS: readonly LandmarkId[] = ['spray-nw', 'spray-ne', 'spray-sw', 'spray-se'];
 
 export function placeSprayShops(city: City): SprayShop[] {
-  // Low Key (no grid blocks) has no bays yet.
-  if (city.blocks.length === 0) return [];
+  // Low Key (no grid blocks) places its own (world/islandExtras.ts).
+  if (city.blocks.length === 0) return city.sprayShops ?? [];
   return sprayShopSlots(city).map((s) => s.shop);
 }
 

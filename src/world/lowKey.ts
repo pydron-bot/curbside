@@ -123,9 +123,11 @@ export const SIGNS: ReadonlyArray<{ name: string; colour: string }> = [
   { name: 'LAUNDRY', colour: '#8cf0ff' },
   { name: 'PALM MOTEL', colour: '#ff5a7a' },
   { name: 'MARINA', colour: '#3fe0ff' },
+  { name: 'RESPRAY', colour: '#5dff9a' },
 ];
 export const SIGN_MOTEL = 18;
 export const SIGN_MARINA = 19;
+export const SIGN_RESPRAY = 20;
 
 /** Wall paints (sRGB): Florida pastels and a few whites. */
 export const WALLS: readonly string[] = ['#f4c7b8', '#f7e3a1', '#b9e4d0', '#a9d2ef', '#f2b5c9', '#efe9dc', '#d9c2ef', '#f6d0a0', '#c9e8a8', '#ffffff', '#e5d3b3', '#9fd8e0'];
@@ -470,7 +472,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     if (!onLand(b.cx, b.cz, margin) || !roadClear(b.cx, b.cz, SIDEWALK_W + 0.5)) return false;
     return !boxes.some((o) => obbOverlap(o, b));
   };
-  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA));
+  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY));
   let nextSign = 0;
   let motel = false;
 
