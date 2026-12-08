@@ -40,6 +40,14 @@ function quarters(a: readonly [string, string], b: readonly [string, string], si
  * its stand-in.
  */
 export const STAND_INS: Readonly<Record<string, readonly Part[]>> = {
+  // Low Key's power pole: crossarm across (x), three insulators (world/islandPower.ts hangs the wires there).
+  power_pole: [
+    ['wood', WOOD, 0, 0, 0, 0.26, 8.9, 0.26],
+    ['wood', '#6e5440', 0, 8.2, 0, 2.3, 0.14, 0.14],
+    ['white', '#d8d4c8', -0.95, 8.34, 0, 0.09, 0.12, 0.09],
+    ['white', '#d8d4c8', 0, 8.34, 0, 0.09, 0.12, 0.09],
+    ['white', '#d8d4c8', 0.95, 8.34, 0, 0.09, 0.12, 0.09],
+  ],
   // Road works.
   traffic_barrel: [
     ['barrier_orange', ORANGE, 0, 0, 0, 0.56, 0.95, 0.56],

@@ -37,6 +37,7 @@ import { createIslandGround } from './island/islandGround';
 import { createIslandPaving } from './island/islandPaving';
 import { createIslandBuildings } from './island/islandBuildings';
 import { createSky, type Sky } from './island/sky';
+import { createPowerLines } from './island/powerLines';
 import { useLampField } from './shaderLib';
 
 /** Where the player is, for the marker that keeps them findable. */
@@ -162,6 +163,7 @@ export class Look {
       root.add(createIslandPaving(islandWorld.island));
       const buildings = createIslandBuildings(islandWorld.island);
       root.add(buildings.root);
+      root.add(createPowerLines(islandWorld.power));
       this.addGlowSource((g, view) => buildings.drawGlows(g, view));
       scene.add(root);
       this.island = root;

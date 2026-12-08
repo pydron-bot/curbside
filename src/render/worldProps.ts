@@ -85,6 +85,8 @@ export class WorldProps {
       'traffic_cone',
       // Street props, round 2 (box stand-ins until props.glb has them: propStandIns.ts).
       'parking_meter',
+      // Low Key's power poles (BLENDER_TODO §16; a stand-in for now).
+      'power_pole',
       'planter',
       'bike_rack',
       'recycling_bin',

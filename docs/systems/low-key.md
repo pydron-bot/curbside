@@ -132,6 +132,35 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   radarRoute.ts): onto the nearest road, the shortest way round the graph
   (`distancesTo` from both ends of the target's road), then in.
 
+- **Pickups, ramps and the respray** (`world/islandExtras.ts`, tested in
+  `tests/islandExtras.test.ts`): crates on the sidewalks (about one per
+  70 m of road, 25 m apart, the city's odds via `pickKind`), on some pier
+  ends, and a pistol, grenades and armour on the spawn's sidewalk. Six
+  ramps and six kickers on straight stretches that run along an axis
+  (ramps.ts's collision is axis-aligned), 120 m and 70 m apart, and one on
+  the end of the longest pier that's near an axis and wide enough: off it
+  into the sea. The respray booth stands on the car park of the boulevard
+  shop nearest 220 m west of the spawn (its sign becomes RESPRAY, the
+  parked cars there go); its walls are rotated boxes (`obb`).
+  `City.sprayShops` hands it to `placeSprayShops`, so heat.ts, the radar
+  and the export garage see it. All of it draws through the landmarks
+  family (`spray_booth`, `ramp`, `kicker` props).
+- **People** (`systems/sidewalks.ts`, tested in `tests/sidewalks.test.ts`):
+  `buildWalks` lays a polyline down each side of every road but the
+  causeways, points every 6 m in the sidewalk's middle, junction to
+  junction. `useWalks` in crowd.ts: a walker with `p.walk` heads for its
+  walk's next point; at a walk's end it steps over to another walk ending
+  at the same junction (a crossing, at a brisk pace); pauses stop where
+  they are; `resumeWalking` (after fleeing, fighting) snaps to the nearest
+  walk point, facing on. Population's `spawnWalkers` puts a group on the
+  sidewalk nearest a point in the spawn ring. The crowd is 0.8× the
+  quality tier's. No kerb waits or lights for walkers yet.
+- **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
+  a pole every 32 m down the other side of each street from its lamps
+  (`power_pole` street props, a box stand-in for now, each a 0.5 m solid),
+  three wires per span as crossed ribbons sagging 0.75 m: one mesh, one
+  draw.
+
 ## Budget
 
 Scenery is about seven draws for the whole island (ground, paving, walls,
@@ -144,9 +173,9 @@ road queries allocates.
 
 - Traffic doesn't overtake or change lanes; the scenes that put cars in
   particular places (cityLife) are off.
-- No crowds, city scenes, pigeons' perches or packages; no weapon
-  pickups, stunt ramps or respray shop yet (axis-aligned ramps would fit
-  the ~30 straight east-west stretches; ramps.ts assumes axis headings).
+- No city scenes (cityLife), pigeons' perches or packages. Walkers don't
+  wait for the lights or gaps at the junctions.
+- Ramps only where a road runs along an axis (ramps.ts's collision).
 - Everything is code-drawn: the models asked for are
   [BLENDER_TODO.md](../BLENDER_TODO.md) §16 (boats, shark, beach props,
   flame tree, power poles, lighthouse, pier ramp).

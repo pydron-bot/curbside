@@ -13,7 +13,8 @@ import { bakeIslandField, type IslandField } from './islandField';
 import { LOW_KEY_AREAS, generateLowKey, lowKeyAreaOf, type LowKeyIsland } from './lowKey';
 import { useAreas } from './districts';
 import { islandWater, type IslandWater } from './islandWater';
-import { placeIslandExtras, type IslandExtras } from './islandExtras';
+import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
+import { placePowerLines, type PowerLines } from './islandPower';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -31,6 +32,8 @@ export interface IslandWorld {
   water: IslandWater;
   /** Weapon crates, stunt ramps (and the pier jump) and the respray booth (world/islandExtras.ts). */
   extras: IslandExtras;
+  /** Poles (among the street props) and the wires between them (world/islandPower.ts). */
+  power: PowerLines;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -44,14 +47,17 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   const b = island.bounds;
   const lamps = buildLampField(island.lamps, b.minX, b.minZ, b.maxX, b.maxZ);
 
+  const water = islandWater(island, field);
+  // Power poles down the streets (before the street props are listed: they're among them).
+  const power = placePowerLines(island, (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 0.6)) && island.props.every((p) => Math.hypot(p.x - x, p.z - z) > 2.5));
+  island.props.push(...power.poles);
   const knockables: KnockableItem[] = [];
-  const solids: City['obstacles'] = [];
+  const solids: City['obstacles'] = [...power.solids];
   island.props.forEach((p, i) => {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
   const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: [], busStops: [], propEditProblems: [] };
-  const water = islandWater(island, field);
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
   const landmarks = { props: extras.props, solids: extras.solids, knockables: [], avoid: [] };
   const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
@@ -71,5 +77,5 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
   useAreas(LOW_KEY_AREAS, lowKeyAreaOf(island));
-  return { island, field, lamps, city, dressing, parked, water, extras };
+  return { island, field, lamps, city, dressing, parked, water, extras, power };
 }

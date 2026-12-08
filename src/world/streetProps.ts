@@ -47,6 +47,8 @@ export const STREET_PROP_KINDS = [
   'tree_round',
   'tree_tall',
   'palm',
+  // Low Key's power lines (world/islandPower.ts).
+  'power_pole',
   'parking_meter',
   'planter',
   'bike_rack',
