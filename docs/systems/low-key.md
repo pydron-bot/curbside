@@ -71,8 +71,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   buildings and piers, painted once.
 - **Water** (`world/islandWater.ts`, `systems/water.ts`, tested in
   `tests/water.test.ts`): `wet(x, z)` is past the shoreline by 0.8 m, off
-  the causeways' carriageway and the pier decks. A car whose middle runs
-  into it (not flying over it) splashes (`splash` event: sound), slows
+  the causeways' carriageway and the pier decks; `deep(x, z)` the same
+  past 6 m (`CAR_DEPTH`): cars drive through the shallows. A car whose
+  middle runs into deep water (not flying over it) splashes (`splash` event: sound), slows
   hard, is out of play (no AI, not enterable), its driver bails out at
   0.6 s, it sinks over 5 s and is retired. On foot in the water the player
   swims (`SWIM`, under their control, slower than walking; facing the way

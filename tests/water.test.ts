@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BAIL_AFTER, SINK_DEPTH, SINK_SECONDS, Sinking, type SinkSim } from '../src/systems/water';
-import { islandWater } from '../src/world/islandWater';
+import { CAR_DEPTH, islandWater } from '../src/world/islandWater';
 import { generateLowKey } from '../src/world/lowKey';
 import { bakeIslandField, coastDistance } from '../src/world/islandField';
 
@@ -78,6 +78,26 @@ describe('Low Key water', () => {
       }
     }
     expect(water.wet(island.bounds.minX + 5, island.bounds.minZ + 5)).toBe(true);
+  });
+
+  it('a car drives through the shallows: only deep water past them sinks it', () => {
+    // Out from the shore across the beach: wet (swim) first, deep (sink) a few metres further.
+    const b = island.beach;
+    let cx = 0, cz = 0;
+    for (let i = 0; i < b.length; i += 2) {
+      cx += b[i];
+      cz += b[i + 1];
+    }
+    cx /= b.length / 2;
+    cz /= b.length / 2;
+    let z = cz;
+    while (!water.wet(cx, z)) z += 0.25;
+    expect(water.deep(cx, z)).toBe(false);
+    let z2 = z;
+    while (!water.deep(cx, z2)) z2 += 0.25;
+    expect(z2 - z).toBeGreaterThan(3);
+    expect(-coastDistance(field, cx, z2)).toBeGreaterThanOrEqual(CAR_DEPTH - 0.01);
+    expect(water.deep(island.bounds.minX + 5, island.bounds.minZ + 5)).toBe(true);
   });
 
   it('pier decks hold you up, the water beside them does not', () => {

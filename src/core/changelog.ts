@@ -15,6 +15,12 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.39.1',
+    date: '2026-12-08',
+    title: 'Paddling',
+    notes: ['Cars drive through Low Key\'s shallows now, and only go under where the water gets deep.'],
+  },
+  {
     version: '0.39.0',
     date: '2026-12-08',
     title: 'Surf\'s Up',

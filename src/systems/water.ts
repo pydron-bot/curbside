@@ -1,6 +1,6 @@
 /**
  * Cars in the sea and people swimming (Low Key). A car whose middle runs off
- * into deep water slows hard, its driver bails out, it settles and sinks over
+ * into deep water (past the shallows: `wet` here is the world's `deep`) slows hard, its driver bails out, it settles and sinks over
  * SINK_SECONDS and is gone. Someone in the water swims: slow, low in it
  * (SWIM_DEPTH: only the head and shoulders over the surface), back to shore.
  * Pure: the world says where it's wet; main.ts wires the rest.

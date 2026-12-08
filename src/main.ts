@@ -970,7 +970,8 @@ const contact: CarContact = { x: 0, z: 0, nx: 0, nz: 0, closingA: 0, closingB: 0
 // Indexed loops throughout: simulate is too big for V8 to inline every array
 // iterator into, and each one it doesn't allocates a result per element.
 /** Low Key: cars that run into the sea sink (systems/water.ts); their driver swims back. */
-const sinking = lowKey ? new Sinking<Vehicle>(lowKey.water) : null;
+// Cars drive through the shallows and go under where it's deep.
+const sinking = lowKey ? new Sinking<Vehicle>({ wet: (x, z) => lowKey.water.deep(x, z) }) : null;
 if (lowKey) useWetGround((x, z) => lowKey.water.wet(x, z));
 expose('sinking', sinking);
 let wasSwimming = false;

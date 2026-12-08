@@ -8,10 +8,14 @@ import type { LowKeyIsland } from './lowKey';
 
 /** Into the sea this far past the shoreline before the water takes you, m (the surf is wadeable). */
 export const SHORE_GRACE = 0.8;
+/** A car drives through the shallows: it only goes under this far out past the shoreline, m (about where the sand stops showing through). */
+export const CAR_DEPTH = 6;
 
 export interface IslandWater {
-  /** Is (x, z) water you sink or swim in? */
+  /** Is (x, z) water you swim in? */
   wet(x: number, z: number): boolean;
+  /** Is (x, z) deep enough to sink a car (past the shallows)? */
+  deep(x: number, z: number): boolean;
   /** Signed distance to the coast, m (+ on land): for steering a swimmer back. */
   shore(x: number, z: number): number;
   /** How far out to sea, m, to the nearest place to climb out: the coast, a causeway or a pier (≤ 0 ashore). */
@@ -58,6 +62,9 @@ export function islandWater(island: LowKeyIsland, field: IslandField): IslandWat
   return {
     wet(x, z) {
       return coastDistance(field, x, z) < -SHORE_GRACE && !onDeck(x, z) && !onCauseway(x, z);
+    },
+    deep(x, z) {
+      return coastDistance(field, x, z) < -CAR_DEPTH && !onDeck(x, z) && !onCauseway(x, z);
     },
     shore(x, z) {
       return coastDistance(field, x, z);
