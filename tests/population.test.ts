@@ -210,7 +210,7 @@ describe('population: recycling', () => {
     const self = pop.addPed(spawnPed(5, 5, 0, 0.5, random(6)), undefined, 'tuna');
     expect(self.model).toBe(tuna.model);
     const last = vi.mocked(self.model.setOutfit).mock.calls.at(-1)![0];
-    expect(Object.keys(last).sort()).toEqual(['hair', 'pants', 'shirt', 'shoes', 'skin']);
+    expect(Object.keys(last).sort()).toEqual(['accent', 'hair', 'look', 'pants', 'shirt', 'shoes', 'skin']);
     expect(Object.values(last).every((c) => c === undefined)).toBe(true);
   });
 

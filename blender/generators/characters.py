@@ -63,23 +63,23 @@ PLAYER = {
 
 # Default colours only: the game recolours every person through a palette.
 BODIES = {
-    "player": dict(rig="Player", palette=PLAYER),
+    "player": dict(rig="Player", variants=True, palette=PLAYER),
     # Same jacket, rig and clips; a smaller frame tapering to a waist, wider hips and a ponytail
     # that sticks out behind the head (reads from above).
     "player_f": dict(rig="player_f", height=0.97, shoulders=0.9, depth=0.92, limbs=0.88, waist=True, hips=1.12,
-                     ponytail=True, palette=PLAYER),
+                     ponytail=True, variants=True, palette=PLAYER),
     "ped_slim": dict(
-        rig="ped_slim", height=1.06, shoulders=0.88, depth=0.9, limbs=0.85, backpack=True,
+        rig="ped_slim", height=1.06, shoulders=0.88, depth=0.9, limbs=0.85, backpack=True, variants=True,
         palette={"skin": (190, 140, 105), "hair": (25, 20, 18), "shirt": (70, 130, 170),
                  "pants": (60, 60, 64), "shoes": (200, 60, 50)},
     ),
     "ped_stocky": dict(
-        rig="ped_stocky", height=0.95, shoulders=1.18, depth=1.2, limbs=1.2, belly=True, cap=True,
+        rig="ped_stocky", height=0.95, shoulders=1.18, depth=1.2, limbs=1.2, belly=True, cap=True, variants=True,
         palette={"skin": (140, 95, 70), "hair": (180, 40, 40), "shirt": (90, 150, 80),
                  "pants": (120, 100, 70), "shoes": (40, 34, 30)},
     ),
     "ped_coat": dict(
-        rig="ped_coat", height=1.0, shoulders=0.92, depth=0.95, limbs=0.9, coat=True, long_hair=True,
+        rig="ped_coat", height=1.0, shoulders=0.92, depth=0.95, limbs=0.9, coat=True, long_hair=True, variants=True,
         palette={"skin": (236, 190, 160), "hair": (120, 70, 40), "shirt": (150, 60, 90),
                  "pants": (40, 40, 48), "shoes": (25, 25, 25)},
     ),
@@ -215,6 +215,59 @@ def half_frustum(name, bottom, top, z0, z1, mat, side):
     return obj
 
 
+# Crowd variety (bodies with `variants`): extra hair, hats and bags, each a
+# part tagged with `variant` = group * 256 + a mask of the options it shows in
+# (a glTF extra). The game picks one option per group per person and folds
+# the parts that option doesn't show
+# away in the vertex shader (characterModel.ts), so one body still draws
+# everyone in one call. Option 0 is always the body as built (its own hair
+# and back, no hat): the player's look. Hats and bags take the `accent` slot.
+VARIANT_HAIR, VARIANT_HAT, VARIANT_BACK = 0, 1, 2
+OWN_HAIR = ("_hair", "_peak", "_ponytail", "_hairback")
+
+
+def tag_variant(obj, group, *options):
+    obj["variant"] = group * 256 + sum(1 << o for o in options)
+
+
+def add_variants(spec, name, d, parts, attach):
+    """Tag the body's own hair and backpack as option 0 and add the alternatives (see VARIANT_*)."""
+    for obj in parts:
+        if obj.name.endswith(OWN_HAIR):
+            tag_variant(obj, VARIANT_HAIR, 0)
+        elif obj.name.endswith("_backpack"):
+            tag_variant(obj, VARIANT_BACK, 0)
+    hair = bpy.data.materials[f"{name}_hair"]
+    accent = material(f"{name}_accent", (200, 70, 50))
+    sw, dp = d.sw, d.dp
+    top = d.neck_z + 0.13  # head centre
+    torso_mid = d.hip_z + 0.03 + (d.shoulder_z - d.hip_z) / 2
+
+    def add(obj, bone, group, *options):
+        tag_variant(obj, group, *options)
+        attach(obj, bone)
+
+    # Hair: 1 crop, 2 afro, 3 bun (crop + a knot on top), 4 bald (no part), 5 long (crop + a fall down the back).
+    add(ico(f"{name}_crop", 0.142, (0, 0.015, top + 0.06), hair, subdiv=1, scale=(1, 1.05, 0.62)), "head",
+        VARIANT_HAIR, 1, 3, 5)
+    add(ico(f"{name}_afro", 0.2, (0, 0.03, top + 0.08), hair, subdiv=1, scale=(1, 1, 0.85)), "head", VARIANT_HAIR, 2)
+    add(cylinder(f"{name}_bun", 0.07, 0.1, (0, 0.05, top + 0.17), hair, verts=6), "head", VARIANT_HAIR, 3)
+    add(box(f"{name}_longback", (0.27, 0.1, 0.34), (0, 0.1, d.neck_z + 0.02), hair), "head", VARIANT_HAIR, 5)
+    # Hats: 1 beanie (the crown), 2 ball cap (crown + peak), 3 wide sun hat.
+    add(ico(f"{name}_crown", 0.15, (0, 0.015, top + 0.07), accent, subdiv=1, scale=(1, 1.05, 0.74)), "head",
+        VARIANT_HAT, 1, 2)
+    add(box(f"{name}_cappeak", (0.2, 0.15, 0.025), (0, -0.17, top + 0.065), accent), "head", VARIANT_HAT, 2)
+    add(cylinder(f"{name}_brim", 0.27, 0.025, (0, 0, top + 0.08), accent, verts=10), "head", VARIANT_HAT, 3)
+    add(cylinder(f"{name}_sunhat", 0.15, 0.12, (0, 0, top + 0.13), accent, verts=8), "head", VARIANT_HAT, 3)
+    # Backs: 1 backpack, 2 shoulder bag (on the left hip, a strap across), 3 nothing (drops the body's own).
+    add(box(f"{name}_pack", (0.4 * sw, 0.22, 0.44), (0, 0.14 * dp + 0.11, torso_mid + 0.04), accent), "chest",
+        VARIANT_BACK, 1)
+    add(box(f"{name}_bag", (0.09, 0.3, 0.24), (0.3 * sw, 0.02, d.hip_z + 0.04), accent), "chest", VARIANT_BACK, 2)
+    strap = box(f"{name}_strap", (0.05, 0.3 * dp, 0.03), (0, 0, d.shoulder_z + 0.02), accent)
+    strap.rotation_euler = (0, 0.55, 0)
+    add(strap, "chest", VARIANT_BACK, 2)
+
+
 def build_body(rig, spec, name, d):
     palette = spec["palette"]
     skin = material(f"{name}_skin", palette["skin"])
@@ -277,6 +330,8 @@ def build_body(rig, spec, name, d):
         # Big and boxy (no bevel: 12 tris) so it reads from 20 m up.
         attach(box(f"{name}_backpack", (0.42 * sw, 0.24, 0.46), (0, 0.14 * dp + 0.12, torso_mid + 0.04), pants),
                "chest")
+    if spec.get("variants"):
+        add_variants(spec, name, d, parts, attach)
     if spec.get("coat"):
         # Long coat / dress: an A-line skirt off the hips down to the knees.
         attach(frustum(f"{name}_coat", (0.27 * sw, 0.19 * dp), (0.22 * sw, 0.155 * dp),

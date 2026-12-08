@@ -75,9 +75,17 @@ contracts:
 - **Units and axes**: 1 unit = 1 m, glTF Y-up, models face Blender −Y (game
   +Z), origin at ground centre. Flat-shaded low-poly; colour comes from
   material base colours (no textures, except the car decal atlas above).
-- **Budgets** (iPhone 15 Pro target): ≤ 600 tris per person, ≤ 1,500 per car,
-  ≤ 300 per small prop. Everything is instanced, so triangle count matters
-  more than object count.
+- **Budgets** (iPhone 15 Pro target): ≤ 700 tris per person as shown, ≤ 1,500
+  per car, ≤ 300 per small prop. Everything is instanced, so triangle count
+  matters more than object count.
+- **Crowd variants** (0.43.0): the crowd bodies (player, player_f, ped_*)
+  carry extra hair, hats and bags, each part tagged `variant` = group × 256
+  + a mask of the options it shows in (group 0 hair: 0 own, 1 crop, 2 afro,
+  3 bun, 4 bald, 5 long; 1 hat: 0 none, 1 beanie, 2 ball cap, 3 sun hat;
+  2 back: 0 own, 1 backpack, 2 shoulder bag, 3 none). Each person shows one
+  option per group (characterModel.ts folds the rest away in the vertex
+  shader), so the budget counts the most one person can show. Hats and bags
+  use the `accent` palette slot.
 
 ## 1. Character animation clips (highest value)
 

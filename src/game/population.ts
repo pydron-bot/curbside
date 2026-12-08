@@ -14,6 +14,7 @@ import type { PedState } from '../entities/pedestrian';
 import { createVehicleState, isEmergency, type VehicleArchetype, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import type { CarMesh } from '../render/carMesh';
 import type { CharacterModel, Outfit } from '../render/characterModel';
+import { randomCrowdLook } from './crowdLook';
 import { CAP_COLOURS, STORY_BODIES, pickCrowdBody, type BodyKind } from './bodies';
 import { activeWalks, cornerPoint, spawnPed, type PedAgent } from '../systems/crowd';
 import { faceAlong, nearestWalk, type Walks } from '../systems/sidewalks';
@@ -133,7 +134,7 @@ const MAX_SPARE_MODELS = 40;
  * over this, so nothing of its last outfit (an officer's black shoes, the
  * Collector's white suit on Deacon Pike) carries over to whoever wears it next.
  */
-const BARE: Outfit = { skin: undefined, hair: undefined, shirt: undefined, pants: undefined, shoes: undefined };
+const BARE: Outfit = { skin: undefined, hair: undefined, shirt: undefined, pants: undefined, shoes: undefined, accent: undefined, look: undefined };
 /** Minimum gap between a new car and any other, m. */
 const SPAWN_GAP = 10;
 /** A parking spot counts as taken when a car is this close to it (each axis), m. */
@@ -719,13 +720,17 @@ export class Population {
   }
 
   /**
-   * Street clothes; the stocky body's ball cap (its `hair` slot) gets a cap
-   * colour. Story characters keep the colours they were built with.
+   * Street clothes, hair, hats and bags (crowdLook.ts); the stocky body's
+   * ball cap (its `hair` slot) gets a cap colour. Story characters keep the
+   * colours they were built with.
    */
   private randomOutfit(body: BodyKind): Outfit {
     if (STORY_BODIES.includes(body)) return {};
     const r = this.rand;
-    return { shirt: pick(SHIRTS, r), pants: pick(PANTS, r), skin: pick(SKIN, r), hair: pick(body === 'ped_stocky' ? CAP_COLOURS : HAIR, r) };
+    const { look, accent } = randomCrowdLook(body, r);
+    // The stocky body's own hair is its ball cap: a cap colour unless it's swapped for real hair.
+    const capped = body === 'ped_stocky' && look.hair === 0;
+    return { shirt: pick(SHIRTS, r), pants: pick(PANTS, r), skin: pick(SKIN, r), hair: pick(capped ? CAP_COLOURS : HAIR, r), accent, look };
   }
 }
 

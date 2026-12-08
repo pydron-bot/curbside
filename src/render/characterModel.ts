@@ -33,23 +33,61 @@ import type { Rect } from '../world/city';
 import type { ContactShadows } from './contactShadows';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from './shaderLib';
 
-/** Recolour parts by material suffix: player_shirt → "shirt", etc. */
-export type Outfit = Partial<Record<OutfitSlot, ColorRepresentation>>;
-type OutfitSlot = 'skin' | 'hair' | 'shirt' | 'pants' | 'shoes';
+/** Recolour parts by material suffix: player_shirt → "shirt", etc.; and, for the crowd bodies, which hair, hat and bag. */
+export type Outfit = Partial<Record<OutfitSlot, ColorRepresentation>> & { look?: CrowdLook };
+type OutfitSlot = 'skin' | 'hair' | 'shirt' | 'pants' | 'shoes' | 'accent';
+
+/**
+ * A crowd body's variant parts (blender characters.py add_variants), one
+ * option per group, 0 being the body as built: hair 0 own, 1 crop, 2 afro,
+ * 3 bun, 4 bald, 5 long; hat 0 none, 1 beanie, 2 ball cap, 3 sun hat; back
+ * 0 own, 1 backpack, 2 shoulder bag, 3 none. `pattern` is drawn on the
+ * shirt: 0 plain, 1 stripes, 2 open jacket over an accent tee, 3 accent
+ * sleeves, 4 hi-vis vest. Hats, bags and patterns take the accent colour.
+ * Bodies without variant parts ignore all but the pattern.
+ */
+export interface CrowdLook {
+  hair: number;
+  hat: number;
+  back: number;
+  pattern: number;
+}
 /**
  * Palette slots by material suffix. `badge` is fixed colour (the GLB's own,
  * never an outfit's), for a cop's badge or any other part that must not be
  * recoloured.
  */
 type PaletteSlot = OutfitSlot | 'badge';
-const SLOTS: readonly PaletteSlot[] = ['skin', 'hair', 'shirt', 'pants', 'shoes', 'badge'];
-const SLOT_DEFAULT: Record<PaletteSlot, string> = { skin: '#808080', hair: '#808080', shirt: '#e6c43c', pants: '#808080', shoes: '#808080', badge: '#d9b54a' };
+const SLOTS: readonly PaletteSlot[] = ['skin', 'hair', 'shirt', 'pants', 'shoes', 'badge', 'accent'];
+const SLOT_DEFAULT: Record<PaletteSlot, string> = { skin: '#808080', hair: '#808080', shirt: '#e6c43c', pants: '#808080', shoes: '#808080', badge: '#d9b54a', accent: '#c84632' };
+const SHIRT_SLOT = SLOTS.indexOf('shirt');
+const ACCENT_SLOT = SLOTS.indexOf('accent');
+
+/**
+ * A shirt's pattern (CrowdLook.pattern; + 8 on an arm) in the body's own
+ * space (y up, +z the front): stripes round the torso and sleeves, an open
+ * jacket showing the accent tee down the front, accent sleeves, or a hi-vis
+ * vest with silver bands.
+ */
+const CROWD_PATTERN_GLSL = /* glsl */ `
+vec3 crowdPattern(vec3 base, vec3 accent, int pattern, vec3 p) {
+  bool arm = pattern >= 8;
+  int k = arm ? pattern - 8 : pattern;
+  if (k == 1) return mix(base, accent, step(0.5, fract(p.y * 7.0)));
+  if (k == 2 && !arm) return abs(p.x) < 0.07 && p.z > 0.0 ? accent : base;
+  if (k == 3 && arm) return accent;
+  if (k == 4 && !arm) {
+    float band = step(abs(p.y - 1.12), 0.03) + step(abs(p.y - 1.3), 0.03);
+    return band > 0.5 ? vec3(0.75, 0.76, 0.78) : vec3(0.75, 0.95, 0.05);
+  }
+  return base;
+}`;
 
 const FLASH_SECONDS = 0.09;
 const X_AXIS = new Vector3(1, 0, 0);
 const Y_AXIS = new Vector3(0, 1, 0);
 const fakeQ = new Quaternion();
-/** Texels per character row after the bones: the palette colours + 1 misc (flash). */
+/** Texels per character row after the bones: the palette colours + 1 misc (flash, hair, hat, back + 8 × pattern). */
 const EXTRA_TEXELS = SLOTS.length + 1;
 /** Rows a body's batch starts with; it doubles when more of that body are on screen. */
 const START_CAPACITY = 16;
@@ -125,7 +163,7 @@ export class CharacterBatch {
     this.data = new Float32Array(this.rowTexels * capacity * 4);
     this.uniforms = { uCrowdTex: { value: this.makeTexture() }, uBoneCount: { value: 1 } };
     const capsule = new CapsuleGeometry(0.3, 1.1, 4, 8);
-    tagGeometry(capsule, 0, SLOTS.indexOf('shirt'));
+    tagGeometry(capsule, 0, SLOTS.indexOf('shirt'), -1, false);
     const material = new MeshLambertMaterial();
     material.onBeforeCompile = (shader) => this.patch(shader, true);
     // Every body shares one program (same code, its own texture uniform).
@@ -285,7 +323,9 @@ export class CharacterBatch {
         geo.computeBoundingBox();
         hand = geo.boundingBox!.getCenter(new Vector3());
       }
-      tagGeometry(geo, b, slot);
+      // A crowd variant part (characters.py add_variants): group × 256 + its options' mask.
+      const variant = typeof mesh.userData.variant === 'number' ? mesh.userData.variant : -1;
+      tagGeometry(geo, b, slot, variant, bone.name.startsWith('arm'));
       parts.push(geo);
     }
     const allIndexed = parts.every((g) => g.index);
@@ -327,7 +367,16 @@ export class CharacterBatch {
         texelFetch(uCrowdTex, ivec2(crowdBone, crowdRow), 0),
         texelFetch(uCrowdTex, ivec2(crowdBone + 1, crowdRow), 0),
         texelFetch(uCrowdTex, ivec2(crowdBone + 2, crowdRow), 0),
-        texelFetch(uCrowdTex, ivec2(crowdBone + 3, crowdRow), 0));`;
+        texelFetch(uCrowdTex, ivec2(crowdBone + 3, crowdRow), 0));
+      // Misc texel: flash, then the crowd look's hair, hat and back (+ 8 × shirt pattern).
+      vec4 crowdMisc = texelFetch(uCrowdTex, ivec2(uBoneCount * 4 + ${SLOTS.length}, crowdRow), 0);
+      bool crowdHidden = false;
+      if (aVariant >= 0.0) {
+        int group = int(aVariant + 0.5) / 256;
+        int mask = int(aVariant + 0.5) - group * 256;
+        float pick = group == 0 ? crowdMisc.g : group == 1 ? crowdMisc.b : mod(crowdMisc.a, 8.0);
+        crowdHidden = ((mask >> int(pick + 0.5)) & 1) == 0;
+      }`;
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <common>',
@@ -335,7 +384,8 @@ export class CharacterBatch {
       uniform int uBoneCount;
       attribute float aBone;
       attribute float aSlot;
-      ${lit ? 'varying vec3 vPartColor;\nvarying float vFlash;\nvarying vec3 vCrowdWorld;\nvarying vec3 vCrowdNormal;' : ''}`,
+      attribute float aVariant;
+      ${lit ? 'varying vec3 vPartColor;\nvarying float vFlash;\nvarying vec3 vCrowdWorld;\nvarying vec3 vCrowdNormal;\nvarying vec3 vCrowdBody;\nvarying vec3 vCrowdAccent;\nflat varying int vCrowdPattern;' : ''}`,
     );
     if (lit) {
       shader.vertexShader = replace(
@@ -343,15 +393,23 @@ export class CharacterBatch {
         '#include <beginnormal_vertex>',
         `${fetch}
         int crowdExtra = uBoneCount * 4;
-        vPartColor = texelFetch(uCrowdTex, ivec2(crowdExtra + int(aSlot + 0.5), crowdRow), 0).rgb;
-        vFlash = texelFetch(uCrowdTex, ivec2(crowdExtra + ${SLOTS.length}, crowdRow), 0).r;
+        int crowdSlot = int(aSlot + 0.5);
+        bool crowdArm = crowdSlot >= 16;
+        crowdSlot -= crowdArm ? 16 : 0;
+        vPartColor = texelFetch(uCrowdTex, ivec2(crowdExtra + crowdSlot, crowdRow), 0).rgb;
+        vCrowdAccent = texelFetch(uCrowdTex, ivec2(crowdExtra + ${ACCENT_SLOT}, crowdRow), 0).rgb;
+        vFlash = crowdMisc.r;
+        // The shirt's pattern (CrowdLook.pattern), 0 elsewhere; + 8 on an arm.
+        vCrowdPattern = crowdSlot == ${SHIRT_SLOT} ? int(floor(crowdMisc.a / 8.0 + 0.01)) + (crowdArm ? 8 : 0) : 0;
         #include <beginnormal_vertex>
         objectNormal = mat3(crowdM) * objectNormal;`,
       );
       shader.vertexShader = after(
         shader.vertexShader,
         '#include <begin_vertex>',
-        'transformed = (crowdM * vec4(transformed, 1.0)).xyz;',
+        `transformed = (crowdM * vec4(transformed, 1.0)).xyz;
+        vCrowdBody = transformed;
+        if (crowdHidden) transformed = vec3(0.0);`,
       );
       shader.vertexShader = after(
         shader.vertexShader,
@@ -363,9 +421,13 @@ export class CharacterBatch {
       shader.fragmentShader = after(
         shader.fragmentShader,
         '#include <common>',
-        `varying vec3 vPartColor;\nvarying float vFlash;\nvarying vec3 vCrowdWorld;\nvarying vec3 vCrowdNormal;\n${UB_COMMON}\n${UB_STREET_LIGHT}`,
+        `varying vec3 vPartColor;\nvarying float vFlash;\nvarying vec3 vCrowdWorld;\nvarying vec3 vCrowdNormal;\nvarying vec3 vCrowdBody;\nvarying vec3 vCrowdAccent;\nflat varying int vCrowdPattern;\n${UB_COMMON}\n${UB_STREET_LIGHT}\n${CROWD_PATTERN_GLSL}`,
       );
-      shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', 'diffuseColor.rgb *= vPartColor * ubCloudShade(vCrowdWorld.xz);');
+      shader.fragmentShader = replace(
+        shader.fragmentShader,
+        '#include <color_fragment>',
+        'diffuseColor.rgb *= crowdPattern(vPartColor, vCrowdAccent, vCrowdPattern, vCrowdBody) * ubCloudShade(vCrowdWorld.xz);',
+      );
       shader.fragmentShader = after(
         shader.fragmentShader,
         '#include <emissivemap_fragment>',
@@ -377,7 +439,7 @@ export class CharacterBatch {
         '#include <begin_vertex>',
         `${fetch}
         #include <begin_vertex>
-        transformed = (crowdM * vec4(transformed, 1.0)).xyz;`,
+        transformed = crowdHidden ? vec3(0.0) : (crowdM * vec4(transformed, 1.0)).xyz;`,
       );
     }
   }
@@ -587,7 +649,7 @@ export class CharacterModel {
   setOutfit(outfit: Outfit): void {
     Object.assign(this.outfit, outfit);
     SLOTS.forEach((slot, i) => {
-      const c = slot === 'badge' ? undefined : this.outfit[slot];
+      const c = slot === 'badge' ? undefined : this.outfit[slot as OutfitSlot];
       if (c === undefined) this.batch.defaultColour(i, this.palette[i]);
       else this.palette[i].set(c);
     });
@@ -918,6 +980,10 @@ export class CharacterModel {
       o += 4;
     }
     data[o] = this.flashTime > 0 ? 0.9 : 0;
+    const look = this.outfit.look;
+    data[o + 1] = look?.hair ?? 0;
+    data[o + 2] = look?.hat ?? 0;
+    data[o + 3] = (look?.back ?? 0) + 8 * (look?.pattern ?? 0);
   }
 
   private has(name: string): boolean {
@@ -1075,11 +1141,12 @@ function gripFrame(rig: Object3D, hand: Vector3 | null): { position: Vector3; qu
   return { position, quaternion };
 }
 
-/** Mark every vertex of `geo` with its bone and palette slot. */
-function tagGeometry(geo: BufferGeometry, bone: number, slot: number): void {
+/** Mark every vertex of `geo` with its bone, palette slot, crowd variant (-1: always shown) and whether it's an arm. */
+function tagGeometry(geo: BufferGeometry, bone: number, slot: number, variant: number, arm: boolean): void {
   const n = geo.getAttribute('position').count;
   geo.setAttribute('aBone', new BufferAttribute(new Float32Array(n).fill(bone), 1));
-  geo.setAttribute('aSlot', new BufferAttribute(new Float32Array(n).fill(slot), 1));
+  geo.setAttribute('aSlot', new BufferAttribute(new Float32Array(n).fill(slot + (arm ? 16 : 0)), 1));
+  geo.setAttribute('aVariant', new BufferAttribute(new Float32Array(n).fill(variant), 1));
 }
 
 /** Visible and in the scene (an ancestor hidden hides it too). */
