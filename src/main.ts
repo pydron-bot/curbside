@@ -52,6 +52,7 @@ import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
 import { buildWalks, walkSpot } from './systems/sidewalks';
+import { IslanderRoster, buildIslanders } from './game/islanders';
 import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
 import { SIDEWALK_W } from './world/lowKey';
@@ -391,6 +392,10 @@ const population = new Population(
   rand,
 );
 expose('population', population);
+/** Low Key's people (game/islanders.ts): the crowd there is them. */
+const islanders = lowKey ? new IslanderRoster(buildIslanders(lowKey.island), lowKey.island.lots) : null;
+population.useRoster(islanders);
+expose('islanders', islanders);
 
 // Placeholder boxes show until the Blender-built models arrive.
 VehicleModels.load(publicUrl('assets/vehicles.glb'), publicUrl('assets/vehicle_decals.png')).then(
@@ -495,6 +500,7 @@ function maintainPopulation(seed = false, parked = seed) {
     crowdScale: getQuality().crowdScale * crowdTestScale() * (lowKey ? ISLAND_CROWD : cityMood.densityAt(at.x, at.z)),
     spawnWeight: cityMood.weight,
     seed,
+    hour: look.time.hour,
     parked: parked ? PARKED : undefined,
   });
   maintainCity(seed);

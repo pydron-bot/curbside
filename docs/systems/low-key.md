@@ -183,6 +183,25 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   walk point, facing on. Population's `spawnWalkers` puts a group on the
   sidewalk nearest a point in the spawn ring. The crowd is 0.8× the
   quality tier's. No kerb waits or lights for walkers yet.
+- **Islanders** (`game/islanders.ts`, tested in `tests/islanders.test.ts`;
+  design in [../LOW_KEY.md](../LOW_KEY.md) *The people of Low Key*):
+  `buildIslanders(island)` makes the town from the lots and the seed, the
+  same people every game (seed 1337: 438; 277 locals, 141 tourists in the
+  holiday-let houses and the motel, 20 *stranded* mainland staff bunking at
+  the motel since the bridges went out; 180 jobs). Each has a name, home
+  lot, job lot, title and shift (five days in seven; the firehouse's 24-hour
+  shift one in three), wake and sleep, a share of free time spent out, a
+  temper, a body, an outfit (tourists louder, sun hats and bags; shop,
+  motel and marina staff in their place's shirt on shift and on the way,
+  `outfitAt`), and a height and build (a scale on the model's root).
+  `whereAt(p, hour, day)` says home, work or out (who's out is steady per
+  half-hour). `IslanderRoster` (main.ts `islanders`, on `__ub`) tracks who
+  is on the street and the day count (`clock`). Population's
+  `useRoster`: each island walker spawned is `pickOut`'s islander (out at
+  this hour, not already on the street, likelier near their home or job;
+  `CrowdPed.islander`), released when recycled; an anonymous day tripper
+  only if nobody's out. `MaintainContext.hour` carries the clock. Nobody
+  dies in Curbside (KO'd people get up), so `gone` is unused for now.
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
   a pole every 32 m down the other side of each street from its lamps
   (`power_pole` street props, every fourth `power_pole_transformer`, each

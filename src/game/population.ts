@@ -14,7 +14,8 @@ import type { PedState } from '../entities/pedestrian';
 import { createVehicleState, isEmergency, type VehicleArchetype, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import type { CarMesh } from '../render/carMesh';
 import type { CharacterModel, Outfit } from '../render/characterModel';
-import { randomCrowdLook } from './crowdLook';
+import { type IslanderRoster, outfitAt } from './islanders';
+import { HAIR, PANTS, SHIRTS, SKIN, randomCrowdLook } from './crowdLook';
 import { CAP_COLOURS, STORY_BODIES, pickCrowdBody, type BodyKind } from './bodies';
 import { activeWalks, cornerPoint, spawnPed, type PedAgent } from '../systems/crowd';
 import { faceAlong, nearestWalk, type Walks } from '../systems/sidewalks';
@@ -87,6 +88,8 @@ export interface CrowdPed {
   phone?: boolean;
   /** Their tick clock (systems/simLod.ts); without one they think every step. */
   lod?: SimClock;
+  /** Low Key: which islander this is (game/islanders.ts), if one. */
+  islander?: number;
 }
 
 // --- Tunables -------------------------------------------------------------
@@ -189,10 +192,6 @@ export function trafficPaint(archetype: VehicleArchetype, rand: () => number): s
   return LIVERY[archetype] ?? (own ? pick(own, rand) : pick(PAINTS, rand));
 }
 const PAINTS = ['#c8342b', '#2f6fc0', '#d9d6cc', '#e8b923', '#3d7a4a', '#1f2328', '#8a8f96', '#7a2f5a', '#c86a2b'];
-const SHIRTS = ['#c94f4f', '#4f7cc9', '#5aa36a', '#d8d2c0', '#2f2f35', '#a0662f', '#7d4fc9', '#e08a3c'];
-const PANTS = ['#2e3a5c', '#3b3b3b', '#6b5a45', '#1f2a24', '#59606b'];
-const SKIN = ['#e0ac84', '#c68e63', '#8d5a3b', '#f1c9a5', '#5e3b26'];
-const HAIR = ['#281c16', '#5a3a22', '#bfa06a', '#1a1a1a', '#8c8c8c', '#7a3a1a'];
 
 /** Sidewalk path inset from the road centreline, as in crowd.ts. */
 const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
@@ -256,6 +255,8 @@ export interface MaintainContext {
   spawnWeight?: (x: number, z: number) => number;
   /** First fill (game start, respawn): closer rings, no per-call limits. */
   seed?: boolean;
+  /** The game hour, 0..24: Low Key's islanders go out by their day (game/islanders.ts). */
+  hour?: number;
   /**
    * Spots to fill with parked cars this call (game start, respawn), so the
    * spawn point always has cars to grab even after the originals were
@@ -269,6 +270,7 @@ const WALK_AT = { walk: 0, i: 0, dir: 1 as 1 | -1 };
 
 export class Population {
   readonly crowd: CrowdPed[] = [];
+  private roster: IslanderRoster | null = null;
   /** Retired cars waiting to come back as traffic (hidden, not in `vehicles`). */
   private readonly spareVehicles: Vehicle[] = [];
   private readonly spareModels: CharacterModel[] = [];
@@ -364,7 +366,9 @@ export class Population {
       model.root.visible = true;
       model.setOutfit({ ...BARE, ...(outfit ?? this.randomOutfit(body)) });
     } else model = this.hooks.createPedModel(outfit ?? this.randomOutfit(body), body);
-    const ped = { agent, prev: { ...agent.s }, model, lod: newSimClock() };
+    // An islander's height and build (addIslander) don't stay with a pooled model. (Test stand-ins have no scale.)
+    model.root.scale?.set(1, 1, 1);
+    const ped: CrowdPed = { agent, prev: { ...agent.s }, model, lod: newSimClock() };
     this.crowd.push(ped);
     return ped;
   }
@@ -609,7 +613,8 @@ export class Population {
   }
 
   private removePedAt(index: number): void {
-    const { model } = this.crowd[index];
+    const { model, islander } = this.crowd[index];
+    if (islander !== undefined) this.roster?.release(islander);
     this.crowd.splice(index, 1);
     model.root.visible = false;
     // Full: the longest-waiting spare goes, so the pool follows the bodies in
@@ -684,6 +689,11 @@ export class Population {
   }
 
   /** Low Key: a little group on the island's sidewalk nearest (tx, tz) (systems/sidewalks.ts). */
+  /** Low Key's people: the crowd there is islanders, picked by who's out now near the spot. */
+  useRoster(roster: IslanderRoster | null): void {
+    this.roster = roster;
+  }
+
   private spawnWalkers(ctx: MaintainContext, target: number, walks: Walks, tx: number, tz: number, lo: number, hi: number): void {
     const at = nearestWalk(walks, tx, tz, 25, this.rand, WALK_AT);
     if (!at) return;
@@ -715,8 +725,21 @@ export class Population {
       agent.s.heading = Math.atan2((sx / sl) * dir, (sz / sl) * dir);
       faceAlong(walks, agent.walk, agent.s.heading);
       agent.street = true;
-      this.addPed(agent);
+      this.addIslander(agent, ctx.hour ?? 12, ax, az);
     }
+  }
+
+  /** On the street as the islander out at this hour likeliest here, or an anonymous day tripper if nobody is. */
+  private addIslander(agent: PedAgent, hour: number, x: number, z: number): CrowdPed {
+    const roster = this.roster;
+    const id = roster ? roster.pickOut(hour, roster.clock(hour), x, z, this.rand) : -1;
+    if (!roster || id < 0) return this.addPed(agent);
+    const p = roster.people[id];
+    const ped = this.addPed(agent, outfitAt(p, hour, roster.day), p.body);
+    ped.islander = id;
+    roster.take(id);
+    ped.model.root.scale.set(p.build, p.height, p.build);
+    return ped;
   }
 
   /**

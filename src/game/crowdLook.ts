@@ -10,6 +10,12 @@ import type { CrowdLook } from '../render/characterModel';
 /** Hats, bags, stripes and tees. */
 export const ACCENTS = ['#c84632', '#2d5fa8', '#e0b52c', '#2f8a4a', '#e8e4da', '#1e1e22', '#d0608c', '#e07a28', '#5cc0c8'];
 
+/** Street clothes and people's colours (sRGB). */
+export const SHIRTS = ['#c94f4f', '#4f7cc9', '#5aa36a', '#d8d2c0', '#2f2f35', '#a0662f', '#7d4fc9', '#e08a3c'];
+export const PANTS = ['#2e3a5c', '#3b3b3b', '#6b5a45', '#1f2a24', '#59606b'];
+export const SKIN = ['#e0ac84', '#c68e63', '#8d5a3b', '#f1c9a5', '#5e3b26'];
+export const HAIR = ['#281c16', '#5a3a22', '#bfa06a', '#1a1a1a', '#8c8c8c', '#7a3a1a'];
+
 const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.floor(rand() * list.length)];
 
 /** Weighted choice among options 0.. (weights need not sum to 1). */
