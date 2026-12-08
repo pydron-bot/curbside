@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.38.0',
+    date: '2026-12-08',
+    title: 'Island Life',
+    notes: [
+      'People walk the sidewalks of Low Key and cross at the junctions.',
+      'Weapon crates round the island, with a pistol, grenades and armour by where you start.',
+      'Stunt ramps and kickers on the island\'s straight roads, and one on the end of a pier that launches you into the sea.',
+      'A respray shop on the boulevard, west of where you start: drive in to lose the police.',
+      'Power lines strung down the island\'s streets.',
+    ],
+  },
+  {
     version: '0.37.0',
     date: '2026-12-08',
     title: 'Low Key',
