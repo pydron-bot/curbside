@@ -202,6 +202,9 @@ export class Hud {
     onSettingsChange(showGod);
 
     bus.on('award', (e) => this.score.pop(e.award));
+    bus.on('shark', (e) => {
+      if (e.phase !== 'bite') this.score.notice(e.phase === 'charge' ? 'SHARK!' : 'FIN IN THE WATER', 'lost');
+    });
     bus.on('pickup', (e) => this.score.notice(pickupLabel(e.kind), e.kind === 'health' || e.kind === 'armour' ? 'health' : 'weapon'));
     bus.on('playerHurt', (e) => this.flashHurt(e.amount));
     bus.on('playerDied', () =>

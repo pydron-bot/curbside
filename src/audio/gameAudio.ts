@@ -725,6 +725,13 @@ export class GameAudio {
         return; // read, not heard: the subtitle carries it
       case 'splash':
         return this.oneShot('ambient', e, FALLOFF.crash, e.car ? 0.9 : 0.4, 0.2, sfx.gush);
+      case 'shark':
+        // A warning thud as the fin shows, a harder one as it turns in, then the bite.
+        if (e.phase === 'bite') {
+          this.oneShot('body', null, FALLOFF.near, 0.9, 0.1, sfx.bodyHit);
+          return this.oneShot('ambient', null, FALLOFF.near, 0.8, 0.2, sfx.gush);
+        }
+        return this.oneShot('sting', null, FALLOFF.near, e.phase === 'charge' ? 0.8 : 0.5, 0, sfx.heartbeat);
       case 'scanner': {
         // A burble a syllable per few letters, capped: the subtitle carries the words.
         const syllables = Math.min(9, Math.max(4, Math.round(e.text.length / 7)));

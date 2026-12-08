@@ -13,6 +13,8 @@ import { expose, exposeGetter, installDebugHandle } from './core/debugHandle';
 import { UpdateGate } from './core/updateGate';
 import { PLAYER_ON_FOOT, copyPedState, stepPedestrian } from './entities/pedestrian';
 import { SWIM, SWIM_DEPTH, Sinking, type SinkHooks } from './systems/water';
+import { Shark, type SharkHooks } from './systems/shark';
+import { SharkFin } from './render/island/sharkFin';
 import { rippleGlows, type Ripple } from './render/island/ripples';
 import {
   CAR_BODY,
@@ -672,7 +674,7 @@ const people = new PeoplePose({
   locked: () => combat.lock !== null,
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
-  swimDepth: () => (lowKey && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z) ? SWIM_DEPTH : 0),
+  swimDepth: () => (playerSwimming() ? SWIM_DEPTH : 0),
 });
 expose('people', people);
 
@@ -977,6 +979,7 @@ if (lowKey) {
       ripples.length = 0;
       if (!player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) ripples.push(swimRipple(player.ped.x, player.ped.z, 1));
       for (const v of vehicles) if (sinking!.sinking(v)) ripples.push(swimRipple(v.sim.x, v.sim.z, 3));
+      if (shark && shark.show > 0.3) ripples.push(swimRipple(shark.x, shark.z, 1.4));
       return ripples;
     }),
   );
@@ -990,8 +993,29 @@ function swimRipple(x: number, z: number, size: number): Ripple {
   r.size = size;
   return r;
 }
-/** Too far out to sea: the current carries a swimmer back toward the island. */
-const OPEN_SEA = -80;
+/** Swim too far out and the shark comes (systems/shark.ts); its fin is one small mesh. */
+const shark = lowKey ? new Shark() : null;
+expose('shark', shark);
+if (shark) {
+  const fin = new SharkFin(shark);
+  scene.add(fin.mesh);
+  look.addGlowSource(() => fin.drawShadow(look.contactShadows));
+  frameSystems.add('sharkFin', 'world', () => fin.update());
+}
+const sharkHooks: SharkHooks = {
+  circling: (x, z) => events.emit({ type: 'shark', x, z, phase: 'circling' }),
+  charge: (x, z) => events.emit({ type: 'shark', x, z, phase: 'charge' }),
+  bite(x, z) {
+    events.emit({ type: 'shark', x, z, phase: 'bite' });
+    player.hurt(1e6);
+  },
+};
+/** On foot in Low Key's sea: no aiming, shooting or punching there. */
+function playerSwimming(): boolean {
+  return lowKey !== null && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z);
+}
+/** Past the shark (god mode): the current carries a swimmer back toward the island, off the map's edge. */
+const OPEN_SEA = -120;
 function keepNearShore(p: { x: number; z: number; vx: number; vz: number }): void {
   if (!lowKey || lowKey.water.shore(p.x, p.z) > OPEN_SEA) return;
   const dx = SPAWN_POINT.x - p.x;
@@ -1062,17 +1086,22 @@ function simulate(dt: number) {
   if (sinking) sinking.step(vehicles, dt, sinkHooks);
 
   copyPedState(player.prev, player.ped);
+  const swimming = !driving && !hold && lowKey !== null && lowKey.water.wet(player.ped.x, player.ped.z);
   if (!driving && !hold) {
-    const swimming = lowKey !== null && lowKey.water.wet(player.ped.x, player.ped.z);
     if (swimming && !wasSwimming && !attract.active) events.emit({ type: 'splash', x: player.ped.x, z: player.ped.z, car: false, byPlayer: true });
     wasSwimming = swimming;
     stepPedestrian(player.ped, player.down || attract.active ? NO_MOVE : input.readMove(), swimming ? SWIM : PLAYER_ON_FOOT, dt);
     if (swimming) keepNearShore(player.ped);
     // Twin-stick: face the lock-on or the aim while walking (strafe), not the way you walk.
     const face = combat.lockHeading() ?? aimHeadingNow;
-    if (face !== null && !player.down) {
+    // A swimmer faces the way they swim (no strafing, no aiming in the water).
+    if (face !== null && !player.down && !swimming) {
       player.ped.heading = approachAngle(player.ped.heading, face, AIM_TURN_RATE * dt);
     }
+  }
+  if (shark) {
+    const swimmer = swimming && player.alive && !attract.active ? player.ped : null;
+    shark.step(swimmer, swimmer ? lowKey!.water.offshore(swimmer.x, swimmer.z) : 0, dt, rand, sharkHooks);
   }
 
   // Cars flying over people don't touch them.
@@ -1503,7 +1532,7 @@ function frame(now: number) {
       const auto = gun !== null && WEAPONS[gun].driveBy && WEAPONS[gun].automatic;
       if (!tool && (pressed || (auto && input.fireHeld))) combat.driveBy(aiming);
       combat.updateAim(false, aimInput);
-    } else if (player.ready) {
+    } else if (player.ready && !playerSwimming()) {
       aimInput.heading = aimHeadingNow;
       aimInput.reach = aim.active ? Math.min(1, len2(aim.x, aim.y)) : 0;
       aimInput.ground = input.mouseAimLive() && mouseGround.valid ? mouseGround : null;

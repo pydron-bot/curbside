@@ -57,6 +57,22 @@ describe('lane drivers on Low Key', () => {
     }
   });
 
+  it('make for a goal when given one (a pursuit following the roads)', () => {
+    const hooks = laneHooks(g, signals);
+    const { ai, sim, rand } = carOn(g, island.spawn.x, island.spawn.z, island.spawn.heading, 4);
+    // The far east end of the island.
+    const goal = g.nodes.reduce((b, n, i) => (n.x > g.nodes[b].x && n.edges.length > 1 ? i : b), 0);
+    const G = g.nodes[goal];
+    let closest = Infinity;
+    for (let t = 0; t < 150 && closest > G.radius + 6; t += DT) {
+      hooks.aimAt(ai, G.x, G.z);
+      signals.step(DT);
+      stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+      closest = Math.min(closest, Math.hypot(sim.x - G.x, sim.z - G.z));
+    }
+    expect(closest).toBeLessThan(G.radius + 6);
+  });
+
   it('spawn on a lane, facing along it', () => {
     const hooks = laneHooks(g, signals);
     const rand = mulberry32(5);

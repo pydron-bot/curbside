@@ -8,7 +8,7 @@
 import type { PedSpec } from '../entities/pedestrian';
 
 /** Swimming: slower than walking, sluggish to start and turn. */
-export const SWIM: PedSpec = { walkSpeed: 1.6, runSpeed: 2.5, accel: 5, turnRate: 6 };
+export const SWIM: PedSpec = { walkSpeed: 2, runSpeed: 3.2, accel: 5, turnRate: 6 };
 /** A swimmer's body sits this far down: the sea's surface (y = 0) hides the rest, m. */
 export const SWIM_DEPTH = 1.2;
 /** A car's time from hitting the water to gone, s. */

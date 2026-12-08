@@ -37,6 +37,8 @@ export interface LaneRoute {
   odo: number;
   /** The road ends here (a causeway's barrier): it stops, and gives up once off screen. */
   deadEnd: boolean;
+  /** The node it's making for (a pursuit), or −1 to wander. */
+  goal: number;
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
@@ -69,9 +71,11 @@ const controls: VehicleControls = { throttle: 0, steer: 0, handbrake: false };
 const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 const Q: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+/** Routing toward a goal draws nothing. */
+const NO_RAND = (): number => 0.5;
 
 export function newRoute(): LaneRoute {
-  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false };
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, goal: -1 };
 }
 
 /** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has. */
@@ -80,9 +84,9 @@ function offsetOf(g: RoadGraph, lane: number, k: number): number {
   return g.laneOffset(e, Math.min(k, g.edges[e].lanes - 1));
 }
 
-/** Pick the lane after `r.lane`; at a dead end, flag it. */
+/** Pick the lane after `r.lane` (toward the goal if it has one); at a dead end, flag it. */
 function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
-  r.next = g.chooseNext(r.lane, rand);
+  r.next = r.goal >= 0 ? g.stepToward(r.lane, r.goal) : g.chooseNext(r.lane, rand);
   r.deadEnd = laneEdge(r.next) === laneEdge(r.lane);
 }
 
@@ -399,12 +403,22 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
     },
     reroute(ai, car, rand) {
       const r = (ai.lanes ??= newRoute());
+      r.goal = -1;
       routeFrom(g, car.x, car.z, car.heading, rand, r);
       ai.stuck = 0;
       ai.reversing = 0;
       ai.attempts = 0;
       ai.stalled = 0;
       ai.bestProgress = r.odo;
+    },
+    aimAt(ai, x, z) {
+      const r = ai.lanes;
+      if (!r) return;
+      const goal = g.nearestNode(x, z);
+      if (goal === r.goal) return;
+      r.goal = goal;
+      // Re-pick the coming turn now, unless already in it.
+      if (!r.turning) chooseNext(g, r, NO_RAND);
     },
   };
 }

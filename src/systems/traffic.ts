@@ -127,9 +127,18 @@ export interface LaneHooks {
   spawn(x: number, z: number, rand: () => number): { driver: AiDriver; x: number; z: number; heading: number } | null;
   drive(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number): VehicleControls;
   reroute(ai: AiDriver, car: VehicleState, rand: () => number): void;
+  /** Take the turns that lead toward (x, z) from now on (a pursuit following the roads). */
+  aimAt(ai: AiDriver, x: number, z: number): void;
 }
 
 let laneHooks: LaneHooks | null = null;
+
+/** On a road graph, steer `ai`'s turns toward (x, z) and return true; false on the grid (the caller routes itself). */
+export function aimLanes(ai: AiDriver, x: number, z: number): boolean {
+  if (!laneHooks) return false;
+  laneHooks.aimAt(ai, x, z);
+  return true;
+}
 
 /** Drive on another map's roads from now on (boot only). */
 export function useLanes(hooks: LaneHooks): void {

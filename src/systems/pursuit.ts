@@ -20,7 +20,7 @@
  */
 import { forwardSpeed, speed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import { turnToward, type Dir } from '../world/roads';
-import { driveAi, rerouteAi, type AiDriver, type Obstacle } from './traffic';
+import { aimLanes, driveAi, rerouteAi, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 
 export type PursuitMode = 'route' | 'chase' | 'ram' | 'pit' | 'box';
@@ -217,7 +217,7 @@ export function drivePursuit(
     d.road.urgent = true;
     const c = driveAi(d.road, car, obstacles, rand, dt);
     // driveAi picks turns at random as it passes a junction: steer it toward the goal instead.
-    if (d.road.phase === 'approach') d.road.next = routeToward(d.road.ix, d.road.iz, d.road.dir, t.x, t.z);
+    if (!aimLanes(d.road, t.x, t.z) && d.road.phase === 'approach') d.road.next = routeToward(d.road.ix, d.road.iz, d.road.dir, t.x, t.z);
     return c;
   }
 

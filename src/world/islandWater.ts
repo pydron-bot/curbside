@@ -14,6 +14,8 @@ export interface IslandWater {
   wet(x: number, z: number): boolean;
   /** Signed distance to the coast, m (+ on land): for steering a swimmer back. */
   shore(x: number, z: number): number;
+  /** How far out to sea, m, to the nearest place to climb out: the coast, a causeway or a pier (≤ 0 ashore). */
+  offshore(x: number, z: number): number;
 }
 
 export function islandWater(island: LowKeyIsland, field: IslandField): IslandWater {
@@ -34,6 +36,17 @@ export function islandWater(island: LowKeyIsland, field: IslandField): IslandWat
     }
     return false;
   };
+  /** Distance from (x, z) to the nearest pier deck's edge, m. */
+  const toDeck = (x: number, z: number): number => {
+    let best = Infinity;
+    for (const d of decks) {
+      const dx = x - d.cx, dz = z - d.cz;
+      const ox = Math.max(0, Math.abs(dx * d.c - dz * d.s) - d.hx);
+      const oz = Math.max(0, Math.abs(dx * d.s + dz * d.c) - d.hz);
+      best = Math.min(best, Math.hypot(ox, oz));
+    }
+    return best;
+  };
   const onCauseway = (x: number, z: number): boolean => {
     if (causeways.length === 0) return false;
     const h = g.nearest(x, z, 20, hit);
@@ -48,6 +61,16 @@ export function islandWater(island: LowKeyIsland, field: IslandField): IslandWat
     },
     shore(x, z) {
       return coastDistance(field, x, z);
+    },
+    offshore(x, z) {
+      let d = Math.min(-coastDistance(field, x, z), toDeck(x, z));
+      // A causeway's road is somewhere to climb out too (land roads are never nearer than the coast).
+      if (d > 0 && causeways.length > 0) {
+        // Capped: past the shark's waters, nearer or further makes no odds.
+        const h = g.nearest(x, z, Math.min(d, 70) + 10, hit);
+        if (h) d = Math.min(d, h.dist - (h.node >= 0 ? 0 : g.edges[h.edge].width / 2));
+      }
+      return d;
     },
   };
 }

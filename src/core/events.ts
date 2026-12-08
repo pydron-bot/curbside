@@ -185,6 +185,8 @@ export type GameEvent =
    */
   | { type: 'playerHurt'; amount: number; health: number; armour: number; absorbed: number }
   | { type: 'playerDied' }
+  /** Low Key: the shark (systems/shark.ts) showed up, turned in to attack, or bit the swimmer. */
+  | { type: 'shark'; x: number; z: number; phase: 'circling' | 'charge' | 'bite' }
   | { type: 'respawn' }
   /** Something went into the sea (Low Key): a car off the shore, or someone wading out. */
   | { type: 'splash'; x: number; z: number; car: boolean; byPlayer: boolean }

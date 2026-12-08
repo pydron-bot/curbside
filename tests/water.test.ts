@@ -89,4 +89,25 @@ describe('Low Key water', () => {
     // Off to the side of the deck's end.
     expect(water.wet(ex + fz * (p.width + 4), ez - fx * (p.width + 4))).toBe(true);
   });
+
+  it('measures how far out a swimmer is to the nearest place to climb out', () => {
+    expect(water.offshore(island.spawn.x, island.spawn.z)).toBeLessThan(0);
+    // Off the side of a causeway, far from the coast: the causeway is near.
+    const g = island.graph;
+    const e = g.edges.findIndex((q) => q.kind === 'causeway');
+    const p = { x: 0, z: 0, tx: 0, tz: 1 };
+    let found = false;
+    for (let s = 0; s < g.edges[e].length && !found; s += 4) {
+      g.centre(e, s, p);
+      const x = p.x + p.tz * (g.edges[e].width / 2 + 6), z = p.z - p.tx * (g.edges[e].width / 2 + 6);
+      if (-coastDistance(field, x, z) > 60 && water.wet(x, z)) {
+        found = true;
+        expect(water.offshore(x, z)).toBeGreaterThan(4);
+        expect(water.offshore(x, z)).toBeLessThan(8);
+      }
+    }
+    expect(found).toBe(true);
+    // The open sea's corner is a long way from anywhere.
+    expect(water.offshore(island.bounds.minX + 5, island.bounds.minZ + 5)).toBeGreaterThan(60);
+  });
 });
