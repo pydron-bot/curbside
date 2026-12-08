@@ -15,6 +15,7 @@ import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, isCarPa
 import { DISTRICTS, DISTRICT_STYLES, PAVINGS } from './districts';
 import { roadRules } from './roadRules';
 import { setDarkLamps } from '../render/shaderLib';
+import { pixelInkGlsl, pixelWordsGlsl } from '../render/pixelFont';
 
 /** Ground extends one block past the city on every side (ring road, walls, then the water). */
 const GROUND_SIZE = 2 * HALF_EXTENT + 2 * BLOCK_SIZE;
@@ -227,31 +228,9 @@ function boxBlur(src: Float32Array, dst: Float32Array, n: number, step: number, 
 const f = (v: number) => v.toFixed(3);
 const HALF_ROAD = ROAD_WIDTH / 2;
 
-/** 5×7 capitals for the words painted on the road (rows top to bottom, '#' = ink). */
-const ROAD_FONT: Record<string, string[]> = {
-  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
-  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
-  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
-  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
-  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
-  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
-  N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
-  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
-  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
-  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
-  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
-  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
-  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
-};
-const ROAD_GLYPHS = Object.keys(ROAD_FONT);
-/** Words a lane can carry (each ≤ 4 letters to fit across one lane). */
+/** Words a lane can carry (each ≤ 4 letters to fit across one lane): gWord's index. */
 const ROAD_WORDS = ['STOP', 'SLOW', 'BUS', 'ONLY', 'XING'];
-const glyphRows = (ch: string) => ROAD_FONT[ch].map((row) => [...row].reduce((m, c, i) => m | (c === '#' ? 1 << (4 - i) : 0), 0));
-const ROAD_FONT_GLSL = `const int G_FONT[${ROAD_GLYPHS.length * 7}] = int[](${ROAD_GLYPHS.flatMap(glyphRows).join(', ')});
-const int G_WORDS[${ROAD_WORDS.length * 4}] = int[](${ROAD_WORDS.flatMap((w) => [0, 1, 2, 3].map((i) => (w[i] ? ROAD_GLYPHS.indexOf(w[i]) : -1))).join(', ')});
-const int G_WORD_LEN[${ROAD_WORDS.length}] = int[](${ROAD_WORDS.map((w) => w.length).join(', ')});`;
+const ROAD_FONT_GLSL = `${pixelWordsGlsl('G', ROAD_WORDS, 4)}\n${pixelInkGlsl('G')}`;
 /** Lot interior starts this far from a road centreline. */
 const LOT_EDGE = HALF_ROAD + SIDEWALK;
 
@@ -409,13 +388,8 @@ float gWord(float u, float v, int word, float px) {
   int len = G_WORD_LEN[word];
   float width = float(len * 6 - 1) * CW;
   float x = (u + width * 0.5) / CW;
-  if (x < 0.0 || v < 0.0 || v >= 7.0 * CH || x >= float(len * 6 - 1)) return 0.0;
-  int col = int(x);
-  int letter = col / 6, bit = col - letter * 6;
-  if (bit > 4) return 0.0;
-  int row = 6 - int(v / CH);
-  int glyph = G_WORDS[word * 4 + letter];
-  float ink = float((G_FONT[glyph * 7 + row] >> (4 - bit)) & 1);
+  if (x < 0.0 || v < 0.0 || x >= float(len * 6 - 1) || v >= 7.0 * CH) return 0.0;
+  float ink = gInk(word, int(x), 6 - int(v / CH));
   return mix(ink, 0.45, smoothstep(0.05, 0.14, px));
 }
 
