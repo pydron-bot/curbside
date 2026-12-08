@@ -29,9 +29,9 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   the police route on the graph (roadblocks and the radar line too),
   traffic pulls over for sirens, and swim too far out and a shark gets
   you. Since: weapon pickups, ramps (a pier jump), a respray booth, people
-  on the sidewalks and power lines (0.38.0). Next: walkers waiting at the
-  junctions, the city's scenes on the island, then the §16 models as they land
-  ([BLENDER_TODO.md](BLENDER_TODO.md)). **Ask the owner**
+  on the sidewalks and power lines (0.38.0); the beach's water (swash,
+  breakers, wet sand) and the §16 models in (0.39.0). Next: walkers
+  waiting at the junctions, the city's scenes on the island. **Ask the owner**
   how it looks on the phone and whether the island's size feels right.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from

@@ -1,7 +1,7 @@
 /**
- * Low Key's buildings and waterfront, instanced: every box (walls, piers,
- * boats) is one draw, the gable roofs one, the shop signs one, the
- * lighthouse one. Facades are painted in the shader from each box's local
+ * Low Key's buildings and waterfront, instanced: every box (walls, piers)
+ * is one draw, the gable roofs one, the shop signs one (the boats and the
+ * lighthouse are models: world/islandDressing.ts). Facades are painted in the shader from each box's local
  * coordinates: doors and windows on the houses, glass shopfronts, the
  * motel's two floors of doors, plank decks; windows light up at night and
  * the signs turn to neon. Same lighting as the city's (lamps, sirens,
@@ -13,12 +13,10 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
-  CylinderGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
   Matrix4,
-  Mesh,
   MeshLambertMaterial,
   Object3D,
   Quaternion,
@@ -31,8 +29,10 @@ import type { Rect } from '../../world/city';
 import { ROOFS, SIGNS, WALLS, type LotKind, type LowKeyIsland } from '../../world/lowKey';
 
 /** Facade kinds (aBox.x). */
-const KIND: Record<LotKind | 'wood' | 'hull' | 'cabin', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, hull: 7, cabin: 8 };
+const KIND: Record<LotKind | 'wood', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6 };
 const ROW_PX = 112;
+/** The lighthouse model's lantern room, m up. */
+const LANTERN_Y = 19.8;
 const ATLAS_W = 512;
 
 export interface IslandBuildings {
@@ -53,7 +53,7 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
   const scl = new Vector3();
   const col = new Color();
 
-  // --- Boxes: walls, pier decks and posts, hulls and cabins ---
+  // --- Boxes: walls, pier decks and posts ---
   type Box = { x: number; y: number; z: number; rot: number; w: number; h: number; d: number; kind: number; seed: number; wall: string; roof: string; tilt?: number };
   const boxes: Box[] = [];
   const gables: Box[] = [];
@@ -105,12 +105,7 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
       }
     }
   }
-  for (const b of island.boats) {
-    const paint = WALLS[b.paint];
-    boxes.push({ x: b.x, y: -0.3, z: b.z, rot: b.rot, w: 2.5, h: 1.2, d: b.length, kind: KIND.hull, seed: (b.paint * 0.137) % 1, wall: '#f4f4f0', roof: paint });
-    const fx = Math.sin(b.rot), fz = Math.cos(b.rot);
-    boxes.push({ x: b.x - fx * b.length * 0.1, y: 0.9, z: b.z - fz * b.length * 0.1, rot: b.rot, w: 1.9, h: 1.0, d: b.length * 0.38, kind: KIND.cabin, seed: 0.5, wall: '#eef0f2', roof: '#d8dde2' });
-  }
+  // The boats and the lighthouse are props.glb / island.glb models (world/islandDressing.ts).
 
   const box = new BoxGeometry(1, 1, 1);
   box.translate(0, 0.5, 0);
@@ -140,17 +135,9 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
     root.add(signMesh);
   }
 
-  // The lighthouse: a striped tower, a lantern room.
+  // The lighthouse's beam sweeps from its lantern room (the model's, 18.8–20.8 m up).
   const lighthouse = island.lots.find((l) => l.kind === 'lighthouse');
-  let beam: { x: number; z: number; y: number } | null = null;
-  if (lighthouse) {
-    const tower = new Mesh(new CylinderGeometry(1.9, 2.8, lighthouse.h, 16, 1), lighthouseMaterial(lighthouse.h));
-    tower.position.set(lighthouse.x, lighthouse.h / 2, lighthouse.z);
-    tower.castShadow = tower.receiveShadow = true;
-    tower.name = 'island-lighthouse';
-    root.add(tower);
-    beam = { x: lighthouse.x, z: lighthouse.z, y: lighthouse.h + 0.6 };
-  }
+  const beam = lighthouse ? { x: lighthouse.x, z: lighthouse.z, y: LANTERN_Y } : null;
 
   const pierLamps = island.piers.filter((p) => p.lamp).map((p) => ({ x: p.x + Math.sin(p.rot) * (p.length + 2), z: p.z + Math.cos(p.rot) * (p.length + 2) }));
 
@@ -398,35 +385,6 @@ function signMaterial(atlas: CanvasTexture): MeshLambertMaterial {
   return mat;
 }
 
-function lighthouseMaterial(towerH: number): MeshLambertMaterial {
-  const mat = new MeshLambertMaterial({ color: '#ffffff' });
-  mat.onBeforeCompile = (shader) => {
-    useWorldUniforms(shader);
-    shader.vertexShader = after(shader.vertexShader, '#include <common>', 'varying vec3 vLH;\nvarying vec3 vLHW;\nvarying vec3 vLHN;');
-    shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vLH = position;\nvLHW = (modelMatrix * vec4(position, 1.0)).xyz;\nvLHN = normalize(mat3(modelMatrix) * normal);');
-    shader.uniforms.uTowerH = { value: towerH };
-    shader.fragmentShader = after(shader.fragmentShader, '#include <common>', `uniform float uTowerH;\nvarying vec3 vLH;\nvarying vec3 vLHW;\nvarying vec3 vLHN;\n${UB_COMMON}\n${UB_STREET_LIGHT}\n${UB_SEE_THROUGH}`);
-    shader.fragmentShader = replace(shader.fragmentShader, 'void main() {', `void main() {\n  ${seeThroughCut('vLHW')}`);
-    shader.fragmentShader = replace(
-      shader.fragmentShader,
-      '#include <color_fragment>',
-      `float hgt = vLHW.y;
-      float stripe = step(0.5, fract(hgt / 4.4));
-      diffuseColor.rgb = mix(vec3(0.92, 0.92, 0.9), vec3(0.75, 0.12, 0.1), stripe);
-      // The lantern room: a band of glass at the top.
-      float lantern = smoothstep(-0.4, 0.0, vLH.y - (uTowerH * 0.5 - 2.2));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.14, 0.16), lantern);`,
-    );
-    shader.fragmentShader = after(
-      shader.fragmentShader,
-      '#include <emissivemap_fragment>',
-      `totalEmissiveRadiance += vec3(1.0, 0.92, 0.7) * lantern * (0.15 + 2.5 * uNight) + diffuseColor.rgb * ubStreetLight(vLHW, vLHN);`,
-    );
-  };
-  mat.customProgramCacheKey = () => 'curbside-island-lighthouse' + seeThroughKey();
-  return mat;
-}
-
 /**
  * Facades by kind, from the box's local coordinates (vLocal: x and z in
  * ±0.5, y 0..1; vSize: metres). The front is local +z.
@@ -465,17 +423,6 @@ vec3 facade(vec3 wall, inout vec3 glow) {
     // Wood: planks across a deck (along local z), weathered.
     float plank = fract(vLocal.z * vSize.z / 0.32);
     return wall * (0.82 + 0.18 * ubHash(vec2(floor(vLocal.z * vSize.z / 0.32), 3.0))) * (0.85 + 0.15 * step(0.1, plank));
-  }
-  if (kind > 6.5 && kind < 7.5) {
-    // Hull: white with a painted stripe, darker below the waterline.
-    float stripe = step(abs(v - 0.95), 0.12);
-    vec3 hull = mix(wall, vRoofC, stripe);
-    return mix(hull * 0.45, hull, step(0.32, v));
-  }
-  if (kind > 7.5) {
-    // Cabin: windows all round.
-    float win = step(abs(v - 0.6), 0.22) * step(0.2, fract(u / 1.1));
-    return mix(wall, vec3(0.1, 0.16, 0.22), win);
   }
 
   // Skirting at the foot.

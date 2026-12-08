@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.39.0',
+    date: '2026-12-08',
+    title: 'Surf\'s Up',
+    notes: [
+      'Waves run up Low Key\'s beach and slide back, leaving foam and wet sand; breakers roll in over the shallows.',
+      'Clearer water: sand ripples, seagrass and light dancing on the bottom, and the sun sparkling on the sea.',
+      'Real boats in the marina and at the piers, buoys along the causeways, and a proper lighthouse.',
+      'Umbrellas, sun loungers and lifeguard towers on the beach; flame trees in the yards and down the boulevard.',
+      'Traffic lights hang over the island\'s junctions; lamps on the piers; pennants over the used-car lot.',
+      'The shark has a body now, and its tail swishes as it closes in.',
+    ],
+  },
+  {
     version: '0.38.0',
     date: '2026-12-08',
     title: 'Island Life',

@@ -27,7 +27,8 @@ describe("Low Key's pickups, ramps and respray", () => {
     // Over the lip and off the end: the sea.
     expect(water.wet(pier.x + Math.sin(pier.heading) * 10, pier.z + Math.cos(pier.heading) * 10)).toBe(true);
     // Each ramp is drawn as a landmark prop.
-    expect(x.props.filter((p) => p.kind === 'ramp' || p.kind === 'kicker').length).toBe(x.ramps.length);
+    expect(x.props.filter((p) => p.kind === 'ramp' || p.kind === 'kicker' || p.kind === 'pier_ramp').length).toBe(x.ramps.length);
+    expect(x.props.filter((p) => p.kind === 'pier_ramp')).toHaveLength(1);
   });
 
   it('builds one respray booth on a shop car park, its walls solid, the parking spots there cleared', () => {

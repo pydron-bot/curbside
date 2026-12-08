@@ -1035,3 +1035,11 @@ Things the code side needs to know:
 - **`lifeguard_tower`:** the deck is at 1.8 m. The ramp comes down the front
   on the +X half to y = 0 at z ≈ +5.5 (game). The front rail covers only the
   −X half, so people can walk on from the ramp.
+
+**Code side, 0.39.0:** all fifteen are in the game
+([*Low Key*](systems/low-key.md), *Set dressing*): placed by
+`world/islandDressing.ts`, the glow materials mapped in `surfaceFor`
+(`window_glow` as its own `SURF.window`; the span-wire lenses as
+`SURF.lens`, dark glass, lit by glows as the junction runs), the shark's
+tail wagging on its bone. Changes to these roots now show up with no code
+change, as long as the names, origins and `wire_*` empties stay put.

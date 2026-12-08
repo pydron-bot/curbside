@@ -1,18 +1,26 @@
 /**
- * The shark (systems/shark.ts): a dark shape under the surface (a contact
- * shadow, all the overhead view sees) and its fin cutting the water, one small mesh made
- * at boot and parked under the sea when there's no shark, so the shader is
- * compiled with the rest behind the menu. A stand-in until shark.glb
- * (docs/BLENDER_TODO.md §16).
+ * The shark (systems/shark.ts): island.glb's `shark`, swimming just under
+ * the surface so only its dorsal fin and the tip of its tail cut the water
+ * (the opaque sea hides the rest), the tail wagging on its `tail` bone; and
+ * its dark shape under the surface (a contact shadow, what the overhead
+ * view mostly sees). Until the model is in, a code-built fin. One mesh (two
+ * once the tail's in), made at boot and parked under the sea when there's
+ * no shark, so its shader is compiled with the rest behind the menu.
  */
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshLambertMaterial, type Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Shark } from '../../systems/shark';
 import type { ContactShadows } from '../contactShadows';
+import { PropModels } from '../propModels';
 
-/** Fin height over the water when fully up, m. */
+/** Fin height over the water when fully up, m (the model's dorsal is the same). */
 const FIN_HEIGHT = 0.95;
 /** Where it waits out of sight, m (well under the surface). */
 const PARKED_Y = -3;
+/** The tail's wag: either way, rad, and how fast cruising and charging, rad/s. */
+const WAG = 0.26;
+const WAG_RATE = 4;
+const WAG_CHARGE = 10;
 
 /** A swept-back fin: two triangles back to back, thin at the base (+z is the way it swims). */
 function finGeometry(): BufferGeometry {
@@ -26,22 +34,62 @@ function finGeometry(): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
+  const col = new Color('#4a5866');
+  g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: 6 }, () => [col.r, col.g, col.b]).flat(), 3));
   return g;
 }
 
 export class SharkFin {
   readonly mesh: Mesh;
+  private tail: Mesh | null = null;
+  private wag = 0;
 
-  constructor(private readonly shark: Shark) {
-    const material = new MeshLambertMaterial({ color: '#4a5866' });
+  constructor(
+    private readonly shark: Shark,
+    url = '',
+  ) {
+    const material = new MeshLambertMaterial({ vertexColors: true });
     this.mesh = new Mesh(finGeometry(), material);
-    this.mesh.name = 'shark fin';
+    this.mesh.name = 'shark';
     this.mesh.position.y = PARKED_Y;
     // Its bounds move with it; small enough never to matter.
     this.mesh.frustumCulled = false;
+    if (url)
+      new GLTFLoader().loadAsync(url).then(
+        (gltf) => {
+          const root = gltf.scene.getObjectByName('shark');
+          if (root) this.useModel(root, material);
+        },
+        (err) => console.error('SharkFin: no shark model', err),
+      );
   }
 
-  update(): void {
+  /** The model in: the body (everything on `spine`) replaces the fin, the tail's parts swing from the `tail` bone. */
+  private useModel(root: Object3D, material: MeshLambertMaterial): void {
+    const tailBone = root.getObjectByName('tail');
+    const onTail = (o: Object3D) => {
+      for (let p: Object3D | null = o; p; p = p.parent) if (p === tailBone) return true;
+      return false;
+    };
+    const models = new PropModels();
+    const body = models.add(root, 'body', onTail);
+    const tail = tailBone ? models.add(root, 'tail', (o) => !onTail(o)) : null;
+    const pivot = models.node('tail');
+    if (!body) return;
+    body.setAttribute('color', body.getAttribute('aColor'));
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = body;
+    if (tail && pivot) {
+      tail.setAttribute('color', tail.getAttribute('aColor'));
+      tail.translate(-pivot.x, -pivot.y, -pivot.z);
+      this.tail = new Mesh(tail, material);
+      this.tail.position.copy(pivot);
+      this.tail.frustumCulled = false;
+      this.mesh.add(this.tail);
+    }
+  }
+
+  update(dt: number): void {
     const s = this.shark;
     const p = this.mesh.position;
     if (s.show <= 0) {
@@ -51,6 +99,8 @@ export class SharkFin {
     // A bob as it cuts through the swell.
     p.set(s.x, FIN_HEIGHT * (s.show - 1) - 0.05 + Math.sin(s.x * 0.7 + s.z * 0.5) * 0.04, s.z);
     this.mesh.rotation.y = s.heading;
+    this.wag += dt * (s.state === 'charging' ? WAG_CHARGE : WAG_RATE);
+    if (this.tail) this.tail.rotation.y = Math.sin(this.wag) * WAG;
   }
 
   /** Its body under the water, darkening the sea: the overhead camera sees this, not the fin's edge. */

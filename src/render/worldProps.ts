@@ -85,8 +85,15 @@ export class WorldProps {
       'traffic_cone',
       // Street props, round 2 (box stand-ins until props.glb has them: propStandIns.ts).
       'parking_meter',
-      // Low Key's power poles (BLENDER_TODO §16; a stand-in for now).
+      // Low Key's (BLENDER_TODO §16; island.glb has the buoy).
       'power_pole',
+      'power_pole_transformer',
+      'pier_lamp',
+      'buoy',
+      'beach_umbrella',
+      'beach_lounger',
+      'traffic_signal_island',
+      'flag_string',
       'planter',
       'bike_rack',
       'recycling_bin',
@@ -110,8 +117,13 @@ export class WorldProps {
     1100,
   );
   readonly roofs = new PropBatch('roofs', ['ac_unit', 'vent', 'water_tank', 'satellite_dish', 'rooftop_door', 'antenna'], 1400);
-  readonly trees = new PropBatch('trees', ['tree_round', 'tree_tall', 'palm'], 400, { receiveShadows: false, sway: true });
-  readonly landmarks = new PropBatch('landmarks', ['spray_booth', 'export_bay', 'police_sign', 'safehouse_door', 'start_gantry', 'ramp', 'kicker'], 96);
+  readonly trees = new PropBatch('trees', ['tree_round', 'tree_tall', 'palm', 'flame_tree'], 400, { receiveShadows: false, sway: true });
+  readonly landmarks = new PropBatch(
+    'landmarks',
+    // Then Low Key's: its boats (island.glb), lighthouse, lifeguard towers and the pier's jump.
+    ['spray_booth', 'export_bay', 'police_sign', 'safehouse_door', 'start_gantry', 'ramp', 'kicker', 'boat_skiff', 'boat_cruiser', 'lighthouse', 'lifeguard_tower', 'pier_ramp'],
+    128,
+  );
   /** Dynamic: refilled every frame by whoever draws pickups, packages, gems and roadblocks. */
   readonly things = new PropBatch(
     'things',
@@ -160,15 +172,17 @@ export class WorldProps {
   /** Wall lamps on landmarks (the station's blue lamp, the safehouse's light): x, y, z, kind (0 police, 1 warm). */
   private wallLamps = new Float32Array(0);
 
+  /** `extra`: more files of models (Low Key's island.glb). */
   constructor(
     private streetProps: StreetProps,
     private plans: readonly BuildingPlan[],
+    extra: readonly string[] = [],
   ) {
     this.families = [this.lamps, this.street, this.roofs, this.trees, this.landmarks, this.things, this.debris];
     this.signalData = signalData(streetProps);
-    PropModels.load(publicUrl('assets/props.glb'), publicUrl('assets/pickups.glb'), publicUrl('assets/debris.glb')).then(
+    PropModels.load(publicUrl('assets/props.glb'), publicUrl('assets/pickups.glb'), publicUrl('assets/debris.glb'), ...extra).then(
       (models) => this.useModels(models),
-      (err) => console.error('Failed to load props.glb / pickups.glb / debris.glb', err),
+      (err) => console.error('Failed to load the props models', err),
     );
   }
 
@@ -314,7 +328,7 @@ export class WorldProps {
   private addStreet(): void {
     const tint = new Color();
     this.streetProps.props.forEach((p, i) => {
-      const f = p.kind === 'streetlamp' ? this.lamps : p.kind === 'tree_round' || p.kind === 'tree_tall' || p.kind === 'palm' ? this.trees : this.street;
+      const f = p.kind === 'streetlamp' ? this.lamps : this.trees.kindOf(p.kind) >= 0 ? this.trees : this.street;
       if (p.tint) tint.set(p.tint);
       else tint.setRGB(1, 1, 1);
       const h = f.addStatic(p.kind, p.x, 0, p.z, p.heading, p.scale, p.scale, p.scale, p.phase, p.eastWest ? 1 : 0, 0, tint.r, tint.g, tint.b);

@@ -113,7 +113,8 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
     const along = pier.length - RAMP_SIZES.ramp.length / 2 - 1;
     ramps.push({ id: 'pier-ramp', kind: 'ramp', x: pier.x + Math.sin(pier.rot) * along, z: pier.z + Math.cos(pier.rot) * along, dir, heading: dirHeading(dir), ...RAMP_SIZES.ramp });
   }
-  for (const r of ramps) props.push({ kind: r.kind, x: r.x, z: r.z, y: 0, heading: r.heading, sx: 1, sy: 1, sz: 1 });
+  // The pier's jump is the wooden pier_ramp model (the same footprint and lip as `ramp`).
+  for (const r of ramps) props.push({ kind: r.id === 'pier-ramp' ? 'pier_ramp' : r.kind, x: r.x, z: r.z, y: 0, heading: r.heading, sx: 1, sy: 1, sz: 1 });
 
   // --- Crates: on the sidewalks, clear of buildings, ramps and the booth; the pier ends; the beach.
   const pickups: Pickup[] = [];

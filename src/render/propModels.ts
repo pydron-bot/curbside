@@ -37,6 +37,10 @@ export const SURF = {
   tint: 14,
   /** A garage roof: cut away while the player is under it (see PropBatch). */
   roof: 15,
+  /** Cabin windows: dark glass by day, warm light at night (a cruiser's). */
+  window: 16,
+  /** A lens lit elsewhere (Low Key's span-wire signals: the glows show which, render/island/signalGlows.ts): dark glass. */
+  lens: 17,
 } as const;
 
 /** Surface class for a material (and the root it's on: an antenna's red tip blinks, a signal's is a lens). */
@@ -45,7 +49,15 @@ export function surfaceFor(material: string, root: string): number {
     case 'paint':
       return SURF.paint;
     case 'lamp':
+    case 'lamp_glow':
+    case 'lantern_glow':
       return SURF.lamp;
+    case 'window_glow':
+      return SURF.window;
+    case 'signal_red_glow':
+    case 'signal_amber_glow':
+    case 'signal_green_glow':
+      return SURF.lens;
     case 'light_red':
       return root === 'traffic_light' ? SURF.red : SURF.blink;
     case 'light_amber':

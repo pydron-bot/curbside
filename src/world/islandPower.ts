@@ -57,7 +57,8 @@ export function placePowerLines(island: LowKeyIsland, free: (x: number, z: numbe
       }
       const i = poles.length;
       // Crossarm across the road: the model's +Z along it.
-      poles.push({ kind: 'power_pole', x, z, heading: Math.atan2(P.tx, P.tz), scale: 1, phase: 0, eastWest: false });
+      // Every fourth pole carries a transformer can (same insulators: the wires don't care).
+      poles.push({ kind: i % 4 === 2 ? 'power_pole_transformer' : 'power_pole', x, z, heading: Math.atan2(P.tx, P.tz), scale: 1, phase: 0, eastWest: false });
       solids.push({ minX: x - 0.25, minZ: z - 0.25, maxX: x + 0.25, maxZ: z + 0.25 });
       if (last >= 0 && Math.hypot(poles[last].x - x, poles[last].z - z) < MAX_SPAN) spans.push([last, i]);
       last = i;

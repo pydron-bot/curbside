@@ -47,12 +47,12 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   bounds); `StaticGrid` meets the box (`circleVsObbInto`). The island's
   buildings use it.
 - **Drawing** (`render/island/`, built by `Look` when given the island):
-  `islandGround.ts` (grass, sand, wet sand, foam, the sea shallow to deep,
-  glitter; a 6 km plane so the sea meets the sky), `islandPaving.ts` (every
+  `islandGround.ts` (grass, sand, the sea shallow to deep; a 6 km plane so
+  the sea meets the sky; see *Beach water* below), `islandPaving.ts` (every
   road, junction, sidewalk, car park and driveway in one mesh: markings
   painted from road coordinates), `islandBuildings.ts` (instanced boxes with
   facades painted per kind, gable roofs, neon signs from a canvas atlas,
-  piers, boats, the lighthouse and its beam), `sky.ts` (a dome following
+  piers, the lighthouse's beam), `sky.ts` (a dome following
   the camera: sunset band, sun and moon, stars, clouds; its horizon is the
   fog's colour). About seven draws for the whole island's scenery.
 - **Junctions** (islandPaving.ts) are the convex hull of where the arriving
@@ -87,9 +87,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   circles, tightening to 6 m; at 1 it charges (13 m/s) and bites: the
   player dies (`shark` event: HUD notice, sound). Back inside 37 m the
   menace ebbs (0.3/s) and it swims off. Drawn as a contact shadow under
-  the surface (what the overhead camera sees), a fin mesh (one draw,
-  parked underwater when idle so the warm-up compiles it;
-  `render/island/sharkFin.ts`) and a wake ring. In god mode a current
+  the surface (what the overhead camera sees), island.glb's `shark` just
+  under the water so only the fin and the tail's tip break it (two draws,
+  the tail wagging on its bone, faster on the charge; parked underwater
+  when idle so the warm-up compiles it; a code-built fin until the file's
+  in; `render/island/sharkFin.ts`) and a wake ring. In god mode a current
   past 120 m still carries a swimmer back.
 - **Map choice and save**: the title has a LOW KEY / THE CITY entry
   (`switchWorld`, a reload). Low Key saves under `curbside.save.lowkey`,
@@ -119,8 +121,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   player holds it up. Graph drivers run every step (no `holdAi` between
   LOD ticks). **Lights**: a signal junction's arms in two groups by axis,
   11 s green, 3 s amber, 1.5 s all-red, an offset per junction; stepped in
-  `simulate` with the city's; drawn as glows on the kerb at each stop line
-  (`render/island/signalGlows.ts`). A driver given a goal (`aimLanes`,
+  `simulate` with the city's; a `traffic_signal_island` head over each
+  signalled lane 1 m back from its stop line, facing the traffic (its
+  lenses dark glass, `SURF.lens`), lit by glows on the lens, on its top
+  and on the road (`render/island/signalGlows.ts`). A driver given a goal (`aimLanes`,
   pursuit's route mode) takes `stepToward` at each junction, so the police
   follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
   heat.ts): 2 m toward the kerb (kept on the road) at 3 m/s.
@@ -157,14 +161,40 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   quality tier's. No kerb waits or lights for walkers yet.
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
   a pole every 32 m down the other side of each street from its lamps
-  (`power_pole` street props, a box stand-in for now, each a 0.5 m solid),
-  three wires per span as crossed ribbons sagging 0.75 m: one mesh, one
-  draw.
+  (`power_pole` street props, every fourth `power_pole_transformer`, each
+  a 0.5 m solid), three wires per span from the model's insulators
+  (`WIRES`) as crossed ribbons sagging 0.75 m: one mesh, one draw.
+- **Set dressing** (`world/islandDressing.ts`, tested in
+  `tests/islandDressing.test.ts`; the §16 models): a `pier_lamp` on the
+  deck's edge at each lit pier's end; `buoy`s down both sides of the
+  causeways (48 m apart, alternating) and off the long piers' ends;
+  `beach_umbrella`s with a `beach_lounger` or two (knockable) and two
+  `lifeguard_tower`s (a solid) on the beach's dry sand, looking out to
+  sea; a third of the yard trees by houses and every other median palm
+  become `flame_tree`s; `flag_string` pennants over the USED CARS lot;
+  the signal heads; the boats as `boat_skiff` / `boat_cruiser` (a skiff
+  or nothing where a cruiser's hull would hit a deck or another boat); the
+  `lighthouse` (beam at its lantern, 19.8 m). Street props go in with the
+  island's; the boats, towers and lighthouse are landmarks. island.glb
+  (boats, buoy, shark) loads with props.glb on Low Key only
+  (`WorldProps`' `extra`). New surfaces: `lamp_glow` / `lantern_glow` glow
+  as lamps, `window_glow` lights warm at night (`SURF.window`).
+- **Beach water** (`render/island/islandGround.ts`): every 7 s a wave runs
+  up the beach (4 m; 0.5 m on the other shores) and slides back, the sets
+  staggered along the shore; its edge a lace of foam, foam left behind as
+  it retreats, wet sand below the highest reach with a darker, shinier
+  band just behind the water. Breakers roll in over the shallows (13 m
+  apart) in step with it. Under the water: rippled sand, seagrass patches,
+  caustics in the shallows (by day, the sun high), the colour going
+  turquoise to deep blue by depth. The sky's tint at a glancing look and
+  sparkles where the ripples catch the sun. Caustics, seagrass and the
+  sparkle are skipped where they can't show (the sea fills the screen).
 
 ## Budget
 
-Scenery is about seven draws for the whole island (ground, paving, walls,
-roofs, signs, lighthouse, sky), well inside the iPhone's 150. The lamp
+Scenery is about six draws for the whole island (ground, paving, walls,
+roofs, signs, sky), well inside the iPhone's 150; the models ride the
+props families' draws (none added), the shark two. The lamp
 field is one RGBA32F texture (cells × 8 slots); the land/sand field a
 half-float RG texture on a 2 m grid. Nothing in the per-step water or
 road queries allocates.
@@ -176,6 +206,5 @@ road queries allocates.
 - No city scenes (cityLife), pigeons' perches or packages. Walkers don't
   wait for the lights or gaps at the junctions.
 - Ramps only where a road runs along an axis (ramps.ts's collision).
-- Everything is code-drawn: the models asked for are
-  [BLENDER_TODO.md](../BLENDER_TODO.md) §16 (boats, shark, beach props,
-  flame tree, power poles, lighthouse, pier ramp).
+- The buildings are still code-drawn boxes. Buoys don't bob; the shark
+  doesn't open its mouth.

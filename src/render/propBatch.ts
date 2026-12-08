@@ -682,6 +682,8 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>): Mes
       else if (surf == 12) glow = vec3(1.0, 0.08, 0.05) * step(0.5, fract(uTime * 1.7 + aProp.y)) * 4.0;
       else if (surf == 13) glow = vec3(0.1, 0.32, 1.0) * (1.0 - step(0.5, fract(uTime * 1.7 + aProp.y))) * 4.0;
       else if (surf == 14) { col = aTint; glow = aTint * (0.45 + 0.7 * uNight); }
+      else if (surf == 16) glow = vec3(1.0, 0.72, 0.38) * uNight * 0.9;
+      else if (surf == 17) col = pColor * 0.22;
       vPropColor = col;
       vPropGlow = glow + col * aProp.w * (0.6 + 0.8 * uNight);
       vPropSurf = pSurf;

@@ -32,6 +32,7 @@ import { SunShadow } from './sunShadow';
 import { TimeOfDay } from './timeOfDay';
 import { CarBatch } from './vehicleBatch';
 import { WorldProps } from './worldProps';
+import { publicUrl } from '../core/paths';
 import type { IslandWorld } from '../world/islandWorld';
 import { createIslandGround } from './island/islandGround';
 import { createIslandPaving } from './island/islandPaving';
@@ -177,7 +178,7 @@ export class Look {
       scene.add(this.city.root);
     }
     const plans = this.plans;
-    this.props = new WorldProps(streetProps, plans);
+    this.props = new WorldProps(streetProps, plans, islandWorld ? [publicUrl('assets/island.glb')] : []);
     scene.add(...this.props.objects);
     // The models replace the city's box stand-ins for lamps, rooftop kit and trees.
     this.props.onLoaded(() => {

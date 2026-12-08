@@ -1011,14 +1011,14 @@ function swimRipple(x: number, z: number, size: number): Ripple {
   r.size = size;
   return r;
 }
-/** Swim too far out and the shark comes (systems/shark.ts); its fin is one small mesh. */
+/** Swim too far out and the shark comes (systems/shark.ts): island.glb's shark, its fin cutting the water. */
 const shark = lowKey ? new Shark() : null;
 expose('shark', shark);
 if (shark) {
-  const fin = new SharkFin(shark);
+  const fin = new SharkFin(shark, publicUrl('assets/island.glb'));
   scene.add(fin.mesh);
   look.addGlowSource(() => fin.drawShadow(look.contactShadows));
-  frameSystems.add('sharkFin', 'world', () => fin.update());
+  frameSystems.add('sharkFin', 'world', (dt) => fin.update(dt));
 }
 const sharkHooks: SharkHooks = {
   circling: (x, z) => events.emit({ type: 'shark', x, z, phase: 'circling' }),

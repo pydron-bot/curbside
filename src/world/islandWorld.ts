@@ -15,6 +15,7 @@ import { useAreas } from './districts';
 import { islandWater, type IslandWater } from './islandWater';
 import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
 import { placePowerLines, type PowerLines } from './islandPower';
+import { dressIsland } from './islandDressing';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -37,7 +38,7 @@ export interface IslandWorld {
 }
 
 /** Knock these flying, as the city's furniture. */
-const KNOCKABLE: Record<string, number> = { hydrant: 0.35, trash_bin: 0.45, mailbox: 0.4, bench: 0.9 };
+const KNOCKABLE: Record<string, number> = { hydrant: 0.35, trash_bin: 0.45, mailbox: 0.4, bench: 0.9, beach_umbrella: 0.5, beach_lounger: 0.7 };
 const PAINTS = ['#c8342b', '#2f6fc0', '#e8b923', '#f2f2f2', '#2fb5a8', '#7a3fb0', '#e86a2b', '#3d8f4a', '#d9d6cc', '#1d1f26', '#9ad0f5', '#f4a3c0'];
 const ARCHETYPES: VehicleArchetype[] = ['sedan', 'sedan', 'compact', 'compact', 'van', 'sports', 'pickup', 'taxi', 'scooter'];
 
@@ -51,15 +52,18 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   // Power poles down the streets (before the street props are listed: they're among them).
   const power = placePowerLines(island, (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 0.6)) && island.props.every((p) => Math.hypot(p.x - x, p.z - z) > 2.5));
   island.props.push(...power.poles);
+  // The §16 models: pier lamps, buoys, the beach, flame trees, pennants, signal heads, boats, the lighthouse.
+  const dressed = dressIsland(island, water);
+  island.props.push(...dressed.props);
   const knockables: KnockableItem[] = [];
-  const solids: City['obstacles'] = [...power.solids];
+  const solids: City['obstacles'] = [...power.solids, ...dressed.solids];
   island.props.forEach((p, i) => {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
   const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: [], busStops: [], propEditProblems: [] };
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
-  const landmarks = { props: extras.props, solids: extras.solids, knockables: [], avoid: [] };
+  const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
   const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
 
   // The police work out of the first shop on the boulevard east of the spawn, for now (stage 4 builds a station).
