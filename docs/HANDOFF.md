@@ -24,8 +24,9 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   map, an island town on curved roads ([LOW_KEY.md](LOW_KEY.md),
   [low-key.md](systems/low-key.md)). Stage 1 is in: free roam, the title
   choice, Settings → View (Top-down / Angled, replacing `?view=tilt` as
-  the way in), water (cars sink, you swim back). Next: traffic on the
-  road graph (stage 2), then police on it. Before shipping: a changelog
+  the way in), water (cars sink, you swim back). Stage 2 is in too:
+  traffic drives the curved roads, with lights at the crossroads. Next:
+  police routing on the graph (stage 4), then people on the sidewalks. Before shipping: a changelog
   entry and a minor version bump, and the smoke test. **Ask the owner**
   how it looks on the phone and whether the island's size feels right.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,

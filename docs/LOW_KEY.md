@@ -22,10 +22,9 @@ How it's built (files, APIs, budget, the gaps): [systems/low-key.md](systems/low
    `trafficScale` and `crowdScale` are 0 there). Water: cars sink, the
    player swims back. Title-screen choice and a Settings toggle for the
    view.
-2. **Traffic on the graph**: AI drivers following `lanePose`/`turnPose`,
-   junction rules from `turnKind` (lights at `signal` nodes, give way
-   elsewhere), the same pure-pursuit controller and reactions as
-   `systems/traffic.ts`.
+2. **Traffic on the graph** (done): lane drivers through systems/traffic.ts's
+   hooks, lights at `signal` nodes, giving way elsewhere. Still to come:
+   overtaking, pulling over for sirens, lane changes.
 3. **People on the sidewalks**: walkers along the sidewalks' ribbons,
    crossing at junctions.
 4. **Police and heat** on the graph (`stepToward` for pursuits, roadblocks on

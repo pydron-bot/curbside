@@ -36,6 +36,7 @@ import {
 import type { SignalView } from '../world/signals';
 import { len2 } from '../core/len';
 import { TRAITS, reactDelay, type DriverTrait } from './driverTraits';
+import type { LaneRoute } from './laneDriver';
 
 export interface AiDriver {
   /** Intersection being driven toward. */
@@ -113,6 +114,26 @@ export interface AiDriver {
   wander: number;
   /** Decided to run the amber: carries on over the line if it turns red first (the all-red covers it). */
   runLight: boolean;
+  /** On a road graph (Low Key): the lane route it follows instead of the grid (systems/laneDriver.ts). */
+  lanes?: LaneRoute | null;
+}
+
+/**
+ * Another map's roads (Low Key's graph, systems/laneDriver.ts): set once at
+ * boot, it spawns, drives and reroutes every driver in place of the grid.
+ */
+export interface LaneHooks {
+  /** A driver and where to put its car, on a road near (x, z); null if none suits. */
+  spawn(x: number, z: number, rand: () => number): { driver: AiDriver; x: number; z: number; heading: number } | null;
+  drive(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number): VehicleControls;
+  reroute(ai: AiDriver, car: VehicleState, rand: () => number): void;
+}
+
+let laneHooks: LaneHooks | null = null;
+
+/** Drive on another map's roads from now on (boot only). */
+export function useLanes(hooks: LaneHooks): void {
+  laneHooks = hooks;
 }
 
 export type Mood = 'calm' | 'panic' | 'rage';
@@ -238,6 +259,8 @@ export function spawnAi(
   t: number,
   rand: () => number,
 ): { driver: AiDriver; x: number; z: number; heading: number } | null {
+  // On a road graph: a road near where the grid's lane would have been.
+  if (laneHooks) return laneHooks.spawn(ix * BLOCK_SIZE, iz * BLOCK_SIZE, rand);
   const v = DIR_VEC[dir];
   // The segment must exist: both its ends are on the map.
   if (!nodeValid(ix - v.x, iz - v.z) || !canLeave(ix - v.x, iz - v.z, dir)) return null;
@@ -333,6 +356,7 @@ export function driveAi(
   signals?: SignalView | null,
   traits = false,
 ): VehicleControls {
+  if (laneHooks) return laneHooks.drive(ai, car, obstacles, rand, dt);
   ai.hornCooldown = Math.max(0, ai.hornCooldown - dt);
   ai.yielding = Math.max(0, ai.yielding - dt);
   // Rage is timed by whoever is running the chase; panic wears off here.
@@ -659,6 +683,8 @@ function trackProgress(ai: AiDriver, dist: number, wantSpeed: number, dt: number
  * police), pulling over for a siren, or held up by the player.
  */
 export function fullRateDriver(ai: AiDriver): boolean {
+  // A graph driver has no holdAi decision to carry on with between ticks.
+  if (laneHooks) return true;
   return ai.mood !== 'calm' || ai.urgent || ai.yielding > 0 || ai.blockedByPlayer > 0 || ai.startled > 0;
 }
 
@@ -697,6 +723,10 @@ function offRoute(ai: AiDriver, car: VehicleState): boolean {
  * direction the car is roughly facing, toward the next intersection ahead.
  */
 export function rerouteAi(ai: AiDriver, car: VehicleState, rand: () => number): void {
+  if (laneHooks) {
+    laneHooks.reroute(ai, car, rand);
+    return;
+  }
   const clampNode = (n: number) => Math.max(-MAX_NODE, Math.min(MAX_NODE, n));
   const fx = Math.sin(car.heading);
   const fz = Math.cos(car.heading);

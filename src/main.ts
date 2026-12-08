@@ -102,7 +102,7 @@ import {
 } from './systems/physics';
 import { Score, rammed, smashCredit, type Award } from './systems/score';
 import { PIT_COP_BONUS, PIT_MIN_SPIN, PitCredit } from './systems/pit';
-import { fullRateDriver, holdAi, nearJunction, vehicleObstacles, type Obstacle } from './systems/traffic';
+import { fullRateDriver, holdAi, nearJunction, useLanes, vehicleObstacles, type Obstacle } from './systems/traffic';
 import type { PauseReason } from './ui/pauseOverlay';
 import { loadBest } from './ui/scoreHud';
 import { StampHud } from './ui/stampHud';
@@ -143,6 +143,9 @@ import { ISLAND, switchWorld } from './world/mapChoice';
 import { buildIslandWorld } from './world/islandWorld';
 import { useMapPainter } from './ui/cityMap';
 import { islandMapPainter } from './ui/islandMap';
+import { GraphSignals } from './world/graphSignals';
+import { laneHooks } from './systems/laneDriver';
+import { signalGlows } from './render/island/signalGlows';
 import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
@@ -212,6 +215,11 @@ const NEAR_MISS_SPEED = 10;
 /** Low Key, the island (docs/LOW_KEY.md), when this page plays it: its world in place of the grid city's. */
 const lowKey = ISLAND ? buildIslandWorld(1337) : null;
 if (lowKey) useMapPainter(islandMapPainter(lowKey.island));
+/** Low Key's traffic lights, and its drivers on the road graph (systems/laneDriver.ts) in place of the grid. */
+const graphSignals = lowKey ? new GraphSignals(lowKey.island.graph) : null;
+if (lowKey) useLanes(laneHooks(lowKey.island.graph, graphSignals));
+/** Low Key's share of the city's traffic (a small town). */
+const ISLAND_TRAFFIC = 0.6;
 const SPAWN_POINT = lowKey ? { x: lowKey.island.spawn.x, z: lowKey.island.spawn.z } : { x: 9.5, z: 9.5 };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;
@@ -456,8 +464,8 @@ function maintainPopulation(seed = false, parked = seed) {
     // Observe's wide zoom: spawns kept out of a smaller patch round the camera.
     spawnView: observe?.spawnView(viewRect),
     keep: keepVehicles,
-    // Low Key has no traffic or crowds yet: they drive and walk the grid (docs/LOW_KEY.md).
-    trafficScale: lowKey ? 0 : getQuality().trafficScale * trafficTestScale(),
+    // Low Key: a smaller town's traffic on its road graph; no crowds yet (they walk the grid, docs/LOW_KEY.md).
+    trafficScale: getQuality().trafficScale * trafficTestScale() * (lowKey ? ISLAND_TRAFFIC : 1),
     crowdScale: lowKey ? 0 : getQuality().crowdScale * cityMood.densityAt(at.x, at.z) * crowdTestScale(),
     spawnWeight: cityMood.weight,
     seed,
@@ -960,6 +968,7 @@ const sinkHooks: SinkHooks<Vehicle> = {
     population.retireVehicle(v);
   },
 };
+if (graphSignals) look.addGlowSource(signalGlows(lowKey!.island.graph, graphSignals));
 // Rings on the water round the swimming player and the cars going down.
 const ripples: Ripple[] = [];
 if (lowKey) {
@@ -1182,6 +1191,7 @@ function simulate(dt: number) {
     }
   }
   signals.step(dt);
+  graphSignals?.step(dt);
   if (!hold) score.step(dt);
   if (driving) {
     const stunt = stunts.step(driving.sim, dt);

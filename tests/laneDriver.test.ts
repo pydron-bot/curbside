@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleState } from '../src/entities/vehicle';
+import { driveLanes, laneHooks, newRoute, routeFrom } from '../src/systems/laneDriver';
+import { createDriver, type Obstacle } from '../src/systems/traffic';
+import { GraphSignals } from '../src/world/graphSignals';
+import { generateLowKey } from '../src/world/lowKey';
+import { mulberry32 } from '../src/world/random';
+import { RoadGraph, type RoadHit } from '../src/world/roadGraph';
+
+const DT = 1 / 60;
+const hit = (): RoadHit => ({ edge: 0, s: 0, lateral: 0, dist: 0, node: -1 });
+
+/** A signalled crossroads at the origin, arms 100 m. */
+function cross(): RoadGraph {
+  return new RoadGraph(
+    [{ x: 0, z: 0, signal: true }, { x: 0, z: -100 }, { x: 100, z: 0 }, { x: 0, z: 100 }, { x: -100, z: 0 }],
+    [
+      { a: 0, b: 1, kind: 'street', width: 12 },
+      { a: 0, b: 2, kind: 'street', width: 12 },
+      { a: 0, b: 3, kind: 'street', width: 12 },
+      { a: 0, b: 4, kind: 'street', width: 12 },
+    ],
+  );
+}
+
+function carOn(g: RoadGraph, x: number, z: number, heading: number, seed = 1) {
+  const rand = mulberry32(seed);
+  const ai = createDriver(0, 0, 0, rand);
+  ai.lanes = newRoute();
+  routeFrom(g, x, z, heading, rand, ai.lanes);
+  const sim = createVehicleState(x, z, heading);
+  return { ai, sim, rand };
+}
+
+describe('lane drivers on Low Key', () => {
+  const island = generateLowKey(1337);
+  const g = island.graph;
+  const signals = new GraphSignals(g);
+
+  it('keep to the road through bends and junctions for two minutes, and get somewhere', () => {
+    for (const seed of [1, 2, 3]) {
+      const { ai, sim, rand } = carOn(g, island.spawn.x, island.spawn.z, island.spawn.heading, seed);
+      const h = hit();
+      let worst = 0;
+      for (let t = 0; t < 120; t += DT) {
+        signals.step(DT);
+        const c = driveLanes(g, signals, ai, sim, [], rand, DT);
+        stepVehicle(sim, c, VEHICLE_SPECS.sedan, DT);
+        const near = g.nearest(sim.x, sim.z, 40, h);
+        expect(near, `seed ${seed} at ${t.toFixed(1)} s`).not.toBeNull();
+        if (near!.node < 0) worst = Math.max(worst, near!.dist - g.edges[near!.edge].width / 2);
+      }
+      // Never more than a wheel over the kerb.
+      expect(worst, `seed ${seed}`).toBeLessThan(1);
+      expect(ai.lanes!.odo, `seed ${seed}`).toBeGreaterThan(600);
+      expect(ai.attempts).toBe(0);
+    }
+  });
+
+  it('spawn on a lane, facing along it', () => {
+    const hooks = laneHooks(g, signals);
+    const rand = mulberry32(5);
+    let placed = 0;
+    for (let i = 0; i < 40; i++) {
+      const p = hooks.spawn(-300 + i * 15, 0, rand);
+      if (!p) continue;
+      placed++;
+      expect(g.onRoad(p.x, p.z)).toBe(true);
+      expect(p.driver.lanes).toBeTruthy();
+    }
+    expect(placed).toBeGreaterThan(20);
+  });
+});
+
+describe('lane drivers at a junction', () => {
+  it('stop at a red and go on the green', () => {
+    const g = cross();
+    const signals = new GraphSignals(g);
+    // Coming in from the south (heading north, −z).
+    const { ai, sim, rand } = carOn(g, 3, 80, Math.PI);
+    const lane = ai.lanes!.lane;
+    // Wind the clock to just after this lane's green ends.
+    while (signals.light(lane) !== 'red') signals.step(0.1);
+    let minZ = Infinity;
+    for (let t = 0; t < 12 && signals.light(lane) === 'red'; t += DT) {
+      signals.step(DT);
+      stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+      minZ = Math.min(minZ, sim.z);
+    }
+    // Waited outside the junction (its disc is 8 m round the middle).
+    expect(minZ).toBeGreaterThan(8);
+    expect(Math.abs(sim.vz)).toBeLessThan(0.5);
+    while (signals.light(lane) !== 'green') signals.step(0.1);
+    for (let t = 0; t < 8; t += DT) {
+      signals.step(DT);
+      stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+    }
+    expect(Math.hypot(sim.x, sim.z)).toBeGreaterThan(15);
+    expect(ai.lanes!.lane).not.toBe(lane);
+  });
+
+  it('queue behind a stopped car', () => {
+    const g = cross();
+    const { ai, sim, rand } = carOn(g, 3, 90, Math.PI);
+    const stopped: VehicleState = createVehicleState(3, 50, Math.PI);
+    const obstacles: Obstacle[] = [{ x: stopped.x, z: stopped.z, halfWidth: 1, owner: stopped }];
+    for (let t = 0; t < 10; t += DT) stepVehicle(sim, driveLanes(g, null, ai, sim, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
+    expect(sim.z).toBeGreaterThan(stopped.z + 4);
+    expect(sim.z).toBeLessThan(stopped.z + 12);
+  });
+});
+
+describe('graph signals', () => {
+  it('give opposite arms the same light, the crossing arms another, never both green', () => {
+    const g = cross();
+    const signals = new GraphSignals(g);
+    // Lanes arriving at the middle (node 0) run b → a: back = 1.
+    const [fromN, fromE, fromS, fromW] = [0, 1, 2, 3].map((e) => e * 2 + 1);
+    for (let t = 0; t < 60; t += 0.25) {
+      signals.step(0.25);
+      expect(signals.light(fromN)).toBe(signals.light(fromS));
+      expect(signals.light(fromE)).toBe(signals.light(fromW));
+      expect(signals.light(fromN) === 'green' && signals.light(fromE) === 'green').toBe(false);
+    }
+    // The far ends of the arms have no lights.
+    expect(signals.light(0)).toBeNull();
+  });
+});

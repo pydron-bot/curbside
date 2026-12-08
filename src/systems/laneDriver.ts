@@ -1,0 +1,410 @@
+/**
+ * AI drivers on a road graph (Low Key's curved roads): the city's drivers'
+ * habits on lanes of any shape. A route (`LaneRoute`, carried on the
+ * driver as `ai.lanes`) is the lane being driven and how far along it, then
+ * the curve through the next junction into the lane after. Each step the
+ * car's place is projected onto the route (so a shove or a skid doesn't
+ * lose it) and it steers by pure pursuit for a point ahead along it, at the
+ * speed the road allows: slower into bends and turns, stopping at red
+ * lights and giving way at plain junctions, holding back behind the car
+ * ahead. Wanting to move and not getting anywhere backs it out; shoved far
+ * off the road it picks up the nearest lane. The same VehicleControls a
+ * player would make, so it drives with the same physics.
+ *
+ * Pure (no three.js). `laneHooks` plugs it into systems/traffic.ts, so
+ * everything that drives, spawns or reroutes a driver there (Population's
+ * traffic, police placement, scenes) uses the graph on this map.
+ */
+import { forwardSpeed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
+import { laneEdge, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
+import type { GraphSignals } from '../world/graphSignals';
+import { len2 } from '../core/len';
+import { TURN_SPEED, clearDistance, createDriver, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
+
+export interface LaneRoute {
+  /** The lane being driven, and the one taken at its end. */
+  lane: number;
+  next: number;
+  /** Through the junction between them (u along the turn curve) rather than on `lane` (s along it). */
+  turning: boolean;
+  s: number;
+  u: number;
+  /** The turn curve's length, m (measured when the turn starts). */
+  turnLen: number;
+  /** Which lane across the road it keeps to (0 nearest the middle). */
+  k: number;
+  /** Metres made along the route: progress, for spotting a stuck car. */
+  odo: number;
+  /** The road ends here (a causeway's barrier): it stops, and gives up once off screen. */
+  deadEnd: boolean;
+}
+
+/** Steer for a point this far ahead along the route, m (more at speed). */
+const LOOKAHEAD = 7;
+const LOOKAHEAD_PER_MS = 0.45;
+/** Braking it plans with for corners and lights, m/s². */
+const PLAN_DECEL = 3.5;
+/** Sideways grip it takes bends at, m/s². */
+const BEND_GRIP = 3.2;
+/** Look this far ahead for a bend, m. */
+const BEND_LOOK = 14;
+/** The car's middle stops this far short of the end of the lane at a red, m. */
+const STOP_SHORT = 3.2;
+/** Following: braking kept in hand for the car ahead, and the gap it stops at, m. */
+const FOLLOW_DECEL = 5;
+const FOLLOW_STOP = 2.6;
+/** Giving way: someone inside the junction, or coming along the main road within this, holds us. */
+const GIVE_WAY_RANGE = 26;
+const GIVE_WAY_MOVING = 1.5;
+/** Waiting at a give-way this long, they nose out anyway, s. */
+const GIVE_WAY_PATIENCE = 5;
+/** Further than this off the route line: pick up the nearest lane instead, m. */
+const LOST_DISTANCE = 14;
+const STUCK_SECONDS = 1.5;
+const REVERSE_SECONDS = 1;
+const PANIC_SPEED = 3;
+const HONK_PLAYER = 1.5;
+
+const controls: VehicleControls = { throttle: 0, steer: 0, handbrake: false };
+const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+const Q: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+
+export function newRoute(): LaneRoute {
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false };
+}
+
+/** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has. */
+function offsetOf(g: RoadGraph, lane: number, k: number): number {
+  const e = laneEdge(lane);
+  return g.laneOffset(e, Math.min(k, g.edges[e].lanes - 1));
+}
+
+/** Pick the lane after `r.lane`; at a dead end, flag it. */
+function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
+  r.next = g.chooseNext(r.lane, rand);
+  r.deadEnd = laneEdge(r.next) === laneEdge(r.lane);
+}
+
+/**
+ * Put `r` on the road nearest (x, z), going the way that's closest to
+ * `heading` (nose along (sin h, cos h)). False if no road within `reach` m.
+ */
+export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, rand: () => number, r: LaneRoute, reach = 40): boolean {
+  const hit = g.nearest(x, z, reach, HIT);
+  if (!hit) return false;
+  const hx = Math.sin(heading);
+  const hz = Math.cos(heading);
+  if (hit.node >= 0) {
+    // In a junction: the lane out of it that points most our way.
+    const outs = g.lanesFrom(hit.node);
+    let best = outs[0];
+    let bd = -Infinity;
+    for (const lane of outs) {
+      g.lanePose(lane, g.laneStart(lane), 0, P);
+      const d = P.tx * hx + P.tz * hz;
+      if (d > bd) ((bd = d), (best = lane));
+    }
+    r.lane = best;
+    r.s = g.laneStart(best);
+  } else {
+    g.centre(hit.edge, hit.s, P);
+    const back = P.tx * hx + P.tz * hz >= 0 ? 0 : 1;
+    r.lane = hit.edge * 2 + back;
+    const s = back === 0 ? hit.s : g.edges[hit.edge].length - hit.s;
+    r.s = Math.min(Math.max(s, g.laneStart(r.lane)), g.laneEnd(r.lane));
+  }
+  r.turning = false;
+  r.u = 0;
+  r.k = rand() < 0.5 ? 0 : 1;
+  chooseNext(g, r, rand);
+  return true;
+}
+
+/** Length of the turn curve from `from` into `to`, m. */
+function turnLength(g: RoadGraph, from: number, to: number): number {
+  let len = 0;
+  g.turnPose(from, to, 0, Q);
+  let px = Q.x;
+  let pz = Q.z;
+  for (let i = 1; i <= 8; i++) {
+    g.turnPose(from, to, i / 8, Q);
+    len += len2(Q.x - px, Q.z - pz);
+    px = Q.x;
+    pz = Q.z;
+  }
+  return Math.max(1, len);
+}
+
+/**
+ * Bring the route up to where the car is: project it onto the lane (or the
+ * turn), moving on to the turn at the lane's end and to the next lane at
+ * the turn's end. Returns how far the car is from the route line, m.
+ */
+export function trackRoute(g: RoadGraph, r: LaneRoute, x: number, z: number, rand: () => number): number {
+  for (let pass = 0; pass < 3; pass++) {
+    if (!r.turning) {
+      const end = g.laneEnd(r.lane);
+      g.lanePose(r.lane, r.s, offsetOf(g, r.lane, r.k), P);
+      const ds = (x - P.x) * P.tx + (z - P.z) * P.tz;
+      const s = Math.min(end, Math.max(r.s - 2, r.s + ds));
+      if (s > r.s) r.odo += s - r.s;
+      r.s = s;
+      if (r.s >= end - 0.05 && !r.deadEnd) {
+        r.turning = true;
+        r.u = 0;
+        r.turnLen = turnLength(g, r.lane, r.next);
+        continue;
+      }
+      g.lanePose(r.lane, r.s, offsetOf(g, r.lane, r.k), P);
+      return len2(x - P.x, z - P.z);
+    }
+    g.turnPose(r.lane, r.next, r.u, P);
+    const du = ((x - P.x) * P.tx + (z - P.z) * P.tz) / r.turnLen;
+    const u = Math.min(1, Math.max(r.u, r.u + du));
+    r.odo += (u - r.u) * r.turnLen;
+    r.u = u;
+    if (r.u >= 0.999) {
+      r.lane = r.next;
+      r.s = g.laneStart(r.lane);
+      r.turning = false;
+      chooseNext(g, r, rand);
+      continue;
+    }
+    g.turnPose(r.lane, r.next, r.u, P);
+    return len2(x - P.x, z - P.z);
+  }
+  return 0;
+}
+
+/** The point `ahead` m on along the route from where it stands, into `out`. */
+export function routeAhead(g: RoadGraph, r: LaneRoute, ahead: number, out: Pose): Pose {
+  if (!r.turning) {
+    const end = g.laneEnd(r.lane);
+    if (r.s + ahead <= end || r.deadEnd) return g.lanePose(r.lane, Math.min(end, r.s + ahead), offsetOf(g, r.lane, r.k), out);
+    const into = r.s + ahead - end;
+    const len = turnLength(g, r.lane, r.next);
+    if (into < len) return g.turnPose(r.lane, r.next, into / len, out);
+    const s = Math.min(g.laneEnd(r.next), g.laneStart(r.next) + into - len);
+    return g.lanePose(r.next, s, offsetOf(g, r.next, r.k), out);
+  }
+  const into = r.u * r.turnLen + ahead;
+  if (into < r.turnLen) return g.turnPose(r.lane, r.next, into / r.turnLen, out);
+  const s = Math.min(g.laneEnd(r.next), g.laneStart(r.next) + into - r.turnLen);
+  return g.lanePose(r.next, s, offsetOf(g, r.next, r.k), out);
+}
+
+/** The speed for the turn from `from` into `to`: straight on near cruising, corners at TURN_SPEED. */
+function turnSpeed(g: RoadGraph, from: number, to: number, cruise: number): number {
+  const kind = g.turnKind(from, to);
+  return kind === 'straight' ? cruise * 0.85 : kind === 'uturn' ? 3 : TURN_SPEED;
+}
+
+/** Fastest it can take the bend in the next BEND_LOOK m, m/s. */
+function bendSpeed(g: RoadGraph, r: LaneRoute, x: number, z: number, heading: number): number {
+  routeAhead(g, r, BEND_LOOK, Q);
+  const toward = Math.atan2(Q.x - x, Q.z - z);
+  const turn = Math.abs(wrapAngle(toward - heading)) * 2;
+  const curvature = turn / BEND_LOOK;
+  return curvature < 1e-3 ? Infinity : Math.sqrt(BEND_GRIP / curvature);
+}
+
+/**
+ * At a plain junction (no lights): is anyone in it, or coming along a
+ * bigger road toward it? (Our own road's traffic behind us doesn't count.)
+ */
+function mustGiveWay(g: RoadGraph, r: LaneRoute, car: VehicleState, obstacles: Obstacle[]): boolean {
+  const node = g.laneTo(r.lane);
+  const N = g.nodes[node];
+  if (N.edges.length < 3) return false;
+  const mine = g.edges[laneEdge(r.lane)];
+  const major = mine.kind === 'boulevard';
+  for (const o of obstacles) {
+    const other = o.owner;
+    if (!other || other === car) continue;
+    const d = len2(o.x - N.x, o.z - N.z);
+    if (d < N.radius) {
+      // In the junction and moving through it (a stopped car in it is a wreck or a queue: go round).
+      if (len2(other.vx, other.vz) > GIVE_WAY_MOVING) return true;
+      continue;
+    }
+    if (major || d > GIVE_WAY_RANGE) continue;
+    // Coming toward the junction, at speed, and not on our tail.
+    const v = len2(other.vx, other.vz);
+    if (v < GIVE_WAY_MOVING) continue;
+    const closing = ((N.x - o.x) * other.vx + (N.z - o.z) * other.vz) / (d * v);
+    if (closing < 0.7) continue;
+    const behind = (o.x - car.x) * Math.sin(car.heading) + (o.z - car.z) * Math.cos(car.heading) < 0;
+    if (behind && Math.cos(other.heading - car.heading) > 0.7) continue;
+    return true;
+  }
+  return false;
+}
+
+function speedTo(want: number, vF: number, steer: number): VehicleControls {
+  let throttle = Math.max(-1, Math.min(1, (want - vF) * 0.4));
+  // Braking at a standstill reverses in our physics: AI never wants that.
+  if (vF < 0.6 && throttle < 0) throttle = 0;
+  controls.throttle = throttle;
+  controls.steer = steer;
+  controls.handbrake = false;
+  return controls;
+}
+
+/** One step of a lane driver: the controls (reused: use them before the next call). */
+export function driveLanes(
+  g: RoadGraph,
+  signals: GraphSignals | null,
+  ai: AiDriver,
+  car: VehicleState,
+  obstacles: Obstacle[],
+  rand: () => number,
+  dt: number,
+): VehicleControls {
+  let r = ai.lanes;
+  if (!r) {
+    r = ai.lanes = newRoute();
+    if (!routeFrom(g, car.x, car.z, car.heading, rand, r)) {
+      ai.stalled += dt;
+      return speedTo(0, forwardSpeed(car), 0);
+    }
+  }
+  ai.hornCooldown -= dt;
+  if (ai.moodTimer > 0) {
+    ai.moodTimer -= dt;
+    if (ai.moodTimer <= 0) ai.mood = 'calm';
+  }
+  const vF = forwardSpeed(car);
+  const off = trackRoute(g, r, car.x, car.z, rand);
+  if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r);
+
+  // Steer for a point ahead along the route.
+  routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q);
+  const aim = wrapAngle(Math.atan2(Q.x - car.x, Q.z - car.z) - car.heading);
+  const steer = Math.max(-1, Math.min(1, -aim * 2.5));
+
+  // Backing out after getting stuck.
+  if (ai.reversing > 0) {
+    ai.reversing -= dt;
+    controls.throttle = -0.7;
+    controls.steer = Math.abs(steer) > 0.3 ? -steer : ai.attempts % 2 ? 0.8 : -0.8;
+    controls.handbrake = false;
+    return controls;
+  }
+  if (ai.startled > 0) {
+    ai.startled -= dt;
+    return speedTo(0, vF, Math.max(-1, Math.min(1, steer + ai.swerve)));
+  }
+
+  const panic = ai.mood === 'panic';
+  let want = ai.cruise + (panic ? PANIC_SPEED : 0);
+  want = Math.min(want, bendSpeed(g, r, car.x, car.z, car.heading));
+
+  if (!r.turning) {
+    const toEnd = g.laneEnd(r.lane) - r.s;
+    if (r.deadEnd) {
+      // A barrier ahead: stop short of it, and give up (off screen it's recycled).
+      want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, toEnd - STOP_SHORT)));
+      if (toEnd < STOP_SHORT + 2) ai.stalled += dt * 4;
+    } else {
+      want = Math.min(want, Math.sqrt(turnSpeed(g, r.lane, r.next, ai.cruise) ** 2 + 2 * PLAN_DECEL * toEnd));
+      const light = panic || ai.urgent ? null : signals?.light(r.lane) ?? null;
+      const stopIn = toEnd - STOP_SHORT;
+      if (light === 'red' || (light === 'amber' && vF * vF <= 2 * 7 * stopIn)) {
+        // Stop at the line (on an amber only if there's room to).
+        if (stopIn > -1.5) want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
+      } else if (light === null && !panic && !ai.urgent && stopIn < 10 && stopIn > -1.5) {
+        // A plain junction: wait at the line while it's busy (not forever).
+        if (mustGiveWay(g, r, car, obstacles) && ai.waited < GIVE_WAY_PATIENCE) {
+          want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
+          if (vF < 0.5) ai.waited += dt;
+        } else if (stopIn < 0) ai.waited = 0;
+      }
+    }
+  }
+
+  // The car ahead (or the player, or someone on foot).
+  const gap = clearDistance(car, obstacles, 0);
+  const safe = FOLLOW_STOP * (panic ? 0.5 : 1);
+  if (gap < Infinity) {
+    want = Math.min(want, Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, gap - safe)));
+    if (gap < safe + 1 && isPlayerAhead(car, obstacles)) {
+      ai.blockedByPlayer += dt;
+      if (ai.blockedByPlayer > HONK_PLAYER && ai.hornCooldown <= 0) {
+        ai.honk = 0.5 + rand() * 0.5;
+        ai.hornCooldown = 2 + rand();
+      }
+    } else ai.blockedByPlayer = 0;
+  } else ai.blockedByPlayer = 0;
+
+  // Wanting to move and not getting anywhere: back out and try again.
+  if (want > 1 && vF < 0.4 && gap > safe + 1) {
+    ai.stuck += dt;
+    ai.stalled += dt;
+    if (ai.stuck > STUCK_SECONDS) {
+      ai.stuck = 0;
+      ai.reversing = REVERSE_SECONDS;
+      ai.attempts++;
+    }
+  } else if (vF > 1) {
+    ai.stuck = 0;
+    if (r.odo - ai.bestProgress > 4) {
+      ai.bestProgress = r.odo;
+      ai.stalled = 0;
+      ai.attempts = 0;
+    }
+  }
+
+  ai.wantSpeed = want;
+  return speedTo(want, vF, steer);
+}
+
+/** Was the obstacle the last clearDistance() found the player? (Checked again here: cheap, and keeps traffic.ts's state private.) */
+function isPlayerAhead(car: VehicleState, obstacles: Obstacle[]): boolean {
+  const fx = Math.sin(car.heading);
+  const fz = Math.cos(car.heading);
+  for (const o of obstacles) {
+    if (!o.player || o.owner === car) continue;
+    const along = (o.x - car.x) * fx + (o.z - car.z) * fz;
+    const lateral = Math.abs((o.z - car.z) * fx - (o.x - car.x) * fz);
+    if (along > 0.5 && along < 8 && lateral < 1.1 + o.halfWidth) return true;
+  }
+  return false;
+}
+
+/**
+ * The hooks that run systems/traffic.ts's drivers on this graph: spawning
+ * near where the grid would have put them, driving, rerouting.
+ */
+export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks {
+  return {
+    spawn(x, z, rand) {
+      const r = newRoute();
+      if (!routeFrom(g, x, z, rand() * Math.PI * 2, rand, r, 45)) return null;
+      // Off the junctions, a few metres into the lane.
+      const lo = g.laneStart(r.lane) + 6;
+      const hi = g.laneEnd(r.lane) - 6;
+      if (hi <= lo) return null;
+      r.s = Math.min(hi, Math.max(lo, r.s));
+      // Not onto a causeway heading for its barrier.
+      if (r.deadEnd) return null;
+      g.lanePose(r.lane, r.s, offsetOf(g, r.lane, r.k), P);
+      const driver = createDriver(0, 0, 0, rand);
+      driver.lanes = r;
+      driver.bestProgress = 0;
+      return { driver, x: P.x, z: P.z, heading: Math.atan2(P.tx, P.tz) };
+    },
+    drive(ai, car, obstacles, rand, dt) {
+      return driveLanes(g, signals, ai, car, obstacles, rand, dt);
+    },
+    reroute(ai, car, rand) {
+      const r = (ai.lanes ??= newRoute());
+      routeFrom(g, car.x, car.z, car.heading, rand, r);
+      ai.stuck = 0;
+      ai.reversing = 0;
+      ai.attempts = 0;
+      ai.stalled = 0;
+      ai.bestProgress = r.odo;
+    },
+  };
+}

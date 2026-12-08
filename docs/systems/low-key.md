@@ -88,6 +88,28 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `placeHospital` return the island's stand-ins when the city has no
   blocks; the pickup crates' instance colours exist even with no pickups.
 
+- **Traffic** (`systems/laneDriver.ts`, `world/graphSignals.ts`, tested in
+  `tests/laneDriver.test.ts`): `useLanes(laneHooks(graph, signals))` at
+  boot makes systems/traffic.ts's `spawnAi`, `driveAi` and `rerouteAi`
+  work on the graph, so Population's traffic (60% of the city's count),
+  police placement and anything else that drives a driver use it
+  unchanged. The route rides on the driver (`ai.lanes`: lane, distance
+  along it or along the turn curve, which lane across, metres made). Each
+  step the car is projected onto the route; it steers by pure pursuit for
+  a point 7 m + 0.45 s ahead; its speed is the least of cruise (+3 m/s in a
+  panic), the bend ahead (3.2 m/s² sideways), the turn coming up (straight
+  on near cruise, corners at TURN_SPEED, braking at 3.5 m/s²), a red (or an
+  amber it can stop for) and the car ahead (`clearDistance`). At a plain
+  junction it waits at the line while someone's moving through it or
+  coming along a bigger road (5 s at most); the boulevard doesn't wait.
+  Stuck: backs out; shoved 14 m off: picks up the nearest lane; a
+  causeway's barrier: stops and is recycled off screen. Honks when the
+  player holds it up. Graph drivers run every step (no `holdAi` between
+  LOD ticks). **Lights**: a signal junction's arms in two groups by axis,
+  11 s green, 3 s amber, 1.5 s all-red, an offset per junction; stepped in
+  `simulate` with the city's; drawn as glows on the kerb at each stop line
+  (`render/island/signalGlows.ts`).
+
 ## Budget
 
 Scenery is about seven draws for the whole island (ground, paving, walls,
@@ -96,11 +118,14 @@ field is one RGBA32F texture (cells × 8 slots); the land/sand field a
 half-float RG texture on a 2 m grid. Nothing in the per-step water or
 road queries allocates.
 
-## Gaps (stage 1)
+## Gaps
 
-- **Police** still spawn and route on the grid's lanes: when wanted they
-  turn up in odd places and lose you in seconds. Stage 4 (graph pursuit).
+- **Police** spawn on the island's roads and chase (pursuit steering), but
+  their road driving wanders the lanes rather than routing to you
+  (`stepToward`), and roadblocks and the like still assume the grid.
+  Stage 4.
+- Traffic doesn't overtake, pull over for sirens or change lanes; the
+  scenes that put cars in particular places (cityLife) are off.
 - The radar's waypoint line (`radarRoute.ts`) routes on the grid.
-- No traffic, crowds, city scenes, pigeons' perches or packages; the title
-  camera drifts over an empty road.
+- No crowds, city scenes, pigeons' perches or packages.
 - Tyre marks carry on over the water; a swimmer can still use weapons.
