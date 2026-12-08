@@ -16,7 +16,7 @@ import bpy  # noqa: F401 (pip bpy: registers bmesh/mathutils)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-GENERATORS = ["characters", "vehicles", "props", "pickups", "debris", "heli", "pigeon"]
+GENERATORS = ["characters", "vehicles", "props", "pickups", "debris", "heli", "pigeon", "island"]
 
 
 def main():

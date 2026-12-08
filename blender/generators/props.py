@@ -15,8 +15,10 @@ Materials with a meaning for the game:
   charge_glow                          top of the sticky charge's detonator (charge_stuck), blinks red
 Everything else is a fixed colour.
 """
+import math
 from pathlib import Path
 
+import bpy
 from mathutils import Matrix
 
 from lib.common import (
@@ -34,6 +36,7 @@ from lib.common import (
     render_thumbnail,
     reset_scene,
     rotate,
+    strip_name_suffixes,
 )
 
 THUMBS = Path(__file__).resolve().parents[1] / "thumbs"
@@ -129,6 +132,32 @@ def mats():
         "charge_tape": material("charge_tape", (220, 200, 140), 0.6),
         "charge_box": material("charge_box", (210, 30, 30), 0.5),
         "charge_glow": material("charge_glow", (255, 70, 50), 0.3),
+        # Low Key (§16): beach, shore and landmarks.
+        "stripe_coral": material("stripe_coral", (242, 112, 92), 0.6),
+        "stripe_teal": material("stripe_teal", (24, 168, 172), 0.6),
+        "stripe_yellow": material("stripe_yellow", (246, 204, 60), 0.6),
+        "cushion": material("cushion", (40, 170, 176), 0.8),
+        "tower_wall": material("tower_wall", (126, 206, 200), 0.8),
+        "red_cross": material("red_cross", (210, 36, 32), 0.6),
+        "flag_red": material("flag_red", (220, 44, 36), 0.7),
+        "blossom": material("blossom", (226, 62, 30), 0.85),
+        "blossom_orange": material("blossom_orange", (244, 112, 32), 0.85),
+        "blossom_deep": material("blossom_deep", (186, 34, 28), 0.85),
+        "pole_wood": material("pole_wood", (108, 90, 74), 0.95),
+        "insulator": material("insulator", (150, 190, 170), 0.3),
+        "transformer": material("transformer", (128, 134, 138), 0.6),
+        "lamp_glow": material("lamp_glow", (255, 236, 180), 0.3),
+        "signal_yellow": material("signal_yellow", (236, 186, 24), 0.5),
+        "signal_red_glow": material("signal_red_glow", (220, 40, 30), 0.3),
+        "signal_amber_glow": material("signal_amber_glow", (245, 170, 30), 0.3),
+        "signal_green_glow": material("signal_green_glow", (40, 200, 90), 0.3),
+        "pennant_red": material("pennant_red", (222, 40, 36), 0.7),
+        "pennant_yellow": material("pennant_yellow", (246, 204, 40), 0.7),
+        "pennant_blue": material("pennant_blue", (36, 92, 200), 0.7),
+        "lighthouse_white": material("lighthouse_white", (236, 236, 230), 0.6),
+        "lighthouse_red": material("lighthouse_red", (192, 32, 26), 0.6),
+        "lantern_glow": material("lantern_glow", (255, 234, 178), 0.2),
+        "wood_light": material("wood_light", (176, 128, 80), 0.9),
     }
 
 
@@ -802,6 +831,280 @@ def shopping_cart(m):
     ]
 
 
+# ---------------------------------------------------------------- Low Key, the island (§16)
+
+def tri_mesh(name, tris, mat_of):
+    """Loose single-sided triangles [(a, b, c, key)], each in material mat_of[key] (pennants, cords)."""
+    import bmesh
+
+    from lib.common import _mesh_object
+
+    mats = []
+    for *_, k in tris:
+        if mat_of[k] not in mats:
+            mats.append(mat_of[k])
+    bm = bmesh.new()
+    for a, b, c, k in tris:
+        f = bm.faces.new((bm.verts.new(a), bm.verts.new(b), bm.verts.new(c)))
+        f.material_index = mats.index(mat_of[k])
+    return _mesh_object(name, bm, mats)
+
+
+def beach_umbrella(m):
+    # Pole leant 14° toward the front (Blender -Y), a striped coral-and-teal canopy on top.
+    parts = [
+        open_box("beach_umbrella_pole", (0.05, 0.05, 2.3), (0, 0, 1.15), m["white"]),
+        fan("beach_umbrella_canopy", 1.2, 1.95, 0.4,
+            lambda i: m["stripe_coral"] if i % 2 == 0 else m["stripe_teal"], segs=8, centre=(0, 0)),
+        open_box("beach_umbrella_tip", (0.06, 0.06, 0.12), (0, 0, 2.4), m["white"]),
+    ]
+    for p in parts:
+        rotate(p, (14, 0, 0), pivot=(0, 0, 0))
+    return parts
+
+
+def beach_lounger(m):
+    # 2 m long along Y; the backrest raised at the back (Blender +Y), feet toward the front.
+    return [
+        open_box("beach_lounger_frame", (0.66, 1.3, 0.06), (0, -0.33, 0.3), m["white"]),
+        open_box("beach_lounger_cushion", (0.58, 1.24, 0.06), (0, -0.33, 0.36), m["cushion"]),
+        rotate(open_box("beach_lounger_back", (0.6, 0.72, 0.08), (0, 0.66, 0.36), m["cushion"]), (40, 0, 0),
+               pivot=(0, 0.32, 0.33)),
+        open_box("beach_lounger_legs_f", (0.62, 0.05, 0.27), (0, -0.92, 0.135), m["white"]),
+        open_box("beach_lounger_legs_b", (0.62, 0.05, 0.27), (0, 0.3, 0.135), m["white"]),
+    ]
+
+
+def lifeguard_tower(m):
+    # Hut on four legs over a 1.8 m deck, a ramp down the front (Blender -Y), red cross on each side.
+    deck_z = 1.8
+    parts = []
+    for x in (-1.1, 1.1):
+        for y in (-1.3, 1.0):
+            parts.append(open_box(f"lifeguard_tower_leg{x:+.0f}{y:+.0f}", (0.14, 0.14, deck_z),
+                                  (x, y, deck_z / 2), m["white"]))
+    parts += [
+        box("lifeguard_tower_deck", (2.6, 3.0, 0.12), (0, -0.15, deck_z + 0.06), m["wood"]),
+        open_box("lifeguard_tower_hut", (2.2, 2.0, 1.7), (0, 0.35, deck_z + 0.97), m["tower_wall"]),
+        open_box("lifeguard_tower_window", (2.24, 0.6, 0.55), (0, -0.4, deck_z + 1.3), m["glass"]),
+        hull("lifeguard_tower_roof", [(-1.35, -1.0, deck_z + 1.82), (1.35, -1.0, deck_z + 1.82),
+                                      (-1.35, 1.6, deck_z + 1.82), (1.35, 1.6, deck_z + 1.82),
+                                      (-1.35, 1.6, deck_z + 1.9), (1.35, 1.6, deck_z + 1.9),
+                                      (0, 0.3, deck_z + 2.25)], m["white"]),
+        # Rail round the open front of the deck.
+        open_box("lifeguard_tower_rail_f", (1.4, 0.05, 0.05), (-0.58, -1.63, deck_z + 0.95), m["white"]),
+        rotate(open_box("lifeguard_tower_ramp", (1.0, 4.4, 0.08), (0.65, -3.5, deck_z / 2), m["wood"]),
+               (24.0, 0, 0), pivot=(0.65, -3.5, deck_z / 2)),
+    ]
+    for x in (-1, 1):
+        parts.append(open_box(f"lifeguard_tower_rail_s{x:+d}", (0.05, 1.3, 0.05),
+                              (x * 1.28, -1.0, deck_z + 0.95), m["white"]))
+        parts.append(open_box(f"lifeguard_tower_post{x:+d}", (0.05, 0.05, 0.95),
+                              (x * 1.28, -1.63, deck_z + 0.48), m["white"]))
+        # Red cross on each side wall.
+        parts.append(open_box(f"lifeguard_tower_cross_v{x:+d}", (0.03, 0.22, 0.75),
+                              (x * 1.115, 0.45, deck_z + 1.0), m["red_cross"]))
+        parts.append(open_box(f"lifeguard_tower_cross_h{x:+d}", (0.03, 0.75, 0.22),
+                              (x * 1.115, 0.45, deck_z + 1.0), m["red_cross"]))
+    parts.append(open_box("lifeguard_tower_flagpole", (0.05, 0.05, 1.6), (1.2, 1.4, deck_z + 2.6), m["white"]))
+    parts.append(open_box("lifeguard_tower_flag", (0.03, 0.7, 0.45), (1.2, 1.05, deck_z + 3.15), m["flag_red"]))
+    return parts
+
+
+def _blob(name, cx, cy, cz, rx, ry, rz, seed, mat, n=11):
+    """A lumpy convex clump of foliage (deterministic per seed)."""
+    import random
+
+    rnd = random.Random(seed)
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n + rnd.uniform(-0.25, 0.25)
+        k = rnd.uniform(0.8, 1.0)
+        pts.append((cx + rx * k * math.cos(a), cy + ry * k * math.sin(a), cz + rnd.uniform(-0.2, 0.1) * rz))
+    pts.append((cx, cy, cz + rz))
+    pts.append((cx + rnd.uniform(-0.3, 0.3) * rx, cy + rnd.uniform(-0.3, 0.3) * ry, cz + 0.8 * rz))
+    pts.append((cx, cy, cz - 0.45 * rz))
+    return hull(name, pts, mat)
+
+
+def flame_tree(m):
+    # Royal poinciana: short trunk splitting low into spreading limbs; a wide, flat umbrella crown
+    # ~7 m across in red-orange clumps with some green showing.
+    parts = [cylinder("flame_tree_trunk", 0.3, 1.8, (0, 0, 0.9), m["trunk"], verts=6, radius2=0.22)]
+    for i, a in enumerate((20, 140, 260)):
+        limb = cylinder(f"flame_tree_limb{i}", 0.14, 2.4, (0, 0, 1.2), m["trunk"], verts=5, radius2=0.08)
+        rotate(limb, (0, 55, 0), pivot=(0, 0, 0))
+        rotate(limb, (0, 0, a), pivot=(0, 0, 0))
+        limb.data.transform(Matrix.Translation((0, 0, 1.6)))
+        parts.append(limb)
+    clumps = [
+        (0.0, 0.0, 3.9, 2.3, 2.3, 0.7, "blossom"),
+        (1.9, 0.9, 3.6, 1.7, 1.6, 0.6, "blossom_orange"),
+        (-1.8, 1.1, 3.55, 1.7, 1.5, 0.6, "blossom"),
+        (-0.6, -2.0, 3.6, 1.8, 1.4, 0.6, "blossom_deep"),
+        (1.5, -1.5, 3.5, 1.5, 1.4, 0.55, "blossom"),
+        (-2.3, -0.8, 3.4, 1.2, 1.3, 0.5, "leaf"),
+        (0.4, 2.2, 3.45, 1.4, 1.1, 0.5, "blossom_deep"),
+        (2.6, -0.2, 3.35, 0.9, 1.2, 0.45, "leaf"),
+        (0.6, 0.6, 4.35, 1.2, 1.1, 0.4, "blossom_orange"),
+    ]
+    for i, (x, y, z, rx, ry, rz, mat) in enumerate(clumps):
+        parts.append(_blob(f"flame_tree_clump{i}", x, y, z, rx, ry, rz, 40 + i, m[mat]))
+    return parts
+
+
+def _power_pole(m, name, transformer):
+    # 9 m pole, crossarm across X near the top with three insulators; empties wire_l/c/r on their tips.
+    top = 9.0
+    parts = [
+        prism(f"{name}_pole", [(0, 0.16), (top, 0.11)], [m["pole_wood"]], m["pole_wood"], verts=6),
+        open_box(f"{name}_arm", (2.4, 0.12, 0.12), (0, 0, top - 0.6), m["pole_wood"]),
+    ]
+    for x in (-1, 1):
+        parts.append(rotate(open_box(f"{name}_brace{x:+d}", (0.05, 0.05, 0.9), (x * 0.3, 0, top - 0.95),
+                                     m["metal"]), (0, x * 40, 0), pivot=(x * 0.3, 0, top - 0.95)))
+    for key, x, z in (("l", -1.05, top - 0.54), ("c", 0.0, top + 0.02), ("r", 1.05, top - 0.54)):
+        parts.append(prism(f"{name}_insulator_{key}", [(z, 0.07), (z + 0.22, 0.045)], [m["insulator"]],
+                           m["insulator"], verts=4, centre=(x, 0)))
+        tip = bpy.data.objects.new(f"wire_{key}", None)
+        bpy.context.scene.collection.objects.link(tip)
+        tip.location = (x, 0, z + 0.22)
+        parts.append(tip)
+    if transformer:
+        parts.append(cylinder(f"{name}_can", 0.3, 0.9, (0, 0.42, top - 2.0), m["transformer"], verts=8))
+        parts.append(open_box(f"{name}_bracket", (0.1, 0.3, 0.5), (0, 0.18, top - 2.0), m["dark"]))
+    return parts
+
+
+def power_pole(m):
+    return _power_pole(m, "power_pole", False)
+
+
+def power_pole_transformer(m):
+    return _power_pole(m, "power_pole_transformer", True)
+
+
+def pier_lamp(m):
+    # Short nautical post, a caged glass head on top.
+    return [
+        prism("pier_lamp_base", [(0, 0.16), (0.35, 0.12)], [m["dark"]], m["dark"], verts=6),
+        prism("pier_lamp_post", [(0.35, 0.07), (2.45, 0.055)], [m["dark"]], m["dark"], verts=6),
+        open_box("pier_lamp_collar", (0.28, 0.28, 0.06), (0, 0, 2.48), m["dark"]),
+        open_box("pier_lamp_glass", (0.24, 0.24, 0.42), (0, 0, 2.72), m["lamp_glow"]),
+        # A flat roof with a lit lens on top (from above a dark cap hid the lamp), like the streetlamp's.
+        open_box("pier_lamp_roof", (0.34, 0.34, 0.05), (0, 0, 2.955), m["dark"]),
+        open_box("pier_lamp_toplens", (0.18, 0.18, 0.03), (0, 0, 2.995), m["lamp_glow"]),
+    ]
+
+
+def traffic_signal_island(m):
+    # A yellow three-light head hanging from a span wire (along X) ~5.5 m up; lenses face the front
+    # (Blender -Y) and repeat on the head's top for the overhead camera. Origin on the ground below.
+    z = 5.5
+    parts = [
+        open_box("traffic_signal_island_wire", (4.0, 0.03, 0.03), (0, 0, z + 0.62), m["dark"]),
+        open_box("traffic_signal_island_hanger", (0.05, 0.05, 0.2), (0, 0, z + 0.5), m["dark"]),
+        box("traffic_signal_island_head", (0.34, 0.28, 0.92), (0, 0, z), m["signal_yellow"]),
+    ]
+    for i, colour in enumerate(("red", "amber", "green")):
+        mat = m[f"signal_{colour}_glow"]
+        parts.append(open_box(f"traffic_signal_island_lens_{colour}", (0.2, 0.03, 0.2), (0, -0.15, z + 0.29 - i * 0.29),
+                              mat))
+        parts.append(open_box(f"traffic_signal_island_top_{colour}", (0.09, 0.2, 0.02),
+                              (-0.11 + i * 0.11, 0, z + 0.47), mat))
+    return parts
+
+
+def flag_string(m):
+    # 10 m of used-car-lot pennants on a cord sagging between two short poles (along X).
+    half, top, sag = 5.0, 3.2, 0.7
+    parts = [open_box(f"flag_string_pole{s:+d}", (0.08, 0.08, top + 0.1), (s * half, 0, (top + 0.1) / 2), m["pole"])
+             for s in (-1, 1)]
+
+    def cord_z(x):
+        return top - sag * (1 - (x / half) ** 2)
+
+    tris = []
+    seg = 8
+    for i in range(seg):  # the cord: a thin ribbon facing up
+        x0, x1 = -half + 2 * half * i / seg, -half + 2 * half * (i + 1) / seg
+        a, b = (x0, -0.02, cord_z(x0)), (x1, -0.02, cord_z(x1))
+        c, d = (x1, 0.02, cord_z(x1)), (x0, 0.02, cord_z(x0))
+        tris += [(a, b, c, "cord"), (a, c, d, "cord")]
+    colours = ("pennant_red", "pennant_yellow", "pennant_blue")
+    n = 16
+    for i in range(n):  # pennants, leant 35° so they read from above as well as the side
+        xc = -half + (i + 0.5) * 2 * half / n
+        w = 0.24
+        zl, zr = cord_z(xc - w), cord_z(xc + w)
+        tip_z = (zl + zr) / 2 - 0.48
+        tip_y = -0.34 if i % 2 == 0 else 0.34
+        k = colours[i % 3]
+        left, right, tip = (xc - w, 0, zl), (xc + w, 0, zr), (xc, tip_y, tip_z)
+        tris += [(left, right, tip, k), (right, left, tip, k)]  # both sides
+    parts.append(tri_mesh("flag_string_flags", tris,
+                          {"cord": m["dark"], **{c: m[c] for c in colours}}))
+    return parts
+
+
+def lighthouse(m):
+    # 22 m tapering white tower with a red band, a gallery and rail, a glass lantern room and a cap.
+    w, r = m["lighthouse_white"], m["lighthouse_red"]
+    parts = [
+        prism("lighthouse_plinth", [(0, 3.0), (0.6, 2.9)], [m["concrete"]], m["concrete"], verts=10),
+        prism("lighthouse_tower", [(0.6, 2.6), (8.5, 2.2), (12.5, 1.98), (18.5, 1.65)], [w, r, w], w, verts=12),
+        prism("lighthouse_gallery", [(18.5, 2.35), (18.8, 2.35)], [m["dark"]], m["dark"], verts=12),
+        prism("lighthouse_lantern", [(18.8, 1.25), (20.8, 1.25)], [m["lantern_glow"]], m["lantern_glow"], verts=8),
+        prism("lighthouse_roof", [(20.8, 1.55), (21.1, 1.5), (21.8, 0.2)], [r, r], r, verts=8),
+        prism("lighthouse_vent", [(21.8, 0.18), (22.0, 0.18)], [m["dark"]], m["dark"], verts=6),
+        open_box("lighthouse_door", (1.0, 0.3, 2.0), (0, -2.55, 1.6), m["dark"]),
+    ]
+    # Gallery rail: a ring of 12 rails and 6 posts.
+    ring_r, rail_z = 2.3, 19.75
+    for i in range(12):
+        a = 2 * math.pi * (i + 0.5) / 12
+        seg_len = 2 * ring_r * math.sin(math.pi / 12)
+        rail = open_box(f"lighthouse_rail{i}", (seg_len, 0.05, 0.05), (ring_r * math.cos(a), ring_r * math.sin(a), rail_z),
+                        m["dark"])
+        rotate(rail, (0, 0, math.degrees(a) + 90))
+        parts.append(rail)
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        parts.append(open_box(f"lighthouse_post{i}", (0.06, 0.06, 0.95), (ring_r * math.cos(a), ring_r * math.sin(a),
+                                                                         rail_z - 0.47), m["dark"]))
+    # Small windows up the tower's front.
+    for i, z in enumerate((5.0, 10.5, 15.5)):
+        radius = 2.6 - (2.6 - 1.65) * (z - 0.6) / 17.9
+        parts.append(open_box(f"lighthouse_window{i}", (0.5, 0.2, 0.8), (0, -radius + 0.05, z), m["dark"]))
+    return parts
+
+
+def pier_ramp(m):
+    # The ramp's footprint (6 m x 3.2 m, 1.6 m lip at the front, Blender -Y), in wood: planks across X
+    # stepping up the slope over two stringers and lip posts; the top plank in hazard paint.
+    L, W, H = 6.0, 3.2, 1.6
+    hl, hw = L / 2, W / 2
+    slope = math.atan2(H, L)
+    n = 12
+    parts = []
+    for i in range(n):
+        t = (i + 0.5) / n
+        y = hl - t * L
+        z = t * H
+        plank = open_box(f"pier_ramp_plank{i}", (W, L / n - 0.04, 0.06), (0, y, z - 0.02),
+                         m["hazard"] if i == n - 1 else (m["wood"] if i % 2 == 0 else m["wood_light"]))
+        rotate(plank, (-math.degrees(slope), 0, 0))
+        parts.append(plank)
+    for x in (-hw + 0.15, hw - 0.15):
+        parts.append(hull(f"pier_ramp_stringer{x:+.0f}", [(x - 0.08, hl, 0), (x + 0.08, hl, 0), (x - 0.08, -hl, 0),
+                                                         (x + 0.08, -hl, 0), (x - 0.08, -hl, H - 0.08),
+                                                         (x + 0.08, -hl, H - 0.08)], m["pole_wood"]))
+        parts.append(open_box(f"pier_ramp_post{x:+.0f}", (0.16, 0.16, H - 0.05), (x, -hl + 0.1, (H - 0.05) / 2),
+                              m["pole_wood"]))
+    parts.append(open_box("pier_ramp_brace", (W - 0.3, 0.1, 0.12), (0, -hl + 0.1, H * 0.45), m["pole_wood"]))
+    return parts
+
+
 PROPS = {
     "streetlamp": streetlamp, "traffic_light": traffic_light, "hydrant": hydrant, "bench": bench,
     "trash_bin": trash_bin, "dumpster": dumpster, "bollard": bollard, "newspaper_box": newspaper_box,
@@ -821,6 +1124,11 @@ PROPS = {
     "parking_meter": parking_meter, "recycling_bin": recycling_bin, "cafe_table": cafe_table,
     "vending_machine": vending_machine, "atm": atm, "shopping_cart": shopping_cart,
     "charge_stuck": charge_stuck,  # §15
+    # Low Key, the island (§16).
+    "beach_umbrella": beach_umbrella, "beach_lounger": beach_lounger, "lifeguard_tower": lifeguard_tower,
+    "flame_tree": flame_tree, "power_pole": power_pole, "power_pole_transformer": power_pole_transformer,
+    "pier_lamp": pier_lamp, "traffic_signal_island": traffic_signal_island, "flag_string": flag_string,
+    "lighthouse": lighthouse, "pier_ramp": pier_ramp,
 }
 
 
@@ -833,5 +1141,7 @@ def build(out_dir: Path, thumbs: bool = False):
         root = group(name, parts, location=(i * 4.0, 0, 0))  # side by side; the game re-centres
         objects += [root, *parts]
     export_glb(out_dir / "props.glb", objects)
+    # Both power poles carry wire_l/c/r (Blender exported the second set as wire_l.001 ...).
+    strip_name_suffixes(out_dir / "props.glb", ["wire_l", "wire_c", "wire_r"])
     if thumbs:
         render_thumbnail(THUMBS / "props.png", target_height=8)
