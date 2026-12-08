@@ -1,0 +1,165 @@
+/**
+ * People's crossings on a road graph (Low Key): a zebra over each arm of
+ * every junction, just outside its disc, with the arm's stop line moved back
+ * behind it. One table for the walkers (systems/crowd.ts), the drivers
+ * (systems/laneDriver.ts, where to stop) and the paving (where to paint), so
+ * all three agree. Pure.
+ *
+ * Walkers cross on the parallel traffic's green: an arm's crossing is safe
+ * while the arms across it have the green and its own lanes the red.
+ */
+import type { Pose, RoadGraph } from './roadGraph';
+
+/** The crossing's middle line, this far out from the junction disc, m; its stripes this far either side of it, m. */
+export const CROSSWALK_OUT = 2;
+export const CROSSWALK_HALF = 1.6;
+/** Where an arm's stop line is, back from the disc, m: behind its crossing, or just short of the disc without one. */
+const STOP_LINE_CROSSWALK = CROSSWALK_OUT + CROSSWALK_HALF + 0.6;
+const STOP_LINE_PLAIN = 0.6;
+/** An arm needs this much road between the two junction discs for a crossing at each end (else neither: they're one junction), m. */
+const MIN_CLEAR = 20;
+/** People wait this far in from the kerb, m; on a median, this far in from its edge. */
+export const KERB_IN = 0.6;
+const REFUGE_IN = 0.7;
+/** A car's middle within this of the crossing line is on it, m. */
+const ON_CROSSING = 3.2;
+/** A car within this of the junction disc's edge, heading out this way, may be turning onto the crossing, m. */
+const NEAR_JUNCTION = 2;
+/** Look for traffic this far up and down the road from a crossing, m. */
+const LOOK = 40;
+
+export interface Crossing {
+  node: number;
+  edge: number;
+  /** The line's middle, on the centreline. */
+  x: number;
+  z: number;
+  /** Unit across the road, toward the edge's side +1 (the right of a→b), and along it away from the junction. */
+  ax: number;
+  az: number;
+  ox: number;
+  oz: number;
+  /** Half the road's width and its median's, m. */
+  half: number;
+  median: number;
+  /** The lane arriving at the junction on this arm (its light is the arm's), and the junction disc's radius, m. */
+  lane: number;
+  radius: number;
+}
+
+export interface Crosswalks {
+  list: Crossing[];
+  /** Per lane (edge * 2 + back): the crossing at its far end, or -1. */
+  atLaneEnd: Int32Array;
+}
+
+/** Is there a crossing over edge `e` where it meets node `n`? (A junction of three or more roads, not a causeway, room for it.) */
+export function hasCrosswalk(g: RoadGraph, e: number, n: number): boolean {
+  const E = g.edges[e];
+  if (E.kind === 'causeway' || g.nodes[n].edges.length < 3) return false;
+  return E.length - g.nodes[E.a].radius - g.nodes[E.b].radius >= MIN_CLEAR;
+}
+
+/** Distance along edge `e` (a→b) of the crossing's middle line at node `n`'s end, or -1 for none. */
+export function crosswalkS(g: RoadGraph, e: number, n: number): number {
+  if (!hasCrosswalk(g, e, n)) return -1;
+  const E = g.edges[e];
+  const d = g.nodes[n].radius + CROSSWALK_OUT;
+  return E.a === n ? d : E.length - d;
+}
+
+/** How far back from the junction disc the stop line is at the end of `lane`, m. */
+export function stopLineBack(g: RoadGraph, lane: number): number {
+  return hasCrosswalk(g, lane >> 1, g.laneTo(lane)) ? STOP_LINE_CROSSWALK : STOP_LINE_PLAIN;
+}
+
+/**
+ * Is anyone on foot on the crossing over edge `e` at node `n` (within the
+ * stripes, kerb to kerb), on the side `side` of a median (+1 the edge's
+ * right of a→b, −1 its left, 0 either)? For drivers (systems/laneDriver.ts):
+ * `people` are obstacles with no car (`owner`). Allocates nothing.
+ */
+export function crossingBusy(g: RoadGraph, e: number, n: number, side: number, people: ArrayLike<{ x: number; z: number; owner?: unknown }>): boolean {
+  const s = crosswalkS(g, e, n);
+  if (s < 0) return false;
+  const E = g.edges[e];
+  g.centre(e, s, Q);
+  const half = E.width / 2 + 0.3;
+  const lo = side !== 0 && E.median > 1.5 ? -1 : -half;
+  for (let i = 0; i < people.length; i++) {
+    const o = people[i];
+    if (o.owner) continue;
+    const rx = o.x - Q.x;
+    const rz = o.z - Q.z;
+    const along = rx * Q.tx + rz * Q.tz;
+    if (along > CROSSWALK_HALF + 0.5 || along < -CROSSWALK_HALF - 0.5) continue;
+    const lat = (rz * Q.tx - rx * Q.tz) * (side < 0 ? -1 : 1);
+    if (lat > lo && lat < half) return true;
+  }
+  return false;
+}
+const Q: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+
+export function buildCrosswalks(g: RoadGraph): Crosswalks {
+  const list: Crossing[] = [];
+  const atLaneEnd = new Int32Array(g.edges.length * 2).fill(-1);
+  const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+  for (let n = 0; n < g.nodes.length; n++) {
+    for (const e of g.nodes[n].edges) {
+      const s = crosswalkS(g, e, n);
+      if (s < 0) continue;
+      const E = g.edges[e];
+      g.centre(e, s, P);
+      const out = E.a === n ? 1 : -1;
+      const lane = E.b === n ? e * 2 : e * 2 + 1;
+      atLaneEnd[lane] = list.length;
+      list.push({ node: n, edge: e, x: P.x, z: P.z, ax: -P.tz, az: P.tx, ox: P.tx * out, oz: P.tz * out, half: E.width / 2, median: E.median, lane, radius: g.nodes[n].radius });
+    }
+  }
+  return { list, atLaneEnd };
+}
+
+/**
+ * Where someone on side `side` (±1, the crossing's `a` axis) of crossing `c`
+ * stands or makes for, `q` m out along it (their own line over): at the kerb
+ * (`refuge` false), or on the median's edge their side of it.
+ */
+export function crossingPoint(c: Crossing, side: number, q: number, refuge: boolean, out: { x: number; z: number }): { x: number; z: number } {
+  const lat = refuge ? Math.max(0, c.median / 2 - REFUGE_IN) : c.half + KERB_IN;
+  out.x = c.x + c.ax * lat * side + c.ox * q;
+  out.z = c.z + c.az * lat * side + c.oz * q;
+  return out;
+}
+
+/** Does crossing `c` go in two goes, stopping on the median? */
+export const hasRefuge = (c: Crossing): boolean => c.median > 1.5;
+
+/**
+ * Is the road clear to step out over? `half` ±1: only that side of the
+ * median (a refuge's leg), 0: the whole road. Clear when nothing is on the
+ * crossing and nothing is coming that would be on it within `need` s.
+ */
+export function crossingClear(c: Crossing, vehicles: ArrayLike<{ x: number; z: number; vx: number; vz: number }>, half: number, need: number): boolean {
+  const reach = c.half + 1.5;
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
+    const rx = v.x - c.x;
+    const rz = v.z - c.z;
+    const lat = rx * c.ax + rz * c.az;
+    const along = rx * c.ox + rz * c.oz;
+    if (along > LOOK || along < -LOOK) continue;
+    // In the junction and already swinging out this way: a turner (closing at its full speed).
+    const nx = rx + c.ox * (c.radius + CROSSWALK_OUT);
+    const nz = rz + c.oz * (c.radius + CROSSWALK_OUT);
+    const inJunction = along < 0 && nx * nx + nz * nz < (c.radius + NEAR_JUNCTION) ** 2 && v.vx * c.ox + v.vz * c.oz > 0.5;
+    // Across the road from the median's middle, on our half (a car can poke a little over it).
+    const mine = half === 0 ? Math.abs(lat) : lat * half;
+    if (!inJunction && (mine > reach || (half !== 0 && mine < -1.5))) continue;
+    if (!inJunction && along < ON_CROSSING && along > -ON_CROSSING) return false;
+    const vel = v.vx * c.ox + v.vz * c.oz;
+    const closing = inJunction ? Math.sqrt(v.vx * v.vx + v.vz * v.vz) : along * vel < 0 ? Math.abs(vel) : 0;
+    // How long until it's on the crossing?
+    if (closing > 0.5 && Math.abs(along) - ON_CROSSING < closing * need) return false;
+  }
+  return true;
+}

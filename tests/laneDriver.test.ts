@@ -170,6 +170,59 @@ describe('lane drivers at a junction', () => {
   });
 });
 
+describe('lane drivers and people crossing', () => {
+  /** The cross() fixture without lights: a plain crossroads. */
+  const plain = () =>
+    new RoadGraph(
+      [{ x: 0, z: 0 }, { x: 0, z: -100 }, { x: 100, z: 0 }, { x: 0, z: 100 }, { x: -100, z: 0 }],
+      [0, 1, 2, 3].map((k) => ({ a: 0, b: k + 1, kind: 'street' as const, width: 12 })),
+    );
+
+  it('stop behind the crossing while someone is on it, ours or the one ahead, then go on', () => {
+    for (const z of [10, -10]) {
+      const g = plain();
+      // Coming up from the south, going straight on; someone on the south arm's crossing (z 10) or the north's (−10).
+      const { ai, sim, rand } = carOn(g, 3, 70, Math.PI);
+      ai.lanes!.next = 0 * 2; // node 0 → node 1: north
+      const person: Obstacle = { x: -1, z, halfWidth: 0.4 };
+      let minZ = Infinity;
+      for (let t = 0; t < 12; t += DT) {
+        stepVehicle(sim, driveLanes(g, null, ai, sim, [person], rand, DT), VEHICLE_SPECS.sedan, DT);
+        minZ = Math.min(minZ, sim.z);
+      }
+      // Waited behind the stop line (the junction disc is 8 m, the crossing 8.4–11.6 m out, the line 12.2 m).
+      expect(minZ, `person at z ${z}`).toBeGreaterThan(12.2 + 2);
+      expect(Math.abs(sim.vz)).toBeLessThan(0.5);
+      for (let t = 0; t < 8; t += DT) stepVehicle(sim, driveLanes(g, null, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+      expect(sim.z, `person at z ${z}`).toBeLessThan(-15);
+    }
+  });
+
+  it('pull away from a green after a beat of their own, not all at once', () => {
+    const g = cross();
+    const signals = new GraphSignals(g);
+    const { ai, sim, rand } = carOn(g, 3, 40, Math.PI);
+    const lane = ai.lanes!.lane;
+    while (signals.light(lane) !== 'red') signals.step(0.1);
+    for (let t = 0; t < 8 && signals.light(lane) === 'red'; t += DT) {
+      signals.step(DT);
+      stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+    }
+    while (signals.light(lane) !== 'green') {
+      signals.step(DT);
+      stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+    }
+    let still = 0;
+    for (let t = 0; t < 3 && Math.hypot(sim.vx, sim.vz) < 0.3; t += DT) {
+      signals.step(DT);
+      stepVehicle(sim, driveLanes(g, signals, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+      still += DT;
+    }
+    expect(still).toBeGreaterThan(0.2);
+    expect(still).toBeLessThan(1.5);
+  });
+});
+
 describe('graph signals', () => {
   it('give opposite arms the same light, the crossing arms another, never both green', () => {
     const g = cross();
