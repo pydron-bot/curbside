@@ -42,6 +42,9 @@ export interface LaneRoute {
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
+/** Pulled over for a siren: this far toward the kerb, m, and this slow, m/s. */
+const YIELD_SHIFT = 2;
+const YIELD_SPEED = 3;
 const LOOKAHEAD = 7;
 const LOOKAHEAD_PER_MS = 0.45;
 /** Braking it plans with for corners and lights, m/s². */
@@ -78,10 +81,11 @@ export function newRoute(): LaneRoute {
   return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, goal: -1 };
 }
 
-/** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has. */
-function offsetOf(g: RoadGraph, lane: number, k: number): number {
+/** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has; `shift` more toward the kerb, staying on the road. */
+function offsetOf(g: RoadGraph, lane: number, k: number, shift = 0): number {
   const e = laneEdge(lane);
-  return g.laneOffset(e, Math.min(k, g.edges[e].lanes - 1));
+  const o = g.laneOffset(e, Math.min(k, g.edges[e].lanes - 1));
+  return shift > 0 ? Math.max(o, Math.min(o + shift, g.edges[e].width / 2 - 1.2)) : o;
 }
 
 /** Pick the lane after `r.lane` (toward the goal if it has one); at a dead end, flag it. */
@@ -182,20 +186,20 @@ export function trackRoute(g: RoadGraph, r: LaneRoute, x: number, z: number, ran
 }
 
 /** The point `ahead` m on along the route from where it stands, into `out`. */
-export function routeAhead(g: RoadGraph, r: LaneRoute, ahead: number, out: Pose): Pose {
+export function routeAhead(g: RoadGraph, r: LaneRoute, ahead: number, out: Pose, shift = 0): Pose {
   if (!r.turning) {
     const end = g.laneEnd(r.lane);
-    if (r.s + ahead <= end || r.deadEnd) return g.lanePose(r.lane, Math.min(end, r.s + ahead), offsetOf(g, r.lane, r.k), out);
+    if (r.s + ahead <= end || r.deadEnd) return g.lanePose(r.lane, Math.min(end, r.s + ahead), offsetOf(g, r.lane, r.k, shift), out);
     const into = r.s + ahead - end;
     const len = turnLength(g, r.lane, r.next);
     if (into < len) return g.turnPose(r.lane, r.next, into / len, out);
     const s = Math.min(g.laneEnd(r.next), g.laneStart(r.next) + into - len);
-    return g.lanePose(r.next, s, offsetOf(g, r.next, r.k), out);
+    return g.lanePose(r.next, s, offsetOf(g, r.next, r.k, shift), out);
   }
   const into = r.u * r.turnLen + ahead;
   if (into < r.turnLen) return g.turnPose(r.lane, r.next, into / r.turnLen, out);
   const s = Math.min(g.laneEnd(r.next), g.laneStart(r.next) + into - r.turnLen);
-  return g.lanePose(r.next, s, offsetOf(g, r.next, r.k), out);
+  return g.lanePose(r.next, s, offsetOf(g, r.next, r.k, shift), out);
 }
 
 /** The speed for the turn from `from` into `to`: straight on near cruising, corners at TURN_SPEED. */
@@ -282,8 +286,10 @@ export function driveLanes(
   const off = trackRoute(g, r, car.x, car.z, rand);
   if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r);
 
-  // Steer for a point ahead along the route.
-  routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q);
+  // Steer for a point ahead along the route (over toward the kerb while a siren gets by).
+  ai.yielding = Math.max(0, ai.yielding - dt);
+  const yielding = ai.yielding > 0;
+  routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q, yielding ? YIELD_SHIFT : 0);
   const aim = wrapAngle(Math.atan2(Q.x - car.x, Q.z - car.z) - car.heading);
   const steer = Math.max(-1, Math.min(1, -aim * 2.5));
 
@@ -303,6 +309,7 @@ export function driveLanes(
   const panic = ai.mood === 'panic';
   let want = ai.cruise + (panic ? PANIC_SPEED : 0);
   want = Math.min(want, bendSpeed(g, r, car.x, car.z, car.heading));
+  if (yielding) want = Math.min(want, YIELD_SPEED);
 
   if (!r.turning) {
     const toEnd = g.laneEnd(r.lane) - r.s;

@@ -13,6 +13,17 @@ const snap = (v: number) => Math.max(-HALF_EXTENT, Math.min(HALF_EXTENT, Math.ro
  * (reused, no allocation once it has grown) and return the number of points.
  */
 export function roadRoute(px: number, pz: number, tx: number, tz: number, out: number[]): number {
+  return router(px, pz, tx, tz, out);
+}
+
+export type Router = (px: number, pz: number, tx: number, tz: number, out: number[]) => number;
+let router: Router = gridRoute;
+/** Another map's roads (Low Key: ui/graphRoute.ts); null for the grid's. */
+export function useRouter(r: Router | null): void {
+  router = r ?? gridRoute;
+}
+
+function gridRoute(px: number, pz: number, tx: number, tz: number, out: number[]): number {
   let n = put(out, 0, px, pz);
   const rx = snap(px);
   const rz = snap(pz);

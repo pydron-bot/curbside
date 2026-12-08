@@ -797,7 +797,7 @@ export class PoliceForce {
     if ((this.roadblockIn -= dt) > 0) return;
     const s = ctx.suspect;
     if (!s.inCar || !this.seen) return;
-    const spot = roadblockSpot(s.x, s.z, s.vx, s.vz, ctx.view);
+    const spot = spotRoadblock(s.x, s.z, s.vx, s.vz, ctx.view);
     // Not now (slow, diagonal, near the edge): try again shortly.
     if (!spot) {
       this.roadblockIn = 2;
@@ -930,6 +930,13 @@ export interface RoadblockSpot {
   dirX: number;
   dirZ: number;
   cars: Array<{ x: number; z: number; heading: number }>;
+}
+
+type Spotter = (px: number, pz: number, vx: number, vz: number, view: Rect) => RoadblockSpot | null;
+let spotRoadblock: Spotter = roadblockSpot;
+/** Another map's roads (Low Key: systems/graphRoadblock.ts); null for the grid's. */
+export function useRoadblocks(spotter: Spotter | null): void {
+  spotRoadblock = spotter ?? roadblockSpot;
 }
 
 /**

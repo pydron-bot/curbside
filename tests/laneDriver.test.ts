@@ -124,6 +124,22 @@ describe('lane drivers at a junction', () => {
     expect(sim.z).toBeGreaterThan(stopped.z + 4);
     expect(sim.z).toBeLessThan(stopped.z + 12);
   });
+
+  it('pull over toward the kerb and slow for a siren', () => {
+    const g = cross();
+    const { ai, sim, rand } = carOn(g, 3, 95, Math.PI);
+    const laneX = () => sim.x;
+    for (let t = 0; t < 2; t += DT) stepVehicle(sim, driveLanes(g, null, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+    const before = laneX();
+    for (let t = 0; t < 3; t += DT) {
+      ai.yielding = 1;
+      stepVehicle(sim, driveLanes(g, null, ai, sim, [], rand, DT), VEHICLE_SPECS.sedan, DT);
+    }
+    expect(Math.abs(sim.vz)).toBeLessThan(3.5);
+    // Toward the kerb (the right of travel, +x going north here), still on the road.
+    expect(laneX()).toBeGreaterThan(before + 1);
+    expect(laneX()).toBeLessThan(6 - 0.8);
+  });
 });
 
 describe('graph signals', () => {

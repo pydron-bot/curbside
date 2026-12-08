@@ -47,6 +47,10 @@ import { ProgressDirector } from './game/progressDirector';
 import { CROWD_DESPAWN, Population, type CrowdPed, type ParkingSpot, type Vehicle } from './game/population';
 import { Effects } from './render/effects';
 import { FxDirector } from './render/fxDirector';
+import { useRouter } from './ui/radarRoute';
+import { graphRoute } from './ui/graphRoute';
+import { graphRoadblockSpot } from './systems/graphRoadblock';
+import { useWetGround } from './render/fxDriving';
 import { viewAngle } from './render/viewAngle';
 import { CameraRig } from './render/cameraRig';
 import { DynamicResolution } from './render/dynamicResolution';
@@ -74,7 +78,7 @@ import { VehicleModels } from './render/vehicleModels';
 import { charVehicle, restoreVehicleLook } from './render/vehicleLooks';
 import { fullRatePed, knockDown, pedObstacleWidth, provoke, resumeWalking, scare, spawnPed, stepCrowdPed, type Target } from './systems/crowd';
 import { LOD_FAR, LOD_NEAR, SimLod, newSimClock } from './systems/simLod';
-import { holdsFire } from './systems/police';
+import { holdsFire, useRoadblocks } from './systems/police';
 import { WEAPONS, WEAPON_ORDER, type WeaponKind } from './systems/weapons';
 import { toolFor } from './systems/serviceTools';
 import { PICKUP_RESPAWN, placePickups, pickupAt, respawnPickups } from './world/pickups';
@@ -219,7 +223,12 @@ const lowKey = ISLAND ? buildIslandWorld(1337) : null;
 if (lowKey) useMapPainter(islandMapPainter(lowKey.island));
 /** Low Key's traffic lights, and its drivers on the road graph (systems/laneDriver.ts) in place of the grid. */
 const graphSignals = lowKey ? new GraphSignals(lowKey.island.graph) : null;
-if (lowKey) useLanes(laneHooks(lowKey.island.graph, graphSignals));
+if (lowKey) {
+  useLanes(laneHooks(lowKey.island.graph, graphSignals));
+  const g = lowKey.island.graph;
+  useRouter((px, pz, tx, tz, out) => graphRoute(g, px, pz, tx, tz, out));
+  useRoadblocks((px, pz, vx, vz, view) => graphRoadblockSpot(g, px, pz, vx, vz, view));
+}
 /** Low Key's share of the city's traffic (a small town). */
 const ISLAND_TRAFFIC = 0.6;
 const SPAWN_POINT = lowKey ? { x: lowKey.island.spawn.x, z: lowKey.island.spawn.z } : { x: 9.5, z: 9.5 };
@@ -954,6 +963,7 @@ const contact: CarContact = { x: 0, z: 0, nx: 0, nz: 0, closingA: 0, closingB: 0
 // iterator into, and each one it doesn't allocates a result per element.
 /** Low Key: cars that run into the sea sink (systems/water.ts); their driver swims back. */
 const sinking = lowKey ? new Sinking<Vehicle>(lowKey.water) : null;
+if (lowKey) useWetGround((x, z) => lowKey.water.wet(x, z));
 expose('sinking', sinking);
 let wasSwimming = false;
 const sinkHooks: SinkHooks<Vehicle> = {

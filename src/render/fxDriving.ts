@@ -236,6 +236,12 @@ export interface FireGlows {
   k: Float32Array;
 }
 
+/** Low Key's sea (world/islandWater.ts): no tyre marks or tyre smoke on the water. */
+let wetAt: ((x: number, z: number) => boolean) | null = null;
+export function useWetGround(wet: ((x: number, z: number) => boolean) | null): void {
+  wetAt = wet;
+}
+
 export class DrivingFx {
   readonly fires: FireGlows = {
     count: 0,
@@ -303,8 +309,8 @@ export class DrivingFx {
         continue;
       }
       this.damage(v, rec, dt, scale);
-      // Wrecks and cars off the ground leave no marks.
-      if (v.damage.wrecked || s.y > 0.05) {
+      // Wrecks, cars off the ground and cars in the sea leave no marks.
+      if (v.damage.wrecked || s.y > 0.05 || (wetAt !== null && wetAt(s.x, s.z))) {
         rec.left.reset();
         rec.right.reset();
         continue;
