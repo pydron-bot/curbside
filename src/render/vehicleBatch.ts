@@ -483,7 +483,11 @@ function carMaterial(): MeshStandardMaterial {
       vec3 surf = vec3(0.55, 0.0, 0.25); // roughness, metalness, reflection
       vec3 emis = vec3(0.0);
       if (kind == 0) surf = vec3(0.3, 0.0, 1.0);
-      else if (kind == 1) surf = vec3(0.06, 0.0, 1.5);
+      else if (kind == 1) {
+        // Sloped glass faces the sky's bright studio panels: reflect less the more it looks up, or rear windows read as white slabs.
+        float up = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal).y;
+        surf = vec3(0.06, 0.0, mix(1.5, 0.12, smoothstep(0.3, 0.75, up)));
+      }
       else if (kind == 2) { surf = vec3(0.2, 0.0, 0.6); emis = vec3(1.0, 0.86, 0.62) * (0.06 + 2.6 * lights); }
       else if (kind == 3) { surf = vec3(0.25, 0.0, 0.6); emis = vec3(1.0, 0.06, 0.03) * (0.05 + 0.9 * lights + 2.4 * aState.y); }
       else if (kind == 4) surf = vec3(0.92, 0.0, 0.06);
