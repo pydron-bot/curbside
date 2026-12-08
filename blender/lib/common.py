@@ -189,6 +189,35 @@ def export_glb(path, objects):
     print(f"exported {path} ({path.stat().st_size} bytes)")
 
 
+def strip_name_suffixes(path, names):
+    """
+    Blender keeps object names unique, so a second `wire_l` exports as `wire_l.001`. The game looks
+    nodes up per root, where the plain name is unique: rename `<name>.NNN` back to `<name>` in the
+    GLB's JSON chunk for each of `names`.
+    """
+    import json
+    import re
+    import struct
+
+    path = Path(path)
+    data = path.read_bytes()
+    json_len = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20 : 20 + json_len])
+    pattern = re.compile(r"^(%s)\.\d{3}$" % "|".join(re.escape(n) for n in names))
+    renamed = 0
+    for node in gltf.get("nodes", []):
+        hit = pattern.match(node.get("name", ""))
+        if hit:
+            node["name"] = hit.group(1)
+            renamed += 1
+    chunk = json.dumps(gltf, separators=(",", ":")).encode()
+    chunk += b" " * (-len(chunk) % 4)
+    rest = data[20 + json_len :]
+    out = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(chunk) + len(rest)) + struct.pack("<I4s", len(chunk), b"JSON")
+    path.write_bytes(out + chunk + rest)
+    print(f"renamed {renamed} suffixed node(s) in {path.name}")
+
+
 def render_thumbnail(path, target_height=1.8):
     """Quick EEVEE preview from a high 3/4 angle (slow without GPU access)."""
     scene = bpy.context.scene

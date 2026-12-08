@@ -40,6 +40,32 @@ PROP_BUDGET_OVERRIDE.update({
 PROP_BUDGET_OVERRIDE.update({"sticky_charge": 120, "charge_stuck": 80})
 NEEDS_GLOW = {"charge_stuck"}
 REQUIRED_ROOTS = {"weapons.glb": {"sticky_charge"}, "props.glb": {"charge_stuck"}}
+# Low Key, the island (§16): island.glb afloat, props.glb on the shore and the landmarks.
+LOW_KEY_ISLAND = {"boat_skiff": 300, "boat_cruiser": 600, "shark": 400, "buoy": 120}
+LOW_KEY_PROPS = {
+    "beach_umbrella": 60, "beach_lounger": 60, "lifeguard_tower": 300, "flame_tree": 400, "power_pole": 120,
+    "power_pole_transformer": 120, "pier_lamp": 80, "traffic_signal_island": 120, "flag_string": 120,
+    "lighthouse": 800, "pier_ramp": 200,
+}
+PROP_BUDGET_OVERRIDE.update(LOW_KEY_ISLAND)
+PROP_BUDGET_OVERRIDE.update(LOW_KEY_PROPS)
+NEEDS_GLOW |= {"boat_cruiser", "buoy", "pier_lamp", "traffic_signal_island", "lighthouse"}
+REQUIRED_ROOTS["island.glb"] = set(LOW_KEY_ISLAND)
+REQUIRED_ROOTS["props.glb"] |= set(LOW_KEY_PROPS)
+# Named child nodes the code reads (wire anchors, the shark's bones).
+REQUIRED_NODES = {
+    "power_pole": {"wire_l", "wire_c", "wire_r"},
+    "power_pole_transformer": {"wire_l", "wire_c", "wire_r"},
+    "shark": {"root", "spine", "tail"},
+}
+# Lit faces the code switches on by name.
+REQUIRED_MATERIALS = {
+    "traffic_signal_island": {"signal_red_glow", "signal_amber_glow", "signal_green_glow"},
+    "lighthouse": {"lantern_glow"},
+    "boat_cruiser": {"window_glow"},
+    "buoy": {"lamp_glow"},
+    "pier_lamp": {"lamp_glow"},
+}
 
 problems = []
 
@@ -147,6 +173,10 @@ def check_multi_root(path, gltf, kind, allowed_kinds=None):
             problem(f"{path.name}/{name}: {tris} tris > {budget}")
         if name in NEEDS_GLOW and not any(m.endswith("_glow") for m in mats):
             problem(f"{path.name}/{name}: no *_glow material")
+        for m in sorted(REQUIRED_MATERIALS.get(name, set()) - mats):
+            problem(f"{path.name}/{name}: no {m} material")
+        for n in sorted(REQUIRED_NODES.get(name, set()) - set(names)):
+            problem(f"{path.name}/{name}: no {n} node")
         if allowed_kinds is not None:
             other = mats - allowed_kinds
             if other:

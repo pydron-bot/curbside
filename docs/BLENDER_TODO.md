@@ -961,3 +961,74 @@ Landmarks (`props.glb`, `landmarks` family):
   a frame, 6 m long, 3.2 m wide, rising to a 1.6 m lip at the front (+Z),
   the same footprint as `ramp` so it drives the same. ≤ 200 tris. For the
   jump off a pier into the sea.
+
+### §16 notes (2026-12-08, Low Key's models; branch `blender/low-key`)
+
+All fifteen roots are in. `npm run assets` builds them (new generator
+`blender/generators/island.py`; the shore and landmark roots are in
+`props.py`), and `python3 blender/check_assets.py` now checks their budgets, the
+required roots, the `*_glow` faces, the wire anchors and the shark's bones.
+
+| root | file | tris | budget |
+|---|---|---|---|
+| `boat_skiff` | island.glb | 152 | 300 |
+| `boat_cruiser` | island.glb | 224 | 600 |
+| `shark` | island.glb | 180 | 400 |
+| `buoy` | island.glb | 100 | 120 |
+| `beach_umbrella` | props.glb | 28 | 60 |
+| `beach_lounger` | props.glb | 50 | 60 |
+| `lifeguard_tower` | props.glb | 202 | 300 |
+| `flame_tree` | props.glb | 278 | 400 |
+| `power_pole` | props.glb | 76 | 120 |
+| `power_pole_transformer` | props.glb | 114 | 120 |
+| `pier_lamp` | props.glb | 72 | 80 |
+| `traffic_signal_island` | props.glb | 92 | 120 |
+| `flag_string` | props.glb | 68 | 120 |
+| `lighthouse` | props.glb | 440 | 800 |
+| `pier_ramp` | props.glb | 166 | 200 |
+
+Things the code side needs to know:
+
+- **New material names** that `surfaceFor` (propModels.ts) doesn't know yet, so
+  they draw plain until mapped: `lamp_glow` (buoy, pier lamp), `window_glow`
+  (cruiser), `lantern_glow` (lighthouse), `signal_red_glow` /
+  `signal_amber_glow` / `signal_green_glow` (the span-wire signal: light one at a
+  time). The lit colours are the `lamp` / `light_*` ones, except `window_glow`,
+  which is a dark glass blue by day, as asked; give it a warm colour when it's lit.
+  `stripe_coral`, `stripe_teal` and `stripe_yellow` already read as `SURF.sign`.
+- **Lit faces from above.** The buoy's lantern and the pier lamp have a lit top
+  (the camera mostly looks down), like the streetlamp's `toplens`. The
+  lighthouse's lantern is under its red cap, so overhead it's the beam that
+  reads; the glass shows from the angled view.
+- **Power poles.** The empties `wire_l`, `wire_c` and `wire_r` are at the
+  insulator tips on both roots (the centre insulator stands on the pole top,
+  9.24 m; the outer ones on the crossarm at x ±1.05, 8.68 m). Blender exports a
+  second set as `wire_l.001`; `strip_name_suffixes` (blender/lib/common.py)
+  renames them back after export, so each root has the plain names. The
+  transformer can hangs on the −Z side (game, the back) at ~7 m.
+- **Shark.** The root is the armature `shark` (bones `root` > `spine` >
+  `tail`, as pigeon.glb's rig does), with rigid parts on the bones: the
+  tailstock, the caudal fin and the second dorsal on `tail` (its head is at
+  game z −0.85, y −0.25), everything else on `spine`. The S-bend is in the
+  mesh, so a wag of ±15° about `tail`'s vertical axis reads well. The dorsal fin
+  is the stand-in's: root at the origin, 0.95 m up, raked back. The upper lobe
+  of the caudal fin comes up to the waterline.
+- **Afloat:** all four have their waterline at y = 0. The skiff and cruiser
+  hulls go 0.3 m and 0.7 m under it; the buoy's float 0.3 m.
+- **`traffic_signal_island`** has a 4 m stub of wire along X at 6.1 m, with the
+  head (0.92 m tall) centred at 5.5 m. Its lenses face the front (+Z), and the
+  same three colours are on the head's top for the overhead view. One head faces
+  one way: for a junction, use one per approach, or turn it to the axis that's
+  green.
+- **`pier_ramp`** has `ramp`'s footprint and lip (6 × 3.2 m, 1.6 m at +Z), in
+  planks with the top plank in `hazard`. It isn't `ramp` paint, so it draws
+  without the deck chevrons.
+- **`flame_tree`:** the crown is ~7 m across and tops out at ~4.7 m. Most of
+  it sits 3.0–4.0 m up, so it overhangs a sidewalk and the cars under it. It's
+  in the `trees` family's spirit, but §16 asked for `street`; either works.
+- **`lighthouse`:** 22 m to the vent; the lantern room is at 18.8–20.8 m
+  (centre 19.8), so put the beam's height there rather than at the box's
+  `h + 0.6`. The plinth is 6 m across, and the door faces +Z.
+- **`lifeguard_tower`:** the deck is at 1.8 m. The ramp comes down the front
+  on the +X half to y = 0 at z ≈ +5.5 (game). The front rail covers only the
+  −X half, so people can walk on from the ramp.
