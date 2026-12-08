@@ -234,6 +234,7 @@ function fillChunks(city: City, plans: readonly BuildingPlan[]): Map<number, Chu
       DISTRICTS.indexOf(b.district),
     ]);
     addRoofProps(c, plan, color, m);
+    for (const k of plan.roofKit) c.add(k.shape === 'cyl' ? 'cylinders' : 'boxes', boxMatrix(k, k.y0, k.height, m), color.set(k.colour), [k.glow]);
     addShopfronts(c, b, plan, m);
     if (plan.roofNeon) addRoofNeon(c, b, plan.roofNeon, m);
     if (plan.roofPool) addRoofPool(c, b, plan.roofPool, m);
