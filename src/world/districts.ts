@@ -181,7 +181,7 @@ export function districtOf(bx: number, bz: number): District {
 }
 
 /** What the area card calls each district (placeholders until the names are settled; PLAN §9). */
-export const DISTRICT_NAMES: Readonly<Record<District, string>> = {
+export const DISTRICT_NAMES: Record<District, string> = {
   downtown: 'GLASS HEIGHTS',
   oldtown: 'COBBLE ROW',
   arts: 'NEON MILE',
@@ -189,8 +189,20 @@ export const DISTRICT_NAMES: Readonly<Record<District, string>> = {
   residential: 'MAPLE FLATS',
 };
 
+let areaAt: ((x: number, z: number) => District) | null = null;
+
+/**
+ * Another map's areas (Low Key): what each District slot is called there and
+ * which one a point is in, for the area card, the scanner and the captions.
+ */
+export function useAreas(names: Readonly<Record<District, string>>, at: (x: number, z: number) => District): void {
+  Object.assign(DISTRICT_NAMES, names);
+  areaAt = at;
+}
+
 /** District at world position (x, z): the block it's in (a road goes with the block to its south-east). */
 export function districtAt(x: number, z: number): District {
+  if (areaAt) return areaAt(x, z);
   // (Read at call time, as in districtOf.)
   const half = (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2;
   const clamp = (v: number) => Math.max(0, Math.min(BLOCKS_PER_SIDE - 1, v));

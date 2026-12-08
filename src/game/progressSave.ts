@@ -12,9 +12,11 @@
 import { defaultCred, sanitiseCred, type CredSave } from './cred';
 import { SIDE_MODES_UNLOCK } from './opening';
 import { BLOCKS_PER_SIDE, CORE_BLOCKS } from '../world/city';
+import { ISLAND } from '../world/mapChoice';
 
 /** A trial of a bigger city (`?city=24`, W3-A) saves apart: its packages and pickups aren't the shipped city's. */
-export const SAVE_KEY = BLOCKS_PER_SIDE === CORE_BLOCKS ? 'curbside.save' : `curbside.save.city${BLOCKS_PER_SIDE}`;
+/** Low Key saves apart too (its own map, its own progress). */
+export const SAVE_KEY = ISLAND ? 'curbside.save.lowkey' : BLOCKS_PER_SIDE === CORE_BLOCKS ? 'curbside.save' : `curbside.save.city${BLOCKS_PER_SIDE}`;
 export const SAVE_VERSION = 1;
 /** Where the free-roam best score lived before the save existed. */
 const LEGACY_BEST_KEY = 'curbside.best';
@@ -236,6 +238,7 @@ function storage(): SaveStorage | null {
 export function loadSave(store: SaveStorage | null = storage()): SaveData {
   if (!store) return defaultSave();
   const legacy = (): number => {
+    if (ISLAND) return 0; // the city's old best isn't the island's
     try {
       return Number(store.getItem(LEGACY_BEST_KEY)) || 0;
     } catch {

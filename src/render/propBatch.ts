@@ -23,7 +23,7 @@ import { SIGNAL_GLSL } from '../world/signals';
 import { uploadRange } from './glowSprites';
 import { VERTS_PER_ROW, chunkSize, chunksOf } from './propChunks';
 import { SURF, type PropModels } from './propModels';
-import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, lampList, replace, useWorldUniforms, worldUniforms } from './shaderLib';
+import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, seeThroughKey, lampList, replace, useWorldUniforms, worldUniforms } from './shaderLib';
 
 /** Floats per static prop: matrix (16), aProp (4), aTint (3), aLamps (4). */
 const STRIDE = 27;
@@ -726,6 +726,6 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>): Mes
       'totalEmissiveRadiance += propGlow + diffuseColor.rgb * ubListedLight(vPropWorld, normalize(vPropNormal));',
     );
   };
-  mat.customProgramCacheKey = () => 'curbside-propfamily-pull';
+  mat.customProgramCacheKey = () => 'curbside-propfamily-pull' + seeThroughKey();
   return mat;
 }

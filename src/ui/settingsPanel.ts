@@ -8,7 +8,7 @@ import { onTap } from './tap';
 
 type SliderKey = 'masterVolume' | 'sfxVolume' | 'musicVolume';
 type ToggleKey = 'ignoreSilentSwitch' | 'leftHanded' | 'haptics' | 'testTools' | 'scanner' | 'screenFilter';
-type ChoiceKey = 'quality' | 'steering' | 'perfOverlay';
+type ChoiceKey = 'quality' | 'steering' | 'perfOverlay' | 'view';
 
 type Row =
   | { kind: 'slider'; key: SliderKey; label: string }
@@ -108,6 +108,15 @@ export class SettingsPanel implements Panel {
       { kind: 'toggle', key: 'haptics', label: 'Vibration', sub: 'Phone and controller rumble' },
     ];
     const displayRows: Row[] = [
+      {
+        kind: 'choice',
+        key: 'view',
+        label: 'View',
+        options: [
+          ['overhead', 'Top-down'],
+          ['angled', 'Angled'],
+        ],
+      },
       {
         kind: 'choice',
         key: 'quality',

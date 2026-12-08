@@ -3,7 +3,7 @@
  * Everything that moves (cars, peds) is approximated by one or more circles —
  * cheap, stable, and plenty for a top-down arcade game.
  */
-import type { Rect } from './city';
+import type { Obb, Rect } from './city';
 
 export interface Contact {
   /** Push-out vector normal (unit), pointing away from the obstacle. */
@@ -77,6 +77,10 @@ export class StaticGrid {
     const near = this.near(x, z, r);
     for (let i = 0; i < near.length; i++) {
       const b = near[i];
+      if (b.obb) {
+        if (circleVsObbInto(x, z, r, b.obb, this.hit)) return true;
+        continue;
+      }
       const cx = x < b.minX ? b.minX : x > b.maxX ? b.maxX : x;
       const cz = z < b.minZ ? b.minZ : z > b.maxZ ? b.maxZ : z;
       if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return true;
@@ -125,6 +129,7 @@ export function circleVsRect(x: number, z: number, r: number, b: Rect): Contact 
 
 /** circleVsRect into `out`, allocation-free; false (out untouched) if clear. */
 export function circleVsRectInto(x: number, z: number, r: number, b: Rect, out: Contact): boolean {
+  if (b.obb) return circleVsObbInto(x, z, r, b.obb, out);
   const px = Math.max(b.minX, Math.min(x, b.maxX));
   const pz = Math.max(b.minZ, Math.min(z, b.maxZ));
   const dx = x - px;
@@ -152,4 +157,41 @@ function set(out: Contact, nx: number, nz: number, depth: number): true {
   out.nz = nz;
   out.depth = depth;
   return true;
+}
+
+/** A circle against a rotated box (Low Key's buildings): the box's frame, the AABB test, the push turned back. */
+export function circleVsObbInto(x: number, z: number, r: number, b: Obb, out: Contact): boolean {
+  const s = Math.sin(b.rot);
+  const c = Math.cos(b.rot);
+  const dx = x - b.cx;
+  const dz = z - b.cz;
+  // Local +x is (c, −s), local +z is (s, c).
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+  const px = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+  const pz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+  let nx: number;
+  let nz: number;
+  let depth: number;
+  const ex = lx - px;
+  const ez = lz - pz;
+  const d2 = ex * ex + ez * ez;
+  if (d2 > 0) {
+    if (d2 >= r * r) return false;
+    const d = Math.sqrt(d2);
+    nx = ex / d;
+    nz = ez / d;
+    depth = r - d;
+  } else {
+    const left = lx + b.hx;
+    const right = b.hx - lx;
+    const back = lz + b.hz;
+    const front = b.hz - lz;
+    const m = Math.min(left, right, back, front);
+    if (m === left) ((nx = -1), (nz = 0), (depth = left + r));
+    else if (m === right) ((nx = 1), (nz = 0), (depth = right + r));
+    else if (m === back) ((nx = 0), (nz = -1), (depth = back + r));
+    else ((nx = 0), (nz = 1), (depth = front + r));
+  }
+  return set(out, nx * c + nz * s, -nx * s + nz * c, depth);
 }

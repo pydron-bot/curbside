@@ -1,0 +1,323 @@
+/**
+ * Low Key's paving in one mesh, one draw call: the roads as ribbons along
+ * their curved centrelines (asphalt, edge lines, the double yellow, lane
+ * dashes, the boulevard's planted median, stop lines at the junctions),
+ * junction discs, sidewalks along both kerbs with rounded corners round the
+ * junctions, and the car parks and driveways. Each vertex carries what it
+ * is and its road coordinates; the fragment shader paints from those.
+ */
+import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
+import type { LowKeyIsland } from '../../world/lowKey';
+import { SIDEWALK_W } from '../../world/lowKey';
+import type { Pose } from '../../world/roadGraph';
+
+/** Surface kinds (aKind). */
+const K_ROAD = 0;
+const K_JUNCTION = 1;
+const K_WALK = 2;
+const K_PARK = 3;
+const K_DRIVE = 4;
+
+/** Heights over the ground, m: coplanar layers drawn in order. */
+const Y_WALK = 0.03;
+const Y_PAD = 0.035;
+const Y_ROAD = 0.05;
+const Y_JUNCTION = 0.06;
+
+class Builder {
+  pos: number[] = [];
+  /** kind, u (across, m), v (along, m), unused */
+  a0: number[] = [];
+  /** half width, median, lanes, causeway */
+  a1: number[] = [];
+  /** distance to a stop line at the start and at the end (m; negative: none), junction flags */
+  a2: number[] = [];
+  idx: number[] = [];
+
+  vert(x: number, y: number, z: number, kind: number, u: number, v: number, p1: number[], p2: number[]): number {
+    this.pos.push(x, y, z);
+    this.a0.push(kind, u, v, 0);
+    this.a1.push(...p1);
+    this.a2.push(...p2);
+    return this.pos.length / 3 - 1;
+  }
+
+  quad(a: number, b: number, c: number, d: number): void {
+    this.idx.push(a, b, c, a, c, d);
+  }
+
+  build(): BufferGeometry {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
+    const n = new Float32Array(this.pos.length);
+    for (let i = 1; i < n.length; i += 3) n[i] = 1;
+    g.setAttribute('normal', new BufferAttribute(n, 3));
+    g.setAttribute('aSurf', new BufferAttribute(new Float32Array(this.a0), 4));
+    g.setAttribute('aRoad', new BufferAttribute(new Float32Array(this.a1), 4));
+    g.setAttribute('aStops', new BufferAttribute(new Float32Array(this.a2), 4));
+    g.setIndex(this.idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+export function createIslandPaving(island: LowKeyIsland): Mesh {
+  const g = island.graph;
+  const b = new Builder();
+  const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+  const none = [0, 0, 0, 0];
+
+  for (let e = 0; e < g.edges.length; e++) {
+    const E = g.edges[e];
+    const ra = g.nodes[E.a].radius;
+    const rb = g.nodes[E.b].radius;
+    const s0 = Math.max(0, ra - 1);
+    const s1 = E.length - Math.max(0, rb - 1);
+    const hw = E.width / 2;
+    const p1 = [hw, E.median, E.lanes, E.kind === 'causeway' ? 1 : 0];
+    // Stop lines just short of each junction, on the side arriving there.
+    const stopA = ra > 0 ? ra + 0.6 : -1;
+    const stopB = rb > 0 ? E.length - rb - 0.6 : -1;
+    const p2 = [stopA, stopB, 0, 0];
+    const n = Math.max(2, Math.ceil((s1 - s0) / 2) + 1);
+    let prevL = -1, prevR = -1;
+    let prevWL: number[] = [], prevWR: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const s = s0 + ((s1 - s0) * i) / (n - 1);
+      g.centre(e, s, P);
+      // Right of a→b is (−tz, tx).
+      const rx = -P.tz, rz = P.tx;
+      const L = b.vert(P.x - rx * hw, Y_ROAD, P.z - rz * hw, K_ROAD, -hw, s, p1, p2);
+      const R = b.vert(P.x + rx * hw, Y_ROAD, P.z + rz * hw, K_ROAD, hw, s, p1, p2);
+      if (i > 0) b.quad(prevL, prevR, R, L);
+      prevL = L;
+      prevR = R;
+      if (E.kind === 'causeway') continue;
+      // Sidewalks either side, u running 0 at the kerb out to SIDEWALK_W.
+      const wl = [
+        b.vert(P.x - rx * hw, Y_WALK, P.z - rz * hw, K_WALK, 0, s, none, none),
+        b.vert(P.x - rx * (hw + SIDEWALK_W), Y_WALK, P.z - rz * (hw + SIDEWALK_W), K_WALK, SIDEWALK_W, s, none, none),
+      ];
+      const wr = [
+        b.vert(P.x + rx * hw, Y_WALK, P.z + rz * hw, K_WALK, 0, s, none, none),
+        b.vert(P.x + rx * (hw + SIDEWALK_W), Y_WALK, P.z + rz * (hw + SIDEWALK_W), K_WALK, SIDEWALK_W, s, none, none),
+      ];
+      if (i > 0) {
+        b.quad(prevWL[0], wl[0], wl[1], prevWL[1]);
+        b.quad(prevWR[0], prevWR[1], wr[1], wr[0]);
+      }
+      prevWL = wl;
+      prevWR = wr;
+    }
+  }
+
+  // Junctions: the convex hull of where the roads arriving there end
+  // (corners cut across like a kerb's radius), over a hull of their sidewalks.
+  for (let n = 0; n < g.nodes.length; n++) {
+    const N = g.nodes[n];
+    if (N.radius <= 0) continue;
+    const causeway = N.edges.some((e) => g.edges[e].kind === 'causeway');
+    const road: number[] = [];
+    const walk: number[] = [];
+    for (const e of N.edges) {
+      const E = g.edges[e];
+      const d = Math.min(N.radius, E.length / 2);
+      g.centre(e, E.a === n ? d : E.length - d, P);
+      const hw = E.width / 2;
+      for (const side of [-1, 1]) {
+        road.push(P.x - P.tz * hw * side, P.z + P.tx * hw * side);
+        walk.push(P.x - P.tz * (hw + SIDEWALK_W) * side, P.z + P.tx * (hw + SIDEWALK_W) * side);
+      }
+    }
+    const fan = (pts: number[], kind: number, y: number, u: number) => {
+      const hull = convexHull(pts);
+      const c = b.vert(N.x, y, N.z, kind, u, 0, none, none);
+      const ring = [];
+      for (let k = 0; k < hull.length; k += 2) ring.push(b.vert(hull[k], y, hull[k + 1], kind, u, k, none, none));
+      // The hull runs anticlockwise in (x, z); from above (+y) that's clockwise: wind c, k+1, k.
+      for (let k = 0; k < ring.length; k++) b.idx.push(c, ring[(k + 1) % ring.length], ring[k]);
+    };
+    if (!causeway) fan(walk, K_WALK, Y_WALK - 0.005, SIDEWALK_W);
+    fan(road, K_JUNCTION, Y_JUNCTION, 0);
+  }
+
+  // Car parks and driveways.
+  for (const p of island.pads) {
+    const s = Math.sin(p.rot), c = Math.cos(p.rot);
+    const kind = p.bays ? K_PARK : K_DRIVE;
+    const pr = [p.w / 2, p.d / 2, 0, 0];
+    const corner = (u: number, v: number) => b.vert(p.x + c * u + s * v, Y_PAD, p.z - s * u + c * v, kind, u, v, pr, none);
+    const v0 = corner(-p.w / 2, -p.d / 2);
+    const v1 = corner(p.w / 2, -p.d / 2);
+    const v2 = corner(p.w / 2, p.d / 2);
+    const v3 = corner(-p.w / 2, p.d / 2);
+    b.idx.push(v0, v2, v1, v0, v3, v2);
+  }
+
+  const geo = b.build();
+  const mat = new MeshLambertMaterial({ color: '#ffffff' });
+  mat.onBeforeCompile = (shader) => {
+    useWorldUniforms(shader);
+    shader.vertexShader = after(
+      shader.vertexShader,
+      '#include <common>',
+      `attribute vec4 aSurf;
+      attribute vec4 aRoad;
+      attribute vec4 aStops;
+      varying vec4 vSurf;
+      varying vec4 vRoad;
+      varying vec4 vStops;
+      varying vec3 vPaveW;`,
+    );
+    shader.vertexShader = after(
+      shader.vertexShader,
+      '#include <project_vertex>',
+      `vSurf = aSurf; vRoad = aRoad; vStops = aStops;
+      vPaveW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+    );
+    shader.fragmentShader = after(
+      shader.fragmentShader,
+      '#include <common>',
+      `varying vec4 vSurf;
+      varying vec4 vRoad;
+      varying vec4 vStops;
+      varying vec3 vPaveW;
+      ${UB_COMMON}
+      ${UB_STREET_LIGHT}
+      ${PAVING_GLSL}`,
+    );
+    shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = paving() * ubCloudShade(vPaveW.xz);`);
+    shader.fragmentShader = after(
+      shader.fragmentShader,
+      '#include <emissivemap_fragment>',
+      `vec3 up = vec3(0.0, 1.0, 0.0);
+      totalEmissiveRadiance += diffuseColor.rgb * (ubStreetLight(vPaveW, up) + ubSirenWash(vPaveW, up) + ubBlastFlash(vPaveW, up));`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'curbside-island-paving';
+  const mesh = new Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 2;
+  mesh.name = 'island-paving';
+  return mesh;
+}
+
+const PAVING_GLSL = /* glsl */ `
+vec3 srgbP(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }
+
+vec3 asphaltAt(vec2 w) {
+  float big = ubNoise(w * 0.05);
+  float mid = ubNoise(w * 0.4);
+  float fine = ubHash(floor(w * 9.0));
+  vec3 c = srgbP(0.31, 0.32, 0.35) * (0.88 + 0.16 * big + 0.08 * mid + 0.07 * fine);
+  // Darker patches of newer tar.
+  float patch_ = smoothstep(0.72, 0.76, ubNoise(w * 0.07 + 13.0));
+  return mix(c, srgbP(0.27, 0.27, 0.29), patch_ * 0.4);
+}
+
+vec3 paving() {
+  float kind = vSurf.x;
+  float u = vSurf.y;
+  float v = vSurf.z;
+  vec2 w = vPaveW.xz;
+  vec3 white = srgbP(0.9, 0.9, 0.86);
+  vec3 yellow = srgbP(0.93, 0.72, 0.2);
+  if (kind < 0.5) {
+    // Road: u across (+ right of a→b), v along.
+    float hw = vRoad.x;
+    float med = vRoad.y;
+    float lanes = vRoad.z;
+    float au = abs(u);
+    float aa = max(fwidth(u), 0.01);
+    vec3 c = asphaltAt(w);
+    // Worn darker strips where the wheels run.
+    float laneW = (hw - med * 0.5) / lanes;
+    float inLane = fract((au - med * 0.5) / laneW);
+    c *= 1.0 - 0.06 * (1.0 - smoothstep(0.08, 0.16, abs(inLane - 0.27))) - 0.06 * (1.0 - smoothstep(0.08, 0.16, abs(inLane - 0.73)));
+    float paint = 0.0;
+    vec3 ink = white;
+    // Edge lines.
+    paint = max(paint, ubLine(au - (hw - 0.45), 0.08, aa));
+    if (med > 0.1) {
+      // The median: a kerbed strip of grass, a yellow line along each side of it.
+      if (au < med * 0.5) {
+        float kerb = smoothstep(med * 0.5 - 0.35, med * 0.5 - 0.25, au);
+        vec3 grass = mix(srgbP(0.3, 0.56, 0.2), srgbP(0.4, 0.64, 0.24), ubNoise(w * 0.8)) * (0.9 + 0.15 * ubNoise(w * 3.1));
+        return mix(grass, srgbP(0.78, 0.77, 0.72), kerb);
+      }
+      float y = ubLine(au - (med * 0.5 + 0.35), 0.07, aa);
+      ink = mix(ink, yellow, y);
+      paint = max(paint, y);
+    } else if (vRoad.w < 0.5) {
+      // Double yellow down the middle.
+      float y = max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa));
+      ink = mix(ink, yellow, y);
+      paint = max(paint, y);
+    } else {
+      float y = ubLine(u, 0.08, aa) * step(0.5, fract(v / 6.0));
+      ink = mix(ink, yellow, y);
+      paint = max(paint, y);
+    }
+    // Lane dashes between lanes going the same way.
+    if (lanes > 1.5) {
+      float dash = ubLine(au - (med * 0.5 + laneW), 0.07, aa) * step(0.55, fract(v / 7.0));
+      paint = max(paint, dash);
+    }
+    // Stop lines across the arriving side just short of a junction.
+    float stopA = vStops.x;
+    float stopB = vStops.y;
+    float av = max(fwidth(v), 0.01);
+    if (stopA > 0.0 && u < -med * 0.5) paint = max(paint, ubLine(v - stopA, 0.22, av));
+    if (stopB > 0.0 && u > med * 0.5) paint = max(paint, ubLine(v - stopB, 0.22, av));
+    // Paint wears through in places.
+    paint *= 0.75 + 0.25 * ubNoise(w * 1.3);
+    return mix(c, ink, paint * 0.9);
+  }
+  if (kind < 1.5) return asphaltAt(w);
+  if (kind < 2.5) {
+    // Sidewalk: pale concrete slabs, joints every 1.5 m, a kerb along the road.
+    vec3 c = srgbP(0.74, 0.73, 0.69) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
+    float joint = ubLine(fract(v / 1.5) - 0.5, 0.47, max(fwidth(v / 1.5), 0.01));
+    c *= 1.0 - 0.12 * (1.0 - joint);
+    float kerb = 1.0 - smoothstep(0.18, 0.28, u);
+    return mix(c, srgbP(0.86, 0.85, 0.8), kerb);
+  }
+  // Car parks (bays) and driveways (plain concrete).
+  float hu = vRoad.x;
+  float hv = vRoad.y;
+  if (kind < 3.5) {
+    vec3 c = asphaltAt(w) * 1.04;
+    float aa = max(fwidth(u), 0.01);
+    float bay = ubLine(fract((u + hu) / 2.7) * 2.7 - 1.35, 0.06, aa) * step(-hv + 1.0, v) * step(v, hv - 3.5);
+    float back = ubLine(v - (hv - 3.5), 0.06, aa) * step(abs(u), hu - 0.3);
+    return mix(c, white, max(bay, back) * 0.85);
+  }
+  vec3 c = srgbP(0.7, 0.69, 0.65) * (0.9 + 0.12 * ubNoise(w * 1.1));
+  float crack = ubLine(fract(v / 3.0) - 0.5, 0.48, 0.02);
+  return c * (0.9 + 0.1 * crack);
+}
+`;
+
+/** Convex hull of points (x0, z0, x1, z1, ...), anticlockwise in (x, z) (Andrew's monotone chain). */
+export function convexHull(pts: readonly number[]): number[] {
+  const idx: number[] = [];
+  for (let i = 0; i < pts.length / 2; i++) idx.push(i);
+  idx.sort((a, b) => pts[a * 2] - pts[b * 2] || pts[a * 2 + 1] - pts[b * 2 + 1]);
+  const cross = (o: number, a: number, b: number) =>
+    (pts[a * 2] - pts[o * 2]) * (pts[b * 2 + 1] - pts[o * 2 + 1]) - (pts[a * 2 + 1] - pts[o * 2 + 1]) * (pts[b * 2] - pts[o * 2]);
+  const lower: number[] = [];
+  for (const i of idx) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], i) <= 0) lower.pop();
+    lower.push(i);
+  }
+  const upper: number[] = [];
+  for (let k = idx.length - 1; k >= 0; k--) {
+    const i = idx[k];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], i) <= 0) upper.pop();
+    upper.push(i);
+  }
+  const out: number[] = [];
+  for (const i of [...lower.slice(0, -1), ...upper.slice(0, -1)]) out.push(pts[i * 2], pts[i * 2 + 1]);
+  return out;
+}

@@ -40,6 +40,14 @@ export const DISTRICT_HUE: Readonly<Record<District, number>> = {
   residential: 345, // SW rose
 };
 
+/** Another map's painter (Low Key: ui/islandMap.ts), drawing in world metres. */
+let painter: ((ctx: CanvasRenderingContext2D) => void) | null = null;
+
+/** Draw another map instead of the city's grid (set once, at boot). */
+export function useMapPainter(paint: (ctx: CanvasRenderingContext2D) => void): void {
+  painter = paint;
+}
+
 export function renderCityMap(city: City, pxPerM = MAP_PX_PER_M): HTMLCanvasElement {
   const size = Math.ceil(MAP_EXTENT * 2 * pxPerM);
   const canvas = document.createElement('canvas');
@@ -50,6 +58,10 @@ export function renderCityMap(city: City, pxPerM = MAP_PX_PER_M): HTMLCanvasElem
   ctx.fillRect(0, 0, size, size);
   // World metres from here on: (x, z) → canvas (x, z), origin at the centre.
   ctx.setTransform(pxPerM, 0, 0, pxPerM, MAP_EXTENT * pxPerM, MAP_EXTENT * pxPerM);
+  if (painter) {
+    painter(ctx);
+    return canvas;
+  }
 
   const L = WORLD_LIMIT;
   ctx.fillStyle = ASPHALT;

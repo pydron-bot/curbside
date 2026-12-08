@@ -11,11 +11,13 @@
  *   analytically from the lamp layout in world/streetLamps.ts. Ground, walls,
  *   cars and people all pick it up at night with no real lights at all.
  */
-import { Color, Vector3, Vector4, type IUniform } from 'three';
+import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat, Vector3, Vector4, type IUniform } from 'three';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type City } from '../world/city';
 import { SHADER_LOOK_FLOATS, shaderLookGlsl } from './lookTuning';
 import { SEE_THROUGH_STUB } from './seeThrough';
 import { DARK_LAMP_SLOTS, LAMP_ARM, LAMP_HEIGHT, LAMP_OFFSET, LAMP_REACH2, LAMP_SPACING, lampsNear } from '../world/streetLamps';
+import { ISLAND } from '../world/mapChoice';
+import { LAMP_FIELD_CELL, LAMP_FIELD_SLOTS, setLampField, type LampField } from '../world/lampField';
 
 export const worldUniforms = {
   /** Seconds since start (animated water, blinking lights, neon flicker). */
@@ -52,6 +54,10 @@ export const worldUniforms = {
    * are cut away so they never hide them; radius 0 cuts nothing.
    */
   uSeeThrough: { value: new Vector4() },
+  /** Low Key's lamp table (world/lampField.ts): per cell, LAMP_FIELD_SLOTS heads as RGBA (x, z, x, z) texels. */
+  uLampGrid: { value: new DataTexture(new Float32Array(4).fill(1e5), 1, 1, RGBAFormat, FloatType) },
+  /** The table's origin (x, z) and size in cells (cols, rows). */
+  uLampGridInfo: { value: new Vector4(0, 0, 1, 1) },
   /** The LOOK panel's shader sliders (lookTuning SHADER_LOOK): each the distance from the code's value, read through LK_* macros. */
   uLook: { value: new Float32Array(SHADER_LOOK_FLOATS) },
 } satisfies Record<string, IUniform>;
@@ -93,6 +99,23 @@ let seeThroughOn = false;
  */
 export function enableSeeThrough(): void {
   seeThroughOn = true;
+}
+
+/**
+ * Switch the cut on or off (Settings → View). Materials built with it carry
+ * seeThroughKey() in their program cache key, so after this they compile
+ * afresh: switch behind a menu, then warm the shaders (Look.recompile).
+ * Returns whether anything changed.
+ */
+export function setSeeThrough(on: boolean): boolean {
+  if (seeThroughOn === on) return false;
+  seeThroughOn = on;
+  return true;
+}
+
+/** Part of the program cache key of every material that cuts (so turning the cut on or off compiles new programs). */
+export function seeThroughKey(): string {
+  return seeThroughOn ? '-cut' : '';
 }
 
 /** The call that cuts at world position `pos` (a GLSL expression), or nothing with the cut off. */
@@ -249,6 +272,75 @@ float ubLine(float x, float r, float w) {
 }
 `;
 
+/** The city's lamps: a lattice along the grid's roads, walked analytically. */
+const CITY_STREET_LIGHT = /* glsl */ `
+/** Irradiance from nearby street lamps at world position wp with unit normal n (0 by day). */
+vec3 ubStreetLight(vec3 wp, vec3 n) {
+  if (uNight < 0.01) return vec3(0.0);
+  vec2 g = wp.xz + UB_HALF;
+  vec2 cell = floor(g / UB_BLOCK);
+  vec2 local = g - cell * UB_BLOCK;
+  vec2 line = floor(g / UB_BLOCK + 0.5);
+  vec2 origin = cell * UB_BLOCK - UB_HALF;
+  float sum = 0.0;
+  // Lamps beside the north-south roads, spaced along z within this block row.
+  if (cell.y >= 0.0 && cell.y < UB_BLOCKS) {
+    float za = origin.y + UB_LAMP_SPACING * clamp(floor(local.y / UB_LAMP_SPACING), 1.0, 2.0);
+    for (int s = 0; s < 2; s++) {
+      float side = s == 0 ? -1.0 : 1.0;
+      float col = line.x - (s == 0 ? 1.0 : 0.0);
+      if (col < 0.0 || col >= UB_BLOCKS) continue;
+      float lx = line.x * UB_BLOCK - UB_HALF + side * UB_LAMP_OFF;
+      if (uDarkCount > 0 && ubLampGone(vec2(lx, za + UB_LAMP_SPACING * 0.5))) continue;
+      sum += ubLampTerm(wp, n, vec2(lx, za)) + ubLampTerm(wp, n, vec2(lx, za + UB_LAMP_SPACING));
+    }
+  }
+  // Lamps beside the east-west roads, spaced along x within this block column.
+  if (cell.x >= 0.0 && cell.x < UB_BLOCKS) {
+    float xa = origin.x + UB_LAMP_SPACING * clamp(floor(local.x / UB_LAMP_SPACING), 1.0, 2.0);
+    for (int s = 0; s < 2; s++) {
+      float side = s == 0 ? -1.0 : 1.0;
+      float row = line.y - (s == 0 ? 1.0 : 0.0);
+      if (row < 0.0 || row >= UB_BLOCKS) continue;
+      float lz = line.y * UB_BLOCK - UB_HALF + side * UB_LAMP_OFF;
+      if (uDarkCount > 0 && ubLampGone(vec2(xa + UB_LAMP_SPACING * 0.5, lz))) continue;
+      sum += ubLampTerm(wp, n, vec2(xa, lz)) + ubLampTerm(wp, n, vec2(xa + UB_LAMP_SPACING, lz));
+    }
+  }
+  return uLampColor * (sum * uNight);
+}
+`;
+
+/** Low Key's lamps: the heads listed for the fragment's cell in uLampGrid (world/lampField.ts). */
+const ISLAND_STREET_LIGHT = /* glsl */ `
+uniform sampler2D uLampGrid;
+uniform vec4 uLampGridInfo;
+/** Irradiance from nearby street lamps at world position wp with unit normal n (0 by day). */
+vec3 ubStreetLight(vec3 wp, vec3 n) {
+  if (uNight < 0.01) return vec3(0.0);
+  ivec2 c = ivec2(floor((wp.xz - uLampGridInfo.xy) * ${f(1 / LAMP_FIELD_CELL)}));
+  if (c.x < 0 || c.y < 0 || float(c.x) >= uLampGridInfo.z || float(c.y) >= uLampGridInfo.w) return vec3(0.0);
+  float sum = 0.0;
+  for (int k = 0; k < ${LAMP_FIELD_SLOTS / 2}; k++) {
+    vec4 h = texelFetch(uLampGrid, ivec2(c.x * ${LAMP_FIELD_SLOTS / 2} + k, c.y), 0);
+    if (h.x > 9.0e4) break;
+    sum += ubLampTerm(wp, n, h.xy);
+    if (h.z < 9.0e4) sum += ubLampTerm(wp, n, h.zw);
+  }
+  return uLampColor * (sum * uNight);
+}
+`;
+
+/** Light the world from Low Key's lamp table: the shaders' texture and lampsNear's lookups. Call before the first frame. */
+export function useLampField(field: LampField): void {
+  setLampField(field);
+  const tex = new DataTexture(field.slots, field.cols * (LAMP_FIELD_SLOTS / 2), field.rows, RGBAFormat, FloatType);
+  tex.minFilter = tex.magFilter = NearestFilter;
+  tex.needsUpdate = true;
+  worldUniforms.uLampGrid.value = tex;
+  worldUniforms.uLampGridInfo.value.set(field.minX, field.minZ, field.cols, field.rows);
+}
+
 /**
  * Street lighting. Lamp heads hang LAMP_OFFSET - LAMP_ARM from every road
  * centreline (both sides), LAMP_SPACING apart along each block side, at
@@ -318,41 +410,7 @@ vec3 ubBlastFlash(vec3 wp, vec3 n) {
   return vec3(1.0, 0.62, 0.3) * sum;
 }
 
-/** Irradiance from nearby street lamps at world position wp with unit normal n (0 by day). */
-vec3 ubStreetLight(vec3 wp, vec3 n) {
-  if (uNight < 0.01) return vec3(0.0);
-  vec2 g = wp.xz + UB_HALF;
-  vec2 cell = floor(g / UB_BLOCK);
-  vec2 local = g - cell * UB_BLOCK;
-  vec2 line = floor(g / UB_BLOCK + 0.5);
-  vec2 origin = cell * UB_BLOCK - UB_HALF;
-  float sum = 0.0;
-  // Lamps beside the north-south roads, spaced along z within this block row.
-  if (cell.y >= 0.0 && cell.y < UB_BLOCKS) {
-    float za = origin.y + UB_LAMP_SPACING * clamp(floor(local.y / UB_LAMP_SPACING), 1.0, 2.0);
-    for (int s = 0; s < 2; s++) {
-      float side = s == 0 ? -1.0 : 1.0;
-      float col = line.x - (s == 0 ? 1.0 : 0.0);
-      if (col < 0.0 || col >= UB_BLOCKS) continue;
-      float lx = line.x * UB_BLOCK - UB_HALF + side * UB_LAMP_OFF;
-      if (uDarkCount > 0 && ubLampGone(vec2(lx, za + UB_LAMP_SPACING * 0.5))) continue;
-      sum += ubLampTerm(wp, n, vec2(lx, za)) + ubLampTerm(wp, n, vec2(lx, za + UB_LAMP_SPACING));
-    }
-  }
-  // Lamps beside the east-west roads, spaced along x within this block column.
-  if (cell.x >= 0.0 && cell.x < UB_BLOCKS) {
-    float xa = origin.x + UB_LAMP_SPACING * clamp(floor(local.x / UB_LAMP_SPACING), 1.0, 2.0);
-    for (int s = 0; s < 2; s++) {
-      float side = s == 0 ? -1.0 : 1.0;
-      float row = line.y - (s == 0 ? 1.0 : 0.0);
-      if (row < 0.0 || row >= UB_BLOCKS) continue;
-      float lz = line.y * UB_BLOCK - UB_HALF + side * UB_LAMP_OFF;
-      if (uDarkCount > 0 && ubLampGone(vec2(xa + UB_LAMP_SPACING * 0.5, lz))) continue;
-      sum += ubLampTerm(wp, n, vec2(xa, lz)) + ubLampTerm(wp, n, vec2(xa + UB_LAMP_SPACING, lz));
-    }
-  }
-  return uLampColor * (sum * uNight);
-}
+${ISLAND ? ISLAND_STREET_LIGHT : CITY_STREET_LIGHT}
 `;
 
 /** aLamps.x for a thing no lamp reaches (an empty slot is the same: far away, it adds nothing). */

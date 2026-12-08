@@ -56,17 +56,22 @@ focusZ, playing)` once per frame after placing cars and people.
   fight. Mouse aim leans the view toward the cursor (`rig.aimAt`: 30% of
   the cursor's ground offset, at most 8 m, eased), so you see what you
   shoot at.
-  Try-out steep view (`?view=tilt`, `viewAngle.ts` → `rig.angled`): the
-  camera looks down at `&pitch=` degrees from vertical (default 50) through
-  a `&fov=` lens (default 30), pulled back to see as much ground across as
-  the overhead view. **See-through** (`seeThrough.ts`, shaderLib
+  **Settings → View** (`settings.view`: Top-down / Angled; `viewAngle.ts`
+  → `rig.angled`): Angled looks down at 45° from vertical through a 30°
+  lens, pulled back to see as much ground across as the overhead view.
+  `?view=tilt` (`&pitch=`, `&fov=`, defaults 50 and 30) overrides it, for
+  tuning. **See-through** (`seeThrough.ts`, shaderLib
   `UB_SEE_THROUGH`): buildings, city roof boxes and props.glb families are
   cut away inside a cylinder from the player toward the eye (radius 0.16 ×
   the eye distance, 5–14 m, wider for long vehicles), above a 0.9 m wall
   stub, the edge dithered 4×4 so it stays opaque; ramp decks stay. Fed by
   `Look` (`worldUniforms.uSeeThrough`), off in Observe. The discard is
-  compiled in only with `?view=tilt` (`enableSeeThrough`): on Apple GPUs
-  a shader that can discard costs hidden-surface removal even unused.
+  compiled in only while the view is angled: on Apple GPUs a shader that
+  can discard costs hidden-surface removal even unused. Materials that cut
+  add `seeThroughKey()` to their program cache key, so switching the
+  setting (only from a menu: paused or the title) calls
+  `look.setSeeThrough`, which marks every material for a rebuild, and main
+  warms the shaders behind the menu.
   Shadows ignore the cut (the hole's floor sits in its building's shadow).
   Known gap: the title/Observe framing maths still assume the overhead tilt.
   `prefers-reduced-motion` keeps a third of the shake, no roll or FOV

@@ -1,0 +1,53 @@
+/**
+ * Where Low Key's sea is deep enough to sink a car or set someone swimming:
+ * past the shore's edge, but not on a causeway's road or a pier's deck.
+ * Pure (no three.js); the field is the coast's baked distance (islandField.ts).
+ */
+import { coastDistance, type IslandField } from './islandField';
+import type { LowKeyIsland } from './lowKey';
+
+/** Into the sea this far past the shoreline before the water takes you, m (the surf is wadeable). */
+export const SHORE_GRACE = 0.8;
+
+export interface IslandWater {
+  /** Is (x, z) water you sink or swim in? */
+  wet(x: number, z: number): boolean;
+  /** Signed distance to the coast, m (+ on land): for steering a swimmer back. */
+  shore(x: number, z: number): number;
+}
+
+export function islandWater(island: LowKeyIsland, field: IslandField): IslandWater {
+  const g = island.graph;
+  const causeways: number[] = [];
+  for (let e = 0; e < g.edges.length; e++) if (g.edges[e].kind === 'causeway') causeways.push(e);
+  // Pier decks as boxes: centre, half sizes, facing (local +z out to sea).
+  const decks = island.piers.map((p) => {
+    const mid = (p.length - 1) / 2;
+    return { cx: p.x + Math.sin(p.rot) * mid, cz: p.z + Math.cos(p.rot) * mid, hx: p.width / 2 + 0.3, hz: (p.length + 1) / 2, s: Math.sin(p.rot), c: Math.cos(p.rot) };
+  });
+  const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+  const onDeck = (x: number, z: number): boolean => {
+    for (const d of decks) {
+      const dx = x - d.cx, dz = z - d.cz;
+      // Local +x is (c, −s), +z is (s, c).
+      if (Math.abs(dx * d.c - dz * d.s) <= d.hx && Math.abs(dx * d.s + dz * d.c) <= d.hz) return true;
+    }
+    return false;
+  };
+  const onCauseway = (x: number, z: number): boolean => {
+    if (causeways.length === 0) return false;
+    const h = g.nearest(x, z, 20, hit);
+    if (!h) return false;
+    if (h.node >= 0) return true;
+    // A little over the edge still holds (the barrier's lip).
+    return g.edges[h.edge].kind === 'causeway' && h.dist <= g.edges[h.edge].width / 2 + 0.6;
+  };
+  return {
+    wet(x, z) {
+      return coastDistance(field, x, z) < -SHORE_GRACE && !onDeck(x, z) && !onCauseway(x, z);
+    },
+    shore(x, z) {
+      return coastDistance(field, x, z);
+    },
+  };
+}

@@ -1,5 +1,15 @@
+import type { ViewMode } from '../core/settings';
+
+/** Settings → View's angled camera: 45° from vertical (the owner's pick from the try-out) through a 30° lens. */
+export const ANGLED_VIEW = { pitch: (45 * Math.PI) / 180, fov: 30 };
+
+/** The camera angle for the view setting, unless the URL asks for its own (`?view=tilt`, for tuning). */
+export function viewAngle(mode: ViewMode, search: string): { pitch: number; fov: number } | null {
+  return viewAngleFromUrl(search) ?? (mode === 'angled' ? { ...ANGLED_VIEW } : null);
+}
+
 /**
- * Experimental steep camera, from the URL: `?view=tilt` looks down at 50°
+ * Steep camera from the URL, for tuning: `?view=tilt` looks down at 50°
  * from vertical through a 30° lens; `&pitch=` and `&fov=` (degrees) tune it.
  * Anything else keeps the shipped near-overhead view (null).
  */

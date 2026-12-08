@@ -1,0 +1,525 @@
+/**
+ * A road network of any shape: junctions (nodes) joined by roads (edges)
+ * whose centrelines are smooth curves, sampled into polylines. The grid
+ * city's roads (world/roads.ts) are the special case of straight edges
+ * meeting at right angles; Low Key's island is built on this directly.
+ *
+ * Conventions match roads.ts: world x/z, traffic drives on the right, the
+ * right of travel along unit tangent (tx, tz) is (-tz, tx).
+ *
+ * A *lane* is a direction along an edge: `lane = edge * 2 + back`, where
+ * `back` is 0 for a→b and 1 for b→a. A lane's distance `s` runs from 0 at
+ * its start node to the edge's length at its end node; the junction discs
+ * cover the first and last `node.radius` metres. Hot-path queries write into
+ * caller storage and allocate nothing.
+ */
+import { len2 } from '../core/len';
+
+export type RoadKind = 'boulevard' | 'street' | 'lane' | 'causeway';
+
+export interface NodeSpec {
+  x: number;
+  z: number;
+  /** Traffic lights at this junction. */
+  signal?: boolean;
+}
+
+export interface EdgeSpec {
+  a: number;
+  b: number;
+  /** Points the centreline passes through between the two nodes, in order a→b. */
+  via?: ReadonlyArray<{ x: number; z: number }>;
+  kind: RoadKind;
+  /** Kerb to kerb, m (the median included). */
+  width: number;
+  /** Planted median down the middle, m (0 for none). */
+  median?: number;
+  /** Lanes each way. */
+  lanes?: number;
+  /** Speed limit, m/s. */
+  speed?: number;
+}
+
+export interface GraphNode {
+  readonly x: number;
+  readonly z: number;
+  readonly signal: boolean;
+  /** Edges meeting here. */
+  readonly edges: number[];
+  /** The junction disc: lanes start and stop this far from the node, m. */
+  radius: number;
+}
+
+export interface GraphEdge {
+  readonly a: number;
+  readonly b: number;
+  readonly kind: RoadKind;
+  readonly width: number;
+  readonly median: number;
+  readonly lanes: number;
+  readonly speed: number;
+  /** Centreline samples a→b, and the distance along at each. */
+  readonly xs: Float32Array;
+  readonly zs: Float32Array;
+  readonly cum: Float32Array;
+  readonly length: number;
+}
+
+export interface Pose {
+  x: number;
+  z: number;
+  /** Unit direction of travel. */
+  tx: number;
+  tz: number;
+}
+
+export interface RoadHit {
+  edge: number;
+  /** Distance along the edge a→b. */
+  s: number;
+  /** Signed distance from the centreline, + to the right of a→b. */
+  lateral: number;
+  /** Distance from the centreline (0 inside a junction disc). */
+  dist: number;
+  /** The junction disc the point is in, or -1. */
+  node: number;
+}
+
+export type TurnKind = 'straight' | 'left' | 'right' | 'uturn';
+
+/** Spacing of the centreline samples, m. */
+const STEP = 2;
+/** Spatial hash cell for nearest-road lookups, m. */
+const CELL = 24;
+/** Headings within this of straight on count as straight, rad. */
+const STRAIGHT = 0.55;
+
+export const laneOf = (edge: number, back: 0 | 1): number => edge * 2 + back;
+export const laneEdge = (lane: number): number => lane >> 1;
+export const laneBack = (lane: number): 0 | 1 => (lane & 1) as 0 | 1;
+
+export class RoadGraph {
+  readonly nodes: GraphNode[] = [];
+  readonly edges: GraphEdge[] = [];
+  /** Bounds of everything (centrelines plus half widths), m. */
+  minX = Infinity;
+  minZ = Infinity;
+  maxX = -Infinity;
+  maxZ = -Infinity;
+  private cells = new Map<number, number[]>();
+  private distCache = new Map<number, Float64Array>();
+
+  constructor(nodes: readonly NodeSpec[], edges: readonly EdgeSpec[]) {
+    for (const n of nodes) this.nodes.push({ x: n.x, z: n.z, signal: !!n.signal, edges: [], radius: 0 });
+    for (const e of edges) this.addEdge(e);
+    for (const n of this.nodes) {
+      let r = 0;
+      for (const id of n.edges) r = Math.max(r, this.edges[id].width / 2);
+      // A dead end needs no disc; a junction is as wide as its widest road plus room to turn.
+      n.radius = n.edges.length > 1 ? r + 2 : 0;
+    }
+    this.index();
+  }
+
+  private addEdge(spec: EdgeSpec): void {
+    const A = this.nodes[spec.a];
+    const B = this.nodes[spec.b];
+    const ctrl = [{ x: A.x, z: A.z }, ...(spec.via ?? []), { x: B.x, z: B.z }];
+    const pts = sampleCurve(ctrl, STEP);
+    const n = pts.length / 2;
+    const xs = new Float32Array(n);
+    const zs = new Float32Array(n);
+    const cum = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      xs[i] = pts[i * 2];
+      zs[i] = pts[i * 2 + 1];
+      if (i > 0) cum[i] = cum[i - 1] + len2(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
+    }
+    const id = this.edges.length;
+    this.edges.push({
+      a: spec.a,
+      b: spec.b,
+      kind: spec.kind,
+      width: spec.width,
+      median: spec.median ?? 0,
+      lanes: spec.lanes ?? 1,
+      speed: spec.speed ?? (spec.kind === 'boulevard' || spec.kind === 'causeway' ? 17 : 12),
+      xs,
+      zs,
+      cum,
+      length: cum[n - 1],
+    });
+    A.edges.push(id);
+    if (spec.b !== spec.a) B.edges.push(id);
+  }
+
+  private index(): void {
+    for (let e = 0; e < this.edges.length; e++) {
+      const E = this.edges[e];
+      const pad = E.width / 2;
+      for (let i = 0; i < E.xs.length - 1; i++) {
+        const x0 = Math.min(E.xs[i], E.xs[i + 1]) - pad;
+        const x1 = Math.max(E.xs[i], E.xs[i + 1]) + pad;
+        const z0 = Math.min(E.zs[i], E.zs[i + 1]) - pad;
+        const z1 = Math.max(E.zs[i], E.zs[i + 1]) + pad;
+        this.minX = Math.min(this.minX, x0);
+        this.maxX = Math.max(this.maxX, x1);
+        this.minZ = Math.min(this.minZ, z0);
+        this.maxZ = Math.max(this.maxZ, z1);
+        for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+          for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
+            const k = cellKey(cx, cz);
+            let list = this.cells.get(k);
+            if (!list) this.cells.set(k, (list = []));
+            list.push(e * 65536 + i);
+          }
+        }
+      }
+    }
+  }
+
+  /** Point and tangent on the centreline `s` metres along edge a→b (clamped). */
+  centre(edge: number, s: number, out: Pose): Pose {
+    const E = this.edges[edge];
+    const cum = E.cum;
+    const n = cum.length;
+    if (s <= 0) return segPose(E, 0, 0, out);
+    if (s >= E.length) return segPose(E, n - 2, 1, out);
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= s) lo = mid;
+      else hi = mid;
+    }
+    const segLen = cum[hi] - cum[lo] || 1;
+    return segPose(E, lo, (s - cum[lo]) / segLen, out);
+  }
+
+  /** Lateral offset of lane `k` (0 = nearest the middle) from the centreline, m, to the right of travel. */
+  laneOffset(edge: number, k = 0): number {
+    const E = this.edges[edge];
+    const laneW = (E.width - E.median) / (2 * E.lanes);
+    return E.median / 2 + laneW * (k + 0.5);
+  }
+
+  /**
+   * Point on `lane`, `s` metres from its start node, shifted `off` metres to
+   * the right of travel from the centreline; the tangent is the direction
+   * of travel.
+   */
+  lanePose(lane: number, s: number, off: number, out: Pose): Pose {
+    const edge = laneEdge(lane);
+    const E = this.edges[edge];
+    if (laneBack(lane) === 0) this.centre(edge, s, out);
+    else {
+      this.centre(edge, E.length - s, out);
+      out.tx = -out.tx;
+      out.tz = -out.tz;
+    }
+    out.x += -out.tz * off;
+    out.z += out.tx * off;
+    return out;
+  }
+
+  laneLength(lane: number): number {
+    return this.edges[laneEdge(lane)].length;
+  }
+
+  /** The node a lane starts at / heads to. */
+  laneFrom(lane: number): number {
+    const E = this.edges[laneEdge(lane)];
+    return laneBack(lane) === 0 ? E.a : E.b;
+  }
+
+  laneTo(lane: number): number {
+    const E = this.edges[laneEdge(lane)];
+    return laneBack(lane) === 0 ? E.b : E.a;
+  }
+
+  /** Where a lane's drivable stretch starts and ends (clear of the junction discs), m along it. */
+  laneStart(lane: number): number {
+    return this.nodes[this.laneFrom(lane)].radius;
+  }
+
+  laneEnd(lane: number): number {
+    return this.laneLength(lane) - this.nodes[this.laneTo(lane)].radius;
+  }
+
+  /** Lanes leaving node `n` (one per edge end; a loop edge gives both). */
+  lanesFrom(n: number, out: number[] = []): number[] {
+    out.length = 0;
+    for (const e of this.nodes[n].edges) {
+      const E = this.edges[e];
+      if (E.a === n) out.push(laneOf(e, 0));
+      if (E.b === n) out.push(laneOf(e, 1));
+    }
+    return out;
+  }
+
+  /** How arriving on `from` and leaving on `to` turns at their shared node. */
+  turnKind(from: number, to: number): TurnKind {
+    if (laneEdge(from) === laneEdge(to)) return 'uturn';
+    const a = this.lanePose(from, this.laneLength(from), 0, TMP_A);
+    const ax = a.tx;
+    const az = a.tz;
+    const b = this.lanePose(to, 0, 0, TMP_B);
+    const dot = ax * b.tx + az * b.tz;
+    const cross = ax * b.tz - az * b.tx;
+    const ang = Math.atan2(cross, dot);
+    if (Math.abs(ang) < STRAIGHT) return 'straight';
+    if (Math.abs(ang) > Math.PI - 0.35) return 'uturn';
+    // Heading north (0,-1) and turning east (1,0) gives cross > 0: a right turn.
+    return ang > 0 ? 'right' : 'left';
+  }
+
+  /**
+   * A point on the path through a junction from the end of lane `from`
+   * (right lane) to the start of lane `to`, u in 0..1: a quadratic Bézier
+   * whose control point is where the two lane lines meet (or the node, when
+   * they're near parallel).
+   */
+  turnPose(from: number, to: number, u: number, out: Pose): Pose {
+    const p0 = this.lanePose(from, this.laneEnd(from), this.laneOffset(laneEdge(from)), TMP_A);
+    const p2 = this.lanePose(to, this.laneStart(to), this.laneOffset(laneEdge(to)), TMP_B);
+    const x0 = p0.x, z0 = p0.z, t0x = p0.tx, t0z = p0.tz;
+    const x2 = p2.x, z2 = p2.z, t2x = p2.tx, t2z = p2.tz;
+    // Meet the lines p0 + a·t0 and p2 − b·t2.
+    const den = t0x * t2z - t0z * t2x;
+    let cx: number;
+    let cz: number;
+    const a = den !== 0 ? ((x2 - x0) * t2z - (z2 - z0) * t2x) / den : -1;
+    const gap = len2(x2 - x0, z2 - z0);
+    if (Math.abs(den) > 0.15 && a > 0 && a < gap * 1.5) {
+      cx = x0 + t0x * a;
+      cz = z0 + t0z * a;
+    } else {
+      cx = (x0 + x2) / 2 + (t0x - t2x) * gap * 0.1;
+      cz = (z0 + z2) / 2 + (t0z - t2z) * gap * 0.1;
+    }
+    const v = 1 - u;
+    out.x = v * v * x0 + 2 * v * u * cx + u * u * x2;
+    out.z = v * v * z0 + 2 * v * u * cz + u * u * z2;
+    let dx = 2 * v * (cx - x0) + 2 * u * (x2 - cx);
+    let dz = 2 * v * (cz - z0) + 2 * u * (z2 - cz);
+    const l = len2(dx, dz);
+    if (l > 1e-6) {
+      dx /= l;
+      dz /= l;
+    } else {
+      dx = t0x;
+      dz = t0z;
+    }
+    out.tx = dx;
+    out.tz = dz;
+    return out;
+  }
+
+  /**
+   * The road nearest (x, z) within `maxDist` of its centreline, or null.
+   * Inside a junction disc `node` is set and `dist` is 0.
+   */
+  nearest(x: number, z: number, maxDist: number, out: RoadHit): RoadHit | null {
+    let best = maxDist * maxDist;
+    let found = false;
+    const r = Math.ceil(maxDist / CELL);
+    const cx0 = Math.floor(x / CELL);
+    const cz0 = Math.floor(z / CELL);
+    for (let cx = cx0 - r; cx <= cx0 + r; cx++) {
+      for (let cz = cz0 - r; cz <= cz0 + r; cz++) {
+        const list = this.cells.get(cellKey(cx, cz));
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const e = Math.floor(list[k] / 65536);
+          const i = list[k] - e * 65536;
+          const E = this.edges[e];
+          const ax = E.xs[i], az = E.zs[i];
+          const dx = E.xs[i + 1] - ax, dz = E.zs[i + 1] - az;
+          const l2 = dx * dx + dz * dz || 1;
+          let t = ((x - ax) * dx + (z - az) * dz) / l2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const px = ax + dx * t - x;
+          const pz = az + dz * t - z;
+          const d2 = px * px + pz * pz;
+          if (d2 < best) {
+            best = d2;
+            found = true;
+            const segL = Math.sqrt(l2);
+            out.edge = e;
+            out.s = E.cum[i] + t * segL;
+            // + to the right of a→b: right of (dx, dz) is (−dz, dx).
+            out.lateral = ((x - ax) * -dz + (z - az) * dx) / segL;
+            out.dist = Math.sqrt(d2);
+          }
+        }
+      }
+    }
+    if (!found) return null;
+    out.node = -1;
+    const E = this.edges[out.edge];
+    for (const n of [E.a, E.b]) {
+      const N = this.nodes[n];
+      if (N.radius > 0 && len2(x - N.x, z - N.z) < N.radius) {
+        out.node = n;
+        out.dist = 0;
+      }
+    }
+    return out;
+  }
+
+  /** Is (x, z) on the carriageway (kerb to kerb, junctions included)? */
+  onRoad(x: number, z: number): boolean {
+    const h = this.nearest(x, z, 20, HIT);
+    if (!h) return false;
+    if (h.node >= 0) return true;
+    return h.dist <= this.edges[h.edge].width / 2;
+  }
+
+  /**
+   * Road distance from every node to node `goal` (Dijkstra over the
+   * edges' lengths, both ways), cached per goal. Routers step to the
+   * neighbour that's nearest the goal.
+   */
+  distancesTo(goal: number): Float64Array {
+    const hit = this.distCache.get(goal);
+    if (hit) return hit;
+    const n = this.nodes.length;
+    const dist = new Float64Array(n).fill(Infinity);
+    const done = new Uint8Array(n);
+    dist[goal] = 0;
+    for (let iter = 0; iter < n; iter++) {
+      let u = -1;
+      let du = Infinity;
+      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < du) ((u = i), (du = dist[i]));
+      if (u < 0) break;
+      done[u] = 1;
+      for (const e of this.nodes[u].edges) {
+        const E = this.edges[e];
+        const v = E.a === u ? E.b : E.a;
+        const d = du + E.length;
+        if (d < dist[v]) dist[v] = d;
+      }
+    }
+    if (this.distCache.size > 64) this.distCache.clear();
+    this.distCache.set(goal, dist);
+    return dist;
+  }
+
+  /** The node nearest (x, z) as the crow flies. */
+  nearestNode(x: number, z: number): number {
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < this.nodes.length; i++) {
+      const d = len2(this.nodes[i].x - x, this.nodes[i].z - z);
+      if (d < bd) ((bd = d), (best = i));
+    }
+    return best;
+  }
+
+  /** Arriving at node `at` on lane `from`, the lane out that leads nearest node `goal` (no U-turn unless it's a dead end). */
+  stepToward(from: number, goal: number): number {
+    const at = this.laneTo(from);
+    const dist = this.distancesTo(goal);
+    let best = -1;
+    let bd = Infinity;
+    for (const lane of this.lanesFrom(at, LANES)) {
+      if (laneEdge(lane) === laneEdge(from) && this.nodes[at].edges.length > 1) continue;
+      const d = this.laneLength(lane) + dist[this.laneTo(lane)];
+      if (d < bd) ((bd = d), (best = lane));
+    }
+    return best >= 0 ? best : from ^ 1;
+  }
+
+  /** Pick a lane out at the end of `from`, weighted toward straight on; never a U-turn unless it's a dead end. */
+  chooseNext(from: number, rand: () => number): number {
+    const at = this.laneTo(from);
+    const outs = this.lanesFrom(at, LANES);
+    let total = 0;
+    for (let i = 0; i < outs.length; i++) total += this.turnWeight(from, outs[i]);
+    if (total <= 0) return from ^ 1;
+    let r = rand() * total;
+    for (let i = 0; i < outs.length; i++) {
+      r -= this.turnWeight(from, outs[i]);
+      if (r <= 0) return outs[i];
+    }
+    return outs[outs.length - 1];
+  }
+
+  private turnWeight(from: number, to: number): number {
+    const k = this.turnKind(from, to);
+    return k === 'straight' ? 0.6 : k === 'uturn' ? 0 : 0.2;
+  }
+}
+
+const TMP_A: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+const TMP_B: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const LANES: number[] = [];
+
+function cellKey(cx: number, cz: number): number {
+  return (cx + 4096) * 8192 + (cz + 4096);
+}
+
+function segPose(E: GraphEdge, i: number, t: number, out: Pose): Pose {
+  const ax = E.xs[i], az = E.zs[i];
+  const dx = E.xs[i + 1] - ax, dz = E.zs[i + 1] - az;
+  const l = len2(dx, dz) || 1;
+  out.x = ax + dx * t;
+  out.z = az + dz * t;
+  out.tx = dx / l;
+  out.tz = dz / l;
+  return out;
+}
+
+/**
+ * Sample a centripetal Catmull–Rom curve through `pts` (ends extended
+ * straight) about every `step` metres. Returns [x0, z0, x1, z1, …], the
+ * first and last points exactly the ends.
+ */
+export function sampleCurve(pts: ReadonlyArray<{ x: number; z: number }>, step: number): number[] {
+  const out: number[] = [pts[0].x, pts[0].z];
+  if (pts.length === 2) {
+    const l = len2(pts[1].x - pts[0].x, pts[1].z - pts[0].z);
+    const n = Math.max(1, Math.ceil(l / step));
+    for (let i = 1; i <= n; i++) out.push(pts[0].x + ((pts[1].x - pts[0].x) * i) / n, pts[0].z + ((pts[1].z - pts[0].z) * i) / n);
+    return out;
+  }
+  const ext = (a: { x: number; z: number }, b: { x: number; z: number }) => ({ x: 2 * a.x - b.x, z: 2 * a.z - b.z });
+  const P = [ext(pts[0], pts[1]), ...pts, ext(pts[pts.length - 1], pts[pts.length - 2])];
+  for (let i = 1; i < P.length - 2; i++) {
+    const p0 = P[i - 1], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2];
+    const l = len2(p2.x - p1.x, p2.z - p1.z);
+    const n = Math.max(1, Math.ceil(l / step));
+    for (let k = 1; k <= n; k++) {
+      const p = catmullRom(p0, p1, p2, p3, k / n);
+      out.push(p.x, p.z);
+    }
+  }
+  return out;
+}
+
+function catmullRom(
+  p0: { x: number; z: number },
+  p1: { x: number; z: number },
+  p2: { x: number; z: number },
+  p3: { x: number; z: number },
+  t: number,
+): { x: number; z: number } {
+  // Centripetal parameterisation (alpha 0.5): no cusps or loops between close points.
+  const d = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.max(1e-4, Math.sqrt(len2(b.x - a.x, b.z - a.z)));
+  const t0 = 0;
+  const t1 = t0 + d(p0, p1);
+  const t2 = t1 + d(p1, p2);
+  const t3 = t2 + d(p2, p3);
+  const u = t1 + (t2 - t1) * t;
+  const lerp = (a: { x: number; z: number }, b: { x: number; z: number }, ta: number, tb: number) => {
+    const w = (u - ta) / (tb - ta);
+    return { x: a.x + (b.x - a.x) * w, z: a.z + (b.z - a.z) * w };
+  };
+  const a1 = lerp(p0, p1, t0, t1);
+  const a2 = lerp(p1, p2, t1, t2);
+  const a3 = lerp(p2, p3, t2, t3);
+  const b1 = lerp(a1, a2, t0, t2);
+  const b2 = lerp(a2, a3, t1, t3);
+  return lerp(b1, b2, t1, t2);
+}

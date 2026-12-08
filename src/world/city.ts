@@ -57,6 +57,18 @@ export interface Rect {
   minZ: number;
   maxX: number;
   maxZ: number;
+  /** A rotated box inside these bounds (Low Key's buildings): collision meets it instead of the bounds. */
+  obb?: Obb;
+}
+
+/** An oriented box: centre, half sizes across (hx) and along the facing (hz), and the facing (vehicle convention). */
+export interface Obb {
+  cx: number;
+  cz: number;
+  hx: number;
+  hz: number;
+  /** Facing: local +z is (sin rot, cos rot); local +x is (cos rot, −sin rot). */
+  rot: number;
 }
 
 export interface Building extends Rect {
@@ -135,6 +147,8 @@ export interface City {
   obstacles: Rect[];
   /** The map edits it was built with (W3-D): the dressing, the radar and the checks read their roads, spots and props. */
   edits?: MapEdits;
+  /** Low Key (no grid blocks): its police station's door, which placeStation takes. */
+  station?: { x: number; z: number; heading: number };
 }
 
 /**

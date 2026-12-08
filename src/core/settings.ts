@@ -9,12 +9,15 @@ export type PerfOverlay = 'off' | 'fps' | 'full';
 export type DestructionMode = 'off' | 'auto' | 'phone' | 'desktop';
 /** The player's body (title → CHARACTER). */
 export type PlayerCharacter = 'male' | 'female';
+/** The camera: the near-overhead view, or the angled one (render/viewAngle.ts). */
+export type ViewMode = 'overhead' | 'angled';
 
 export const QUALITY_PRESETS: readonly QualityPreset[] = ['auto', 'high', 'medium', 'low'];
 export const STEERING_MODES: readonly SteeringMode[] = ['directional', 'classic'];
 export const PERF_OVERLAYS: readonly PerfOverlay[] = ['off', 'fps', 'full'];
 export const DESTRUCTION_MODES: readonly DestructionMode[] = ['off', 'auto', 'phone', 'desktop'];
 export const PLAYER_CHARACTERS: readonly PlayerCharacter[] = ['male', 'female'];
+export const VIEW_MODES: readonly ViewMode[] = ['overhead', 'angled'];
 
 export interface Settings {
   /** 0..1 */
@@ -47,6 +50,8 @@ export interface Settings {
   scanner: boolean;
   /** The title screen's neon tint and scanlines over the game (a CSS layer, render/post.ts). */
   screenFilter: boolean;
+  /** Settings → View: looking straight down, or at an angle (buildings cut away round the player). */
+  view: ViewMode;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -66,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   debugLabels: false,
   scanner: true,
   screenFilter: false,
+  view: 'overhead',
 };
 
 const KEY = 'curbside.settings';
@@ -102,6 +108,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   else if (raw.showFps === true) out.perfOverlay = 'fps';
   if (DESTRUCTION_MODES.includes(raw.destruction as DestructionMode)) out.destruction = raw.destruction as DestructionMode;
   if (PLAYER_CHARACTERS.includes(raw.character as PlayerCharacter)) out.character = raw.character as PlayerCharacter;
+  if (VIEW_MODES.includes(raw.view as ViewMode)) out.view = raw.view as ViewMode;
   return out;
 }
 

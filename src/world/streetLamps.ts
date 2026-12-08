@@ -7,6 +7,7 @@
  */
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH } from './city';
 import { STREET_REMOVED, roadRules } from './roadRules';
+import { fieldLampsNear, lampField } from './lampField';
 
 /**
  * Posts stand this far from the road centreline: 0.5 m in from the kerb, so
@@ -76,6 +77,9 @@ const REACH = Math.sqrt(LAMP_REACH2);
  * past half a block would miss lamps. Allocates nothing.
  */
 export function lampsNear(x: number, z: number, radius: number, out: Float32Array, o: number, max: number): number {
+  // Low Key's lamps stand along curved roads: their table, not the lattice.
+  const field = lampField();
+  if (field) return fieldLampsNear(field, x, z, radius, out, o, max);
   const r = REACH + radius;
   const r2 = r * r;
   let n = 0;

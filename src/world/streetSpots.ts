@@ -84,6 +84,11 @@ const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
  * HOSPITAL_TARGET, on its north side; ambulances pull up at the kerb there.
  */
 export function placeHospital(city: City): Hospital {
+  // Low Key has no blocks yet (city life doesn't run there): park it at the station.
+  if (city.blocks.length === 0) {
+    const st = city.station ?? { x: 0, z: 0, heading: 0 };
+    return { x: st.x, z: st.z, bayX: st.x, bayZ: st.z, heading: st.heading };
+  }
   const tx = core(HOSPITAL_TARGET[0]);
   const tz = core(HOSPITAL_TARGET[1]);
   let best = city.blocks[0];

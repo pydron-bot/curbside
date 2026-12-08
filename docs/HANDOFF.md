@@ -20,6 +20,14 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   checks it: tests, types, GLB contracts, smoke test) and merges to `main` to
   deploy. Old stream branches are kept on GitHub; everything shipped is in
   `main`'s history.
+- **Low Key (branch `claude/low-key`, not shipped):** the owner's second
+  map, an island town on curved roads ([LOW_KEY.md](LOW_KEY.md),
+  [low-key.md](systems/low-key.md)). Stage 1 is in: free roam, the title
+  choice, Settings → View (Top-down / Angled, replacing `?view=tilt` as
+  the way in), water (cars sink, you swim back). Next: traffic on the
+  road graph (stage 2), then police on it. Before shipping: a changelog
+  entry and a minor version bump, and the smoke test. **Ask the owner**
+  how it looks on the phone and whether the island's size feels right.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

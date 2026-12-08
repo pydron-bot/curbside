@@ -1,4 +1,4 @@
-import { Vector3, type Camera, type Mesh, type Object3D, type Scene, type WebGLRenderer } from 'three';
+import { Object3D, Vector3, type Camera, type Mesh, type Scene, type WebGLRenderer } from 'three';
 import { planBuildings, type BuildingPlan } from '../world/buildingPlans';
 import type { City, Rect } from '../world/city';
 import { createCityMesh, type CityMesh } from '../world/cityMesh';
@@ -25,13 +25,19 @@ import { PostEffects, getExposure, mountNeonFilter, mountVignette, precompile, s
 import { getQuality, onQualityChange } from './quality';
 import { look } from './lookLive';
 import { SceneLighting } from './sceneLighting';
-import { worldUniforms } from './shaderLib';
+import { setSeeThrough, worldUniforms } from './shaderLib';
 import { SEE_THROUGH_AIM_CAR, SEE_THROUGH_AIM_FOOT, seeThroughRadius } from './seeThrough';
 import { driveMarker, type DriveMarker } from './playerMarker';
 import { SunShadow } from './sunShadow';
 import { TimeOfDay } from './timeOfDay';
 import { CarBatch } from './vehicleBatch';
 import { WorldProps } from './worldProps';
+import type { IslandWorld } from '../world/islandWorld';
+import { createIslandGround } from './island/islandGround';
+import { createIslandPaving } from './island/islandPaving';
+import { createIslandBuildings } from './island/islandBuildings';
+import { createSky, type Sky } from './island/sky';
+import { useLampField } from './shaderLib';
 
 /** Where the player is, for the marker that keeps them findable. */
 export interface PlayerView {
@@ -83,8 +89,13 @@ export class Look {
   /** Every building's dressing (roof, props, shopfronts), in city.buildings order. */
   readonly plans: readonly BuildingPlan[];
   private readonly sunShadow: SunShadow;
-  private readonly city: CityMesh;
+  /** The grid city's buildings (null on Low Key, whose scenery is `island`). */
+  private readonly city: CityMesh | null;
   private readonly ground: Mesh;
+  /** Low Key's paving, buildings and waterfront (null in the city). */
+  private readonly island: Object3D | null = null;
+  /** The sky dome (Low Key: its low views see the horizon). */
+  private readonly sky: Sky | null = null;
   private searchlights: ReturnType<typeof planSearchlights>;
   private neon: ReturnType<typeof neonSources>;
   private readonly view: Rect = { minX: 0, minZ: 0, maxX: 0, maxZ: 0 };
@@ -114,6 +125,7 @@ export class Look {
    * so nothing compiles; returns how many 256 m chunks were rebuilt.
    */
   rebuildCity(city: City, streetProps: StreetProps, landmarks: Landmarks): number {
+    if (!this.city) return 0;
     refreshGround(this.ground, city);
     const plans = this.plans as BuildingPlan[];
     plans.splice(0, plans.length, ...planBuildings(city));
@@ -134,20 +146,40 @@ export class Look {
     pickups: Pickup[],
     overlayParent: HTMLElement,
     streetProps: StreetProps,
+    /** Low Key (world/islandWorld.ts): its scenery instead of the grid city's. */
+    islandWorld: IslandWorld | null = null,
   ) {
     this.lighting = new SceneLighting(scene);
     this.sunShadow = new SunShadow(renderer, this.lighting.sun);
-    this.ground = createGround(city);
-    scene.add(this.ground);
-    const plans = planBuildings(city);
-    this.plans = plans;
-    this.city = createCityMesh(city, plans);
-    scene.add(this.city.root);
+    if (islandWorld) {
+      useLampField(islandWorld.lamps);
+      this.ground = createIslandGround(islandWorld.field);
+      scene.add(this.ground);
+      this.plans = [];
+      this.city = null;
+      const root = new Object3D();
+      root.name = 'island';
+      root.add(createIslandPaving(islandWorld.island));
+      const buildings = createIslandBuildings(islandWorld.island);
+      root.add(buildings.root);
+      this.addGlowSource((g, view) => buildings.drawGlows(g, view));
+      scene.add(root);
+      this.island = root;
+      this.sky = createSky();
+      scene.add(this.sky.mesh);
+    } else {
+      this.ground = createGround(city);
+      scene.add(this.ground);
+      this.plans = planBuildings(city);
+      this.city = createCityMesh(city, this.plans);
+      scene.add(this.city.root);
+    }
+    const plans = this.plans;
     this.props = new WorldProps(streetProps, plans);
     scene.add(...this.props.objects);
     // The models replace the city's box stand-ins for lamps, rooftop kit and trees.
     this.props.onLoaded(() => {
-      this.city.hideStandIns();
+      this.city?.hideStandIns();
       this.warmedUp = false;
     });
     this.addGlowSource((g, view) => this.props.drawGlows(g, view));
@@ -223,12 +255,13 @@ export class Look {
     this.sunShadow.setStrength(Math.min(1, sky.shadowStrength * look.shadowDarkness));
     this.cars.envIntensity = sky.envIntensity;
     this.post.setNight(sky.night, look.bloom);
-    this.city.update(sky.night);
+    this.city?.update(sky.night);
   }
 
   /** Draw a frame: fill the batched renderers for this view, fit the shadows, render. */
   render(camera: Camera): void {
     if (!this.warmedUp) this.warmUp(camera);
+    this.sky?.update(camera, this.lighting.fog);
     const view = this.rig.visibleGround(this.view);
     this.contactShadows.begin();
     this.glows.begin();
@@ -279,12 +312,26 @@ export class Look {
   }
 
   /**
+   * Settings → View: turn the see-through cut on or off. Materials that cut
+   * key their programs on it, so they rebuild here; precompile afterwards,
+   * behind the menu.
+   */
+  setSeeThrough(on: boolean): void {
+    if (!setSeeThrough(on)) return;
+    this.scene.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) mat.needsUpdate = true;
+    });
+  }
+
+  /**
    * The destruction test's craters in the building shader (on while the test
    * is). Switching on compiles one program variant: do it before the first
    * frame or while paused, then warm the shaders.
    */
   setBreaches(on: boolean): void {
-    this.city.setBreaches(on);
+    this.city?.setBreaches(on);
   }
 
   /**
@@ -321,7 +368,7 @@ export class Look {
     this.uploaded = true;
     const touched: Object3D[] = [];
     const state: boolean[] = [];
-    this.city.root.traverse((o) => {
+    (this.city?.root ?? this.island)?.traverse((o) => {
       if (!('isMesh' in o)) return;
       touched.push(o);
       state.push(o.frustumCulled, o.visible);

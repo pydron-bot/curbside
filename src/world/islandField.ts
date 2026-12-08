@@ -1,0 +1,137 @@
+/**
+ * Low Key's land and sand as signed-distance fields on a 2 m grid, baked
+ * once at boot from the island's coast and beach polygons (scanline fill,
+ * then an exact Euclidean distance transform each way). The ground shader
+ * reads them from a texture (render/island/islandGround.ts); the sim reads
+ * `landAt`/`coastDistance` to know who's in the water. Pure data.
+ */
+
+export interface IslandField {
+  minX: number;
+  minZ: number;
+  cell: number;
+  cols: number;
+  rows: number;
+  /** Signed distance to the coast, m: + on land, − at sea. */
+  coast: Float32Array;
+  /** Signed distance to the beach's edge, m: + on the sand. */
+  sand: Float32Array;
+}
+
+const INF = 1e20;
+
+export function bakeIslandField(coast: ArrayLike<number>, beach: ArrayLike<number>, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, cell = 2): IslandField {
+  const cols = Math.ceil((bounds.maxX - bounds.minX) / cell);
+  const rows = Math.ceil((bounds.maxZ - bounds.minZ) / cell);
+  const land = fill(coast, bounds.minX, bounds.minZ, cell, cols, rows);
+  const sandMask = fill(beach, bounds.minX, bounds.minZ, cell, cols, rows);
+  for (let i = 0; i < land.length; i++) sandMask[i] &= land[i];
+  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand: signedDistance(sandMask, cols, rows, cell) };
+}
+
+/** Bilinear sample of a field at world (x, z); far outside the grid reads `outside`. */
+function sample(f: IslandField, data: Float32Array, x: number, z: number, outside: number): number {
+  const gx = (x - f.minX) / f.cell - 0.5;
+  const gz = (z - f.minZ) / f.cell - 0.5;
+  if (gx < 0 || gz < 0 || gx >= f.cols - 1 || gz >= f.rows - 1) return outside;
+  const x0 = Math.floor(gx), z0 = Math.floor(gz);
+  const tx = gx - x0, tz = gz - z0;
+  const i = z0 * f.cols + x0;
+  const a = data[i] + (data[i + 1] - data[i]) * tx;
+  const b = data[i + f.cols] + (data[i + f.cols + 1] - data[i + f.cols]) * tx;
+  return a + (b - a) * tz;
+}
+
+/** Signed distance to the coast at (x, z), m: + on land, − in the sea (open sea far out). */
+export function coastDistance(f: IslandField, x: number, z: number): number {
+  return sample(f, f.coast, x, z, -100);
+}
+
+/** Is (x, z) dry land? */
+export function landAt(f: IslandField, x: number, z: number): boolean {
+  return coastDistance(f, x, z) > 0;
+}
+
+/** Signed distance into the beach's sand at (x, z), m. */
+export function sandDistance(f: IslandField, x: number, z: number): number {
+  return sample(f, f.sand, x, z, -100);
+}
+
+/** 1 for cells whose centre is inside the polygon (even-odd scanline fill). */
+function fill(poly: ArrayLike<number>, minX: number, minZ: number, cell: number, cols: number, rows: number): Uint8Array {
+  const out = new Uint8Array(cols * rows);
+  const n = poly.length / 2;
+  const xs: number[] = [];
+  for (let r = 0; r < rows; r++) {
+    const z = minZ + (r + 0.5) * cell;
+    xs.length = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const zi = poly[i * 2 + 1], zj = poly[j * 2 + 1];
+      if (zi > z !== zj > z) {
+        const xi = poly[i * 2], xj = poly[j * 2];
+        xs.push(xi + ((z - zi) * (xj - xi)) / (zj - zi));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const c0 = Math.max(0, Math.ceil((xs[k] - minX) / cell - 0.5));
+      const c1 = Math.min(cols - 1, Math.floor((xs[k + 1] - minX) / cell - 0.5));
+      for (let c = c0; c <= c1; c++) out[r * cols + c] = 1;
+    }
+  }
+  return out;
+}
+
+/** Signed distance (m) from a mask: + inside (to the nearest outside cell), − outside. */
+function signedDistance(mask: Uint8Array, cols: number, rows: number, cell: number): Float32Array {
+  const toOut = edt(mask, cols, rows, 0);
+  const toIn = edt(mask, cols, rows, 1);
+  const out = new Float32Array(cols * rows);
+  for (let i = 0; i < out.length; i++) out[i] = mask[i] ? (Math.sqrt(toOut[i]) - 0.5) * cell : -(Math.sqrt(toIn[i]) - 0.5) * cell;
+  return out;
+}
+
+/** Squared distance (in cells) from every cell to the nearest cell whose mask is `target` (Felzenszwalb & Huttenlocher). */
+function edt(mask: Uint8Array, cols: number, rows: number, target: number): Float64Array {
+  const g = new Float64Array(cols * rows);
+  for (let i = 0; i < g.length; i++) g[i] = mask[i] === target ? 0 : INF;
+  const n = Math.max(cols, rows);
+  const f = new Float64Array(n);
+  const d = new Float64Array(n);
+  const v = new Int32Array(n);
+  const zz = new Float64Array(n + 1);
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) f[r] = g[r * cols + c];
+    edt1(f, rows, d, v, zz);
+    for (let r = 0; r < rows; r++) g[r * cols + c] = d[r];
+  }
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) f[c] = g[r * cols + c];
+    edt1(f, cols, d, v, zz);
+    for (let c = 0; c < cols; c++) g[r * cols + c] = d[c];
+  }
+  return g;
+}
+
+function edt1(f: Float64Array, n: number, d: Float64Array, v: Int32Array, z: Float64Array): void {
+  let k = 0;
+  v[0] = 0;
+  z[0] = -INF;
+  z[1] = INF;
+  for (let q = 1; q < n; q++) {
+    let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) {
+      k--;
+      s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = INF;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1] < q) k++;
+    d[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
+  }
+}

@@ -12,6 +12,8 @@ import { FrameSystems, type FrameContext } from './core/frameSystems';
 import { expose, exposeGetter, installDebugHandle } from './core/debugHandle';
 import { UpdateGate } from './core/updateGate';
 import { PLAYER_ON_FOOT, copyPedState, stepPedestrian } from './entities/pedestrian';
+import { SWIM, SWIM_DEPTH, Sinking, type SinkHooks } from './systems/water';
+import { rippleGlows, type Ripple } from './render/island/ripples';
 import {
   CAR_BODY,
   GRAVITY,
@@ -43,7 +45,7 @@ import { ProgressDirector } from './game/progressDirector';
 import { CROWD_DESPAWN, Population, type CrowdPed, type ParkingSpot, type Vehicle } from './game/population';
 import { Effects } from './render/effects';
 import { FxDirector } from './render/fxDirector';
-import { viewAngleFromUrl } from './render/viewAngle';
+import { viewAngle } from './render/viewAngle';
 import { CameraRig } from './render/cameraRig';
 import { DynamicResolution } from './render/dynamicResolution';
 import { GpuLayers } from './render/gpuLayers';
@@ -137,6 +139,10 @@ import { mulberry32 } from './world/random';
 import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
 import { dressCity } from './world/dressing';
+import { ISLAND, switchWorld } from './world/mapChoice';
+import { buildIslandWorld } from './world/islandWorld';
+import { useMapPainter } from './ui/cityMap';
+import { islandMapPainter } from './ui/islandMap';
 import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
@@ -203,7 +209,10 @@ const CAMERA_ATTRACT = [34, 46] as const;
 /** Passing this close (centre to centre) at speed without touching is a near miss. */
 const NEAR_MISS_DIST = 3.4;
 const NEAR_MISS_SPEED = 10;
-const SPAWN_POINT = { x: 9.5, z: 9.5 };
+/** Low Key, the island (docs/LOW_KEY.md), when this page plays it: its world in place of the grid city's. */
+const lowKey = ISLAND ? buildIslandWorld(1337) : null;
+if (lowKey) useMapPainter(islandMapPainter(lowKey.island));
+const SPAWN_POINT = lowKey ? { x: lowKey.island.spawn.x, z: lowKey.island.spawn.z } : { x: 9.5, z: 9.5 };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;
 
@@ -227,23 +236,24 @@ const frameSystems = new FrameSystems();
 
 // --- Scene ---
 const scene = new Scene();
-const city = generateCity(1337, ACTIVE_MAP);
+const city = lowKey ? lowKey.city : generateCity(1337, ACTIVE_MAP);
 expose('city', city);
-const pickups = placePickups(1337, ACTIVE_MAP);
+expose('lowKey', lowKey);
+const pickups = lowKey ? [] : placePickups(1337, ACTIVE_MAP);
 /** Stunt ramps and kickers: their sides and backs are solid. */
-const ramps = placeCityRamps(1337, ACTIVE_MAP);
+const ramps = lowKey ? [] : placeCityRamps(1337, ACTIVE_MAP);
 expose('ramps', ramps);
 /** Street furniture and landmark models: lamp posts, signal poles, bollards, booth walls... collide. */
-const dressing = dressCity(city, pickups, ramps);
+const dressing = lowKey ? lowKey.dressing : dressCity(city, pickups, ramps);
 expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
 const rand = mulberry32(Date.now() >>> 0);
 const rig = new CameraRig(1);
-rig.angled = viewAngleFromUrl(location.search);
+rig.angled = viewAngle(settings.view, location.search);
 if (rig.angled) enableSeeThrough();
 expose('rig', rig);
 // Lights, time of day, ground, city, props, and the batched people/car/glow renderers.
-const look = new Look(renderer, scene, city, rig, pickups, app, dressing.street);
+const look = new Look(renderer, scene, city, rig, pickups, app, dressing.street, lowKey);
 expose('look', look);
 look.props.setLandmarks(dressing.landmarks);
 /** The destruction test's craters (systems/breaches.ts): building faces found through the collision grid, awnings from the city's plans. */
@@ -316,7 +326,7 @@ function createVehicle(archetype: VehicleArchetype, paint: ColorRepresentation):
  * junction, lined up on the ramp a block east: the first car invites the
  * first STUNT (23 m of run-up, ~0.9 s of air flat out).
  */
-const PARKED: ParkingSpot[] = [
+const PARKED: ParkingSpot[] = lowKey ? lowKey.parked : [
   { archetype: 'sedan', x: 5.5, z: -14, heading: Math.PI, paint: '#c8342b' },
   { archetype: 'compact', x: -5.5, z: 16, heading: 0, paint: '#2f6fc0' },
   { archetype: 'van', x: 20, z: 5.5, heading: Math.PI / 2, paint: '#d9d6cc' },
@@ -446,8 +456,9 @@ function maintainPopulation(seed = false, parked = seed) {
     // Observe's wide zoom: spawns kept out of a smaller patch round the camera.
     spawnView: observe?.spawnView(viewRect),
     keep: keepVehicles,
-    trafficScale: getQuality().trafficScale * trafficTestScale(),
-    crowdScale: getQuality().crowdScale * cityMood.densityAt(at.x, at.z) * crowdTestScale(),
+    // Low Key has no traffic or crowds yet: they drive and walk the grid (docs/LOW_KEY.md).
+    trafficScale: lowKey ? 0 : getQuality().trafficScale * trafficTestScale(),
+    crowdScale: lowKey ? 0 : getQuality().crowdScale * cityMood.densityAt(at.x, at.z) * crowdTestScale(),
     spawnWeight: cityMood.weight,
     seed,
     parked: parked ? PARKED : undefined,
@@ -623,7 +634,7 @@ const cityLife = new CityLife({
 expose('cityLife', cityLife);
 /** How much of the city the player has seen (systems/inViewMeter.ts): per-kind seconds in view, starts, seen, unseen. */
 expose('inView', () => cityLife.inViewMeter.report());
-maintainCity = (seed) => cityLife.maintain(seed);
+if (!lowKey) maintainCity = (seed) => cityLife.maintain(seed);
 // A chain the player set off in the city pays DOMINO ×N (systems/mess.ts).
 events.on('domino', (e) => {
   if (player.alive && !player.arrested) award(dominoAward(score, e));
@@ -653,6 +664,7 @@ const people = new PeoplePose({
   locked: () => combat.lock !== null,
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
+  swimDepth: () => (lowKey && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z) ? SWIM_DEPTH : 0),
 });
 expose('people', people);
 
@@ -831,7 +843,7 @@ function nearestEnterable(): Vehicle | null {
     // Long vehicles: anywhere along the body counts (the bus's door is 4 m from its middle).
     const d2 = Math.min(dx * dx + dz * dz, (bodyDistance(v.sim, player.ped.x, player.ped.z) + ENTER_BODY_SLACK) ** 2);
     const sv = v.sim;
-    if (d2 < bestD2 && sv.vx * sv.vx + sv.vz * sv.vz < ENTER_MAX_SPEED * ENTER_MAX_SPEED && !v.damage.wrecked && !v.exported) {
+    if (d2 < bestD2 && sv.vx * sv.vx + sv.vz * sv.vz < ENTER_MAX_SPEED * ENTER_MAX_SPEED && !v.damage.wrecked && !v.exported && !sinking?.sinking(v)) {
       best = v;
       bestD2 = d2;
     }
@@ -930,6 +942,56 @@ const contact: CarContact = { x: 0, z: 0, nx: 0, nz: 0, closingA: 0, closingB: 0
 
 // Indexed loops throughout: simulate is too big for V8 to inline every array
 // iterator into, and each one it doesn't allocates a result per element.
+/** Low Key: cars that run into the sea sink (systems/water.ts); their driver swims back. */
+const sinking = lowKey ? new Sinking<Vehicle>(lowKey.water) : null;
+expose('sinking', sinking);
+let wasSwimming = false;
+const sinkHooks: SinkHooks<Vehicle> = {
+  splash(v) {
+    // Out of play from here: nobody drives it off, and nearestEnterable skips it.
+    v.ai = null;
+    events.emit({ type: 'splash', x: v.sim.x, z: v.sim.z, car: true, byPlayer: v === player.driving });
+  },
+  bail(v) {
+    if (v === player.driving) player.exit(v.sim.vx * 0.3, v.sim.vz * 0.3);
+  },
+  gone(v) {
+    if (player.lastDriven === v) player.lastDriven = null;
+    population.retireVehicle(v);
+  },
+};
+// Rings on the water round the swimming player and the cars going down.
+const ripples: Ripple[] = [];
+if (lowKey) {
+  look.addGlowSource(
+    rippleGlows(() => {
+      ripples.length = 0;
+      if (!player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) ripples.push(swimRipple(player.ped.x, player.ped.z, 1));
+      for (const v of vehicles) if (sinking!.sinking(v)) ripples.push(swimRipple(v.sim.x, v.sim.z, 3));
+      return ripples;
+    }),
+  );
+}
+/** Pooled ripples: the list is rebuilt every frame. */
+const ripplePool: Ripple[] = [];
+function swimRipple(x: number, z: number, size: number): Ripple {
+  const r = ripplePool[ripples.length] ?? (ripplePool[ripples.length] = { x: 0, z: 0, size: 0 });
+  r.x = x;
+  r.z = z;
+  r.size = size;
+  return r;
+}
+/** Too far out to sea: the current carries a swimmer back toward the island. */
+const OPEN_SEA = -80;
+function keepNearShore(p: { x: number; z: number; vx: number; vz: number }): void {
+  if (!lowKey || lowKey.water.shore(p.x, p.z) > OPEN_SEA) return;
+  const dx = SPAWN_POINT.x - p.x;
+  const dz = SPAWN_POINT.z - p.z;
+  const d = Math.hypot(dx, dz) || 1;
+  p.x += (dx / d) * 0.05;
+  p.z += (dz / d) * 0.05;
+}
+
 function simulate(dt: number) {
   // Observing from a paused run: the run waits (the player, their car, the police on them, heat, score, the activity).
   const hold = observe?.holdsRun ?? false;
@@ -973,6 +1035,7 @@ function simulate(dt: number) {
     let controls = NO_CONTROLS;
     if (v.damage.wrecked) controls = NO_CONTROLS;
     else if (v.tipped) slideOnSide(v.sim, dt);
+    else if (sinking?.sinking(v)) controls = NO_CONTROLS;
     else if (v === driving) controls = playerControls;
     // Traffic, police and road ragers, or a city scene's driver. (A car's own entry sits at distance 0, which clearDistance ignores.)
     else if (v.ai || v.pursuit) {
@@ -987,9 +1050,15 @@ function simulate(dt: number) {
     if (rideRamps(v.sim, ramps) === 'launch') carJumped(v, v === driving);
   }
 
+  if (sinking) sinking.step(vehicles, dt, sinkHooks);
+
   copyPedState(player.prev, player.ped);
   if (!driving && !hold) {
-    stepPedestrian(player.ped, player.down || attract.active ? NO_MOVE : input.readMove(), PLAYER_ON_FOOT, dt);
+    const swimming = lowKey !== null && lowKey.water.wet(player.ped.x, player.ped.z);
+    if (swimming && !wasSwimming && !attract.active) events.emit({ type: 'splash', x: player.ped.x, z: player.ped.z, car: false, byPlayer: true });
+    wasSwimming = swimming;
+    stepPedestrian(player.ped, player.down || attract.active ? NO_MOVE : input.readMove(), swimming ? SWIM : PLAYER_ON_FOOT, dt);
+    if (swimming) keepNearShore(player.ped);
     // Twin-stick: face the lock-on or the aim while walking (strafe), not the way you walk.
     const face = combat.lockHeading() ?? aimHeadingNow;
     if (face !== null && !player.down) {
@@ -1165,7 +1234,8 @@ function simulate(dt: number) {
   combat.step(dt);
   prof.end(P_COMBAT);
   prof.begin(P_SCENES);
-  cityLife.step(dt);
+  // Low Key's scenes come with its traffic and crowds (docs/LOW_KEY.md stages 2–5).
+  if (!lowKey) cityLife.step(dt);
   prof.end(P_SCENES);
   // Cash, the Chaos Run clock and the free-roam activities.
   if (!hold) progress.step(dt);
@@ -1469,6 +1539,7 @@ function frame(now: number) {
   const steer = controls ? controls.steer : 0;
   for (const v of vehicles) {
     v.mesh.root.position.set(lerp(v.prev.x, v.sim.x, alpha), lerp(v.prev.y, v.sim.y, alpha), lerp(v.prev.z, v.sim.z, alpha));
+    if (sinking) v.mesh.root.position.y -= sinking.depth(v);
     v.mesh.root.rotation.y = lerpAngle(v.prev.heading, v.sim.heading, alpha);
     for (const w of v.mesh.frontWheels) w.rotation.y = v === player.driving ? -steer * 0.5 : 0;
   }
@@ -1705,6 +1776,14 @@ const frontDoor = new FrontDoor(document.body, document.getElementById('paused')
   applyUpdate: () => updates.atSafePoint(),
 });
 expose('frontDoor', frontDoor);
+// The other map: a reload into it (each map builds its world at boot, and saves apart).
+frontDoor.title.addEntry(
+  lowKey ? 'THE CITY' : 'LOW KEY',
+  lowKey ? 'To the mainland' : 'To the island',
+  'sun',
+  'title-world',
+  () => switchWorld(lowKey ? 'city' : 'lowkey'),
+);
 // Cash, saves, Chaos Run, activities and missions (adds CHAOS RUN to the title, PROGRESS / SHOP to the pause menu).
 const progress = new ProgressDirector({
   bus: events,
@@ -2091,6 +2170,15 @@ const syncLook = () => {
 };
 syncLook();
 onSettingsChange(syncLook);
+// Settings → View: the menu is open (paused or on the title), so the cut's programs compile behind it.
+let viewNow = settings.view;
+onSettingsChange((s) => {
+  if (s.view === viewNow) return;
+  viewNow = s.view;
+  rig.angled = viewAngle(s.view, location.search);
+  look.setSeeThrough(rig.angled !== null);
+  warmShaders();
+});
 // TEST in the pause corner; the sheet and its teleport map load on the first tap (ui/testCorner.ts).
 let testMenuLoad: Promise<TestMenu> | null = null;
 mountTestCorner(

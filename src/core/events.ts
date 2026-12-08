@@ -186,6 +186,8 @@ export type GameEvent =
   | { type: 'playerHurt'; amount: number; health: number; armour: number; absorbed: number }
   | { type: 'playerDied' }
   | { type: 'respawn' }
+  /** Something went into the sea (Low Key): a car off the shore, or someone wading out. */
+  | { type: 'splash'; x: number; z: number; car: boolean; byPlayer: boolean }
   /**
    * The wanted level (stars, 0..5) changed: up for a witnessed crime, down one
    * star at a time while evading, or straight to 0 (evaded, resprayed,

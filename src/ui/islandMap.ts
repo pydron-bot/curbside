@@ -1,0 +1,94 @@
+/**
+ * Low Key on the radar (and the teleport map): the sea, the island and its
+ * beach, sidewalks and roads along their curves, building footprints and
+ * piers, in the radar's dark neon palette. Painted once (cityMap.ts's
+ * useMapPainter), in world metres.
+ */
+import { SIDEWALK_W, obbCorners, type LowKeyIsland } from '../world/lowKey';
+
+const SEA = '#0b1b33';
+const SHALLOW = '#123257';
+const LAND = '#1d3326';
+const SAND = '#5a5040';
+const ASPHALT = '#211f30';
+const WALK = '#4a4560';
+const LANE = 'rgba(255, 46, 136, 0.3)';
+const LOT = '#2d2a3c';
+const SHOP = '#3b2f4f';
+const WOOD = '#5b4636';
+
+export function islandMapPainter(island: LowKeyIsland): (ctx: CanvasRenderingContext2D) => void {
+  return (ctx) => {
+    ctx.fillStyle = SEA;
+    ctx.fillRect(-5000, -5000, 10000, 10000);
+    const poly = (pts: ArrayLike<number>) => {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 2) (i === 0 ? ctx.moveTo : ctx.lineTo).call(ctx, pts[i], pts[i + 1]);
+      ctx.closePath();
+    };
+    // The shallows round the shore, then the land and the sand.
+    poly(island.coast);
+    ctx.strokeStyle = SHALLOW;
+    ctx.lineWidth = 26;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.fillStyle = LAND;
+    ctx.fill();
+    poly(island.beach);
+    ctx.fillStyle = SAND;
+    ctx.fill();
+
+    const g = island.graph;
+    const P = { x: 0, z: 0, tx: 0, tz: 1 };
+    const trace = (e: number) => {
+      const E = g.edges[e];
+      ctx.beginPath();
+      for (let s = 0; ; s = Math.min(E.length, s + 4)) {
+        g.centre(e, s, P);
+        if (s === 0) ctx.moveTo(P.x, P.z);
+        else ctx.lineTo(P.x, P.z);
+        if (s >= E.length) break;
+      }
+    };
+    ctx.lineCap = 'round';
+    for (const [width, colour] of [
+      [(e: number) => g.edges[e].width + (g.edges[e].kind === 'causeway' ? 0 : SIDEWALK_W * 2), WALK],
+      [(e: number) => g.edges[e].width, ASPHALT],
+    ] as const) {
+      ctx.strokeStyle = colour;
+      for (let e = 0; e < g.edges.length; e++) {
+        ctx.lineWidth = width(e);
+        trace(e);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = LANE;
+    ctx.lineWidth = 0.8;
+    for (let e = 0; e < g.edges.length; e++) {
+      trace(e);
+      ctx.stroke();
+    }
+
+    // Car parks, then the buildings over them.
+    ctx.fillStyle = ASPHALT;
+    for (const p of island.pads) fillBox(ctx, p.x, p.z, p.w / 2, p.d / 2, p.rot);
+    for (const l of island.lots) {
+      ctx.fillStyle = l.kind === 'shop' || l.kind === 'motel' || l.kind === 'boathouse' ? SHOP : LOT;
+      fillBox(ctx, l.x, l.z, l.w / 2, l.d / 2, l.rot);
+    }
+    ctx.fillStyle = WOOD;
+    for (const p of island.piers) {
+      const fx = Math.sin(p.rot), fz = Math.cos(p.rot);
+      fillBox(ctx, p.x + (fx * p.length) / 2, p.z + (fz * p.length) / 2, p.width / 2, p.length / 2, p.rot);
+    }
+  };
+}
+
+function fillBox(ctx: CanvasRenderingContext2D, cx: number, cz: number, hx: number, hz: number, rot: number): void {
+  const c = obbCorners({ cx, cz, hx, hz, rot });
+  ctx.beginPath();
+  ctx.moveTo(c[0], c[1]);
+  for (let i = 2; i < 8; i += 2) ctx.lineTo(c[i], c[i + 1]);
+  ctx.closePath();
+  ctx.fill();
+}

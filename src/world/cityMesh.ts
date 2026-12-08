@@ -20,7 +20,7 @@ import {
 } from 'three';
 import { BREACH_FRAGMENT_GLSL, BREACH_VERTEX_GLSL, breachUniforms } from '../render/breachScars';
 import { shaderLookGlsl } from '../render/lookTuning';
-import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, replace, useWorldUniforms, worldUniforms } from '../render/shaderLib';
+import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, seeThroughKey, replace, useWorldUniforms, worldUniforms } from '../render/shaderLib';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type City, type Rect } from './city';
 import { AWNING_DEPTH, AWNING_HEIGHT, planBuildings, NEON_ANIM, type BuildingPlan, type NeonAnim, type RoofNeon, type RoofProp, type Side } from './buildingPlans';
 import { DISTRICTS, DISTRICT_STYLES, ROOF_TYPES, type District, type RoofType } from './districts';
@@ -817,7 +817,7 @@ export function propMaterial(opts: { lampList?: boolean } = {}): MeshLambertMate
         + diffuseColor.rgb * ${listed ? 'ubListedLight' : 'ubStreetLight'}(vPropWorld, normalize(vPropNormal));`,
     );
   };
-  mat.customProgramCacheKey = () => (listed ? 'curbside-props-listed' : 'curbside-props');
+  mat.customProgramCacheKey = () => (listed ? 'curbside-props-listed' : 'curbside-props') + seeThroughKey();
   return mat;
 }
 
@@ -947,7 +947,7 @@ function buildingMaterial(): MeshLambertMaterial {
       'totalEmissiveRadiance += bGlow + diffuseColor.rgb * (ubStreetLight(vWorldB, bNormal) + ubSirenWash(vWorldB, bNormal) + ubBlastFlash(vWorldB, bNormal));',
     );
   };
-  mat.customProgramCacheKey = () => 'curbside-buildings';
+  mat.customProgramCacheKey = () => 'curbside-buildings' + seeThroughKey();
   return mat;
 }
 

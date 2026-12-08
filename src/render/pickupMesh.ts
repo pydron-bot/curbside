@@ -104,6 +104,8 @@ export class PickupMesh {
     this.capacity = pickups.length + SPARE;
     this.mesh = new InstancedMesh(new BoxGeometry(0.75, 0.75, 0.75), material, this.capacity);
     this.colours = [];
+    // The shader reads instance colours: make the attribute even with no pickups (Low Key starts with none).
+    this.mesh.setColorAt(0, new Color());
     this.refresh();
     this.mesh.frustumCulled = false; // spread over the whole city; one cheap draw call
     this.mesh.castShadow = true;

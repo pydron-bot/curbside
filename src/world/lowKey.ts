@@ -1,0 +1,783 @@
+/**
+ * Low Key: a long, thin island town (about 950 × 300 m) on curved roads
+ * (docs/LOW_KEY.md). Everything here is pure data from a seed, no three.js:
+ * the coast, the beach, the road graph (world/roadGraph.ts), the lots and
+ * their buildings, piers, street props, parked cars and the spawn.
+ *
+ * Layout works in a curvilinear frame along the island's spine: `s` metres
+ * along it, `t` metres to its left (north). The boulevard runs down the
+ * spine with a planted median, a street runs either side of it, and cross
+ * streets join the three; the island's ends round off into caps, and a
+ * causeway leaves each end over the water.
+ */
+import { len2 } from '../core/len';
+import { mulberry32 } from './random';
+import { RoadGraph, sampleCurve, type EdgeSpec, type NodeSpec } from './roadGraph';
+import type { Obb, Rect } from './city';
+import type { District } from './districts';
+
+export type { Obb } from './city';
+import type { StreetProp, StreetPropKind } from './streetProps';
+import { LAMP_ARM } from './streetLamps';
+
+export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse';
+
+export interface Lot {
+  kind: LotKind;
+  /** Footprint centre; the front faces (sin rot, cos rot), toward its road. */
+  x: number;
+  z: number;
+  rot: number;
+  /** Frontage width and depth, m. */
+  w: number;
+  d: number;
+  /** Wall height, m. */
+  h: number;
+  /** Indices into the island palettes. */
+  wall: number;
+  roof: number;
+  /** Shop sign (index into SIGNS), or -1. */
+  sign: number;
+  /** 0..1, for small variations (windows, awnings). */
+  seed: number;
+}
+
+/** A flat paved area: car parks in front of shops, driveways. */
+export interface Pad {
+  x: number;
+  z: number;
+  rot: number;
+  w: number;
+  d: number;
+  /** Painted bays across its width. */
+  bays: boolean;
+}
+
+export interface Pier {
+  /** Where it leaves the shore, and its heading out over the water. */
+  x: number;
+  z: number;
+  rot: number;
+  length: number;
+  width: number;
+  /** A lamp at the end (the teal pools on the water at night). */
+  lamp: boolean;
+}
+
+export interface Boat {
+  x: number;
+  z: number;
+  rot: number;
+  length: number;
+  /** Palette index for the hull stripe. */
+  paint: number;
+}
+
+export interface ParkSpot {
+  x: number;
+  z: number;
+  heading: number;
+}
+
+export interface LowKeyIsland {
+  seed: number;
+  graph: RoadGraph;
+  /** The coastline, a closed polygon as x, z pairs. */
+  coast: Float32Array;
+  /** The beach's sand (south-west shore), a closed polygon as x, z pairs. */
+  beach: Float32Array;
+  lots: Lot[];
+  pads: Pad[];
+  piers: Pier[];
+  boats: Boat[];
+  props: StreetProp[];
+  /** Lamp heads, x, z pairs (posts' heads over the road, pier-end lamps). */
+  lamps: number[];
+  parked: ParkSpot[];
+  spawn: ParkSpot;
+  /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' ends. */
+  obstacles: Rect[];
+  /** Everything worth drawing, with a margin: the ground and the sea extend past it. */
+  bounds: Rect;
+}
+
+/** Shop signs: name and neon colour (sRGB hex). */
+export const SIGNS: ReadonlyArray<{ name: string; colour: string }> = [
+  { name: 'SUNNY SIDE DINER', colour: '#ff5a7a' },
+  { name: 'LOW TIDE BAR', colour: '#3fe0ff' },
+  { name: 'GULL GAS', colour: '#ffd23f' },
+  { name: 'REEF PAWN', colour: '#ffb03f' },
+  { name: 'WASH & FOLD', colour: '#8cf0ff' },
+  { name: 'SURF SHACK', colour: '#5dff9a' },
+  { name: 'TACKLE BOX', colour: '#ff7b3f' },
+  { name: 'TIKI LOUNGE', colour: '#ff4fd8' },
+  { name: 'KEY LIME PIES', colour: '#b6ff4f' },
+  { name: 'SALT & SAND', colour: '#ffe9a8' },
+  { name: 'SCOOTERS', colour: '#4fa8ff' },
+  { name: 'FROZEN CUSTARD', colour: '#ff9ad5' },
+  { name: 'LIQUOR', colour: '#ff3b3b' },
+  { name: 'USED CARS', colour: '#ffd23f' },
+  { name: 'TATTOO', colour: '#c77dff' },
+  { name: 'SHRIMP HUT', colour: '#ff8a5c' },
+  { name: 'BAIT & BEER', colour: '#7dffcf' },
+  { name: 'LAUNDRY', colour: '#8cf0ff' },
+  { name: 'PALM MOTEL', colour: '#ff5a7a' },
+  { name: 'MARINA', colour: '#3fe0ff' },
+];
+export const SIGN_MOTEL = 18;
+export const SIGN_MARINA = 19;
+
+/** Wall paints (sRGB): Florida pastels and a few whites. */
+export const WALLS: readonly string[] = ['#f4c7b8', '#f7e3a1', '#b9e4d0', '#a9d2ef', '#f2b5c9', '#efe9dc', '#d9c2ef', '#f6d0a0', '#c9e8a8', '#ffffff', '#e5d3b3', '#9fd8e0'];
+/** Roofs: tin greys, terracotta, browns, faded teal. */
+export const ROOFS: readonly string[] = ['#8b9096', '#b45a3c', '#6d4c3d', '#5f8f8a', '#a7a49b', '#7e5a44', '#4f6a7a', '#c0b8a8'];
+
+// --- The frame along the spine ---
+
+const SPINE_CTRL = [
+  { x: -420, z: 30 },
+  { x: -290, z: -5 },
+  { x: -150, z: -25 },
+  { x: 0, z: -10 },
+  { x: 140, z: 15 },
+  { x: 280, z: 5 },
+  { x: 400, z: -35 },
+];
+
+export const BOULEVARD_W = 24;
+export const BOULEVARD_MEDIAN = 4;
+export const STREET_W = 12;
+export const SIDEWALK_W = 3;
+/** The side streets' offsets from the spine, m (north +, south −). */
+const NORTH_T = 74;
+const SOUTH_T = -72;
+
+class Frame {
+  readonly xs: number[] = [];
+  readonly zs: number[] = [];
+  readonly cum: number[] = [];
+  readonly length: number;
+
+  constructor() {
+    const p = sampleCurve(SPINE_CTRL, 2);
+    for (let i = 0; i < p.length; i += 2) {
+      this.xs.push(p[i]);
+      this.zs.push(p[i + 1]);
+      const n = this.xs.length - 1;
+      this.cum.push(n === 0 ? 0 : this.cum[n - 1] + len2(p[i] - this.xs[n - 1], p[i + 1] - this.zs[n - 1]));
+    }
+    this.length = this.cum[this.cum.length - 1];
+  }
+
+  /** World point at (s, t); past either end the spine carries on straight. */
+  at(s: number, t: number): { x: number; z: number } {
+    const n = this.xs.length;
+    let i: number;
+    if (s <= 0) i = 0;
+    else if (s >= this.length) i = n - 2;
+    else {
+      let lo = 0;
+      let hi = n - 1;
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (this.cum[m] <= s) lo = m;
+        else hi = m;
+      }
+      i = lo;
+    }
+    const dx = this.xs[i + 1] - this.xs[i];
+    const dz = this.zs[i + 1] - this.zs[i];
+    const l = len2(dx, dz) || 1;
+    const k = (s - this.cum[i]) / l;
+    const tx = dx / l;
+    const tz = dz / l;
+    // Left of travel (north for the eastward spine) is (tz, −tx).
+    return { x: this.xs[i] + dx * k + tz * t, z: this.zs[i] + dz * k - tx * t };
+  }
+
+  /** Unit direction of the spine at s. */
+  dir(s: number): { x: number; z: number } {
+    const a = this.at(s - 1, 0);
+    const b = this.at(s + 1, 0);
+    const l = len2(b.x - a.x, b.z - a.z) || 1;
+    return { x: (b.x - a.x) / l, z: (b.z - a.z) / l };
+  }
+}
+
+/** Smooth piecewise curve through (u, v) keys. */
+function keyed(keys: ReadonlyArray<readonly [number, number]>, u: number): number {
+  if (u <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (u <= keys[i][0]) {
+      const [u0, v0] = keys[i - 1];
+      const [u1, v1] = keys[i];
+      const k = (u - u0) / (u1 - u0);
+      return v0 + (v1 - v0) * k * k * (3 - 2 * k);
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+const NORTH_KEYS = [
+  [0, 96],
+  [0.12, 118],
+  [0.4, 124],
+  [0.62, 116],
+  [0.85, 150],
+  [1, 158],
+] as const;
+const SOUTH_KEYS = [
+  [0, 104],
+  [0.1, 132],
+  [0.42, 134],
+  [0.52, 112],
+  [0.8, 118],
+  [1, 150],
+] as const;
+/** The beach's width (sand from the waterline inward) along the south shore. */
+const BEACH_KEYS = [
+  [0, 30],
+  [0.06, 44],
+  [0.4, 44],
+  [0.5, 0],
+  [1, 0],
+] as const;
+
+function shoreNoise(s: number, salt: number): number {
+  return 4 * Math.sin(s / 37 + salt) + 2.5 * Math.sin(s / 13 + salt * 2.3) + 5 * Math.sin(s / 97 + salt * 0.7);
+}
+
+// --- Geometry helpers ---
+
+/** Even-odd point-in-polygon. */
+export function insidePoly(poly: ArrayLike<number>, x: number, z: number): boolean {
+  let inside = false;
+  const n = poly.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = poly[i * 2], zi = poly[i * 2 + 1];
+    const xj = poly[j * 2], zj = poly[j * 2 + 1];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Distance from (x, z) to a closed polygon's outline. */
+export function polyDistance(poly: ArrayLike<number>, x: number, z: number): number {
+  let best = Infinity;
+  const n = poly.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = poly[j * 2], az = poly[j * 2 + 1];
+    const dx = poly[i * 2] - ax, dz = poly[i * 2 + 1] - az;
+    const l2 = dx * dx + dz * dz || 1;
+    let t = ((x - ax) * dx + (z - az) * dz) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = ax + dx * t - x, pz = az + dz * t - z;
+    const d = px * px + pz * pz;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+
+/** Corners of an oriented box (x, z pairs). */
+export function obbCorners(b: Obb): number[] {
+  const s = Math.sin(b.rot), c = Math.cos(b.rot);
+  // Local +x is (c, −s), local +z (the facing) is (s, c).
+  const out: number[] = [];
+  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) out.push(b.cx + c * b.hx * u + s * b.hz * v, b.cz - s * b.hx * u + c * b.hz * v);
+  return out;
+}
+
+/** Do two oriented boxes overlap (separating axis test)? */
+export function obbOverlap(a: Obb, b: Obb): boolean {
+  const ca = obbCorners(a), cb = obbCorners(b);
+  for (const r of [a.rot, b.rot]) {
+    for (const [ax, az] of [[Math.cos(r), -Math.sin(r)], [Math.sin(r), Math.cos(r)]]) {
+      let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
+      for (let i = 0; i < 8; i += 2) {
+        const p = ca[i] * ax + ca[i + 1] * az;
+        const q = cb[i] * ax + cb[i + 1] * az;
+        amin = Math.min(amin, p);
+        amax = Math.max(amax, p);
+        bmin = Math.min(bmin, q);
+        bmax = Math.max(bmax, q);
+      }
+      if (amax < bmin || bmax < amin) return false;
+    }
+  }
+  return true;
+}
+
+/** An oriented box's bounding rect, carrying the box for collision. */
+export function obbRect(b: Obb): Rect & { obb: Obb } {
+  const c = obbCorners(b);
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < 8; i += 2) {
+    minX = Math.min(minX, c[i]);
+    maxX = Math.max(maxX, c[i]);
+    minZ = Math.min(minZ, c[i + 1]);
+    maxZ = Math.max(maxZ, c[i + 1]);
+  }
+  return { minX, minZ, maxX, maxZ, obb: b };
+}
+
+// --- The generator ---
+
+const headingOf = (x: number, z: number): number => Math.atan2(x, z);
+
+export function generateLowKey(seed = 1337): LowKeyIsland {
+  const rand = mulberry32(seed ^ 0x10e4e1);
+  const F = new Frame();
+  const L = F.length;
+  const u = (s: number) => Math.min(1, Math.max(0, s / L));
+  const tNorth = (s: number) => keyed(NORTH_KEYS, u(s)) + shoreNoise(s, 1.3);
+  const tSouth = (s: number) => -(keyed(SOUTH_KEYS, u(s)) + shoreNoise(s, 4.1));
+
+  // Coast: north shore west → east, the east cap, south shore east → west, the west cap.
+  const coastPts: number[] = [];
+  const push = (p: { x: number; z: number }) => coastPts.push(p.x, p.z);
+  for (let s = 0; s <= L; s += 6) push(F.at(s, tNorth(s)));
+  capArc(F, L, tNorth(L), tSouth(L), 1, push);
+  for (let s = L; s >= 0; s -= 6) push(F.at(s, tSouth(s)));
+  capArc(F, 0, tSouth(0), tNorth(0), -1, push);
+  const coast = Float32Array.from(coastPts);
+
+  // Beach: between the south shore and a line its width inland.
+  const beachPts: number[] = [];
+  const beachEnd = L * 0.5;
+  for (let s = -40; s <= beachEnd; s += 6) {
+    const w = keyed(BEACH_KEYS, u(s)) + 3 * Math.sin(s / 23);
+    const p = F.at(s, tSouth(s) + Math.max(0, w));
+    beachPts.push(p.x, p.z);
+  }
+  for (let s = beachEnd; s >= -40; s -= 6) {
+    const p = F.at(s, tSouth(s) - 30);
+    beachPts.push(p.x, p.z);
+  }
+  // Round the west tip: the sand follows the cap's south half.
+  const beach = Float32Array.from(beachPts);
+
+  // --- Roads ---
+  const nodes: NodeSpec[] = [];
+  const edges: EdgeSpec[] = [];
+  const node = (p: { x: number; z: number }, signal = false) => (nodes.push({ x: p.x, z: p.z, signal }), nodes.length - 1);
+  const wob = () => (rand() - 0.5) * 10;
+
+  // Cross streets: north and south of the boulevard, some lined up into crossroads.
+  const sN: number[] = [];
+  for (let s = 26 + rand() * 10; s < L - 40; s += 105 + rand() * 30) sN.push(s);
+  sN[sN.length - 1] = Math.max(sN[sN.length - 1], L - 60);
+  const sS: number[] = [];
+  for (let s = 30 + rand() * 10; s < L - 40; s += 110 + rand() * 30) {
+    const near = sN.find((v) => Math.abs(v - s) < 35);
+    sS.push(near !== undefined && rand() < 0.6 ? near : s);
+  }
+  sS[sS.length - 1] = Math.max(sS[sS.length - 1], L - 55);
+  sS[0] = Math.min(sS[0], sN[0] + 4);
+
+  // Boulevard junctions: every cross street's foot (merging close ones).
+  const bS = [...new Set([...sN, ...sS])].sort((a, b) => a - b);
+  const bMerged: number[] = [];
+  for (const s of bS) if (bMerged.length === 0 || s - bMerged[bMerged.length - 1] > 14) bMerged.push(s);
+  const snapB = (s: number) => bMerged.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a));
+  const bNode = new Map<number, number>();
+  for (const s of bMerged) {
+    const crossroads = sN.some((v) => snapB(v) === s) && sS.some((v) => snapB(v) === s);
+    bNode.set(s, node(F.at(s, 0), crossroads));
+  }
+
+  // The boulevard's ends: past the last junctions to the island's tips, then causeways over the water.
+  const westTip = node(F.at(-tNorth(0) * 0.55, 0));
+  const eastEnd = node(F.at(L + 35, 0), true);
+  const boulevard = (a: number, b: number, sa: number, sb: number) => {
+    const via: Array<{ x: number; z: number }> = [];
+    for (let s = sa + 30; s < sb - 15; s += 30) via.push(F.at(s, 0));
+    edges.push({ a, b, kind: 'boulevard', width: BOULEVARD_W, median: BOULEVARD_MEDIAN, lanes: 2, via });
+  };
+  boulevard(westTip, bNode.get(bMerged[0])!, -tNorth(0) * 0.55, bMerged[0]);
+  for (let i = 0; i + 1 < bMerged.length; i++) boulevard(bNode.get(bMerged[i])!, bNode.get(bMerged[i + 1])!, bMerged[i], bMerged[i + 1]);
+  boulevard(bNode.get(bMerged[bMerged.length - 1])!, eastEnd, bMerged[bMerged.length - 1], L + 35);
+
+  // West causeway: straight on along the spine, out over the water.
+  const wDir = F.dir(0);
+  const wTip = F.at(-tNorth(0) * 0.55, 0);
+  const westFar = node({ x: wTip.x - wDir.x * 300, z: wTip.z - wDir.z * 300 + 40 });
+  edges.push({ a: westTip, b: westFar, kind: 'causeway', width: 18, lanes: 1, via: [{ x: wTip.x - wDir.x * 120, z: wTip.z - wDir.z * 120 + 4 }] });
+  // East causeway: east off the tip, swinging north-east over the water.
+  const eTip = F.at(L + 35, 0);
+  const eDir = F.dir(L);
+  const eastFar = node({ x: eTip.x + eDir.x * 230 + 140, z: eTip.z + eDir.z * 230 - 260 });
+  edges.push({
+    a: eastEnd,
+    b: eastFar,
+    kind: 'causeway',
+    width: 18,
+    lanes: 1,
+    via: [
+      { x: eTip.x + eDir.x * 120, z: eTip.z + eDir.z * 120 - 10 },
+      { x: eTip.x + eDir.x * 210 + 50, z: eTip.z + eDir.z * 210 - 110 },
+    ],
+  });
+
+  // Side streets, with their cross streets down to the boulevard.
+  const sideStreet = (ss: number[], t: number): number[] => {
+    const ids = ss.map((s) => node(F.at(s, t + wob())));
+    for (let i = 0; i + 1 < ids.length; i++) {
+      const via: Array<{ x: number; z: number }> = [];
+      for (let s = ss[i] + 28; s < ss[i + 1] - 20; s += 28 + rand() * 8) via.push(F.at(s, t + wob() * 0.8));
+      edges.push({ a: ids[i], b: ids[i + 1], kind: 'street', width: STREET_W, via });
+    }
+    for (let i = 0; i < ids.length; i++) {
+      const sb = snapB(ss[i]);
+      const mid = F.at((ss[i] + sb) / 2 + wob() * 0.6, t / 2 + wob() * 0.4);
+      edges.push({ a: bNode.get(sb)!, b: ids[i], kind: 'street', width: STREET_W, via: [mid] });
+    }
+    return ids;
+  };
+  const north = sideStreet(sN, NORTH_T);
+  const south = sideStreet(sS, SOUTH_T);
+
+  // The east cap's loop round the tip, through the boulevard's end.
+  const nLast = sN[sN.length - 1];
+  const sLast = sS[sS.length - 1];
+  edges.push({ a: north[north.length - 1], b: eastEnd, kind: 'street', width: STREET_W, via: [F.at((nLast + L) / 2 + 20, NORTH_T + 6), F.at(L + 20, 62)] });
+  edges.push({ a: eastEnd, b: south[south.length - 1], kind: 'street', width: STREET_W, via: [F.at(L + 25, -60), F.at((sLast + L) / 2 + 20, SOUTH_T - 4)] });
+  // The west tip's loop: round the cap from the north street's end to the south street's, crossing the boulevard.
+  const wLoopN = node(F.at(-30, 44));
+  const wLoopS = node(F.at(-26, -46));
+  edges.push({ a: north[0], b: wLoopN, kind: 'street', width: STREET_W, via: [F.at(sN[0] - 30, NORTH_T - 4)] });
+  edges.push({ a: wLoopN, b: westTip, kind: 'street', width: STREET_W, via: [F.at(-52, 18)] });
+  edges.push({ a: westTip, b: wLoopS, kind: 'street', width: STREET_W, via: [F.at(-50, -20)] });
+  edges.push({ a: wLoopS, b: south[0], kind: 'street', width: STREET_W, via: [F.at(sS[0] - 30, SOUTH_T + 4)] });
+
+  const graph = new RoadGraph(nodes, edges);
+  const onLand = (x: number, z: number, margin: number) => insidePoly(coast, x, z) && polyDistance(coast, x, z) > margin;
+  const onSand = (x: number, z: number) => insidePoly(beach, x, z);
+  const roadClear = (x: number, z: number, margin: number) => {
+    const h = graph.nearest(x, z, 30, HIT);
+    if (!h) return true;
+    if (h.node >= 0) return false;
+    return h.dist > graph.edges[h.edge].width / 2 + margin;
+  };
+
+  // --- Lots along the roads ---
+  const lots: Lot[] = [];
+  const boxes: Obb[] = [];
+  const pads: Pad[] = [];
+  const parked: ParkSpot[] = [];
+  const free = (b: Obb, margin: number) => {
+    const c = obbCorners(b);
+    for (let i = 0; i < 8; i += 2) if (!onLand(c[i], c[i + 1], margin) || onSand(c[i], c[i + 1]) || !roadClear(c[i], c[i + 1], SIDEWALK_W + 0.5)) return false;
+    if (!onLand(b.cx, b.cz, margin) || !roadClear(b.cx, b.cz, SIDEWALK_W + 0.5)) return false;
+    return !boxes.some((o) => obbOverlap(o, b));
+  };
+  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA));
+  let nextSign = 0;
+  let motel = false;
+
+  const P = { x: 0, z: 0, tx: 0, tz: 1 };
+  /** Walk one side of an edge, offering a lot every `step` metres to `place` (side +1 right of a→b, −1 left). */
+  const walk = (e: number, side: 1 | -1, place: (x: number, z: number, faceRot: number, ox: number, oz: number, nx: number, nz: number) => number) => {
+    const E = graph.edges[e];
+    const ra = graph.nodes[E.a].radius;
+    const rb = graph.nodes[E.b].radius;
+    let s = ra + 10;
+    while (s < E.length - rb - 10) {
+      graph.centre(e, s, P);
+      // Outward normal on this side.
+      const nx = -P.tz * side;
+      const nz = P.tx * side;
+      const used = place(P.x, P.z, headingOf(-nx, -nz), P.tx, P.tz, nx, nz);
+      s += used > 0 ? used : 6;
+    }
+  };
+
+  // Shops on the boulevard: set back behind a car park.
+  for (let e = 0; e < graph.edges.length; e++) {
+    if (graph.edges[e].kind !== 'boulevard') continue;
+    for (const side of [1, -1] as const) {
+      walk(e, side, (x, z, rot, tx, tz, nx, nz) => {
+        if (rand() < 0.18) return 14;
+        const isMotel = !motel && rand() < 0.15;
+        const w = isMotel ? 34 : 13 + rand() * 9;
+        const d = isMotel ? 11 : 11 + rand() * 5;
+        const park = 13;
+        const off = BOULEVARD_W / 2 + SIDEWALK_W + park + d / 2;
+        const b: Obb = { cx: x + nx * off, cz: z + nz * off, hx: w / 2, hz: d / 2, rot };
+        if (!free(b, 4)) return 8;
+        boxes.push(b);
+        const sign = isMotel ? SIGN_MOTEL : signs[nextSign++ % signs.length];
+        if (isMotel) motel = true;
+        lots.push({ kind: isMotel ? 'motel' : 'shop', x: b.cx, z: b.cz, rot, w, d, h: isMotel ? 6.6 : 4.4 + rand() * 1.2, wall: Math.floor(rand() * WALLS.length), roof: Math.floor(rand() * ROOFS.length), sign, seed: rand() });
+        const po = BOULEVARD_W / 2 + SIDEWALK_W + park / 2 + 0.5;
+        pads.push({ x: x + nx * po, z: z + nz * po, rot, w: w + 4, d: park, bays: true });
+        for (let k = 0; k < 3; k++) {
+          if (rand() < 0.45) continue;
+          const along = (k - 1) * (w / 3.2);
+          parked.push({ x: x + nx * (po + 1.5) + tx * along, z: z + nz * (po + 1.5) + tz * along, heading: rot + Math.PI + (rand() - 0.5) * 0.08 });
+        }
+        return w + 6 + rand() * 6;
+      });
+    }
+  }
+
+  // Houses and trailers along the streets, a driveway each.
+  for (let e = 0; e < graph.edges.length; e++) {
+    if (graph.edges[e].kind !== 'street') continue;
+    for (const side of [1, -1] as const) {
+      walk(e, side, (x, z, rot, tx, tz, nx, nz) => {
+        if (rand() < 0.1) return 10;
+        const trailer = rand() < 0.22;
+        const w = trailer ? 5 : 9 + rand() * 3.5;
+        const d = trailer ? 14 : 9 + rand() * 3.5;
+        const setback = 5 + rand() * 3;
+        const off = STREET_W / 2 + SIDEWALK_W + setback + d / 2;
+        const b: Obb = { cx: x + nx * off, cz: z + nz * off, hx: w / 2, hz: d / 2, rot };
+        if (!free(b, 3)) return 6;
+        boxes.push(b);
+        lots.push({ kind: trailer ? 'trailer' : 'house', x: b.cx, z: b.cz, rot, w, d, h: trailer ? 2.8 : 3.1 + rand() * 0.5, wall: Math.floor(rand() * WALLS.length), roof: Math.floor(rand() * ROOFS.length), sign: -1, seed: rand() });
+        // A driveway beside the house, sometimes with a car on it.
+        const dw = 3.4;
+        const side2 = rand() < 0.5 ? 1 : -1;
+        const along = side2 * (w / 2 + dw / 2 + 0.4);
+        const dOff = STREET_W / 2 + SIDEWALK_W + setback / 2 + 3;
+        const dx = x + nx * dOff + tx * along;
+        const dz = z + nz * dOff + tz * along;
+        const drive: Obb = { cx: dx, cz: dz, hx: dw / 2, hz: 3.5, rot };
+        if (free(drive, 2)) {
+          pads.push({ x: dx, z: dz, rot, w: dw, d: setback + 6, bays: false });
+          if (rand() < 0.45) parked.push({ x: dx, z: dz, heading: rot + (rand() < 0.5 ? 0 : Math.PI) });
+        }
+        return w + 7 + rand() * 6;
+      });
+    }
+  }
+
+  // --- Piers off the north shore and the beach, a marina at the east ---
+  const piers: Pier[] = [];
+  const boats: Boat[] = [];
+  const shoreOut = (s: number, north: boolean) => {
+    const t = north ? tNorth(s) : tSouth(s);
+    const a = F.at(s, t - (north ? 2 : -2));
+    const b = F.at(s, t + (north ? 10 : -10));
+    const l = len2(b.x - a.x, b.z - a.z);
+    return { x: a.x, z: a.z, rot: headingOf((b.x - a.x) / l, (b.z - a.z) / l) };
+  };
+  for (let s = 40; s < L * 0.78; s += 34 + rand() * 40) {
+    if (rand() < 0.35) continue;
+    const p = shoreOut(s, true);
+    const length = 16 + rand() * 14;
+    piers.push({ ...p, length, width: 2.2, lamp: rand() < 0.6 });
+    if (rand() < 0.55) {
+      const side = rand() < 0.5 ? 1 : -1;
+      const k = 0.55 + rand() * 0.3;
+      boats.push({
+        x: p.x + Math.sin(p.rot) * length * k + Math.cos(p.rot) * side * 3.2,
+        z: p.z + Math.cos(p.rot) * length * k - Math.sin(p.rot) * side * 3.2,
+        rot: p.rot + (rand() - 0.5) * 0.2,
+        length: 6 + rand() * 4,
+        paint: Math.floor(rand() * WALLS.length),
+      });
+    }
+  }
+  // The fishing pier off the beach.
+  const fp = shoreOut(L * 0.2, false);
+  piers.push({ ...fp, length: 70, width: 4, lamp: true });
+  const fp2 = shoreOut(L * 0.38, false);
+  piers.push({ ...fp2, length: 34, width: 3, lamp: true });
+  // Marina: a row of slips off the north shore near the east end, boats in them.
+  for (let k = 0; k < 6; k++) {
+    const s = L * 0.83 + k * 13;
+    const p = shoreOut(s, true);
+    piers.push({ ...p, length: 30, width: 2.4, lamp: k % 2 === 0 });
+    for (const side of [1, -1]) {
+      if (rand() < 0.3) continue;
+      const along = 8 + rand() * 16;
+      boats.push({
+        x: p.x + Math.sin(p.rot) * along + Math.cos(p.rot) * side * 3.4,
+        z: p.z + Math.cos(p.rot) * along - Math.sin(p.rot) * side * 3.4,
+        rot: p.rot + (rand() < 0.5 ? 0 : Math.PI),
+        length: 7 + rand() * 5,
+        paint: Math.floor(rand() * WALLS.length),
+      });
+    }
+  }
+  // The marina's boathouse on the shore behind the slips.
+  {
+    const s = L * 0.83 + 32;
+    const p = F.at(s, tNorth(s) - 16);
+    const d = F.dir(s);
+    const rot = headingOf(d.z, -d.x);
+    const b: Obb = { cx: p.x, cz: p.z, hx: 11, hz: 6, rot };
+    if (!boxes.some((o) => obbOverlap(o, b))) {
+      boxes.push(b);
+      lots.push({ kind: 'boathouse', x: p.x, z: p.z, rot, w: 22, d: 12, h: 5.5, wall: 9, roof: 3, sign: SIGN_MARINA, seed: rand() });
+    }
+  }
+  // The lighthouse on the south-east point.
+  {
+    const p = F.at(L + 60, tSouth(L) * 0.72);
+    const b: Obb = { cx: p.x, cz: p.z, hx: 3, hz: 3, rot: 0 };
+    if (insidePoly(coast, p.x, p.z) && !boxes.some((o) => obbOverlap(o, b))) {
+      boxes.push(b);
+      lots.push({ kind: 'lighthouse', x: p.x, z: p.z, rot: 0, w: 6, d: 6, h: 22, wall: 9, roof: 1, sign: -1, seed: rand() });
+    }
+  }
+
+  // --- Street props ---
+  const props: StreetProp[] = [];
+  const lamps: number[] = [];
+  const solids: Rect[] = [];
+  const prop = (kind: StreetPropKind, x: number, z: number, heading: number, scale = 1) => props.push({ kind, x, z, heading, scale, phase: rand() * 10, eastWest: false });
+  const clearOfLots = (x: number, z: number, r: number) => !boxes.some((b) => len2(b.cx - x, b.cz - z) < Math.max(b.hx, b.hz) + r + 1 && obbOverlap(b, { cx: x, cz: z, hx: r, hz: r, rot: 0 }));
+  const padHit = (x: number, z: number) => pads.some((p) => obbOverlap({ cx: p.x, cz: p.z, hx: p.w / 2, hz: p.d / 2, rot: p.rot }, { cx: x, cz: z, hx: 0.6, hz: 0.6, rot: 0 }));
+
+  for (let e = 0; e < graph.edges.length; e++) {
+    const E = graph.edges[e];
+    if (E.kind === 'causeway') continue;
+    const ra = graph.nodes[E.a].radius + 4;
+    const rb = graph.nodes[E.b].radius + 4;
+    if (E.kind === 'boulevard') {
+      // The median: palms and twin lamps alternating.
+      let k = 0;
+      for (let s = ra + 6; s < E.length - rb; s += 13, k++) {
+        graph.centre(e, s, P);
+        if (!onLand(P.x, P.z, 2)) continue;
+        if (k % 2 === 0) {
+          prop('palm', P.x, P.z, rand() * 6.28, 0.9 + rand() * 0.35);
+        } else {
+          // Two lamps back to back, an arm over each carriageway.
+          for (const side of [1, -1]) {
+            const dx = -P.tz * side;
+            const dz = P.tx * side;
+            prop('streetlamp', P.x - dx * 0.3, P.z - dz * 0.3, headingOf(dx, dz));
+            lamps.push(P.x + dx * (LAMP_ARM - 0.3), P.z + dz * (LAMP_ARM - 0.3));
+          }
+          solids.push({ minX: P.x - 0.3, minZ: P.z - 0.3, maxX: P.x + 0.3, maxZ: P.z + 0.3 });
+        }
+      }
+    }
+    // Lamps down one side of every road, every 34 m; hydrants, bins and benches here and there.
+    const lampSide = e % 2 === 0 ? 1 : -1;
+    for (let s = ra + 8; s < E.length - rb; s += 34) {
+      graph.centre(e, s, P);
+      const nx = -P.tz * lampSide;
+      const nz = P.tx * lampSide;
+      const off = E.width / 2 + 0.6;
+      const x = P.x + nx * off, z = P.z + nz * off;
+      if (!onLand(x, z, 1) || !roadClear(x, z, 0.3)) continue;
+      prop('streetlamp', x, z, headingOf(-nx, -nz));
+      lamps.push(x - nx * LAMP_ARM, z - nz * LAMP_ARM);
+      solids.push({ minX: x - 0.3, minZ: z - 0.3, maxX: x + 0.3, maxZ: z + 0.3 });
+    }
+    for (let s = ra + 20; s < E.length - rb; s += 45 + rand() * 40) {
+      graph.centre(e, s, P);
+      const side = rand() < 0.5 ? 1 : -1;
+      const nx = -P.tz * side;
+      const nz = P.tx * side;
+      const off = E.width / 2 + 1.2;
+      const x = P.x + nx * off, z = P.z + nz * off;
+      if (!onLand(x, z, 1) || !roadClear(x, z, 0.5) || padHit(x, z)) continue;
+      const r = rand();
+      prop(r < 0.35 ? 'hydrant' : r < 0.7 ? 'trash_bin' : r < 0.85 ? 'mailbox' : 'bench', x, z, headingOf(-nx, -nz));
+    }
+  }
+
+  // Trees and palms over the open ground: yards, verges, the scrub at the ends.
+  const trees: Array<{ x: number; z: number; r: number }> = [];
+  const bx0 = Math.min(...coastPts.filter((_, i) => i % 2 === 0));
+  const bx1 = Math.max(...coastPts.filter((_, i) => i % 2 === 0));
+  const bz0 = Math.min(...coastPts.filter((_, i) => i % 2 === 1));
+  const bz1 = Math.max(...coastPts.filter((_, i) => i % 2 === 1));
+  const tryTree = (x: number, z: number) => {
+    const sand = onSand(x, z);
+    if (!onLand(x, z, sand ? 6 : 2.5) || !roadClear(x, z, SIDEWALK_W + 1.5) || !clearOfLots(x, z, 2) || padHit(x, z)) return;
+    if (trees.some((t) => len2(t.x - x, t.z - z) < 6.5)) return;
+    const palm = sand || rand() < 0.35;
+    if (sand && rand() < 0.6) return;
+    const r = palm ? 1.5 : 2.6 + rand() * 1.4;
+    trees.push({ x, z, r });
+    prop(palm ? 'palm' : rand() < 0.75 ? 'tree_round' : 'tree_tall', x, z, rand() * 6.28, palm ? 0.85 + rand() * 0.45 : 0.85 + rand() * 0.5);
+  };
+  for (let i = 0; i < 5200; i++) tryTree(bx0 + rand() * (bx1 - bx0), bz0 + rand() * (bz1 - bz0));
+
+  // --- Collision ---
+  const obstacles: Rect[] = [
+    ...boxes.map(obbRect),
+    ...trees.map((t) => ({ minX: t.x - 0.4, minZ: t.z - 0.4, maxX: t.x + 0.4, maxZ: t.z + 0.4 })),
+    ...solids,
+  ];
+  // Barriers across the causeways' far ends (the mainland's bridges are out).
+  for (const n of [westFar, eastFar]) {
+    const N = graph.nodes[n];
+    obstacles.push({ minX: N.x - 10, minZ: N.z - 10, maxX: N.x + 10, maxZ: N.z + 10 });
+  }
+
+  // Lamps at the piers' ends.
+  for (const p of piers) {
+    if (!p.lamp) continue;
+    lamps.push(p.x + Math.sin(p.rot) * (p.length - 1), p.z + Math.cos(p.rot) * (p.length - 1));
+  }
+
+  // Spawn: on the boulevard near the middle, heading east.
+  const mid = F.at(L * 0.45, -BOULEVARD_W / 4 - BOULEVARD_MEDIAN / 4);
+  const md = F.dir(L * 0.45);
+  const spawn: ParkSpot = { x: mid.x, z: mid.z, heading: headingOf(md.x, md.z) };
+
+  const all = [...coastPts];
+  for (const n of graph.nodes) all.push(n.x, n.z);
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < all.length; i += 2) {
+    minX = Math.min(minX, all[i]);
+    maxX = Math.max(maxX, all[i]);
+    minZ = Math.min(minZ, all[i + 1]);
+    maxZ = Math.max(maxZ, all[i + 1]);
+  }
+  const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
+
+  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, obstacles, bounds };
+}
+
+const HIT = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+
+/** Round an end of the island: an arc from the shore point at (s, tFrom) to (s, tTo), bulging `dir` along the spine (+1 east). */
+function capArc(F: Frame, s: number, tFrom: number, tTo: number, dir: 1 | -1, push: (p: { x: number; z: number }) => void): void {
+  const mid = (tFrom + tTo) / 2;
+  const r = Math.abs(tFrom - tTo) / 2;
+  const reach = r * 0.85;
+  const n = 22;
+  for (let i = 1; i < n; i++) {
+    const a = (i / n) * Math.PI;
+    const t = mid + (tFrom - mid) * Math.cos(a);
+    const ds = Math.sin(a) * reach * (1 + 0.06 * Math.sin(i * 1.7));
+    push(F.at(s + dir * ds, t));
+  }
+}
+
+function shuffled<T>(rand: () => number, a: T[]): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Low Key's areas, in the city's District slots (the area card, the scanner and the captions name them). */
+export const LOW_KEY_AREAS: Readonly<Record<District, string>> = {
+  downtown: 'THE STRIP',
+  residential: 'SEAGRAPE',
+  arts: 'SUNSET BEACH',
+  industrial: 'THE MARINA',
+  oldtown: 'LIGHTHOUSE POINT',
+};
+
+/** Which area (x, z) is in: near the marina's boathouse, the lighthouse or the beach, else by how far west. */
+export function lowKeyAreaOf(island: LowKeyIsland): (x: number, z: number) => District {
+  const marina = island.lots.find((l) => l.kind === 'boathouse');
+  const light = island.lots.find((l) => l.kind === 'lighthouse');
+  return (x, z) => {
+    if (marina && len2(x - marina.x, z - marina.z) < 90) return 'industrial';
+    if (light && len2(x - light.x, z - light.z) < 110) return 'oldtown';
+    if (insidePoly(island.beach, x, z) || polyDistance(island.beach, x, z) < 25) return 'arts';
+    return x < -170 ? 'residential' : 'downtown';
+  };
+}

@@ -32,8 +32,13 @@ describe('settings: sanitising what was stored', () => {
       debugLabels: true,
       scanner: false,
       screenFilter: true,
+      view: 'angled',
     };
     expect(sanitizeSettings(stored)).toEqual(stored);
+  });
+
+  it('an unknown view falls back to the overhead one', () => {
+    expect(sanitizeSettings({ view: 'sideways' }).view).toBe('overhead');
   });
 
   it('unknown preset and steering names fall back to the defaults', () => {
