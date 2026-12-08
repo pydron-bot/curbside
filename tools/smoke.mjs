@@ -175,7 +175,8 @@ async function play(page, label, full = true, testTools = false) {
   check(fresh.titleModes.length === 0 && fresh.due, `${label}: a fresh save: no side modes on the title (${fresh.titleModes.join(', ') || 'none'}), the cold open due`);
   // PLAY and SETTINGS only (OBSERVE too with Test tools on, as a testing mode).
   const freshButtons = (await titleButtons(page)).join(', ');
-  const want = testTools ? 'PLAY, OBSERVE, SETTINGS' : 'PLAY, SETTINGS';
+  // LOW KEY: the other map (THE CITY when on the island).
+  const want = testTools ? 'PLAY, LOW KEY, OBSERVE, SETTINGS' : 'PLAY, LOW KEY, SETTINGS';
   check(freshButtons === want, `${label}: a fresh save's title: ${freshButtons}${freshButtons === want ? '' : ` (want ${want})`}`);
   await coldOpen(page, label, false);
   const r = await page.evaluate(async () => {
@@ -196,7 +197,7 @@ async function play(page, label, full = true, testTools = false) {
   // In the getaway, the cold open has run: OBSERVE (and CHARACTER, HOW TO PLAY) on the title from now on.
   await page.evaluate(() => window.__ub.enterTitle());
   const after = (await titleButtons(page)).join(', ');
-  const wantAfter = 'PLAY, OBSERVE, CHARACTER, SETTINGS, HOW TO PLAY';
+  const wantAfter = 'PLAY, LOW KEY, OBSERVE, CHARACTER, SETTINGS, HOW TO PLAY';
   check(after === wantAfter, `${label}: after the cold open, the title: ${after}${after === wantAfter ? '' : ` (want ${wantAfter})`}`);
   if (!full) return r;
   const again = await page.evaluate(() => {
