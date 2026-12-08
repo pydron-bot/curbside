@@ -12,7 +12,7 @@ import struct
 import sys
 from pathlib import Path
 
-CHAR_SLOTS = ("skin", "hair", "shirt", "pants", "shoes", "badge")
+CHAR_SLOTS = ("skin", "hair", "shirt", "pants", "shoes", "badge", "accent")
 CAR_KINDS = {"paint", "glass", "headlight", "taillight", "tyre", "trim", "siren_red", "siren_blue"}
 CHAR_BONES = {"root", "hips", "chest", "head", "arm.L", "arm.R", "leg.L", "leg.R"}
 CHAR_CLIPS = {
@@ -26,7 +26,7 @@ CHAR_CLIPS = {
 }
 CHARACTER_FILES = re.compile(r"^(player(_f)?|ped_\w+|cop|vex|tuna|pike)\.glb$")
 TWO_WHEELERS = {"scooter": 600, "cop_bike": 600}
-BUDGET = {"pigeon": 40, "character": 600, "vehicle": 1500, "vehicle_heli": 1500, "prop": 300, "debris": 80}
+BUDGET = {"pigeon": 40, "character": 700, "vehicle": 1500, "vehicle_heli": 1500, "prop": 300, "debris": 80}
 # Large props that are allowed more than the small-prop budget.
 PROP_BUDGET_OVERRIDE = {"rocket": 60, "frenzy_token": 120, "spray_booth": 300, "streetlamp": 300, "traffic_light": 300, "water_tank": 300, "palm": 300, "ramp": 300}
 # Street props, round 2 (docs/BLENDER_TODO.md §10): one shared draw for the street family, so tight.
@@ -134,6 +134,26 @@ def check_character(path, gltf):
         problem(f"{path.name}: {len(roots)} roots; the character loader merges every mesh into one person")
     root = roots[0]
     tris, mats, _ = subtree_stats(gltf, root)
+    # Crowd variants (characters.py add_variants): extras.variant = group * 256 + a mask of the options
+    # a part shows in. Only one option per group is drawn, so the budget is on the most that can show.
+    base, groups = 0, {}
+    for n, _ in walk(gltf, root):
+        node = gltf["nodes"][n]
+        if "mesh" not in node:
+            continue
+        t = mesh_tris(gltf, node["mesh"])
+        v = node.get("extras", {}).get("variant")
+        if v is None:
+            base += t
+            continue
+        per = groups.setdefault(v // 256, [0] * 8)
+        for o in range(8):
+            if v % 256 & (1 << o):
+                per[o] += t
+    if groups:
+        shown = base + sum(max(per) for per in groups.values())
+        print(f"  variants: {tris} tris in the file, at most {shown} shown")
+        tris = shown
     bones = [gltf["nodes"][j].get("name") for j in gltf["skins"][0]["joints"]] if gltf.get("skins") else []
     if not bones:  # rigid parts: bones are the nodes meshes hang off
         bones = sorted({gltf["nodes"][n].get("name") for n, _ in walk(gltf, root)

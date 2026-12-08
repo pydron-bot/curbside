@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.43.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.45.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -42,7 +42,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   rain dims the sun. **Ask the owner** whether the slower response (units
   from the station, not round the corner) feels right; roadblocks, the
   helicopter and the scenes' police still appear near the player.
-  **0.44.0** ([HISTORY.md](HISTORY.md)): the city's scenes on the island
+  **0.45.0** ([HISTORY.md](HISTORY.md)): the city's scenes on the island
   (`Scene.island`), zebra crossings with kerb waits, the seaside (anglers,
   beachgoers, boats under way), and the paving no longer hiding the ring
   and tyre marks. **Ask the owner** how busy the island feels on the phone

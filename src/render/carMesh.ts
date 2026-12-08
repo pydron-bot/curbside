@@ -21,6 +21,10 @@ export interface CarMesh {
   siren: boolean;
   /** Neon under the body (sRGB hex), or -1: rolled by CarBatch (carNeon.ts). */
   underglow: number;
+  /** Age and grime, 0 showroom .. 1 a rusting beater: rolled by CarBatch (carWear). */
+  wear: number;
+  /** Bodywork damage, 0 .. 1 (dents and scratches): the game sets it from health each frame. */
+  damage: number;
 }
 
 /** Surface kinds, per vertex; the car shader looks up paint/glass/lights by these. */
@@ -122,5 +126,5 @@ export function createCarMesh(archetype: VehicleArchetype, paint: Color): CarMes
   const root = new Group();
   const frontWheels = [new Object3D(), new Object3D()];
   root.add(...frontWheels);
-  return { root, frontWheels, archetype, paint, charred: false, siren: false, underglow: -1 };
+  return { root, frontWheels, archetype, paint, charred: false, siren: false, underglow: -1, wear: 0, damage: 0 };
 }

@@ -963,7 +963,7 @@ most this.
   island (68 s), fixed by routing to the point's road (`stepTowardPoint`,
   28 s). The core-city pins moved for the station's bays and the
   firehouse's driveway only (props diffed).
-- **0.44.0 (2026-12-08), Low Key comes alive.** The owner's "make Low Key
+- **0.45.0 (2026-12-08), Low Key comes alive.** The owner's "make Low Key
   feel more alive" (they picked all four: the city's pavement scenes, its
   road scenes, walkers at junctions, island-only life) and a bug from their
   screenshot: the marker ring vanished in junctions (the paving's junction

@@ -81,8 +81,9 @@ describe('the core city (today’s 16 × 16) at any size', () => {
     expect.soft(hash(d.street.vendors.filter((v) => inCore(v.x, v.z)))).toBe('fbe0dd1a');
     // Roofs and shopfronts: keyed by where each building stands (W3-D), so the core's hold at any size.
     // Without the rooftop neon (0.22.0), which has its own stream and its own pin below: nothing else moved.
+    // Nor the rooftop kit (0.43.0), on its own stream too (it only reads the roof, its props and the pool/sign).
     const plans = planBuildings(city).filter((_p, i) => centre(city.buildings[i]));
-    expect.soft(hash(plans.map(({ roofNeon: _n, roofPool: _p, ...rest }) => rest))).toBe('be684bc5');
+    expect.soft(hash(plans.map(({ roofNeon: _n, roofPool: _p, roofKit: _k, ...rest }) => rest))).toBe('be684bc5');
     expect.soft(hash(plans.map((p) => p.roofPool))).toBe('bf2f98e2');
     // Painted signs (0.26.0) were drawn last on the neon's stream: without them, the neon is as it was.
     expect.soft(hash(plans.map((p) => p.roofNeon && { ...p.roofNeon, sign: p.roofNeon.sign && (({ painted: _x, ...r }) => r)(p.roofNeon.sign) }))).toBe('fede67f1');

@@ -15,6 +15,7 @@ import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, isCarPa
 import { DISTRICTS, DISTRICT_STYLES, PAVINGS } from './districts';
 import { roadRules } from './roadRules';
 import { setDarkLamps } from '../render/shaderLib';
+import { pixelInkGlsl, pixelWordsGlsl } from '../render/pixelFont';
 
 /** Ground extends one block past the city on every side (ring road, walls, then the water). */
 const GROUND_SIZE = 2 * HALF_EXTENT + 2 * BLOCK_SIZE;
@@ -226,6 +227,10 @@ function boxBlur(src: Float32Array, dst: Float32Array, n: number, step: number, 
 
 const f = (v: number) => v.toFixed(3);
 const HALF_ROAD = ROAD_WIDTH / 2;
+
+/** Words a lane can carry (each ≤ 4 letters to fit across one lane): gWord's index. */
+const ROAD_WORDS = ['STOP', 'SLOW', 'BUS', 'ONLY', 'XING'];
+const ROAD_FONT_GLSL = `${pixelWordsGlsl('G', ROAD_WORDS, 4)}\n${pixelInkGlsl('G')}`;
 /** Lot interior starts this far from a road centreline. */
 const LOT_EDGE = HALF_ROAD + SIDEWALK;
 
@@ -236,6 +241,7 @@ const LOT_EDGE = HALF_ROAD + SIDEWALK;
  * r = offset from the nearest road centrelines (−32..32).
  */
 const GROUND_GLSL = /* glsl */ `
+${ROAD_FONT_GLSL}
 const float G_HALF_ROAD = ${f(HALF_ROAD)};
 const float G_LOT = ${f(BLOCK_SIZE / 2 - LOT_EDGE)};
 const float G_KERB = ${f(BLOCK_SIZE / 2 - HALF_ROAD)};
@@ -344,6 +350,23 @@ vec3 asphalt(vec2 w, float a, float b, float roadAxis, bool horizontal, float px
     float grooves = ubLine(fract(md * 9.0) - 0.5, 0.18, 0.2) * fineFade;
     c = mix(c, srgb(0.27, 0.27, 0.28) * (1.0 - 0.2 * grooves), cover);
     c *= 1.0 - rim * 0.35;
+    // Oil streak down the middle of each lane (between the wheel paths), patchy.
+    float streak = ubLine(abs(b) - 4.0, 0.35, 0.3) * smoothstep(0.45, 0.75, ubNoise(vec2(a * 0.18, b) + segId));
+    c *= 1.0 - 0.1 * streak;
+    // Utility trench: a narrow strip cut straight across the road and refilled, on some segments.
+    float th = ubHash(vec2(segId, 23.0));
+    if (th < 0.4) {
+      float ta = abs(a) - (13.5 + th * 40.0);
+      float trench = ubBand(ta, -0.45, 0.45, px) * step(abs(b), 7.6);
+      c = mix(c, srgb(0.2, 0.21, 0.22) * (0.95 + 0.1 * mid), trench);
+      c *= 1.0 - 0.2 * ubLine(abs(ta) - 0.45, 0.025, px) * step(abs(b), 7.6);
+    }
+    // Tar snakes: sealed cracks, wide glossy black squiggles, on about a third of segments.
+    if (ubHash(vec2(segId, 29.0)) < 0.33) {
+      float sn = ubNoise(w * 0.3 + segId) - 0.5;
+      float snake = (1.0 - smoothstep(0.012, 0.024 + px * 0.4, abs(sn))) * smoothstep(0.55, 0.75, ubNoise(w * 0.12 + 50.0));
+      c = mix(c, srgb(0.1, 0.1, 0.11), snake * 0.8);
+    }
   }
   // Cracks: hairlines along a noise contour, in a few clustered patches,
   // gone by the time a line would be thinner than a pixel (no scribble when zoomed out).
@@ -352,6 +375,40 @@ vec3 asphalt(vec2 w, float a, float b, float roadAxis, bool horizontal, float px
   float crack = 1.0 - smoothstep(0.0, 0.008 + px * 0.5, abs(n));
   c *= 1.0 - crack * crackMask * 0.25;
   return c;
+}
+
+/**
+ * A painted word in lane space: u across the lane (driver's right +, 0 at the
+ * lane's centre), v along it from the word's near edge toward the junction.
+ * 5×7 glyphs stretched along the lane (as real road lettering is) so they read
+ * from a low angle; hard pixels up close, an even wash once they're sub-pixel.
+ */
+float gWord(float u, float v, int word, float px) {
+  const float CW = 0.17, CH = 0.36;
+  int len = G_WORD_LEN[word];
+  float width = float(len * 6 - 1) * CW;
+  float x = (u + width * 0.5) / CW;
+  if (x < 0.0 || v < 0.0 || x >= float(len * 6 - 1) || v >= 7.0 * CH) return 0.0;
+  float ink = gInk(word, int(x), 6 - int(v / CH));
+  return mix(ink, 0.45, smoothstep(0.05, 0.14, px));
+}
+
+/** A lane arrow in lane space (as gWord, v from its tail): 0 straight, 1 left, 2 right, 3 straight+left, 4 straight+right. */
+float gArrow(float u, float v, int kind, float px) {
+  bool straight = kind == 0 || kind >= 3;
+  float s = (kind == 1 || kind == 3) ? -1.0 : 1.0;
+  float cover = 0.0;
+  // Shaft, then the straight-on head.
+  float shaftTop = straight ? 3.0 : 1.95;
+  cover = max(cover, ubBand(u, -0.15, 0.15, px) * ubBand(v, 0.0, shaftTop, px));
+  if (straight) cover = max(cover, ubBand(v, 3.0, 4.5, px) * ubBand(abs(u) - (4.5 - v) * 0.45, -9.0, 0.0, px));
+  if (kind != 0) {
+    // The turn: a bar out to the side, then a head pointing across the lane.
+    float su = u * s;
+    cover = max(cover, ubBand(su, -0.15, 0.75, px) * ubBand(v, 1.65, 1.95, px));
+    cover = max(cover, ubBand(su, 0.75, 1.75, px) * ubBand(abs(v - 1.8) - (1.75 - su) * 0.62, -9.0, 0.0, px));
+  }
+  return cover;
 }
 
 /** Road paint (rgb, coverage) on a road segment. a along the road, b across it. */
@@ -367,7 +424,22 @@ vec4 roadPaint(vec2 w, float a, float b, bool horizontal, float px, float segId)
   float stop = ubBand(aa, 11.7, 12.1, px) * ubBand(abs(b), 0.35, 7.6, px) * incoming;
   // Zebra crossing just outside the junction.
   float zebra = ubBand(aa, 8.8, 11.3, px) * ubBand(abs(b), 0.0, 7.6, px) * ubLine(fract((b + 7.6) / 1.2) - 0.27, 0.27, px / 1.2);
-  float whiteCover = max(stop, zebra) * wear;
+  // Lane arrows and the odd word on the approach, each lane's own: u is
+  // across the lane toward the driver's right, along the road toward the junction.
+  float legend = 0.0;
+  if (incoming > 0.5 && aa > 13.5 && aa < 27.0 && abs(b) > 1.0) {
+    float h = ubHash(vec2(segId, sign(a) * 5.0 + 41.0));
+    float u = (b - 4.0 * sign(b)) * (horizontal ? -sign(a) : sign(a));
+    int kind = int(floor(fract(h * 7.31) * 5.0));
+    if (h < 0.72) legend = gArrow(u, 18.8 - aa, kind, px);
+    if (fract(h * 13.7) < 0.5) {
+      // A pure turn lane says ONLY; the rest STOP, SLOW, BUS or XING.
+      int pick = int(floor(fract(h * 29.3) * 4.0));
+      int word = (h < 0.72 && (kind == 1 || kind == 2)) ? 3 : (pick == 3 ? 4 : pick);
+      legend = max(legend, gWord(u, 25.6 - aa, word, px));
+    }
+  }
+  float whiteCover = max(max(stop, zebra), legend * 0.9) * wear;
   float yellowCover = centre * wear;
   float inBox = ubBand(aa, 8.8, 11.3, px) * ubBand(abs(b), 0.0, 7.6, px);
   // About one crossing in four is painted in its part of town's style, faded

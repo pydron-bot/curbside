@@ -21,7 +21,9 @@ import {
 import { BREACH_FRAGMENT_GLSL, BREACH_VERTEX_GLSL, breachUniforms } from '../render/breachScars';
 import { shaderLookGlsl } from '../render/lookTuning';
 import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, seeThroughKey, replace, useWorldUniforms, worldUniforms } from '../render/shaderLib';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type City, type Rect } from './city';
+import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type Building, type City, type Rect } from './city';
+import { SHOP_WORDS, SHOP_WORD_MAX, awningSign } from './shopSigns';
+import { pixelInkGlsl, pixelWordsGlsl } from '../render/pixelFont';
 import { AWNING_DEPTH, AWNING_HEIGHT, planBuildings, NEON_ANIM, type BuildingPlan, type NeonAnim, type RoofNeon, type RoofProp, type Side } from './buildingPlans';
 import { DISTRICTS, DISTRICT_STYLES, ROOF_TYPES, type District, type RoofType } from './districts';
 import { LAMP_ARM, LAMP_HEIGHT, generateStreetLamps } from './streetLamps';
@@ -234,7 +236,8 @@ function fillChunks(city: City, plans: readonly BuildingPlan[]): Map<number, Chu
       DISTRICTS.indexOf(b.district),
     ]);
     addRoofProps(c, plan, color, m);
-    addShopfronts(c, b, plan, m);
+    for (const k of plan.roofKit) c.add(k.shape === 'cyl' ? 'cylinders' : 'boxes', boxMatrix(k, k.y0, k.height, m), color.set(k.colour), [k.glow]);
+    addShopfronts(c, b, plan, m, city.seed);
     if (plan.roofNeon) addRoofNeon(c, b, plan.roofNeon, m);
     if (plan.roofPool) addRoofPool(c, b, plan.roofPool, m);
   });
@@ -327,9 +330,11 @@ const OUTWARD = [
   [-1, 0],
 ] as const;
 
-/** Awnings over the sidewalk, a neon tube along their edge, and the neon's glow on the pavement. */
-function addShopfronts(c: ChunkBuilder, b: Rect, plan: BuildingPlan, m: Matrix4): void {
+/** Awnings over the sidewalk (lettered and striped: shopSigns.ts), a neon tube along their edge, and the neon's glow on the pavement. */
+function addShopfronts(c: ChunkBuilder, b: Building, plan: BuildingPlan, m: Matrix4, citySeed: number): void {
   const color = new Color();
+  const yaw = new Quaternion();
+  const pitch = new Quaternion();
   for (const s of plan.shopfronts) {
     if (!s.awning) continue;
     const [ox, oz] = OUTWARD[s.side];
@@ -337,20 +342,17 @@ function addShopfronts(c: ChunkBuilder, b: Rect, plan: BuildingPlan, m: Matrix4)
     const face = s.side === 0 ? b.minZ : s.side === 1 ? b.maxX : s.side === 2 ? b.maxZ : b.minX;
     const mid = (s.from + s.to) / 2;
     const width = s.to - s.from;
-    // Awning: a thin slab sloping down and out from the wall.
+    // Awning: a thin slab sloping down and out from the wall. Its local +z
+    // points out to the street and +x to the right of someone facing the
+    // shop, so the lettering (propMaterial) reads from the street.
     const cx = alongX ? mid : face + (ox * AWNING_DEPTH) / 2;
     const cz = alongX ? face + (oz * AWNING_DEPTH) / 2 : mid;
     const slope = 0.28;
-    const q = new Quaternion().setFromAxisAngle(
-      new Vector3(alongX ? 1 : 0, 0, alongX ? 0 : 1),
-      alongX ? slope * oz : -slope * ox,
-    );
-    m.compose(
-      new Vector3(cx, AWNING_HEIGHT - 0.1, cz),
-      q,
-      new Vector3(alongX ? width : AWNING_DEPTH, 0.1, alongX ? AWNING_DEPTH : width),
-    );
-    c.add('boxes', m, color.set(s.awning), [0]);
+    yaw.setFromAxisAngle(UP, Math.atan2(ox, oz));
+    pitch.setFromAxisAngle(X_AXIS, slope);
+    m.compose(new Vector3(cx, AWNING_HEIGHT - 0.1, cz), yaw.multiply(pitch), new Vector3(width, 0.1, AWNING_DEPTH));
+    const sign = awningSign(s, b, citySeed);
+    c.add('boxes', m, color.set(s.awning), [SHOP_SIGN + (sign.stripes ? 100 : 0) + sign.word + 1]);
     if (!s.neon) continue;
     const ex = alongX ? mid : face + ox * (AWNING_DEPTH + 0.05);
     const ez = alongX ? face + oz * (AWNING_DEPTH + 0.05) : mid;
@@ -375,6 +377,10 @@ function neonGlow(glow: number, anim: NeonAnim, flicker: boolean, painted = fals
   return flicker ? -g : g;
 }
 const PAINTED = 1000;
+/** aGlow of an awning: SHOP_SIGN + 100 if striped + its SHOP_WORDS index + 1 (0 for none). No glow. */
+const SHOP_SIGN = 3000;
+const UP = new Vector3(0, 1, 0);
+const X_AXIS = new Vector3(1, 0, 0);
 
 /** Neon glow (aGlow) of a rooftop tube and sign; see neonGlow. */
 const ROOF_TUBE_GLOW = 0.8;
@@ -723,6 +729,41 @@ vec3 billboard(vec3 l, vec3 sc, vec3 accent, float seed) {
   // A dark frame round the edge.
   float frame = step(hs.x - 0.08, abs(p.x)) + step(hs.y - 0.08, abs(p.y));
   return mix(c, ink, min(frame, 1.0));
+}
+
+${pixelWordsGlsl('SH', SHOP_WORDS, SHOP_WORD_MAX)}
+${pixelInkGlsl('SH')}
+
+/**
+ * An awning's canvas (cityMesh addShopfronts: local +z out to the street, +x
+ * to the right seen from it): stripes, and the shop's trade in cream capitals
+ * across the top, the letters' feet toward the street (n: the world normal).
+ */
+vec3 awning(vec3 l, vec3 sc, vec3 base, float stripes, int word, vec3 n) {
+  if (l.y < 0.45) return base;
+  vec2 p = vec2(l.x * sc.x, l.z * sc.z);
+  vec3 cream = vec3(0.8, 0.76, 0.66);
+  vec3 c = base;
+  if (stripes > 0.5) c = mix(base, cream, step(0.5, fract(p.x / 0.7)));
+  // A hem along the street edge.
+  c = mix(c, base * 0.7, step(sc.z * 0.5 - 0.09, p.y));
+  if (word >= 0) {
+    // The camera is always north-up: a north-facing awning's name is turned
+    // round to read upright on screen (the rest read from their street).
+    if (n.z < -0.1) p = -p;
+    int len = SH_WORD_LEN[word];
+    float cols = float(len * 6 - 1);
+    float cw = min(0.1, (sc.x - 0.4) / cols);
+    float ch = min(0.11, cw * 1.3);
+    float x = p.x / cw + cols * 0.5;
+    float y = (p.y + 3.5 * ch) / ch;
+    bool inWord = x >= 0.0 && x < cols && y >= 0.0 && y < 7.0;
+    if (inWord && stripes > 0.5) c = base;
+    // A plain awning in a pale colour gets dark letters.
+    vec3 ink = dot(base, vec3(0.3, 0.55, 0.15)) > 0.4 ? vec3(0.05, 0.05, 0.06) : cream;
+    if (inWord) c = mix(c, ink, shInk(word, int(x), int(y)));
+  }
+  return c;
 }`;
 
 /**
@@ -770,6 +811,13 @@ export function propMaterial(opts: { lampList?: boolean } = {}): MeshLambertMate
       '#include <emissivemap_fragment>',
       `// Neon (cityMesh neonGlow): |aGlow| = 100 × animation + brightness; negative stutters now and then. Seeded per 32 m cell.
       float glowAbs = abs(vGlow);
+      // An awning (SHOP_SIGN): its stripes and lettering, no glow.
+      if (glowAbs > ${SHOP_SIGN - 0.5}) {
+        float code = glowAbs - ${SHOP_SIGN}.0;
+        float striped = step(99.5, code);
+        diffuseColor.rgb = awning(vPropLocal, vPropScale, diffuseColor.rgb, striped, int(code - striped * 100.0 + 0.5) - 1, normalize(vPropNormal));
+        glowAbs = 0.0;
+      }
       // A painted sign: its advert by day (diffuse), its neon fading in with the night.
       float painted = step(${PAINTED - 0.5}, glowAbs);
       glowAbs -= painted * ${PAINTED}.0;

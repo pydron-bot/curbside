@@ -62,6 +62,29 @@ the first time it comes into view.
   rooftop props, awnings, neon, lamps and trees; `world/districts.ts` and
   `world/buildingPlans.ts` (pure, tested) decide districts, heights,
   palettes, roof types, props and shopfronts.
+- **City detail (0.44.0)**, all in existing batches and shaders (no new draw call):
+  - *Rooftop kit* (`world/roofKit.ts`, its own stream; `BuildingPlan.roofKit`,
+    `tests/roofKit.test.ts`): flat roofs get an access housing or hatch,
+    galvanised ducts from the AC units, pads, conduit, vent stacks, fans,
+    pipe runs, skylights (faintly lit at night), drains, paver paths, a
+    safety rail on tall downtown roofs and crates, clear of the props, the
+    pool deck and the roof sign.
+  - *Road legends* (`ground.ts` gWord / gArrow): lane arrows (straight,
+    turns, combos) and the odd STOP / SLOW / BUS / ONLY / XING on each
+    junction approach, stretched along the lane and reading from the
+    driver's seat (so southbound ones are upside down on screen), plus oil
+    streaks, refilled utility trenches and tar snakes.
+  - *Shop signs* (`world/shopSigns.ts`): about half the awnings carry their
+    trade in pixel capitals (generic trades by district, never brands),
+    some striped; the awning's aGlow carries the word (cityMesh SHOP_SIGN)
+    and `propMaterial` draws it, turned to read upright on the north-up
+    camera. Shader text shares `render/pixelFont.ts` (5×7, baked into GLSL
+    const arrays).
+  - *Car wear* (`vehicleBatch.ts` CAR_WEAR_GLSL, `aWear`): each car rolls an
+    age (`carWear`: most a little grimy, a tenth rusting beaters, fleets and
+    the limo clean) for grime up from the sills, roof dust and rust; damage
+    (from health, full just before the fire) adds primer scrapes, dark
+    creases and a crumpled normal.
 - **Neon city (0.22.0).** The in-game look follows the title screen's
   synthwave neon, all at no new draw call or pass:
   - *Grade* (`post.ts` GRADE, inside the tone mapping): violet-indigo
@@ -276,7 +299,16 @@ Everyone in the city is drawn from the Blender bodies in `public/assets/`
   costs nothing). Batches grow as needed. Palette slots by material suffix:
   `skin`, `hair` (the ball cap, the cop's cap crown), `shirt` (coats too),
   `pants` (the backpack, Vex's overalls), `shoes` (the cop's brim, belt and
-  holster, Tuna's headphones), and a fixed-colour `badge` for later.
+  holster, Tuna's headphones), a fixed-colour `badge` for later, and
+  `accent` (crowd hats, bags and shirt patterns).
+- **Crowd variants (0.44.0).** The crowd bodies carry spare hair, hats and
+  bags (glTF extra `variant` = group × 256 + the options' mask, see
+  `docs/BLENDER_TODO.md`); each person's choice (`Outfit.look`, rolled in
+  `game/crowdLook.ts`) rides in the misc texel and the vertex shader folds
+  the other parts to a point, so it's still one draw call per body. The
+  shirt can be striped, an open jacket over an accent tee, accent sleeves
+  or a hi-vis vest (`CROWD_PATTERN_GLSL`). The player's look is option 0
+  everywhere: unchanged. `tools/look/crowd.mjs` shoots a close cluster.
 - **Who wears what.** The crowd is a mix of `player` / `player_f` / `ped_slim` /
   `ped_stocky` / `ped_coat` (14/14/26/24/22%) in the street palettes (caps get
   brighter colours than hair); pooled models only come back as the same

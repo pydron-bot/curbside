@@ -10,6 +10,7 @@
 import { BLOCK_SIZE, HALF_EXTENT, blockInterior, blockSpan, spanInterior, type Building, type City, type Rect } from './city';
 import { DISTRICT_STYLES, pickWeighted, type District, type RoofType } from './districts';
 import { keyedStream } from './random';
+import { planRoofKit, type RoofKitPiece } from './roofKit';
 
 export type PropKind = 'ac' | 'vent' | 'tank' | 'dish' | 'antenna' | 'chimney' | 'solar' | 'housing';
 
@@ -52,6 +53,8 @@ export interface BuildingPlan {
   roofNeon: RoofNeon | null;
   /** A swimming pool on the roof (the water's rect; null: none). */
   roofPool: Rect | null;
+  /** Ducts, pipes, hatch, skylights, drains, rails and clutter on a flat roof (roofKit.ts). */
+  roofKit: RoofKitPiece[];
 }
 
 /**
@@ -195,7 +198,13 @@ export function planBuilding(b: Building, citySeed: number): BuildingPlan {
   const { shopSides, shopfronts } = planShops(b, rand);
   const roofNeon = planRoofNeon(b, citySeed, props);
   const pitched2 = roof === 'terracotta' || helipad || roof === 'garden';
-  return { roof, seed, props, shopSides, shopfronts, roofNeon, roofPool: pitched2 ? null : planRoofPool(b, citySeed, props, roofNeon) };
+  const roofPool = pitched2 ? null : planRoofPool(b, citySeed, props, roofNeon);
+  const keepClear: Rect[] = [];
+  if (roofPool) keepClear.push({ minX: roofPool.minX - 1, minZ: roofPool.minZ - 1, maxX: roofPool.maxX + 1, maxZ: roofPool.maxZ + 1 });
+  const sign = signFootprint(b, roofNeon);
+  if (sign) keepClear.push(sign);
+  const roofKit = planRoofKit({ ...b, roof, props, keepClear }, citySeed);
+  return { roof, seed, props, shopSides, shopfronts, roofNeon, roofPool, roofKit };
 }
 
 /** Rooftop pools by district (flat roofs only): odds, before the room to fit one. */
@@ -209,15 +218,7 @@ export function planRoofPool(b: Building, citySeed: number, props: readonly Rect
   if (rand() >= POOL_ODDS[b.district]) return null;
   const iw = b.maxX - b.minX - 2 * POOL_EDGE;
   const id = b.maxZ - b.minZ - 2 * POOL_EDGE;
-  const signFoot: Rect | null = neon?.sign
-    ? (() => {
-        const s = neon.sign!;
-        const alongX = s.side === 0 || s.side === 2;
-        return alongX
-          ? { minX: s.from, maxX: s.to, minZ: s.side === 0 ? b.minZ : b.maxZ - SIGN_REACH, maxZ: s.side === 0 ? b.minZ + SIGN_REACH : b.maxZ }
-          : { minZ: s.from, maxZ: s.to, minX: s.side === 3 ? b.minX : b.maxX - SIGN_REACH, maxX: s.side === 3 ? b.minX + SIGN_REACH : b.maxX };
-      })()
-    : null;
+  const signFoot = signFootprint(b, neon);
   for (let attempt = 0; attempt < 4; attempt++) {
     const w = 3.5 + rand() * 2.5;
     const d = 2.4 + rand() * 1.6;
@@ -233,6 +234,16 @@ export function planRoofPool(b: Building, citySeed: number, props: readonly Rect
     return pool;
   }
   return null;
+}
+
+/** Where a roof sign leans back over the roof (null: no sign). */
+export function signFootprint(b: Rect, neon: RoofNeon | null): Rect | null {
+  const s = neon?.sign;
+  if (!s) return null;
+  const alongX = s.side === 0 || s.side === 2;
+  return alongX
+    ? { minX: s.from, maxX: s.to, minZ: s.side === 0 ? b.minZ : b.maxZ - SIGN_REACH, maxZ: s.side === 0 ? b.minZ + SIGN_REACH : b.maxZ }
+    : { minZ: s.from, maxZ: s.to, minX: s.side === 3 ? b.minX : b.maxX - SIGN_REACH, maxX: s.side === 3 ? b.minX + SIGN_REACH : b.maxX };
 }
 
 /** Rooftop neon (its own stream, so adding it moved nothing else in the city). Taller buildings light up more often. */

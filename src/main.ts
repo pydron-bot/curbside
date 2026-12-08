@@ -92,6 +92,7 @@ import {
   PLAYER_CRASH_SHARE,
   applyDamage,
   createDamage,
+  FIRE_AT,
   crashDamage,
   damageStage,
   impactDamage,
@@ -1664,6 +1665,8 @@ function frame(now: number) {
     if (sinking) v.mesh.root.position.y -= sinking.depth(v);
     v.mesh.root.rotation.y = lerpAngle(v.prev.heading, v.sim.heading, alpha);
     for (const w of v.mesh.frontWheels) w.rotation.y = v === player.driving ? -steer * 0.5 : 0;
+    // Dents and scratches as it takes damage, at their worst as it catches fire (a repair or a respray's fresh DamageState clears them).
+    v.mesh.damage = Math.min(1, Math.max(0, (1 - v.damage.health / v.damage.maxHealth) / (1 - FIRE_AT)));
   }
   // People: placed, holding what they hold, playing the clip for what they're doing (hit-stop freezes them too).
   prof.begin(P_PEOPLE);

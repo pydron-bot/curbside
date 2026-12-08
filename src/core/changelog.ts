@@ -15,7 +15,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '0.44.0',
+    version: '0.45.0',
     date: '2026-12-08',
     title: 'Low Key comes alive',
     notes: [
@@ -25,6 +25,18 @@ export const CHANGELOG: readonly Release[] = [
       'The seaside: people fishing off the piers, beachgoers by the umbrellas wading into the shallows, and boats cruising offshore with their lights on at night.',
       'People stand up on the pier decks and wade into the sea, instead of walking at ground level.',
       'Fixed: on Low Key your marker ring, tyre marks and shadows disappeared on junctions and roads.',
+    ],
+  },
+  {
+    version: '0.44.0',
+    date: '2026-12-08',
+    title: 'Street Detail',
+    notes: [
+      'Rooftops are busier: stair housings and hatches, ducts snaking from the air-con, vent stacks and fans, pipe runs, skylights that glow at night, paver paths and safety rails on the tall downtown roofs.',
+      'Roads get lane arrows and painted words before the junctions (STOP, SLOW, BUS, ONLY, XING), oil streaks, patched trenches and tar-sealed cracks.',
+      'Shop awnings show what the shop is (cafés, pawn shops, laundromats, record stores, sushi bars…), some in stripes.',
+      'People on the street vary: crops, afros, buns and long hair, beanies, ball caps and sun hats, backpacks and shoulder bags, striped tops, open jackets and hi-vis vests.',
+      'Cars show their age, from a little road grime to rusting beaters, and pick up scrapes and dents as they take damage.',
     ],
   },
   {
