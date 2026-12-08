@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { advanceWalk, buildWalks, faceAlong, nearestWalk, walkTarget } from '../src/systems/sidewalks';
+import { bakeIslandField } from '../src/world/islandField';
+import { islandWater } from '../src/world/islandWater';
+import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
+import { mulberry32 } from '../src/world/random';
+
+describe("Low Key's sidewalks", () => {
+  const island = generateLowKey(1337);
+  const g = island.graph;
+  const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
+  const w = buildWalks(g, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
+
+  it('run down both sides of the roads, off the carriageway, on dry land', () => {
+    expect(w.walks.length).toBeGreaterThan(g.edges.length);
+    for (const k of w.walks) {
+      for (let i = 0; i < k.xs.length; i++) {
+        expect(water.wet(k.xs[i], k.zs[i])).toBe(false);
+        const h = g.nearest(k.xs[i], k.zs[i], 30, { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 })!;
+        // Beside the road it was built along (or a junction's), not in it.
+        if (h.node < 0) expect(h.dist).toBeGreaterThan(g.edges[h.edge].width / 2 - 0.5);
+      }
+    }
+  });
+
+  it('take a walker on round the town for ten minutes without getting stuck', () => {
+    const rand = mulberry32(5);
+    const p = nearestWalk(w, island.spawn.x, island.spawn.z, 60, rand, { walk: 0, i: 0, dir: 1 })!;
+    expect(p).not.toBeNull();
+    const at = { x: 0, z: 0 };
+    let x = w.walks[p.walk].xs[p.i], z = w.walks[p.walk].zs[p.i];
+    let crossings = 0;
+    let longest = 0;
+    const seen = new Set<number>();
+    // 1.4 m/s for 10 minutes.
+    for (let t = 0; t < 600; t += 0.1) {
+      walkTarget(w, p, at);
+      const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz);
+      if (d < 0.8) {
+        if (advanceWalk(w, p, rand)) {
+          crossings++;
+          walkTarget(w, p, at);
+          longest = Math.max(longest, Math.hypot(at.x - x, at.z - z));
+        }
+        seen.add(p.walk);
+        continue;
+      }
+      const step = Math.min(d, 0.14);
+      x += (dx / d) * step;
+      z += (dz / d) * step;
+    }
+    expect(crossings).toBeGreaterThan(3);
+    expect(seen.size).toBeGreaterThan(6);
+    // A crossing is a step over a road at a junction, not a trek across town.
+    expect(longest).toBeLessThan(50);
+  });
+
+  it('face a walker along the way they look', () => {
+    const p = { walk: 0, i: 3, dir: 1 as 1 | -1 };
+    const k = w.walks[0];
+    const h = Math.atan2(k.xs[4] - k.xs[2], k.zs[4] - k.zs[2]);
+    faceAlong(w, p, h);
+    expect(p.dir).toBe(1);
+    faceAlong(w, p, h + Math.PI);
+    expect(p.dir).toBe(-1);
+  });
+});

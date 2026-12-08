@@ -54,3 +54,18 @@ describe("Low Key's pickups, ramps and respray", () => {
     expect(x.solids.some((w) => inObb(w, bx, bz))).toBe(true);
   });
 });
+
+describe('the starter crates', () => {
+  it('are on the spawn side of the road', () => {
+    const island = generateLowKey(1337);
+    const field = bakeIslandField(island.coast, island.beach, island.bounds);
+    const water = islandWater(island, field);
+    const x = placeIslandExtras(island, (a, b) => water.wet(a, b));
+    const g = island.graph;
+    const h = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+    const side = Math.sign(g.nearest(island.spawn.x, island.spawn.z, 30, h)!.lateral);
+    const starters = x.pickups.slice(-3);
+    expect(starters.map((p) => p.kind)).toEqual(['pistol', 'grenade', 'armour']);
+    for (const p of starters) expect(Math.sign(g.nearest(p.x, p.z, 30, h)!.lateral)).toBe(side);
+  });
+});

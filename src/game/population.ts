@@ -15,7 +15,8 @@ import { createVehicleState, isEmergency, type VehicleArchetype, type VehicleCon
 import type { CarMesh } from '../render/carMesh';
 import type { CharacterModel, Outfit } from '../render/characterModel';
 import { CAP_COLOURS, STORY_BODIES, pickCrowdBody, type BodyKind } from './bodies';
-import { cornerPoint, spawnPed, type PedAgent } from '../systems/crowd';
+import { activeWalks, cornerPoint, spawnPed, type PedAgent } from '../systems/crowd';
+import { faceAlong, nearestWalk, type Walks } from '../systems/sidewalks';
 import type { DamageState } from '../systems/damage';
 import type { PursuitDriver } from '../systems/pursuit';
 import type { WeaponKind } from '../systems/weapons';
@@ -259,6 +260,9 @@ export interface MaintainContext {
    */
   parked?: readonly ParkingSpot[];
 }
+
+/** Scratch for spawnWalkers' nearest sidewalk point. */
+const WALK_AT = { walk: 0, i: 0, dir: 1 as 1 | -1 };
 
 export class Population {
   readonly crowd: CrowdPed[] = [];
@@ -609,6 +613,8 @@ export class Population {
     const r = lo + this.rand() ** 2 * (hi - lo);
     const tx = ctx.x + Math.cos(a) * r;
     const tz = ctx.z + Math.sin(a) * r;
+    const walks = activeWalks();
+    if (walks) return this.spawnWalkers(ctx, target, walks, tx, tz, lo, hi);
     const bx = Math.floor((tx + HALF_EXTENT) / BLOCK_SIZE);
     const bz = Math.floor((tz + HALF_EXTENT) / BLOCK_SIZE);
     if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) return;
@@ -655,6 +661,42 @@ export class Population {
       const jitter = (this.rand() * 2 - 1) * 0.6;
       if (runsAlongZ) agent.s.x += jitter;
       else agent.s.z += jitter;
+      agent.street = true;
+      this.addPed(agent);
+    }
+  }
+
+  /** Low Key: a little group on the island's sidewalk nearest (tx, tz) (systems/sidewalks.ts). */
+  private spawnWalkers(ctx: MaintainContext, target: number, walks: Walks, tx: number, tz: number, lo: number, hi: number): void {
+    const at = nearestWalk(walks, tx, tz, 25, this.rand, WALK_AT);
+    if (!at) return;
+    const k = walks.walks[at.walk];
+    const ax = k.xs[at.i];
+    const az = k.zs[at.i];
+    const d = len2(ax - ctx.x, az - ctx.z);
+    if (d < lo - 2 || d > hi + 4) return;
+    if (inRect(ax, az, ctx.spawnView ?? ctx.view, VIEW_MARGIN + 3)) return;
+    if (ctx.spawnWeight && this.rand() > ctx.spawnWeight(ax, az)) return;
+    // The sidewalk's direction here.
+    const j = at.i + 1 < k.xs.length ? at.i + 1 : at.i - 1;
+    const sx = (k.xs[j] - ax) * (j > at.i ? 1 : -1);
+    const sz = (k.zs[j] - az) * (j > at.i ? 1 : -1);
+    const sl = len2(sx, sz) || 1;
+    const towardPlayer = sx * (ctx.x - ax) + sz * (ctx.z - az) > 0 ? 1 : -1;
+    const [cmin, cmax] = CROWD_CLUSTER;
+    const n = Math.min(target - this.crowd.length, cmin + Math.floor(this.rand() * (cmax - cmin + 1)));
+    for (let i = 0; i < n; i++) {
+      const agent = spawnPed(0, 0, 0, 0.5, this.rand);
+      // A pace or so apart along the sidewalk, spread across it.
+      const along = (i - (n - 1) / 2) * 1.3 + (this.rand() - 0.5) * 0.6;
+      const across = (this.rand() * 2 - 1) * 0.6;
+      agent.s.x = ax + (sx / sl) * along + (sz / sl) * across;
+      agent.s.z = az + (sz / sl) * along - (sx / sl) * across;
+      const dir = (this.rand() < TOWARD_PLAYER_SHARE ? towardPlayer : -towardPlayer) as 1 | -1;
+      agent.walk = { walk: at.walk, i: at.i, dir };
+      // Facing the way they'll walk, then on to the point past the one they're beside.
+      agent.s.heading = Math.atan2((sx / sl) * dir, (sz / sl) * dir);
+      faceAlong(walks, agent.walk, agent.s.heading);
       agent.street = true;
       this.addPed(agent);
     }

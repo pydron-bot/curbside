@@ -50,6 +50,9 @@ import { FxDirector } from './render/fxDirector';
 import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
+import { buildWalks } from './systems/sidewalks';
+import { inRect } from './world/islandExtras';
+import { SIDEWALK_W } from './world/lowKey';
 import { useWetGround } from './render/fxDriving';
 import { viewAngle } from './render/viewAngle';
 import { CameraRig } from './render/cameraRig';
@@ -76,7 +79,7 @@ import { createRenderer } from './render/post';
 import { getQuality, setQualityTier } from './render/quality';
 import { VehicleModels } from './render/vehicleModels';
 import { charVehicle, restoreVehicleLook } from './render/vehicleLooks';
-import { fullRatePed, knockDown, pedObstacleWidth, provoke, resumeWalking, scare, spawnPed, stepCrowdPed, type Target } from './systems/crowd';
+import { fullRatePed, knockDown, pedObstacleWidth, provoke, resumeWalking, scare, spawnPed, stepCrowdPed, useWalks, type Target } from './systems/crowd';
 import { LOD_FAR, LOD_NEAR, SimLod, newSimClock } from './systems/simLod';
 import { holdsFire, useRoadblocks } from './systems/police';
 import { WEAPONS, WEAPON_ORDER, type WeaponKind } from './systems/weapons';
@@ -228,9 +231,14 @@ if (lowKey) {
   const g = lowKey.island.graph;
   useRouter((px, pz, tx, tz, out) => graphRoute(g, px, pz, tx, tz, out));
   useRoadblocks((px, pz, vx, vz, view) => graphRoadblockSpot(g, px, pz, vx, vz, view));
+  // People walk the sidewalks (systems/sidewalks.ts), not round blocks.
+  const obstacles = lowKey.island.obstacles;
+  useWalks(buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4))));
 }
 /** Low Key's share of the city's traffic (a small town). */
 const ISLAND_TRAFFIC = 0.6;
+/** A small town's crowd: fewer about than downtown. */
+const ISLAND_CROWD = 0.8;
 const SPAWN_POINT = lowKey ? { x: lowKey.island.spawn.x, z: lowKey.island.spawn.z } : { x: 9.5, z: 9.5 };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;
@@ -475,9 +483,9 @@ function maintainPopulation(seed = false, parked = seed) {
     // Observe's wide zoom: spawns kept out of a smaller patch round the camera.
     spawnView: observe?.spawnView(viewRect),
     keep: keepVehicles,
-    // Low Key: a smaller town's traffic on its road graph; no crowds yet (they walk the grid, docs/LOW_KEY.md).
+    // Low Key: a smaller town's traffic and crowd, on its road graph and sidewalks.
     trafficScale: getQuality().trafficScale * trafficTestScale() * (lowKey ? ISLAND_TRAFFIC : 1),
-    crowdScale: lowKey ? 0 : getQuality().crowdScale * cityMood.densityAt(at.x, at.z) * crowdTestScale(),
+    crowdScale: getQuality().crowdScale * crowdTestScale() * (lowKey ? ISLAND_CROWD : cityMood.densityAt(at.x, at.z)),
     spawnWeight: cityMood.weight,
     seed,
     parked: parked ? PARKED : undefined,

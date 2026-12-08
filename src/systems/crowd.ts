@@ -14,6 +14,7 @@
  * out, down for KO_SECONDS, and then run (no grudge left in them). Police
  * officers take hits the same way.
  */
+import { advanceWalk, faceAlong, nearestWalk, walkTarget, type WalkPlace, type Walks } from './sidewalks';
 import { PLAYER_ON_FOOT, createPedState, stepPedestrian, type PedSpec, type PedState } from '../entities/pedestrian';
 import { type VehicleState } from '../entities/vehicle';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK } from '../world/city';
@@ -118,6 +119,8 @@ export interface PedAgent {
   crossing?: boolean;
   /** Seconds left stood still on the pavement, looking in a shop window. */
   pause?: number;
+  /** Low Key: where on the island's sidewalks (systems/sidewalks.ts) instead of round a block. */
+  walk?: WalkPlace;
 }
 
 /** Hit points everyone starts with. */
@@ -270,6 +273,18 @@ function strollCorner(p: PedAgent, out: { x: number; z: number }): void {
 
 /** cornerPoint's scratch for the per-step walk (read at once, never kept). */
 const cornerAt = { x: 0, z: 0 };
+/** Low Key's sidewalks (systems/sidewalks.ts), or null on the grid. */
+let walks: Walks | null = null;
+export function useWalks(w: Walks | null): void {
+  walks = w;
+}
+/** The island's sidewalks, if in use (Population spawns onto them). */
+export function activeWalks(): Walks | null {
+  return walks;
+}
+/** Round a walker onto the nearest sidewalk point (spawning, calming down). */
+const WALK_REACH = 60;
+const HALF = (): number => 0.5;
 const crossFrom = { x: 0, z: 0 };
 /** A crossing at a corner is straight over a road: the corner across is this close, m. */
 const CROSS_REACH = 24;
@@ -566,14 +581,19 @@ export function stepCrowdPed(
   }
   let pace = p.pace;
   if (p.crossing && !p.jog) pace = Math.max(pace * 1.2, CROSS_PACE);
-  cornerPoint(p.bx, p.bz, p.corner, cornerAt);
-  if (roadRules().streets) strollCorner(p, cornerAt);
+  if (walks && p.walk) walkTarget(walks, p.walk, cornerAt);
+  else {
+    cornerPoint(p.bx, p.bz, p.corner, cornerAt);
+    if (roadRules().streets) strollCorner(p, cornerAt);
+  }
   const dx = cornerAt.x - p.s.x;
   const dz = cornerAt.z - p.s.z;
   const d = Math.sqrt(dx * dx + dz * dz);
   if (d < 0.8) {
     p.crossing = false;
-    arriveAtCorner(p, rand);
+    // On the island's sidewalks: on to the next point, or across to another walk (briskly).
+    if (walks && p.walk) p.crossing = advanceWalk(walks, p.walk, rand);
+    else arriveAtCorner(p, rand);
     return null;
   }
   if (!p.crossing && p.role === 'civilian' && !p.jog && d > 3 && rand() < dt * PAUSE_RATE) {
@@ -587,6 +607,8 @@ export function stepCrowdPed(
 /** Stop on the pavement for a few seconds for a look in a shop window (facing the block). */
 function startPause(p: PedAgent, rand: () => number): void {
   p.pause = 2 + rand() * 5;
+  // No blocks on the island: they stop where they are, facing on.
+  if (p.walk) return;
   const cx = -HALF_EXTENT + (p.bx + 0.5) * BLOCK_SIZE;
   const cz = -HALF_EXTENT + (p.bz + 0.5) * BLOCK_SIZE;
   // Squared to the building line: the block's middle along whichever axis is further off.
@@ -819,6 +841,16 @@ export function dropWalkPlans(p: PedAgent): void {
 
 /** Calm down and head back to the sidewalk loop. */
 export function resumeWalking(p: PedAgent) {
+  if (walks) {
+    // The nearest sidewalk point, walking on the way they face.
+    const place = p.walk ?? (p.walk = { walk: 0, i: 0, dir: 1 });
+    if (nearestWalk(walks, p.s.x, p.s.z, WALK_REACH * 4, HALF, place)) faceAlong(walks, place, p.s.heading);
+    else p.walk = undefined;
+    p.mode = 'walk';
+    p.cower = 0;
+    dropWalkPlans(p);
+    return;
+  }
   const { bx, bz } = blockAt(p.s.x, p.s.z);
   p.bx = bx;
   p.bz = bz;

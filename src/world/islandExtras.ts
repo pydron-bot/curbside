@@ -131,7 +131,7 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
       g.centre(e, s, P);
       const side = rand() < 0.5 ? 1 : -1;
       const off = E.width / 2 + SIDEWALK_W / 2;
-      put(pickKind(rand), P.x + P.tz * off * side, P.z - P.tx * off * side);
+      put(pickKind(rand), P.x - P.tz * off * side, P.z + P.tx * off * side);
     }
   }
   for (const p of island.piers) {
@@ -146,11 +146,11 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
     const E = g.edges[hit.edge];
     const side = hit.lateral >= 0 ? 1 : -1;
     const off = E.width / 2 + SIDEWALK_W / 2;
-    for (const [kind, along] of [['pistol', 8], ['grenade', -12], ['armour', 22]] as Array<[PickupKind, number]>) {
+    for (const [kind, along] of [['pistol', 8], ['grenade', 18], ['armour', 28]] as Array<[PickupKind, number]>) {
       g.centre(hit.edge, Math.max(0, Math.min(E.length, hit.s + along)), P);
-      // + lateral is to the right of a→b: (tz, −tx).
-      const x = P.x + P.tz * off * side;
-      const z = P.z - P.tx * off * side;
+      // + lateral is to the right of a→b: (−tz, tx).
+      const x = P.x - P.tz * off * side;
+      const z = P.z + P.tx * off * side;
       if (!blocked(x, z, 0.8)) pickups.push({ x, z, kind, respawnAt: 0 });
     }
   }
@@ -159,7 +159,7 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
 }
 
 /** Is (x, z) within r of the rect (its rotated box, when it has one)? */
-function inRect(o: Rect, x: number, z: number, r: number): boolean {
+export function inRect(o: Rect, x: number, z: number, r: number): boolean {
   if (x < o.minX - r || x > o.maxX + r || z < o.minZ - r || z > o.maxZ + r) return false;
   const b = o.obb;
   if (!b) return true;
