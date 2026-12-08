@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.35.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.36.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -20,6 +20,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   checks it: tests, types, GLB contracts, smoke test) and merges to `main` to
   deploy. Old stream branches are kept on GitHub; everything shipped is in
   `main`'s history.
+- **0.36.0:** people wait at the kerb to cross (their green at lights, a
+  gap elsewhere, a reaction ripple stepping off), drivers wait for people
+  in the road rather than pushing through, everyone pulls away from a
+  green in a ripple, and the bold cross against a red when they're fed up
+  ([world.md](systems/world.md) *People crossing*). Ported from the
+  Cityscape demo. **Ask the owner** whether corners feel too crowded with
+  people waiting, and whether the pull-away ripple slows traffic too much.
 - **0.35.0:** city life, at
   the owner's request ("more pedestrian interactions, driver traits, random
   things happening"): driver traits, NPC road rage and breakdowns

@@ -301,6 +301,33 @@ and every new program is compiled behind the current frame.
   Monte Carlo (`tests/junctionTurns.test.ts`: 4 cars an approach, random
   turns, 40 runs with and without a long vehicle per queue) went from 49 and
   107 contacts to none, everyone through within three light cycles.
+  Drivers whose trait has no pull-off beat of its own ([*City drivers*](city-drivers.md):
+  the cautious and distracted have theirs) take a short one after standing
+  still 1.5 s or more (a red, the car ahead): 0.25–1.15 s, hashed from
+  their cruise speed (no draw), so a queue pulls away in a ripple; a driver
+  giving way for a gap goes the moment it comes. Someone on foot (or a dog)
+  in the lane never trips the gridlock breaker: drivers wait for them.
+- **People crossing** (`systems/crowd.ts` `atKerb` / `roadClear`, tested in `tests/crossings.test.ts`): a walker who picks a
+  crossing steps up to the kerb (each to their own spot along it), faces
+  over and waits. At lights they go on the parallel road's green with more
+  than 4 s of it left (`TrafficSignals.greenLeft`), and only if nothing
+  is on the crossing or within 1.5 s of it (a red-runner, a turner);
+  elsewhere, for a 4.5 s gap. Then their own reaction (0.3–1.4 s), so a
+  crowd steps off in a ripple. Out on the road they walk briskly (at least
+  0.72 × walk speed), and drivers treat them as 1.9 m wide (`pedObstacleWidth`)
+  so a car pulling away on its green waits for a straggler about to step
+  into its lane. Over a pedestrian street there's nothing to wait for. Each
+  ped's traits come from a hash of their pace (no extra draws): the bold
+  fifth cross against a red once their patience (6–24 s) runs out, if
+  there's a real gap (mid-block jaywalking is a passer-by scene:
+  [*City life: passers-by*](city-pedestrians.md)). Anyone held up
+  far too long by a car sat on the crossing gives up and walks on round the
+  block. Walkers also stop now and then on the pavement for 2–7 s to look
+  in a window (not joggers). A scene borrowing someone drops their crossing
+  or pause (`dropWalkPlans`), and nobody out on a crossing is borrowed
+  (`passer`). The soak test (24 peds round a busy signalled
+  junction with respawning traffic, 12 seeds × 90 s) checks nobody is
+  struck, only the bold cross against the light, and both get through.
 - **Pickups, tokens, debris**: pickups are the pickups.glb models (drawn
   ×1.7 so they read from the camera) with their rings and bob; frenzy
   tokens spin and bob in the frenzy's colour; an explosion throws a run of

@@ -59,6 +59,14 @@ export function signalAt(eastWest: boolean, t: number): Signal {
   return u < GREEN ? 'green' : u < GREEN + AMBER ? 'amber' : 'red';
 }
 
+/** Seconds of green left for one road at `t` s into its junction's cycle; 0 unless green. */
+export function greenLeft(eastWest: boolean, t: number): number {
+  let u = t % SIGNAL_CYCLE;
+  if (u < 0) u += SIGNAL_CYCLE;
+  if (eastWest) u -= SIGNAL_CYCLE / 2;
+  return u >= 0 && u < GREEN ? GREEN - u : 0;
+}
+
 /** Is travel in `dir` along the east-west road? */
 export const eastWest = (dir: Dir): boolean => dir === 1 || dir === 3;
 
@@ -104,6 +112,8 @@ export interface SignalView {
   at(ix: number, iz: number, dir: Dir): Signal | null;
   /** Road works at the kerb of the lane travelling `dir` toward (ix, iz): a driver pulling over for a siren stays in the lane. */
   kerbWorks?(ix: number, iz: number, dir: Dir): boolean;
+  /** Seconds of green left for traffic travelling `dir` at (ix, iz) (0 unless green): people on foot ask whether there's time to cross. */
+  greenLeft?(ix: number, iz: number, dir: Dir): number;
 }
 
 /**
@@ -133,6 +143,11 @@ export class TrafficSignals implements SignalView {
   at(ix: number, iz: number, dir: Dir): Signal | null {
     if (!hasSignals(ix, iz)) return null;
     return signalAt(eastWest(dir), this.time + signalOffset(ix, iz));
+  }
+
+  greenLeft(ix: number, iz: number, dir: Dir): number {
+    if (!hasSignals(ix, iz)) return 0;
+    return greenLeft(eastWest(dir), this.time + signalOffset(ix, iz));
   }
 }
 

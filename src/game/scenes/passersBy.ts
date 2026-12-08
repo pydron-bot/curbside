@@ -23,10 +23,10 @@ export function route(): Route {
   return { bx: 0, bz: 0, corner: 0, clockwise: true };
 }
 
-/** An ordinary passer-by walking about, free to stop for something (not a jogger: they don't stop). */
+/** An ordinary passer-by walking about, free to stop for something (not a jogger: they don't stop; not someone out on a crossing). */
 export function passer(c: CrowdPed): boolean {
   const a = c.agent;
-  return a.street === true && !a.scene && a.role === 'civilian' && a.mode === 'walk' && a.burning <= 0 && !a.injured && a.stagger <= 0 && a.cower <= 0 && !a.jog;
+  return a.street === true && !a.scene && a.role === 'civilian' && a.mode === 'walk' && a.burning <= 0 && !a.injured && a.stagger <= 0 && a.cower <= 0 && !a.jog && !a.crossing;
 }
 
 export function saveRoute(a: PedAgent, out: Route): Route {

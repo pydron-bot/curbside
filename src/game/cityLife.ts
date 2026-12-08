@@ -41,7 +41,7 @@ import type { Outfit } from '../render/characterModel';
 import { SceneClock, busyCap, type SceneWorld } from '../systems/cityScenes';
 import { RouteAhead, onRoute, routeAheadSpot, type RouteSpot } from '../systems/routeAhead';
 import type { QualityTierName } from '../render/quality';
-import { PUNCH_REACH, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
+import { PUNCH_REACH, dropWalkPlans, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
 import { policeSpawnPoint } from '../systems/police';
 import { driverFor } from '../systems/traffic';
 import type { Crime } from '../systems/wanted';
@@ -706,6 +706,8 @@ export class CityLife {
   /** Borrow a passer-by for a scene (the director hands them back). */
   borrow(c: CrowdPed): void {
     c.agent.scene = true;
+    // Whatever they had in mind (a crossing, a look in a window) is off: the scene steers them now.
+    dropWalkPlans(c.agent);
     // Put the phone away (a scene that wants it held up, a witness or a photographer, sets it after).
     c.phone = false;
     if (!this.people.includes(c)) this.people.push(c);

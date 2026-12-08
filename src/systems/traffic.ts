@@ -85,6 +85,10 @@ export interface AiDriver {
   turnCommitted: boolean;
   /** Seconds stopped at the line, free to go (green, or no lights), waiting to turn left. */
   lineBeat: number;
+  /** Seconds left before moving off from a stop (their reaction: a queue pulls away in a ripple); -1 when not waiting on it. */
+  goBeat: number;
+  /** Seconds stood still, held (a red, the car ahead): only a real stop gets a reaction beat, not a creep up the queue. */
+  held: number;
   /**
    * The last decision, for holdAi between an off-screen driver's ticks
    * (systems/simLod.ts): the speed it wanted, its sideways shift from the
@@ -217,6 +221,11 @@ const DAWDLE_NEAR = 22;
 const SLOWED_SHARE = 0.75;
 /** Behind a car facing our way the gridlock breaker is this many times slower: a queue moves on, a wreck or a car left in the lane never does. */
 const QUEUE_PATIENCE = 8;
+/** A driver's reaction moving off from a stop, s: this plus up to REACT_SPREAD more, their own (from their cruise speed: no draw). */
+const REACT_MIN = 0.25;
+const REACT_SPREAD = 0.9;
+/** ...after standing still at least this long, s. */
+const REACT_HELD = 1.5;
 
 /**
  * Place a new AI car on a random lane. Returns null if the pick was off-map.
@@ -272,6 +281,8 @@ export function createDriver(ix: number, iz: number, dir: Dir, rand: () => numbe
     overtaking: 0,
     turnCommitted: false,
     lineBeat: 0,
+    goBeat: -1,
+    held: 0,
     wantSpeed: 0,
     shift: 0,
     room: Infinity,
@@ -467,6 +478,8 @@ export function driveAi(
     const passes =
       ai.urgent ||
       (tune.overtakes && inQueue && !queued && !givingWay && (light === null || light === 'green') && distToWaypoint > PASS_ROOM && aheadSpeed < wantSpeed * PASS_SLOWER);
+    // Someone on foot in the road (over a crossing, a straggler, a dog): wait for them, never push through.
+    const pedAhead = ahead === null && !playerAhead && gap < Infinity;
     if (passes && ai.overtaking <= 0 && ai.phase === 'approach' && gap < safe * 1.8 && !playerAhead) {
       const passing = clearDistance(car, obstacles, -OVERTAKE_SHIFT);
       if (passing > safe * 1.8 && (ai.urgent || (passing === Infinity && oncomingClearOf(car, obstacles, PASS_CLEAR)))) {
@@ -482,7 +495,7 @@ export function driveAi(
       ai.slowed = 0;
       wantSpeed = 0;
       // Waiting behind cars at a red light isn't a jam, nor (for a while) in a queue.
-      if (!queued) ai.waited += inQueue ? dt / QUEUE_PATIENCE : dt;
+      if (!queued && !pedAhead) ai.waited += inQueue ? dt / QUEUE_PATIENCE : dt;
       ai.blockedByPlayer = playerAhead ? ai.blockedByPlayer + dt : 0;
       if (ai.blockedByPlayer > tune.honkPlayer && ai.hornCooldown <= 0) honk(ai, 0.5 + rand() * 0.5, 2 + rand());
       if (ai.waited > 4) {
@@ -521,6 +534,19 @@ export function driveAi(
       ai.room = 0;
     }
   }
+
+  // Everyone else (whose trait has no beat of its own above), after a real stop: a short
+  // reaction of their own, so a queue pulls away from a green in a ripple. Giving way,
+  // they're watching for the gap and go the moment it comes: no beat after that.
+  if (givingWay || vF >= 0.3) ai.held = 0;
+  else if (wantSpeed <= 0.5) ai.held += dt;
+  if (!panic && !ai.urgent && tune.react[1] === 0 && ai.pushThrough <= 0 && vF < 0.3 && wantSpeed > 0.5) {
+    if (ai.goBeat < 0) ai.goBeat = ai.held > REACT_HELD ? REACT_MIN + ((ai.cruise * 7919.17) % 1) * REACT_SPREAD : 0;
+    if (ai.goBeat > 0) {
+      ai.goBeat = Math.max(0, ai.goBeat - dt);
+      wantSpeed = 0;
+    }
+  } else ai.goBeat = -1;
 
   trackProgress(ai, distToWaypoint, wantSpeed, dt);
 
