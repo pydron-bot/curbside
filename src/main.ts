@@ -1632,7 +1632,7 @@ function frame(now: number) {
   // DETONATE (G, D-pad down, BOOM): drained every frame, acted on only in play (systems/charges.ts canDetonate).
   if (
     input.consumeDetonate() &&
-    canDetonate({ paused, title: attract.active || frontDoor.inTitle, observing: observe?.active ?? false, menu: frontDoor.menuUp, blocked: progress.blocksInput, alive: player.alive && !player.arrested })
+    canDetonate({ paused, title: attract.active || frontDoor.inTitle, observing: observe?.active ?? false, menu: frontDoor.menuUp, blocked: progress.blocksInput || (islandTalk?.open ?? false), alive: player.alive && !player.arrested })
   )
     combat.detonate();
   // A borrowed service vehicle's tool takes the fire slot (hose, chime, winch).
@@ -1993,6 +1993,8 @@ const frontDoor = new FrontDoor(document.body, document.getElementById('paused')
   applyUpdate: () => updates.atSafePoint(),
 });
 expose('frontDoor', frontDoor);
+// The pad picks talk choices with the D-pad and A (menu commands, otherwise dropped in play).
+if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
 // The other map: a reload into it (each map builds its world at boot, and saves apart).
 frontDoor.title.addEntry(
   lowKey ? 'THE CITY' : 'LOW KEY',

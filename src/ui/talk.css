@@ -82,6 +82,13 @@
   }
 }
 
+/* The pad's highlighted choice. */
+.talk-choices button.pad-focus {
+  outline: 2px solid #d6338a;
+  outline-offset: 1px;
+  background: #3a2440;
+}
+
 #talk.ended .talk-choices {
   opacity: 0.4;
 }

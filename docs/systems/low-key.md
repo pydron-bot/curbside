@@ -291,7 +291,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   fight (fight mode whatever their street temper), or they run; any of
   them emits `mugging`, which heat treats as an assault (witnessed or
   called in like one). No line is said twice in one conversation. ~270
-  lines over 11 cues. Gap: no gamepad choice picking (Y opens and closes).
+  lines over 11 cues. On a pad, Y opens and closes it; the D-pad (or stick)
+  moves a highlight over the choices, A picks, B says goodbye (menu commands,
+  handed over in play by `FrontDoor.playNav`); D-pad down sets off no charges
+  while talking.
 - **Memory** (`game/islanderMemory.ts`, `game/islandMemoryHooks.ts`; tested
   in `tests/islanderMemory.test.ts`): each islander's attitude to the player
   (-100..100) and flags (talked, tipped, robbed, threatened, hurt, put in
