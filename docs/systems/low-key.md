@@ -474,8 +474,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   cream van (a "nice" stop is SUNSET BEACH), film shoots (THE STRIP, the
   `downtown` slot), funerals and buses stop by these. Accidents and road
   rage use `sameLane`/`toJunction` (trafficScenes.ts) for the lane graph;
-  races run to a finish junction 280–520 m off (`finishLine`), no RACE
-  CRASHER. Turf borders are where the crew changes along a pavement
+  races run to a line across the middle of a road (50 m or longer)
+  280–520 m off, the leader's way (`finishLine`; over it, `overLine`, first
+  wins). RACE CRASHER: driving alongside a racer its way (within 35°, 10
+  m/s or more, 30 m), 120 m or more from the line, and you're in; over the
+  line first and the racer nearest it hands over its car. Turf borders are where the crew changes along a pavement
   (`graphTurfBorders`). Tows line up on the side with more room (the
   median counts) for a car on the carriageway; a parked car off it (a car
   park, a driveway) is towed from the kerb if it's within 14 m of a
@@ -505,7 +508,7 @@ road queries allocates.
 
 ## Gaps
 
-- Races have no RACE CRASHER and end at a junction, not a line.
+- A race's finish line isn't drawn (nor is the grid's junction).
 - No pigeons' perches or packages. Nobody jaywalks over the boulevard;
   there are no carts on THE STRIP; an argument's or a fight's ring of
   onlookers can stand out in the road (a 3 m sidewalk).

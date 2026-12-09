@@ -23,7 +23,7 @@
  */
 import { CRUISE_SPEED, TURN_SPEED, aimLanes, createDriver, driveAi, type Obstacle } from '../../systems/traffic';
 import { inLane, kerbGraph, newKerb } from '../../world/kerbside';
-import type { RoadGraph } from '../../world/roadGraph';
+import type { Pose as GraphPose, RoadGraph } from '../../world/roadGraph';
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import {
   NITRO_CHANCE,
@@ -36,12 +36,12 @@ import {
   routeTurn,
   type RouteNode,
 } from '../../systems/trafficScenes';
-import { forwardSpeed, type VehicleArchetype, type VehicleControls } from '../../entities/vehicle';
+import { forwardSpeed, wrapAngle, type VehicleArchetype, type VehicleControls } from '../../entities/vehicle';
 import type { SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { incident, type Chases } from './chases';
 import { raceRank, racing, type LabelSink } from '../debugLabels';
-import { PRIZE_FINISH, PRIZE_KEEP, PRIZE_OUT, PRIZE_STUCK, ahead, joinsRace, passes, routeLeg, toNode } from '../../systems/raceCrasher';
+import { JOIN_ANGLE, JOIN_LEGS_LEFT, PRIZE_FINISH, PRIZE_KEEP, PRIZE_OUT, PRIZE_STUCK, ahead, joinsRace, passes, routeLeg, toNode } from '../../systems/raceCrasher';
 import { holdStill, stopped } from './service';
 import { streetBody } from './people';
 
@@ -57,9 +57,13 @@ const GRID_GAP = 10;
 const RACE_TIMEOUT = 90;
 /** The police turn up this far into a race they're coming to, s. */
 const POLICE_AFTER = [7, 14] as const;
-/** On a road graph: the race is to a junction this far on (as the crow flies, the leader's way), m; through it within this, m. */
+/** On a road graph: the race is to a line across a road this far on (as the crow flies, the leader's way), m, on a stretch at least this long. */
 const GRAPH_FINISH = [280, 520] as const;
-const FINISH_REACH = 22;
+const FINISH_ROAD = 50;
+/** Over the line: within this of it along the road (a step's travel at a racer's top speed and then some), m. */
+const LINE_DEPTH = 2.5;
+/** RACE CRASHER on a road graph: joining with at least this far still to go to the line, m. */
+const GRAPH_JOIN_LEFT = 120;
 /** One model (the sports car) in the racers' own paint: at most one draw call (and its shadow) for the pack. */
 const RACE_CARS: readonly VehicleArchetype[] = ['sports'];
 const RACE_PAINTS = ['#ff2e88', '#2ee6ff', '#c6ff3a', '#ff8a1a', '#a64dff', '#f2f2f2', '#ffd23f'];
@@ -92,8 +96,23 @@ export interface StreetRace {
   police: number;
   /** The player, once they've pulled onto its line: the junction they're driving to (route.length: through the last). */
   crasher: { next: number; out: boolean; won: boolean } | null;
-  /** On a road graph: no route of the grid's junctions, a race to this junction (the first through it wins). */
-  finish?: { x: number; z: number };
+  /** On a road graph: no route of the grid's junctions, a race to this line across a road (the first over it wins). */
+  finish?: FinishLine;
+}
+
+/** A finish line across a road: its middle, the road's way there, and half its width (a little over the road's). */
+export interface FinishLine {
+  x: number;
+  z: number;
+  tx: number;
+  tz: number;
+  half: number;
+}
+
+/** Is (x, z) over the line (on it, the depth of a step either side, within the road)? */
+export function overLine(f: FinishLine, x: number, z: number): boolean {
+  const dx = x - f.x, dz = z - f.z;
+  return Math.abs(dx * f.tx + dz * f.tz) < LINE_DEPTH && Math.abs(dx * f.tz - dz * f.tx) < f.half;
 }
 
 /** The race car handed over to the player who won (RACE CRASHER). */
@@ -302,9 +321,9 @@ export class StreetRaces implements Scene {
           const ai = v.ai;
           const f = r.finish;
           if (f) {
-            // On a road graph: the roads to the finish, through it first wins.
+            // On a road graph: the roads to the line, over it first wins.
             aimLanes(ai, f.x, f.z);
-            if (Math.hypot(f.x - v.sim.x, f.z - v.sim.z) < FINISH_REACH) this.finish(r, racer);
+            if (overLine(f, v.sim.x, v.sim.z)) this.finish(r, racer);
           }
           const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
           // Which route node it's driving to: further on is progress; off the route past the last one, it's home.
@@ -372,13 +391,13 @@ export class StreetRaces implements Scene {
     const p = life.d.player;
     const v = p.driving;
     const c = r.crasher;
-    // On a road graph there's no route of junctions to join (yet).
-    if (c?.out || r.finish) return false;
+    if (c?.out) return false;
     if (!v || !p.alive || p.arrested || !life.d.playing()) {
       if (c) this.crasherOut(r, false);
       return false;
     }
     const s = v.sim;
+    if (r.finish) return this.crashGraph(r, v);
     if (!c) {
       if (this.crashing) return false;
       const leg = routeLeg(r.route, s.x, s.z, s.heading);
@@ -408,6 +427,48 @@ export class StreetRaces implements Scene {
     return false;
   }
 
+  /**
+   * RACE CRASHER on a road graph (no route of junctions): in by driving
+   * alongside the pack the way a racer's going (joinsRace's speed and gap,
+   * GRAPH_JOIN_LEFT still to go to the line); over the line first wins.
+   */
+  private crashGraph(r: StreetRace, v: Vehicle): boolean {
+    const life = this.life;
+    const f = r.finish!;
+    const s = v.sim;
+    const c = r.crasher;
+    if (!c) {
+      if (this.crashing || r.winner) return false;
+      if (Math.hypot(f.x - s.x, f.z - s.z) < GRAPH_JOIN_LEFT) return false;
+      let gap = Infinity;
+      for (const racer of r.racers) {
+        if (racer.done) continue;
+        const rs = racer.v.sim;
+        const d = Math.hypot(rs.x - s.x, rs.z - s.z);
+        if (d < gap && Math.abs(wrapAngle(rs.heading - s.heading)) < JOIN_ANGLE) gap = d;
+      }
+      // joinsRace's speed and gap (and nobody's won); the legs check stands in for the distance left.
+      if (!joinsRace({ leg: 0, legs: JOIN_LEGS_LEFT, speed: Math.hypot(s.vx, s.vz), gap, won: false })) return false;
+      r.crasher = { next: 0, out: false, won: false };
+      this.crashed.joined++;
+      life.emit('raceJoin', s.x, s.z);
+      return true;
+    }
+    if (!overLine(f, s.x, s.z)) return true;
+    if (r.winner) {
+      this.crasherOut(r, false);
+      return false;
+    }
+    r.winner = v;
+    c.won = true;
+    this.crasherOut(r, true);
+    this.crashed.won++;
+    life.emit('raceCrasher', s.x, s.z);
+    life.d.award?.('raceCrasher');
+    this.handOver(r);
+    return false;
+  }
+
   private crasherOut(r: StreetRace, won: boolean): void {
     const c = r.crasher;
     if (!c || c.out) return;
@@ -422,9 +483,11 @@ export class StreetRaces implements Scene {
     for (const racer of r.racers) {
       const v = racer.v;
       if (racer.done || this.life.lost(v) || v.pursuit || v.scene !== this.driver) continue;
-      const node = r.route[Math.min(racer.leg, r.route.length - 1)];
-      const d = toNode(node, v.sim.x, v.sim.z);
-      if (best && !ahead(racer.leg, d, best.leg, bestD)) continue;
+      // On a road graph: nearest the line.
+      const f = r.finish;
+      const node = f ? null : r.route[Math.min(racer.leg, r.route.length - 1)];
+      const d = node ? toNode(node, v.sim.x, v.sim.z) : Math.hypot(f!.x - v.sim.x, f!.z - v.sim.z);
+      if (best && (f ? d >= bestD : !ahead(racer.leg, d, best.leg, bestD))) continue;
       best = racer;
       bestD = d;
     }
@@ -514,23 +577,29 @@ export class StreetRaces implements Scene {
 }
 
 /**
- * On a road graph, where a race from (x, z) heading `heading` finishes: the
- * junction GRAPH_FINISH m off that lies most the leader's way (not back
- * behind it), or none.
+ * On a road graph, where a race from (x, z) heading `heading` finishes: a
+ * line across the middle of a stretch of road at least FINISH_ROAD long,
+ * GRAPH_FINISH m off, that lies most the leader's way (not back behind
+ * it); or none.
  */
-function finishLine(g: RoadGraph, x: number, z: number, heading: number): { x: number; z: number } | undefined {
+export function finishLine(g: RoadGraph, x: number, z: number, heading: number): FinishLine | undefined {
   const fx = Math.sin(heading);
   const fz = Math.cos(heading);
-  let best: { x: number; z: number } | undefined;
+  let best: FinishLine | undefined;
   let bestAhead = 0;
-  for (const n of g.nodes) {
-    const d = Math.hypot(n.x - x, n.z - z);
-    if (d < GRAPH_FINISH[0] || d > GRAPH_FINISH[1] || n.edges.length < 2) continue;
-    const along = ((n.x - x) * fx + (n.z - z) * fz) / d;
+  for (let e = 0; e < g.edges.length; e++) {
+    const E = g.edges[e];
+    if (E.length < FINISH_ROAD) continue;
+    g.centre(e, E.length / 2, MID);
+    const d = Math.hypot(MID.x - x, MID.z - z);
+    if (d < GRAPH_FINISH[0] || d > GRAPH_FINISH[1]) continue;
+    const along = ((MID.x - x) * fx + (MID.z - z) * fz) / d;
     if (along > bestAhead) {
       bestAhead = along;
-      best = { x: n.x, z: n.z };
+      best = { x: MID.x, z: MID.z, tx: MID.tx, tz: MID.tz, half: E.width / 2 + 1.5 };
     }
   }
   return best;
 }
+
+const MID: GraphPose = { x: 0, z: 0, tx: 0, tz: 1 };
