@@ -60,6 +60,8 @@ import { SpeechOverlay } from './ui/speechOverlay';
 import { TalkPanel } from './ui/talkPanel';
 import { IslandTalk } from './game/islandTalk';
 import { TALK_LINES } from './game/talkLines';
+import { IslanderMemory } from './game/islanderMemory';
+import { IslandMemoryHooks } from './game/islandMemoryHooks';
 import { flashCar } from './systems/passersBy';
 import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
@@ -405,6 +407,9 @@ expose('population', population);
 const islanders = lowKey ? new IslanderRoster(buildIslanders(lowKey.island), lowKey.island.lots) : null;
 population.useRoster(islanders);
 expose('islanders', islanders);
+/** What the islanders remember of the player (game/islanderMemory.ts); loaded from the save once Progress is up. */
+const townMemory = islanders ? new IslanderMemory(islanders) : null;
+expose('townMemory', townMemory);
 
 // Placeholder boxes show until the Blender-built models arrive.
 VehicleModels.load(publicUrl('assets/vehicles.glb'), publicUrl('assets/vehicle_decals.png')).then(
@@ -691,7 +696,15 @@ maintainCity = (seed) => {
 /** Low Key runs only these of the city's scenes so far: fires and the trucks from its fire station; ambulances for the knocked out. */
 const islandScenes: ReadonlySet<CityScene> | null = lowKey ? new Set<CityScene>([FireCrews.of(cityLife)!, Medics.of(cityLife)!]) : null;
 // Low Key: an islander the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
-if (islanders) Medics.of(cityLife)!.admitted = (ped) => ped.islander !== undefined && islanders.admit(ped.islander, look.time.hour);
+const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
+if (islanders)
+  Medics.of(cityLife)!.admitted = (ped) => {
+    if (ped.islander === undefined) return;
+    islanders.admit(ped.islander, look.time.hour);
+    memoryHooks?.admitted(ped.islander);
+    // Saved with the rest of the town (who's in, till when).
+    townMemory?.onChange();
+  };
 // A chain the player set off in the city pays DOMINO ×N (systems/mess.ts).
 events.on('domino', (e) => {
   if (player.alive && !player.arrested) award(dominoAward(score, e));
@@ -1899,6 +1912,8 @@ const islandBarks = barks
       hour: () => look.time.hour,
       raining: () => fx.weather.isRaining,
       flash: (v) => flashCar(v.archetype),
+      memory: townMemory ?? undefined,
+      people: islanders?.people,
       // The one being talked to answers on the talk panel, not in a bubble.
       quiet: () => islandTalk?.target?.islander ?? -1,
       rand,
@@ -1917,6 +1932,7 @@ const islandTalk =
         lots: islanders.lots,
         bank: TALK_LINES,
         barks,
+        memory: townMemory!,
         bus: events,
         view: talkPanel,
         player: () => ({ x: player.ped.x, z: player.ped.z, free: player.ready && !player.driving && !player.arrested && !playerSwimming() && !attract.active }),
@@ -1980,6 +1996,14 @@ const progress = new ProgressDirector({
   enterTitle: () => enterTitle(),
 });
 expose('progress', progress);
+// Low Key: the islanders remember the player across sessions (SaveData.town).
+if (townMemory) {
+  townMemory.load(progress.progress.data.town);
+  townMemory.onChange = () => {
+    progress.progress.data.town = townMemory.toSave();
+    progress.progress.markDirty();
+  };
+}
 
 /**
  * Compile every material in the scene now (behind the title) rather than on

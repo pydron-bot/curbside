@@ -153,6 +153,10 @@ const BARK_INDEX: Record<BarkCue, number> = {
   fleeing: 9,
   rain: 10,
   admire: 11,
+  grudge: 12,
+  fond: 13,
+  robbedBy: 14,
+  hospitalBy: 15,
 };
 /** A line's key: its cue and index, packed. */
-const key = (cue: BarkCue, i: number): number => (i << 4) | BARK_INDEX[cue];
+const key = (cue: BarkCue, i: number): number => (i << 5) | BARK_INDEX[cue];

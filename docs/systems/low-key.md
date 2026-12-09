@@ -251,8 +251,26 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   fight (fight mode whatever their street temper), or they run; any of
   them emits `mugging`, which heat treats as an assault (witnessed or
   called in like one). No line is said twice in one conversation. ~270
-  lines over 11 cues. Gaps: no gamepad choice picking (Y opens and closes);
-  people don't remember being mugged yet (the memory step).
+  lines over 11 cues. Gap: no gamepad choice picking (Y opens and closes).
+- **Memory** (`game/islanderMemory.ts`, `game/islandMemoryHooks.ts`; tested
+  in `tests/islanderMemory.test.ts`): each islander's attitude to the player
+  (-100..100) and flags (talked, tipped, robbed, threatened, hurt, put in
+  hospital, saw them at it, heard about it). Deeds (`DELTA`): first chat +5
+  (later ones +2, once a day), tip +15, robbed -45, threatened -30,
+  knocked down by the player -35 (`pedDown`, matched to the nearest
+  downed islander), taken to hospital within 4 min of that -25, saw the
+  player shoot or carjack -6 (the nearest 3, once per 20 s each). The
+  robbed, threatened, hurt and hospitalised's circle (family under the same
+  roof, coworkers) takes 35% and `F_HEARD`. Attitudes ease toward 0 by 10 a
+  game day (computed when read); flags stay. `mood`: hostile ≤ -50, cold ≤
+  -15, warm ≥ 15, fan ≥ 50. Effects: the talk opening (`openingCue`:
+  refuseTalk, which ends it, when hostile; greetGrudge, greetFond,
+  greetAgain, greet); a threat to someone robbed before pays up at 45% of
+  the odds (`complyAgain` lines); within 7 m (at most every 40 s) people who
+  aren't neutral call out: fond, grudge, robbedBy, hospitalBy; the nervous
+  back away from a grudge. Saved in `SaveData.town` (sanitised on load):
+  the remembered people, the day count and hospital discharges, under a
+  roster signature so a changed roster drops them.
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
   a pole every 32 m down the other side of each street from its lamps
   (`power_pole` street props, every fourth `power_pole_transformer`, each

@@ -16,9 +16,12 @@
  *   with the player close: hurt.
  */
 import type { BarkCue } from './barkTypes';
+import type { Islander } from './islanders';
 import { Barks } from './barks';
 import type { CrowdPed, Vehicle } from './population';
 import type { EventBus } from '../core/events';
+import { F_HOSPITAL, F_ROBBED, type IslanderMemory } from './islanderMemory';
+import { scare } from '../systems/crowd';
 
 /** Polled this often, s. */
 const POLL = 0.25;
@@ -45,6 +48,9 @@ const WITNESSES = 2;
 const FLEE_CHANCE = 0.06;
 /** Knocked down with the player this close when they get up: hurt, m. */
 const HURT_RANGE = 14;
+/** Someone who remembers the player calls out within this, m, at most every RECOGNISE_GAP s. */
+const RECOGNISE = 7;
+const RECOGNISE_GAP = 40;
 /** Barks happen this far from the player at most (off-screen talk is wasted), m. */
 const RANGE = 32;
 
@@ -55,8 +61,12 @@ export interface IslandBarksDeps {
   player(): { x: number; z: number; vx: number; vz: number; driving: Vehicle | null; wanted: number };
   hour(): number;
   raining(): boolean;
+  /** What they remember of the player: people who do call out when they see them again. */
+  memory?: IslanderMemory;
   /** An islander not to bark (the one being talked to), or -1. */
   quiet?: () => number;
+  /** The roster's people (tempers, for who backs away from a grudge). */
+  people?: readonly Islander[];
   /** Cars people stop to look at (passersBy.flashCar). */
   flash(v: Vehicle): boolean;
   rand: () => number;
@@ -122,6 +132,15 @@ export class IslandBarks {
         continue;
       }
       if (a.mode !== 'walk') continue;
+      // Someone who remembers the player says so when they come close (not every time).
+      if (d2 < RECOGNISE * RECOGNISE && this.d.barks.since(id) > RECOGNISE_GAP) {
+        const cue = this.memoryCue(id);
+        if (cue) {
+          // The nervous back off from someone they've a grudge against.
+          if (this.say(c, cue) && cue !== 'fond' && !car && this.d.people?.[id]?.temper === 'nervous') scare(a, pl.x, pl.z, 3);
+          continue;
+        }
+      }
       if (car) {
         if (speed > SPEEDING && d2 < SPEED_RANGE * SPEED_RANGE) this.say(c, 'speeding');
         else if (speed < ADMIRE_SPEED && d2 < ADMIRE_RANGE * ADMIRE_RANGE && this.d.flash(car)) this.say(c, 'admire');
@@ -143,6 +162,18 @@ export class IslandBarks {
         } else if (this.d.barks.since(id) > SMALLTALK_AFTER) this.say(c, 'smalltalk');
       }
     }
+  }
+
+  /** What `id` says on seeing the player, from what they remember; null if nothing (neutral). */
+  private memoryCue(id: number): BarkCue | null {
+    const m = this.d.memory;
+    if (!m) return null;
+    const mood = m.mood(id, this.d.hour());
+    if (mood === 'warm' || mood === 'fan') return 'fond';
+    if (mood !== 'cold' && mood !== 'hostile') return null;
+    if (m.has(id, F_HOSPITAL)) return 'hospitalBy';
+    if (m.has(id, F_ROBBED)) return 'robbedBy';
+    return 'grudge';
   }
 
   /** The nearest islanders to (x, z) remark on it. */

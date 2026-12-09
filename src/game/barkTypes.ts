@@ -18,10 +18,15 @@ import type { IslanderRole, Temper } from './islanders';
  * - fleeing: running from danger.
  * - rain: it's raining and the player stops near them.
  * - admire: the player drives up in a flash car (sports, muscle, limo).
+ * Remembering the player (game/islanderMemory.ts), when they see them again:
+ * - grudge: they don't like the player (heard about them, saw them at it, were threatened).
+ * - fond: they like the player (tipped, chatted, friendly).
+ * - robbedBy: the player mugged them.
+ * - hospitalBy: the player put them in hospital.
  */
-export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire';
+export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy';
 
-export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire'];
+export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy'];
 
 /**
  * One line. Left out, `temper` and `role` mean anyone may say it; `hours`

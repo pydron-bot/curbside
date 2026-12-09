@@ -10,6 +10,7 @@
  */
 
 import { defaultCred, sanitiseCred, type CredSave } from './cred';
+import type { TownSave } from './islanderMemory';
 import { SIDE_MODES_UNLOCK } from './opening';
 import { BLOCKS_PER_SIDE, CORE_BLOCKS } from '../world/city';
 import { ISLAND } from '../world/mapChoice';
@@ -77,6 +78,8 @@ export interface SaveData {
   respect: Record<string, number>;
   /** CRED earned, levels cashed in and perk ranks (game/cred.ts). */
   cred: CredSave;
+  /** Low Key: what its islanders remember of the player, and who's in hospital (game/islanderMemory.ts). */
+  town?: TownSave;
 }
 
 export function defaultStats(): LifetimeStats {
@@ -188,11 +191,24 @@ export function migrateSave(raw: unknown, legacyBest = 0): SaveData {
         if (typeof r === 'number' && Number.isFinite(r)) save.respect[k] = Math.max(-100, Math.min(100, Math.round(r)));
       }
     }
+    const town = sanitiseTown(raw.town);
+    if (town) save.town = town;
   }
   // The free-roam best predates the save: carry it over.
   save.best.free = Math.max(save.best.free ?? 0, num(legacyBest));
   save.v = Math.max(SAVE_VERSION, isObj(raw) ? num(raw.v) : 0);
   return save;
+}
+
+/** A saved town, or undefined if it's not one: numbers checked, attitudes clamped. */
+function sanitiseTown(raw: unknown): TownSave | undefined {
+  if (!isObj(raw) || typeof raw.sig !== 'string' || !isObj(raw.people)) return undefined;
+  const people: TownSave['people'] = {};
+  for (const [k, v] of Object.entries(raw.people)) {
+    if (!/^\d+$/.test(k) || !Array.isArray(v) || v.length !== 4 || !v.every((x) => typeof x === 'number' && Number.isFinite(x))) continue;
+    people[k] = [Math.max(-100, Math.min(100, v[0])), v[1] & 255, Math.max(0, v[2]), Math.max(0, v[3])];
+  }
+  return { sig: raw.sig, day: Math.max(0, Math.floor(num(raw.day))), people };
 }
 
 /** What this build has: its packages and the ids it knows (each optional). */

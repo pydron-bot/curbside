@@ -15,6 +15,7 @@ import type { CrowdPed } from './population';
 import type { Barks } from './barks';
 import type { EventBus } from '../core/events';
 import type { Lot } from '../world/lowKey';
+import { DELTA, F_ROBBED, F_THREATENED, F_TIPPED, type IslanderMemory } from './islanderMemory';
 import { scare } from '../systems/crowd';
 
 /** Talk to someone this close, m. */
@@ -38,6 +39,8 @@ export interface IslandTalkDeps {
   lots: readonly Lot[];
   bank: TalkBank;
   barks: Barks;
+  /** What they remember of the player (read at the start, written by what happens). */
+  memory: IslanderMemory;
   bus: EventBus;
   view: TalkView;
   /** The player: on foot and free to act (not driving, down, arrested, swimming). */
@@ -94,13 +97,20 @@ export class IslandTalk {
     this.end();
     const who = this.d.people[c.islander];
     this.target = c;
-    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.lots, who, this.d.rand);
+    const hour = this.d.hour();
+    const m = this.d.memory;
+    const remembered = { mood: m.mood(who.id, hour), flags: m.flags[who.id] };
+    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.lots, who, this.d.rand, remembered);
     this.closing = 0;
     this.after = 'none';
     this.count++;
     this.d.barks.hush(who.id);
     this.hold();
-    this.d.view.show(who, this.conversation.open(this.d.hour()), this.d.cash() >= TIP, false);
+    const opening = this.conversation.open(hour);
+    // Talking counts for something, unless they won't.
+    if (!this.conversation.ended) m.talked(who.id, hour);
+    else this.closing = LAST_WORD;
+    this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended);
   }
 
   /** The player picked `choice` on the panel. */
@@ -113,17 +123,21 @@ export class IslandTalk {
     switch (turn.effect) {
       case 'tipped':
         if (!this.d.spend(TIP)) return;
+        this.d.memory.note(conv.who.id, DELTA.tip, F_TIPPED, this.d.hour());
         break;
       case 'robbed':
         this.d.earn(turn.cash);
+        this.d.memory.note(conv.who.id, DELTA.robbed, F_ROBBED, this.d.hour(), true);
         this.d.bus.emit({ type: 'mugging', x: c.agent.s.x, z: c.agent.s.z, robbed: true });
         this.after = 'flee';
         break;
       case 'flee':
+        this.d.memory.note(conv.who.id, DELTA.threatened, F_THREATENED, this.d.hour(), true);
         this.d.bus.emit({ type: 'mugging', x: c.agent.s.x, z: c.agent.s.z, robbed: false });
         this.after = 'flee';
         break;
       case 'fight':
+        this.d.memory.note(conv.who.id, DELTA.threatened, F_THREATENED, this.d.hour(), true);
         this.d.bus.emit({ type: 'mugging', x: c.agent.s.x, z: c.agent.s.z, robbed: false });
         this.after = 'fight';
         break;

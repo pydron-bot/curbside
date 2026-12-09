@@ -12,6 +12,7 @@
 import { fillLine, fits } from './barks';
 import type { Islander } from './islanders';
 import type { TalkBank, TalkCue, TalkLine, TalkRel } from './talkTypes';
+import { F_HEARD, F_HOSPITAL, F_HURT, F_ROBBED, F_TALKED, F_THREATENED, F_WITNESS, type Mood } from './islanderMemory';
 import { SIGNS, type Lot } from '../world/lowKey';
 
 export type TalkChoice = 'chat' | 'island' | 'about' | 'work' | 'tip' | 'threaten' | 'bye';
@@ -52,8 +53,29 @@ const THREAT: Record<Islander['temper'], readonly [number, number]> = {
   grumpy: [0.2, 0.6],
 };
 
-export function threatOutcome(p: Islander, rand: () => number): ThreatOutcome {
-  const [comply, refuse] = THREAT[p.temper];
+/** What they remember of the player when the conversation starts (game/islanderMemory.ts). */
+export interface Remembered {
+  mood: Mood;
+  flags: number;
+}
+const NOBODY: Remembered = { mood: 'neutral', flags: 0 };
+/** Anything that makes a cold mood a grudge. */
+const BAD = F_ROBBED | F_THREATENED | F_HURT | F_HOSPITAL | F_WITNESS | F_HEARD;
+
+/** Their opening, by what they remember: won't talk, a grudge, fond, again, or hello. */
+export function openingCue(r: Remembered): TalkCue {
+  if (r.mood === 'hostile') return 'refuseTalk';
+  if (r.mood === 'cold' || (r.flags & (F_ROBBED | F_HOSPITAL) && r.mood === 'neutral')) return 'greetGrudge';
+  if (r.mood === 'warm' || r.mood === 'fan') return 'greetFond';
+  return r.flags & F_TALKED || r.flags & BAD ? 'greetAgain' : 'greet';
+}
+
+/** Robbed before: much less inclined to hand it over again. */
+const ROBBED_AGAIN = 0.45;
+
+export function threatOutcome(p: Islander, rand: () => number, robbedBefore = false): ThreatOutcome {
+  const [c, refuse] = THREAT[p.temper];
+  const comply = robbedBefore ? c * ROBBED_AGAIN : c;
   const r = rand();
   return r < comply ? 'comply' : r < comply + refuse ? 'refuse' : 'flee';
 }
@@ -114,11 +136,17 @@ export class Conversation {
     private readonly lots: readonly Lot[],
     readonly who: Islander,
     private readonly rand: () => number,
+    readonly remembered: Remembered = NOBODY,
   ) {}
 
-  /** Their opening line. */
+  /** Their opening line (someone who won't talk says so, and it's over). */
   open(hour: number): TalkTurn {
-    return this.turn('greet', hour, 'none', 0);
+    const cue = openingCue(this.remembered);
+    if (cue === 'refuseTalk') {
+      this.ended = true;
+      return this.turn(cue, hour, 'end', 0);
+    }
+    return this.turn(cue, hour, 'none', 0);
   }
 
   /**
@@ -142,8 +170,9 @@ export class Conversation {
         return this.turn('tipped', hour, 'tipped', TIP);
       case 'threaten': {
         this.ended = true;
-        const out = threatOutcome(p, this.rand);
-        if (out === 'comply') return this.turn('comply', hour, 'robbed', walletOf(p, this.rand));
+        const again = (this.remembered.flags & F_ROBBED) !== 0;
+        const out = threatOutcome(p, this.rand, again);
+        if (out === 'comply') return this.turn(again ? 'complyAgain' : 'comply', hour, 'robbed', walletOf(p, this.rand));
         return this.turn(out, hour, out === 'refuse' ? 'fight' : 'flee', 0);
       }
       case 'bye':
