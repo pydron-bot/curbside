@@ -40,19 +40,22 @@ export interface ParkBay {
   heading: number;
 }
 
-/** A station bay with the car it keeps: a cruiser at the police station, an engine at the firehouse. */
+/** A station bay with the car it keeps: a cruiser at the police station, an engine at the firehouse, an ambulance at Low Key's hospital. */
 export interface StationBay extends ParkBay {
-  archetype: 'police' | 'firetruck';
+  archetype: 'police' | 'firetruck' | 'ambulance';
   paint: string;
 }
 
 /** Cruisers' and engines' paint (the units' own, systems/police.ts and scenes/fireCrews.ts). */
 export const CRUISER_PAINT = '#f2f2f2';
 export const ENGINE_PAINT = '#c3191c';
+/** scenes/medics.ts AMBULANCE's. */
+export const AMBULANCE_PAINT = '#f4f4f0';
 
 /** Every bay the stations keep filled (game/cityLife.ts maintainBays). */
-export function stationBays(police: Station | null, fire: FireStation | null): StationBay[] {
+export function stationBays(police: Station | null, fire: FireStation | null, hospital: Station | null = null): StationBay[] {
   const out: StationBay[] = [];
+  for (const b of hospital?.bays ?? []) out.push({ ...b, archetype: 'ambulance', paint: AMBULANCE_PAINT });
   for (const b of police?.bays ?? []) out.push({ ...b, archetype: 'police', paint: CRUISER_PAINT });
   for (const b of fire?.bays ?? []) out.push({ ...b, archetype: 'firetruck', paint: ENGINE_PAINT });
   return out;

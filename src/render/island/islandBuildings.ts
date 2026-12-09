@@ -30,7 +30,7 @@ import { ROOFS, SIGNS, WALLS, type LotKind, type LowKeyIsland } from '../../worl
 import { DECK_TOP } from '../../world/islandWater';
 
 /** Facade kinds (aBox.x). */
-const KIND: Record<LotKind | 'wood', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8 };
+const KIND: Record<LotKind | 'wood', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8, hospital: 9 };
 const ROW_PX = 112;
 /** The lighthouse model's lantern room, m up. */
 const LANTERN_Y = 19.8;
@@ -477,10 +477,10 @@ vec3 facade(vec3 wall, inout vec3 glow) {
       winMask = pane(bay, lv, 0.0, 1.6, 0.3, 0.4) * (back ? 1.0 : 0.0);
       idx = floor(u / 3.6 + 0.5) + floor_ * 40.0 + 80.0;
     }
-  } else if (kind > 6.5 && kind < 7.5) {
-    // Police station: white, a blue band round it, glass double doors in the middle of the front, a row of windows.
+  } else if ((kind > 6.5 && kind < 7.5) || kind > 8.5) {
+    // Police station / hospital: white, a band round it (blue / red), glass double doors in the middle of the front, a row of windows.
     float band = step(abs(v - 3.35), 0.22);
-    c = mix(c, vec3(0.1, 0.22, 0.55), band);
+    c = mix(c, kind > 8.5 ? vec3(0.72, 0.08, 0.1) : vec3(0.1, 0.22, 0.55), band);
     if (front) {
       glass = pane(u, v, 0.0, 1.2, 1.1, 1.2);
       winMask = pane(fract(u / 3.0 + 0.5) - 0.5, v, 0.0, 1.6, 0.85, 0.55) * step(1.9, abs(u)) * step(abs(u), width * 0.5 - 0.9);

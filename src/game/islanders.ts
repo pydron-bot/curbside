@@ -101,6 +101,7 @@ const BY_KIND: Partial<Record<Lot['kind'], Workplace>> = {
   motel: { staff: [5, 8], titles: ['Manager', 'Desk clerk', 'Housekeeper', 'Housekeeper', 'Night clerk'], shifts: [[7, 15], [15, 23]] },
   boathouse: { staff: [4, 7], titles: ['Harbourmaster', 'Dockhand', 'Boat mechanic', 'Charter captain'], shifts: [[6, 14], [10, 18]] },
   lighthouse: { staff: [1, 1], titles: ['Lighthouse keeper'], shifts: [[18, 30]] },
+  hospital: { staff: [10, 14], titles: ['Chief of medicine', 'Nurse', 'Doctor', 'Nurse', 'Paramedic', 'Paramedic', 'Orderly', 'Receptionist'], shifts: [[7, 19], [19, 31]] },
 };
 function workplaceOf(lot: Lot): Workplace | null {
   if (lot.kind === 'shop') return SHOPS[SIGNS[lot.sign]?.name ?? ''] ?? GENERIC_SHOP;
@@ -111,6 +112,7 @@ function placeName(lot: Lot): string {
   if (lot.kind === 'police') return 'the police station';
   if (lot.kind === 'fire') return 'the fire station';
   if (lot.kind === 'lighthouse') return 'the lighthouse';
+  if (lot.kind === 'hospital') return 'the hospital';
   if (lot.kind === 'boathouse') return 'the marina';
   if (lot.kind === 'motel') return 'the PALM MOTEL';
   return SIGNS[lot.sign]?.name ?? 'a shop';
@@ -129,6 +131,9 @@ const HOUSE_LOCALS = [0.25, 0.38, 0.17, 0.14, 0.06];
 const TRAILER_LOCALS = [0.42, 0.4, 0.13, 0.05];
 const LET_TOURISTS = [0, 0.3, 0.15, 0.4, 0.15];
 const ROOM_TOURISTS = [0.3, 0.6, 0.1];
+
+/** Hospital staff's scrubs. */
+const SCRUBS = '#5fb8b0';
 
 /** Tourists' shirts: louder than the locals'. */
 const LOUD = ['#ff6f91', '#3fc1c9', '#ffd23f', '#f4f1de', '#ff9f1c', '#7bd389', '#9b5de5', '#ef476f'];
@@ -238,7 +243,7 @@ export function buildIslanders(island: LowKeyIsland, seed = island.seed): Island
     p.shiftStart = start;
     p.shiftEnd = end;
     // The shop's own colour on shift (police and fire are the police system's, not the crowd's).
-    p.uniform = place.lot.kind === 'shop' || place.lot.kind === 'motel' || place.lot.kind === 'boathouse' ? place.uniform : null;
+    p.uniform = place.lot.kind === 'hospital' ? SCRUBS : place.lot.kind === 'shop' || place.lot.kind === 'motel' || place.lot.kind === 'boathouse' ? place.uniform : null;
     // Work round the shift: up a little before it, to bed after it.
     p.wake = start - 1.5 - rand();
     p.sleep = Math.max(p.wake + 15, end + 1.5 + rand() * 2);
@@ -292,6 +297,9 @@ function slotHash(id: number, hour: number, day: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** A stay in hospital after being knocked out, game hours [least, most]. */
+export const HOSPITAL_STAY: readonly [number, number] = [6, 30];
+
 /** How long either side of a shift they're out walking there or home, hours. */
 const COMMUTE = 0.5;
 
@@ -332,6 +340,10 @@ export class IslanderRoster {
   readonly onStreet: Uint8Array;
   /** 1 once they're dead (kept off the street for good). */
   readonly gone: Uint8Array;
+  /** Per islander: in hospital until this game hour (day × 24 + hour), else 0. */
+  readonly dischargeAt: Float64Array;
+  /** Taken in so far. */
+  admissions = 0;
   /** Game days gone by (counted from the hour wrapping past midnight, `clock`). */
   day = 0;
   private lastHour = -1;
@@ -342,6 +354,40 @@ export class IslanderRoster {
   ) {
     this.onStreet = new Uint8Array(people.length);
     this.gone = new Uint8Array(people.length);
+    this.dischargeAt = new Float64Array(people.length);
+  }
+
+  /** The game clock in hours since day 0 (`clock` keeps the day). */
+  private hoursNow(hour: number): number {
+    return this.day * 24 + hour;
+  }
+
+  /**
+   * Taken to hospital at `hour`: off the street for a stay of HOSPITAL_STAY
+   * hours (longer for the KO'd again soon after). Returns the discharge,
+   * in game hours from day 0.
+   */
+  admit(id: number, hour: number): number {
+    const now = this.hoursNow(hour);
+    const again = this.dischargeAt[id] > now - 48 ? 1.5 : 1;
+    const [lo, hi] = HOSPITAL_STAY;
+    // A steady stay per person: no draws, so nothing else moves.
+    const stay = (lo + ((id * 7919) % 97) / 96 * (hi - lo)) * again;
+    this.dischargeAt[id] = now + stay;
+    this.admissions++;
+    return this.dischargeAt[id];
+  }
+
+  /** In hospital at `hour` today? */
+  inHospital(id: number, hour: number): boolean {
+    return this.dischargeAt[id] > this.hoursNow(hour);
+  }
+
+  /** Who's in hospital now (ids), for the radar and the debug handle. */
+  patients(hour: number): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.people.length; i++) if (this.inHospital(i, hour)) out.push(i);
+    return out;
   }
 
   /**
@@ -352,8 +398,9 @@ export class IslanderRoster {
   pickOut(hour: number, day: number, x: number, z: number, rand: () => number): number {
     let best = -1;
     let total = 0;
+    const now = day * 24 + hour;
     for (let i = 0; i < this.people.length; i++) {
-      if (this.onStreet[i] || this.gone[i]) continue;
+      if (this.onStreet[i] || this.gone[i] || this.dischargeAt[i] > now) continue;
       const p = this.people[i];
       if (whereAt(p, hour, day) !== 'out') continue;
       const home = this.lots[p.home];

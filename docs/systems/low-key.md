@@ -117,7 +117,18 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   kerbside parked cars kept out of their bays. Units and fire trucks leave
   from them as in the city ([heat.md](heat.md),
   [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs just
-  FireCrews here (`main.ts` `islandScenes`).
+  FireCrews and Medics here (`main.ts` `islandScenes`). The **hospital**
+  is the shop nearest 300 m east of the spawn (`hospital` lot: white walls,
+  a red band, the HOSPITAL sign, `island.hospital`): its doors on the
+  pavement, the bay a call ends at on the road at the kerb before them
+  (`bayX`, `bayZ`), two ambulances nose-in in its car park (`stationBays`'
+  third argument). `City.hospital` hands it to `placeHospital`, so the
+  medics' ambulances (scenes/medics.ts) take the knocked out there. An
+  islander loaded into one (`Medics.admitted`) is admitted
+  (`IslanderRoster.admit`): off the street for 6–30 game hours (half as long
+  again if they were in within the last two days); `pickOut` skips them
+  till `dischargeAt`. The hospital is a workplace (10–14 staff in teal
+  scrubs: doctors, nurses, paramedics, orderlies).
 - **Guards for an empty grid**: `placeSprayShops`, `placeStation` and
   `placeHospital` return the island's stand-ins when the city has no
   blocks; the pickup crates' instance colours exist even with no pickups.
@@ -272,7 +283,7 @@ road queries allocates.
 
 - Traffic doesn't overtake or change lanes; the scenes that put cars in
   particular places (cityLife) are off.
-- Of the city scenes (cityLife) only the fires and fire trucks run; no
+- Of the city scenes (cityLife) only the fires, fire trucks and ambulances run; no
   pigeons' perches or packages. Walkers don't
   wait for the lights or gaps at the junctions.
 - Ramps only where a road runs along an axis (ramps.ts's collision).

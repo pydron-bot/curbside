@@ -152,6 +152,8 @@ export interface City {
   station?: Station;
   /** Low Key: its fire station, which placeFireStation takes. */
   fireStation?: FireStation;
+  /** Low Key: its hospital (doors, ambulances' parked bays, the kerbside bay), which placeHospital takes. */
+  hospital?: Station & { bayX: number; bayZ: number };
   /** Low Key: its respray bays, which placeSprayShops takes. */
   sprayShops?: SprayShop[];
 }

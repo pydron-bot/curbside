@@ -169,6 +169,7 @@ import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audi
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
 import { FireCrews } from './game/scenes/fireCrews';
+import { Medics } from './game/scenes/medics';
 import { CrasherBlips } from './game/crasherBlips';
 import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
@@ -684,8 +685,10 @@ maintainCity = (seed) => {
   if (!lowKey) cityLife.maintain(seed);
   cityLife.maintainBays();
 };
-/** Low Key runs only these of the city's scenes so far: fires and the trucks from its fire station. */
-const islandScenes: ReadonlySet<CityScene> | null = lowKey ? new Set<CityScene>([FireCrews.of(cityLife)!]) : null;
+/** Low Key runs only these of the city's scenes so far: fires and the trucks from its fire station; ambulances for the knocked out. */
+const islandScenes: ReadonlySet<CityScene> | null = lowKey ? new Set<CityScene>([FireCrews.of(cityLife)!, Medics.of(cityLife)!]) : null;
+// Low Key: an islander the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
+if (islanders) Medics.of(cityLife)!.admitted = (ped) => ped.islander !== undefined && islanders.admit(ped.islander, look.time.hour);
 // A chain the player set off in the city pays DOMINO ×N (systems/mess.ts).
 events.on('domino', (e) => {
   if (player.alive && !player.arrested) award(dominoAward(score, e));

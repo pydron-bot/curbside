@@ -21,7 +21,7 @@ export type { Obb } from './city';
 import type { StreetProp, StreetPropKind } from './streetProps';
 import { LAMP_ARM } from './streetLamps';
 
-export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse' | 'police' | 'fire';
+export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse' | 'police' | 'fire' | 'hospital';
 
 export interface Lot {
   kind: LotKind;
@@ -101,6 +101,8 @@ export interface LowKeyIsland {
   /** The police station (its door on the boulevard's sidewalk, its cruisers' bays) and the fire station (the `fire_station` model), or null. */
   police: Station | null;
   fire: FireStation | null;
+  /** The hospital (a boulevard shop taken over): its doors, the ambulance bay at the kerb, its ambulances' bays; or null. */
+  hospital: IslandHospital | null;
   /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' end barriers. */
   obstacles: Rect[];
   /** Everything worth drawing, with a margin: the ground and the sea extend past it. */
@@ -131,11 +133,13 @@ export const SIGNS: ReadonlyArray<{ name: string; colour: string }> = [
   { name: 'MARINA', colour: '#3fe0ff' },
   { name: 'RESPRAY', colour: '#5dff9a' },
   { name: 'POLICE', colour: '#4fa8ff' },
+  { name: 'HOSPITAL', colour: '#ff4a5a' },
 ];
 export const SIGN_MOTEL = 18;
 export const SIGN_MARINA = 19;
 export const SIGN_RESPRAY = 20;
 export const SIGN_POLICE = 21;
+export const SIGN_HOSPITAL = 22;
 
 /** Wall paints (sRGB): Florida pastels and a few whites. */
 export const WALLS: readonly string[] = ['#f4c7b8', '#f7e3a1', '#b9e4d0', '#a9d2ef', '#f2b5c9', '#efe9dc', '#d9c2ef', '#f6d0a0', '#c9e8a8', '#ffffff', '#e5d3b3', '#9fd8e0'];
@@ -483,7 +487,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     if (!onLand(b.cx, b.cz, margin) || !roadClear(b.cx, b.cz, SIDEWALK_W + 0.5)) return false;
     return !boxes.some((o) => obbOverlap(o, b));
   };
-  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY && i !== SIGN_POLICE));
+  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY && i !== SIGN_POLICE && i !== SIGN_HOSPITAL));
   let nextSign = 0;
   let motel = false;
 
@@ -760,17 +764,20 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   }
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
 
-  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, roadEnds, police: stations.police, fire: stations.fire, obstacles, bounds };
+  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, roadEnds, police: stations.police, fire: stations.fire, hospital: stations.hospital, obstacles, bounds };
 }
 
 /** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */
 const POLICE_EAST = 130;
+/** The hospital: the shop nearest this far east of the spawn, so an ambulance's trip is a drive, m. */
+const HOSPITAL_EAST = 300;
 const FIRE_WEST = 110;
 /** Its cruisers stand in its car park's bays this far either side of the middle, m. */
 const CRUISER_ALONG = [-4.2, 0, 4.2] as const;
 
 /**
- * Turn two boulevard shops into the stations, in place: the police (white
+ * Turn three boulevard shops into the stations, in place: the hospital
+ * (white, a red band, HOSPITAL, two ambulances in its car park), the police (white
  * walls, a POLICE sign, its car park kept for cruisers) and the fire
  * station (the `fire_station` model on the lot's front, its apron over the
  * car park, the lot's box shrunk to the firehouse's walls). Their car
@@ -845,7 +852,35 @@ function takeStations(lots: Lot[], boxes: Obb[], pads: Pad[], spawn: { x: number
     const bays = [-FIREHOUSE_DOOR_X, FIREHOUSE_DOOR_X].map((a) => ({ x: frontX + fx * apron + tx * a, z: frontZ + fz * apron + tz * a, heading: l.rot }));
     fire = { ...doorOf(l, pad), bays, frontX, frontZ };
   }
-  return { police, fire, cleared };
+  let hospital: IslandHospital | null = null;
+  const hi = pick(spawn.x + HOSPITAL_EAST, spawn.z, (l) => l.w >= 15 && padOf(l) !== null);
+  if (hi >= 0) {
+    const l = lots[hi];
+    const pad = padOf(l)!;
+    l.kind = 'hospital';
+    l.sign = SIGN_HOSPITAL;
+    l.wall = WALLS.indexOf('#ffffff');
+    l.roof = ROOFS.indexOf('#a7a49b');
+    l.h = Math.max(l.h, 6.2);
+    pad.bays = true;
+    const fx = Math.sin(l.rot), fz = Math.cos(l.rot);
+    const tx = fz, tz = -fx;
+    cleared.push({ x: pad.x, z: pad.z, r: Math.max(pad.w, pad.d) / 2 + 1 });
+    const door = doorOf(l, pad);
+    // Two ambulances nose in to the building; the bay a call ends at is on the road, at the kerb before the doors.
+    const bays = [-3, 3].map((a) => ({ x: pad.x + fx * 1.5 + tx * a, z: pad.z + fz * 1.5 + tz * a, heading: l.rot + Math.PI }));
+    hospital = { ...door, bays, bayX: door.x + fx * HOSPITAL_KERB, bayZ: door.z + fz * HOSPITAL_KERB };
+  }
+  return { police, fire, hospital, cleared };
+}
+
+/** The ambulance bay: out from the doors over the sidewalk's outer half and into the kerb lane, m. */
+const HOSPITAL_KERB = SIDEWALK_W / 2 + 2.2;
+
+/** Low Key's hospital: a Station (doors, the ambulances' parked bays) with the kerbside bay a call ends at. */
+export interface IslandHospital extends Station {
+  bayX: number;
+  bayZ: number;
 }
 
 const HIT = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };

@@ -24,7 +24,7 @@ describe('Low Key islanders', () => {
   it('live in homes and work in workplaces', () => {
     for (const p of people) {
       expect(['house', 'trailer', 'motel']).toContain(island.lots[p.home].kind);
-      if (p.job >= 0) expect(['shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire']).toContain(island.lots[p.job].kind);
+      if (p.job >= 0) expect(['shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital']).toContain(island.lots[p.job].kind);
       if (p.role === 'tourist') expect(p.job).toBe(-1);
     }
   });
@@ -67,6 +67,36 @@ describe('Low Key islanders', () => {
       expect(outfitAt(worker, mid % 24, day).shirt).toBe(worker.uniform);
       expect(outfitAt(worker, mid % 24, off).shirt).toBe(worker.outfit.shirt);
     }
+  });
+
+  it('has a hospital, staffed, with its ambulances and a kerbside bay', () => {
+    const h = island.hospital!;
+    expect(h).not.toBeNull();
+    expect(h.bays!.length).toBe(2);
+    expect(island.graph.onRoad(h.bayX, h.bayZ)).toBe(true);
+    const lot = island.lots.findIndex((l) => l.kind === 'hospital');
+    expect(people.filter((p) => p.job === lot).length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('keeps the admitted off the street until they are discharged', () => {
+    const roster = new IslanderRoster(people, island.lots);
+    const id = people.findIndex((p) => whereAt(p, 13, 0) === 'out');
+    roster.clock(13);
+    const out = roster.admit(id, 13);
+    expect(out).toBeGreaterThanOrEqual(13 + 6);
+    expect(out).toBeLessThanOrEqual(13 + 30);
+    expect(roster.inHospital(id, 13)).toBe(true);
+    let s = 3;
+    const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 300; i++) expect(roster.pickOut(13, 0, 0, 0, rand)).not.toBe(id);
+    // A day and a half on, they're out of hospital.
+    roster.clock(23);
+    roster.clock(1);
+    roster.clock(13);
+    roster.clock(23);
+    roster.clock(1);
+    expect(roster.day).toBe(2);
+    expect(roster.inHospital(id, 13)).toBe(false);
   });
 
   it('handles hours across midnight', () => {

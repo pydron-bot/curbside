@@ -335,7 +335,7 @@ export class CityLife {
     this.clock = new SceneClock(d.rand);
     this.hospital = placeHospital(d.city);
     this.fireStation = placeFireStation(d.city);
-    this.stationBays = stationBays(placeStation(d.city), this.fireStation);
+    this.stationBays = stationBays(placeStation(d.city), this.fireStation, d.city.hospital ?? null);
     this.stops = d.busStops;
     this.parkAvoid = [...d.avoid, { x: this.hospital.bayX, z: this.hospital.bayZ, r: 14 }];
     this.bays = carParkBays(d.city);
@@ -527,7 +527,7 @@ export class CityLife {
     d.vendors = next.vendors;
     this.hospital = placeHospital(d.city);
     this.fireStation = placeFireStation(d.city);
-    this.stationBays = stationBays(placeStation(d.city), this.fireStation);
+    this.stationBays = stationBays(placeStation(d.city), this.fireStation, d.city.hospital ?? null);
     this.stops = d.busStops;
     this.parkAvoid = [...d.avoid, { x: this.hospital.bayX, z: this.hospital.bayZ, r: 14 }];
     this.bays = carParkBays(d.city);

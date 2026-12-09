@@ -76,6 +76,14 @@ export class Medics implements Scene {
   readonly crews: Crew[] = [];
   private scan = 0;
   private readonly door = { x: 0, z: 0 };
+  /** Someone loaded into an ambulance, about to be taken off the street (Low Key: the islander roster admits them). */
+  admitted: ((ped: CrowdPed) => void) | null = null;
+
+  /** The director's medics scene. */
+  static of(life: SceneCtx): Medics | null {
+    for (const s of life.scenes) if (s instanceof Medics) return s;
+    return null;
+  }
 
   constructor(private readonly life: SceneCtx) {
     // Calls go out whenever someone's down (in play: behind the title nobody's hurt for long).
@@ -270,6 +278,7 @@ export class Medics implements Scene {
     if (p) {
       const s = p.ped.agent.s;
       life.emit('patientLoaded', s.x, s.z);
+      this.admitted?.(p.ped);
       life.removePed(p.ped);
       const i = this.patients.indexOf(p);
       if (i >= 0) this.patients.splice(i, 1);
