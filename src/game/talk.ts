@@ -1,0 +1,191 @@
+/**
+ * Talking to Low Key's islanders (docs/LOW_KEY.md, *Talking*): one
+ * conversation at a time, the player's choices and the islander's answers.
+ * Pure: game/islandTalk.ts opens and closes it, ui/talkPanel.ts shows it.
+ *
+ * Answers come from game/talkLines.ts, picked like barks (temper, local or
+ * tourist, a job, the hour; never the same line twice in a conversation)
+ * and filled in with the speaker, and for `about` someone they know from
+ * the roster: family (same home, same surname), a coworker (same job), a
+ * housemate or a neighbour (the nearest other home).
+ */
+import { fillLine, fits } from './barks';
+import type { Islander } from './islanders';
+import type { TalkBank, TalkCue, TalkLine, TalkRel } from './talkTypes';
+import { SIGNS, type Lot } from '../world/lowKey';
+
+export type TalkChoice = 'chat' | 'island' | 'about' | 'work' | 'tip' | 'threaten' | 'bye';
+
+/** The choices in the order the panel lists them, and their labels. */
+export const TALK_CHOICES: ReadonlyArray<{ id: TalkChoice; label: string }> = [
+  { id: 'chat', label: 'How’s it going?' },
+  { id: 'island', label: 'What’s good here?' },
+  { id: 'about', label: 'Who do you know?' },
+  { id: 'work', label: 'What do you do?' },
+  { id: 'tip', label: 'Here, have $20' },
+  { id: 'threaten', label: 'Hand over your cash' },
+  { id: 'bye', label: 'See you' },
+];
+
+/** What a tip costs the player, $. */
+export const TIP = 20;
+
+/** What a threat comes to. */
+export type ThreatOutcome = 'comply' | 'refuse' | 'flee';
+
+/** What the conversation did beyond words: paid them, got paid, a fight, they ran, it's over. */
+export type TalkEffect = 'none' | 'tipped' | 'robbed' | 'fight' | 'flee' | 'end';
+
+export interface TalkTurn {
+  text: string;
+  effect: TalkEffect;
+  /** Dollars that changed hands (a tip, a robbery). */
+  cash: number;
+}
+
+/** Threats by temper: [comply, refuse] (the rest flee). */
+const THREAT: Record<Islander['temper'], readonly [number, number]> = {
+  nervous: [0.75, 0],
+  friendly: [0.4, 0.05],
+  laidback: [0.5, 0.15],
+  chatty: [0.45, 0.1],
+  grumpy: [0.2, 0.6],
+};
+
+export function threatOutcome(p: Islander, rand: () => number): ThreatOutcome {
+  const [comply, refuse] = THREAT[p.temper];
+  const r = rand();
+  return r < comply ? 'comply' : r < comply + refuse ? 'refuse' : 'flee';
+}
+
+/** What they have on them: tourists carry more, $. */
+export function walletOf(p: Islander, rand: () => number): number {
+  const [lo, hi] = p.role === 'tourist' ? [25, 90] : [5, 45];
+  return Math.round(lo + rand() * (hi - lo));
+}
+
+/** Someone `p` knows, and how; null if nobody (a lone tourist in a motel room still has neighbours, so rare). */
+export function acquaintance(people: readonly Islander[], lots: readonly Lot[], p: Islander, rand: () => number): { other: Islander; rel: TalkRel } | null {
+  const family: Islander[] = [];
+  const coworkers: Islander[] = [];
+  for (const q of people) {
+    if (q.id === p.id) continue;
+    // The motel's rooms are many households: only a shared surname makes family there.
+    if (q.home === p.home && q.last === p.last) family.push(q);
+    if (p.job >= 0 && q.job === p.job) coworkers.push(q);
+  }
+  const options: Array<[Islander[], TalkRel]> = [];
+  if (family.length) options.push([family, 'family']);
+  if (coworkers.length) options.push([coworkers, 'coworker']);
+  // Neighbours: someone from one of the nearest other homes.
+  const home = lots[p.home];
+  let best = -1;
+  let bestD = Infinity;
+  for (const q of people) {
+    if (q.home === p.home) continue;
+    const l = lots[q.home];
+    const d = (l.x - home.x) ** 2 + (l.z - home.z) ** 2 + rand() * 400;
+    if (d < bestD) ((bestD = d), (best = q.id));
+  }
+  if (best >= 0) options.push([[people[best]], 'neighbor']);
+  if (!options.length) return null;
+  const [list, rel] = options[Math.floor(rand() * options.length)];
+  return { other: list[Math.floor(rand() * list.length)], rel };
+}
+
+/** A place worth a word: any business's name ("SHRIMP HUT", "the marina"). */
+function spotName(lots: readonly Lot[], rand: () => number): string {
+  for (let t = 0; t < 30; t++) {
+    const l = lots[Math.floor(rand() * lots.length)];
+    if (l.kind === 'boathouse') return 'the marina';
+    if (l.kind === 'shop' && l.sign >= 0) return SIGNS[l.sign].name;
+  }
+  return 'the marina';
+}
+
+export class Conversation {
+  /** Lines said so far (a key per line), so nothing is said twice. */
+  private readonly said = new Set<string>();
+  ended = false;
+
+  constructor(
+    private readonly bank: TalkBank,
+    private readonly people: readonly Islander[],
+    private readonly lots: readonly Lot[],
+    readonly who: Islander,
+    private readonly rand: () => number,
+  ) {}
+
+  /** Their opening line. */
+  open(hour: number): TalkTurn {
+    return this.turn('greet', hour, 'none', 0);
+  }
+
+  /**
+   * The player picks `choice`; `cash` is what the player has (a tip needs
+   * TIP). The answer, and what it did.
+   */
+  choose(choice: TalkChoice, hour: number, cash: number): TalkTurn {
+    if (this.ended) return { text: '', effect: 'end', cash: 0 };
+    const p = this.who;
+    switch (choice) {
+      case 'chat':
+        return this.turn('chat', hour, 'none', 0);
+      case 'island':
+        return this.turn('island', hour, 'none', 0);
+      case 'about':
+        return this.turn('about', hour, 'none', 0);
+      case 'work':
+        return this.turn(p.job >= 0 ? 'work' : 'idle', hour, 'none', 0);
+      case 'tip':
+        if (cash < TIP) return { text: 'You’re short. Keep it, friend.', effect: 'none', cash: 0 };
+        return this.turn('tipped', hour, 'tipped', TIP);
+      case 'threaten': {
+        this.ended = true;
+        const out = threatOutcome(p, this.rand);
+        if (out === 'comply') return this.turn('comply', hour, 'robbed', walletOf(p, this.rand));
+        return this.turn(out, hour, out === 'refuse' ? 'fight' : 'flee', 0);
+      }
+      case 'bye':
+        this.ended = true;
+        return this.turn('bye', hour, 'end', 0);
+    }
+  }
+
+  private turn(cue: TalkCue, hour: number, effect: TalkEffect, cash: number): TalkTurn {
+    const p = this.who;
+    // `about`: whoever they know first, so the line can fit the relation.
+    const known = cue === 'about' ? acquaintance(this.people, this.lots, p, this.rand) : null;
+    const line = this.pick(cue, hour, known?.rel);
+    if (!line) return { text: '…', effect, cash };
+    let text = fillLine(line.text, p, hour);
+    if (known) {
+      const job2 = known.other.title.split(' at ')[0];
+      text = text.replace(/\{name2\}/g, known.other.first).replace(/\{job2\}/g, job2);
+    }
+    text = text.replace(/\{spot\}/g, () => spotName(this.lots, this.rand)).replace(/\{cash\}/g, `$${cash}`);
+    return { text, effect, cash };
+  }
+
+  /** A line for `cue` that fits them (and `rel`), not said yet in this conversation; repeats once they're all used. */
+  private pick(cue: TalkCue, hour: number, rel?: TalkRel): TalkLine | null {
+    const lines = this.bank[cue];
+    for (const fresh of [true, false]) {
+      let pick: TalkLine | null = null;
+      let total = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        if (!fits(l, this.who, hour) || (rel && l.rel && l.rel !== rel) || (cue === 'about' && rel && !l.rel)) continue;
+        if (fresh && this.said.has(`${cue}${i}`)) continue;
+        const w = l.temper ? 3 : 1;
+        total += w;
+        if (this.rand() * total < w) pick = l;
+      }
+      if (pick) {
+        this.said.add(`${cue}${lines.indexOf(pick)}`);
+        return pick;
+      }
+    }
+    return null;
+  }
+}

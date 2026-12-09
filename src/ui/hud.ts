@@ -25,6 +25,8 @@ export interface HudFrame {
   car: CarHud | null;
   /** A car in reach on foot: 'enter' (empty) or 'jack' (someone's driving). */
   nearCar: 'enter' | 'jack' | null;
+  /** Low Key: the first name of the islander the action button would talk to, or null. */
+  nearTalk?: string | null;
   /** That vehicle is a two-wheeler: the prompt says bike / get on. */
   nearBike: boolean;
   device: InputDevice;
@@ -340,6 +342,10 @@ export class Hud {
       key = f.device === 'gamepad' ? 'Y' : 'E';
       if (f.nearCar === 'jack') text = f.nearBike ? 'STEAL THIS BIKE' : 'STEAL THIS CAR';
       else text = f.nearBike ? 'GET ON' : 'GET IN';
+    }
+    if (f.nearTalk && !f.car && f.device !== 'touch') {
+      key = f.device === 'gamepad' ? 'Y' : 'E';
+      text = `TALK TO ${f.nearTalk.toUpperCase()}`;
     }
     // Compare the parts, not a joined string: this runs every frame.
     if (f.device === this.promptDevice && key === this.promptKeyText && text === this.shownPrompt) return;

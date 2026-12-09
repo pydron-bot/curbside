@@ -172,7 +172,7 @@ pipeline (Exo Genesis's tools/voice/), a few voices per personality.
    *Islanders*). The roster came out at 438 with 180 jobs, a little under the
    estimate above (workplaces' crews are modest).
 2. **(done)** Barks ([systems/low-key.md](systems/low-key.md) *Barks*).
-3. Talk-to with choices.
+3. **(done)** Talk-to with choices ([systems/low-key.md](systems/low-key.md) *Talk-to*).
 4. Memory and attitudes, saved.
 5. Then the grid city: barks and talk-to work there too, with a roster per
    district or anonymous people as now.

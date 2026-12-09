@@ -232,6 +232,27 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   moved by transform after the render (like the playtest labels), later
   ones stacked over earlier ones they'd overlap; nothing allocated in
   steady play, no draws. ~240 lines over 12 cues.
+- **Talk-to** (`game/talk.ts`, `game/islandTalk.ts`, `ui/talkPanel.ts`,
+  words in `game/talkLines.ts`, cues in `game/talkTypes.ts`; tested in
+  `tests/talk.test.ts`): on foot within 2.4 m of an islander (nearer than any
+  car to get into), the action button talks: the prompt says TALK TO
+  {NAME} (E / Y), the touch door button TALK (then BYE). The panel (fixed,
+  bottom middle, over the touch layer) shows their name and title, their
+  line, and seven choices (tap, click, or keys 1–7): how's it going, what's
+  good here (tips naming real businesses, `{spot}`), who do you know (a
+  real islander from the roster: family under the same roof, a coworker,
+  or a neighbour, `acquaintance`), what do you do (`work`, or `idle` for
+  the jobless), give $20 (`TIP`, greyed out when broke), hand over your
+  cash, see you. While it's open they stand facing the player (`pause`)
+  and don't bark; it closes if either walks off (4.5 m), they go down or
+  run, or the player gets in a car. A threat ends it by temper
+  (`threatOutcome`: the nervous mostly pay, the grumpy mostly fight):
+  cash handed over (`walletOf`: tourists carry more) and they run, they
+  fight (fight mode whatever their street temper), or they run; any of
+  them emits `mugging`, which heat treats as an assault (witnessed or
+  called in like one). No line is said twice in one conversation. ~270
+  lines over 11 cues. Gaps: no gamepad choice picking (Y opens and closes);
+  people don't remember being mugged yet (the memory step).
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):
   a pole every 32 m down the other side of each street from its lamps
   (`power_pole` street props, every fourth `power_pole_transformer`, each

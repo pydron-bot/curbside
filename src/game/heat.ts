@@ -170,6 +170,8 @@ export class Heat {
       if (e.byPlayer && !e.isPlayer && !e.suspect) this.crime(e.cop ? 'copDown' : 'assault', e.x, e.z);
     });
     bus.on('carjack', (e) => this.crime('carjack', e.x, e.z));
+    // A mugging (Low Key's talk-to) is an assault to the police.
+    bus.on('mugging', (e) => this.crime('assault', e.x, e.z));
     bus.on('shot', (e) => {
       if (e.byPlayer) this.crime('gunfire', e.x, e.z);
       this.gunfire(e.x, e.z, e.byPlayer);

@@ -57,6 +57,9 @@ import { Barks } from './game/barks';
 import { BARK_LINES } from './game/barkLines';
 import { IslandBarks } from './game/islandBarks';
 import { SpeechOverlay } from './ui/speechOverlay';
+import { TalkPanel } from './ui/talkPanel';
+import { IslandTalk } from './game/islandTalk';
+import { TALK_LINES } from './game/talkLines';
 import { flashCar } from './systems/passersBy';
 import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
@@ -1611,9 +1614,13 @@ function frame(now: number) {
     } else combat.updateAim(false, aimInput);
     if (acted && player.ready) {
       if (player.driving) leaveVehicle();
+      else if (islandTalk?.open) islandTalk.bye();
       else {
         const v = nearestEnterable();
-        if (v) boardVehicle(v);
+        // Low Key: an islander closer than any car to get into gets talked to instead.
+        const who = islandTalk?.nearest() ?? null;
+        if (who && (!v || islandTalk!.distanceTo(who) < len2(v.sim.x - player.ped.x, v.sim.z - player.ped.z))) islandTalk!.start(who);
+        else if (v) boardVehicle(v);
       }
     }
   }
@@ -1766,6 +1773,8 @@ function updateHud(frameSeconds: number) {
   const nearCar = v || attract.active || progress.blocksInput ? null : nearestEnterable();
   hudFrame.nearCar = nearCar ? (nearCar.ai ? 'jack' : 'enter') : null;
   hudFrame.nearBike = nearCar !== null && isBike(nearCar.archetype);
+  const talkTo = v || !islandTalk || progress.blocksInput ? null : islandTalk.open ? null : islandTalk.nearest();
+  hudFrame.nearTalk = talkTo && (!nearCar || islandTalk!.distanceTo(talkTo) < len2(nearCar.sim.x - player.ped.x, nearCar.sim.z - player.ped.z)) ? islanders!.people[talkTo.islander!].first : null;
   hudFrame.mouseAim = !v && !attract.active && input.mouseAimLive();
   const tool = v ? toolFor(v.archetype) : null;
   hudFrame.driveBy = v !== null && tool === null && gun !== null && WEAPONS[gun].driveBy;
@@ -1777,7 +1786,7 @@ function updateHud(frameSeconds: number) {
   carButtons.update(v ? (gun && WEAPONS[gun].driveBy ? gun : player.arsenal.driveByGun()) : null, nitro.charge, nitro.charge >= NITRO_MIN || nitro.boosting, tool);
   touch.setWeapon(gun, gun !== null || ownsGun());
   touch.setDetonate(combat.charges.live && !attract.active);
-  touch.setMode(v ? 'car' : 'foot', nearCar !== null);
+  touch.setMode(v ? 'car' : 'foot', nearCar !== null || hudFrame.nearTalk !== null || (islandTalk?.open ?? false), hudFrame.nearTalk ? 'TALK' : islandTalk?.open ? 'BYE' : undefined);
 }
 requestAnimationFrame(frame);
 
@@ -1890,12 +1899,39 @@ const islandBarks = barks
       hour: () => look.time.hour,
       raining: () => fx.weather.isRaining,
       flash: (v) => flashCar(v.archetype),
+      // The one being talked to answers on the talk panel, not in a bubble.
+      quiet: () => islandTalk?.target?.islander ?? -1,
       rand,
     })
   : null;
 const speech = barks && islanders ? new SpeechOverlay(app, { camera: () => rig.camera, barks, people: islanders.people, crowd: population.crowd }) : null;
 if (islandBarks) frameSystems.add('islandBarks', 'sim', (dt) => !attract.active && islandBarks.update(dt));
 expose('barks', barks);
+// Low Key: talking to islanders (game/islandTalk.ts) on the talk panel (ui/talkPanel.ts).
+const talkPanel = islanders ? new TalkPanel(document.body) : null;
+const islandTalk =
+  islanders && barks && talkPanel
+    ? new IslandTalk({
+        crowd: population.crowd,
+        people: islanders.people,
+        lots: islanders.lots,
+        bank: TALK_LINES,
+        barks,
+        bus: events,
+        view: talkPanel,
+        player: () => ({ x: player.ped.x, z: player.ped.z, free: player.ready && !player.driving && !player.arrested && !playerSwimming() && !attract.active }),
+        hour: () => look.time.hour,
+        cash: () => progress.progress.cash,
+        spend: (amount) => progress.progress.spend(amount, 'tip'),
+        earn: (amount) => void progress.pay(amount, 'mugging', 'MUGGED'),
+        rand,
+      })
+    : null;
+if (islandTalk && talkPanel) {
+  talkPanel.onChoose = (choice) => islandTalk.choose(choice);
+  frameSystems.add('islandTalk', 'sim', (dt) => islandTalk.update(dt));
+}
+expose('talk', islandTalk);
 const frontDoor = new FrontDoor(document.body, document.getElementById('paused')!, input, audio, {
   startGame,
   enterTitle,

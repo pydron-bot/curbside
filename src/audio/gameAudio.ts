@@ -753,6 +753,8 @@ export class GameAudio {
         const syllables = Math.min(9, Math.max(4, Math.round(e.text.length / 7)));
         return this.oneShot('ui', null, FALLOFF.near, 0.5, 0, (v) => sfx.squelch(v, syllables));
       }
+      case 'mugging':
+        return; // heard in the islander's own words (their reply on the talk panel)
       default: {
         const unhandled: never = e;
         return unhandled;

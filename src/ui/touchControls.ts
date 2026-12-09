@@ -18,7 +18,7 @@ export type ControlMode = 'foot' | 'car';
 export interface TouchControls {
   readonly layer: HTMLElement;
   /** Switch button layout; `canAct` shows (and pulses) the ENTER button on foot. */
-  setMode(mode: ControlMode, canAct: boolean): void;
+  setMode(mode: ControlMode, canAct: boolean, label?: string): void;
   /**
    * Show the current weapon on the fire button (null = fists); `canSwap`
    * (a gun is owned) shows the swap button, which is no use with fists alone.
@@ -489,7 +489,7 @@ export function mountTouchControls(root: HTMLElement, out: InputSource, haptics?
       fire.classList.toggle('armed', armed);
       restAim();
     },
-    setMode(m, canAct) {
+    setMode(m, canAct, label) {
       if (m !== mode) {
         mode = m;
         layer.dataset.mode = m;
@@ -500,7 +500,7 @@ export function mountTouchControls(root: HTMLElement, out: InputSource, haptics?
         if (stickPointer !== null) writeStick(thumb.x - origin.x, thumb.y - origin.y);
         restAim();
       }
-      const text = m === 'car' ? 'EXIT' : 'ENTER';
+      const text = m === 'car' ? 'EXIT' : (label ?? 'ENTER');
       if (text !== doorText) doorLabel.textContent = doorText = text;
       door.classList.toggle('available', m === 'car' || canAct);
     },

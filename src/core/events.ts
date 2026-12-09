@@ -171,6 +171,8 @@ export type GameEvent =
       suspect?: boolean;
     }
   | { type: 'carjack'; x: number; z: number }
+  /** Low Key: the player threatened an islander for their cash (game/islandTalk.ts); `robbed`: they handed it over (else they ran or squared up). */
+  | { type: 'mugging'; x: number; z: number; robbed: boolean }
   /** police: the car belongs to the police (a unit's, or the police model). */
   | { type: 'enterVehicle'; archetype: VehicleArchetype; police?: boolean }
   | { type: 'exitVehicle'; archetype: VehicleArchetype }

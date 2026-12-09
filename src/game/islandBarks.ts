@@ -55,6 +55,8 @@ export interface IslandBarksDeps {
   player(): { x: number; z: number; vx: number; vz: number; driving: Vehicle | null; wanted: number };
   hour(): number;
   raining(): boolean;
+  /** An islander not to bark (the one being talked to), or -1. */
+  quiet?: () => number;
   /** Cars people stop to look at (passersBy.flashCar). */
   flash(v: Vehicle): boolean;
   rand: () => number;
@@ -86,9 +88,10 @@ export class IslandBarks {
     const car = pl.driving;
     const speed = Math.hypot(pl.vx, pl.vz);
     const raining = this.d.raining();
+    const quiet = this.d.quiet?.() ?? -1;
     for (const c of crowd) {
       const id = c.islander;
-      if (id === undefined) continue;
+      if (id === undefined || id === quiet) continue;
       const a = c.agent;
       const dx = a.s.x - pl.x;
       const dz = a.s.z - pl.z;

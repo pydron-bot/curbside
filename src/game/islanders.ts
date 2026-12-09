@@ -350,7 +350,7 @@ export class IslanderRoster {
 
   constructor(
     readonly people: readonly Islander[],
-    private readonly lots: readonly Lot[],
+    readonly lots: readonly Lot[],
   ) {
     this.onStreet = new Uint8Array(people.length);
     this.gone = new Uint8Array(people.length);
