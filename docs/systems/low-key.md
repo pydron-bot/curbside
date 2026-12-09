@@ -101,7 +101,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   the tail wagging on its bone, faster on the charge; parked underwater
   when idle so the warm-up compiles it; a code-built fin until the file's
   in; `render/island/sharkFin.ts`) and a wake ring. In god mode a current
-  past 120 m still carries a swimmer back.
+  past 120 m still carries a swimmer back. Over the last 6 m of a charge it
+  rears up out of the water (0.7 m, nose up 0.42 rad) with its jaws opening
+  on island.glb's `jaw` bone (lower jaw and teeth; a gullet and upper teeth
+  under the snout), and snaps them shut at the bite as it sinks back
+  (`Shark.gap`, `Shark.chomp`).
 - **Map choice and save**: the title has a LOW KEY / THE CITY entry
   (`switchWorld`, a reload). Low Key saves under `curbside.save.lowkey`,
   and doesn't inherit the city's legacy best.
@@ -352,7 +356,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **Set dressing** (`world/islandDressing.ts`, tested in
   `tests/islandDressing.test.ts`; the §16 models): a `pier_lamp` on the
   deck's edge at each lit pier's end; `buoy`s down both sides of the
-  causeways (48 m apart, alternating) and off the long piers' ends;
+  causeways (48 m apart, alternating) and off the long piers' ends,
+  bobbing and rocking on the swell (propBatch.ts `FLOATING`: the buoy's
+  vertex range, `uBob`, moved in the vertex shader);
   `beach_umbrella`s with a `beach_lounger` or two (knockable) and two
   `lifeguard_tower`s (a solid) on the beach's dry sand, looking out to
   sea; a third of the yard trees by houses and every other median palm
@@ -494,6 +500,5 @@ road queries allocates.
   heading, not its indicator, so the odd one steps off just before a car
   turns in (the driver waits).
 - Ramps only where a road runs along an axis (ramps.ts's collision).
-- The buildings are still code-drawn boxes. Buoys don't bob; the shark
-  doesn't open its mouth. The boats under way are scenery (no collision,
-  no engine sound) and don't put in at the marina.
+- The buildings are still code-drawn boxes. The boats under way are
+  scenery (no collision, no engine sound) and don't put in at the marina.

@@ -17,6 +17,7 @@ import {
   UnsignedIntType,
   Vector3,
   type IUniform,
+  Vector2,
 } from 'three';
 import type { Rect } from '../world/city';
 import { shaderLookGlsl } from './lookTuning';
@@ -84,6 +85,8 @@ export class PropBatch {
   private chunkCap = 1;
   /** The family's vertex texture (two texels a vertex: position and surface; normal and colour as halves). */
   private readonly verts: IUniform<DataTexture> = { value: vertexTexture(new Uint32Array(8), 1, 2) };
+  /** The floating model's vertex range in `verts` (bobbing), or none. */
+  private readonly bob: IUniform<Vector2> = { value: new Vector2(-1, -1) };
   /** Per kind: its first vertex and end in the texture, its chunks, and how far it reaches from its origin (across, and in 3D), m. */
   private readonly kStart: Int32Array;
   private readonly kEnd: Int32Array;
@@ -139,7 +142,7 @@ export class PropBatch {
     this.kRadius = new Float32Array(n);
     this.kReach = new Float32Array(n);
     const sway: IUniform<number> = { value: opts.sway ? 1 : 0 };
-    const material = propMaterial(this.verts, sway);
+    const material = propMaterial(this.verts, sway, this.bob);
     // The models leave out the faces nobody sees (box bottoms, the underside of a canopy), and
     // the shadow pass draws back faces: both sides, or an umbrella casts only its pole.
     material.shadowSide = DoubleSide;
@@ -151,7 +154,7 @@ export class PropBatch {
     this.mesh.castShadow = opts.shadows ?? true;
     this.mesh.receiveShadow = opts.receiveShadows ?? true;
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-    depth.onBeforeCompile = (shader) => patchDepth(shader, this.verts, sway);
+    depth.onBeforeCompile = (shader) => patchDepth(shader, this.verts, sway, this.bob);
     depth.customProgramCacheKey = () => 'curbside-propfamily-pull-depth';
     this.mesh.customDepthMaterial = depth;
   }
@@ -205,6 +208,7 @@ export class PropBatch {
         }
       }
       this.kEnd[k] = v;
+      if (FLOATING.has(kinds[k])) this.bob.value.set(this.kStart[k], v);
       this.kChunks[k] = chunksOf(v - this.kStart[k], size);
       if (this.kChunks[k]) {
         chunks += this.kChunks[k];
@@ -538,12 +542,24 @@ const ROOF_CUT = /* glsl */ `
  * in gusts that roll across the city; leaves (green vertices) flutter on top.
  * The wind blows the same way in the world whichever way a tree is turned.
  */
+/** Kinds that float (bob and rock on the swell; island.glb's buoy). One per family at most. */
+const FLOATING: ReadonlySet<string> = new Set(['buoy']);
+
 const SWAY_DECLS = /* glsl */ `
 uniform float uSway;
+uniform vec2 uBob;
 uniform float uTime;
 uniform float uWetness;
 ${shaderLookGlsl()}`;
 const SWAY = /* glsl */ `
+  // Afloat (the buoys: the vertex range uBob): bobbing on the swell and rocking with it.
+  if (float(pv) >= uBob.x && float(pv) < uBob.y) {
+    float bp = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
+    vec3 swellL = normalize(transpose(mat3(instanceMatrix)) * vec3(0.6, 0.0, 0.8));
+    float rock = sin(uTime * 1.3 + bp) * 0.09 + sin(uTime * 2.1 + bp * 1.7) * 0.04;
+    transformed += swellL * (transformed.y * rock);
+    transformed.y += 0.07 * sin(uTime * 1.7 + bp * 1.3) - 0.03 - abs(rock) * 0.2;
+  }
   if (uSway > 0.5) {
     vec2 tp = instanceMatrix[3].xz;
     float ph = tp.x * 0.045 + tp.y * 0.03;
@@ -595,9 +611,11 @@ function patchDepth(
   shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, IUniform> },
   verts: IUniform<DataTexture>,
   sway: IUniform<number>,
+  bob: IUniform<Vector2>,
 ): void {
   shader.uniforms.uPropVerts = verts;
   shader.uniforms.uSway = sway;
+  shader.uniforms.uBob = bob;
   shader.uniforms.uTime = worldUniforms.uTime;
   shader.uniforms.uWetness = worldUniforms.uWetness;
   shader.uniforms.uLook = worldUniforms.uLook;
@@ -630,11 +648,12 @@ function patchDepth(
  * strobes flashing, a ramp deck painted with chevrons. One program for
  * every family (each its own vertex texture).
  */
-function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>): MeshLambertMaterial {
+function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob: IUniform<Vector2>): MeshLambertMaterial {
   const mat = new MeshLambertMaterial();
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     shader.uniforms.uSway = sway;
+    shader.uniforms.uBob = bob;
     shader.uniforms.uSignalTime = propUniforms.uSignalTime;
     shader.uniforms.uFocus = propUniforms.uFocus;
     shader.uniforms.uPropVerts = verts;
@@ -647,6 +666,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>): Mes
       attribute vec3 aTint;
       attribute vec4 aLamps;
       uniform float uSway;
+      uniform vec2 uBob;
       uniform float uWetness;
       uniform float uTime;
       uniform float uNight;
