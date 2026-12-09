@@ -14,7 +14,7 @@ import { near } from './cityLifeLook';
 import type { Effects } from './effects';
 import { GLOW, type GlowSprites } from './glowSprites';
 import { worldUniforms } from './shaderLib';
-import { hazards } from './trafficLook';
+import { hazards, indicator } from './trafficLook';
 
 /** Steam: a pale, slightly cool grey (linear), from this high over the bonnet, m. */
 const STEAM = [0.8, 0.82, 0.86] as const;
@@ -55,6 +55,8 @@ export function driversLook(life: CityLife): CityLookPart {
         }
         for (const b of breakdowns.list) if (breakdowns.hazards(b.car)) hazards(glows, view, b.car);
       }
+      // Indicators (Low Key's lane drivers set them for a turn coming up): on 0.4 s, off 0.35 s.
+      if (time % 0.75 < 0.4) for (const v of life.d.vehicles) if (v.ai && v.sim.signal) indicator(glows, view, v);
       // On the phone at the wheel: a cool screen-glow at the windscreen, flickering as they scroll.
       const lit = 0.5 + 0.9 * worldUniforms.uNight.value;
       let n = 0;

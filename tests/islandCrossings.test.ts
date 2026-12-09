@@ -73,6 +73,24 @@ describe("Low Key's crossings", () => {
     }
   });
 
+  it('put one crossing at a bend, and one at the busier end of an arm too short for two', () => {
+    let bends = 0;
+    for (let n = 0; n < g.nodes.length; n++) {
+      if (g.nodes[n].edges.length !== 2) continue;
+      bends++;
+      expect(xw.list.filter((c) => c.node === n).length).toBe(1);
+    }
+    expect(bends).toBeGreaterThan(0);
+    for (let e = 0; e < g.edges.length; e++) {
+      const E = g.edges[e];
+      const clear = E.length - g.nodes[E.a].radius - g.nodes[E.b].radius;
+      if (E.kind === 'causeway' || clear >= 20) continue;
+      const ends = xw.list.filter((c) => c.edge === e).length;
+      expect(ends).toBeLessThanOrEqual(1);
+      if (clear >= 10 && g.nodes[E.a].edges.length >= 3 && g.nodes[E.b].edges.length >= 3) expect(ends).toBe(1);
+    }
+  });
+
   it('send a walk end round its corner or over one arm, never through the junction', () => {
     const rand = mulberry32(3);
     const at = { x: 0, z: 0 };
@@ -157,6 +175,18 @@ describe("Low Key's crossings", () => {
     // A half of the boulevard: only its own carriageway.
     expect(crossingClear(c, [coming(1, 1, 0)], -1, 4.5)).toBe(true);
     expect(crossingClear(c, [coming(1, 1, 0)], 1, 4.5)).toBe(false);
+  });
+
+  it("read a car's indicator: one turning in over the crossing is coming, unless it's stopped to give way", () => {
+    const cg = crossroads(false, true);
+    const c = buildCrosswalks(cg).list.find((o) => o.edge === 1)!;
+    // Coming up the junction's cross arm, not yet in the junction, heading for the crossing at 9 m/s.
+    const x = c.x - c.ox * (c.radius + 4) + c.ax * (c.radius + 14), z = c.z - c.oz * (c.radius + 4) + c.az * (c.radius + 14);
+    const d = Math.hypot(c.x - x, c.z - z);
+    const car = (speed: number, edge: number) => ({ x, z, vx: ((c.x - x) / d) * speed, vz: ((c.z - z) / d) * speed, signalEdge: edge, signalNode: c.node });
+    expect(crossingClear(c, [car(9, -1)], 0, 4.5)).toBe(true);
+    expect(crossingClear(c, [car(9, c.edge)], 0, 4.5)).toBe(false);
+    expect(crossingClear(c, [car(0.5, c.edge)], 0, 4.5)).toBe(true);
   });
 });
 

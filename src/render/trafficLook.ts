@@ -134,6 +134,23 @@ export class RoadsideLook implements CityLookPart {
   }
 }
 
+/** An indicator: amber blinkers at the front and back corners on the side `v` is turning (VehicleState.signal). */
+export function indicator(glows: GlowSprites, view: Rect, v: Vehicle): void {
+  const s = v.sim;
+  const side = s.signal ?? 0;
+  if (side === 0 || !v.mesh.root.visible || !near(view, s.x, s.z, 4)) return;
+  const fx = Math.sin(s.heading);
+  const fz = Math.cos(s.heading);
+  const reach = (s.body?.reach ?? 2.3) - 0.15;
+  // (fz, −fx) is the left of travel: a right turn (+1) blinks on the other side.
+  const across = -side * ((s.body?.halfWidth ?? 0.95) - 0.1);
+  for (const along of [reach, -reach]) {
+    const x = s.x + fx * along + fz * across;
+    const z = s.z + fz * along - fx * across;
+    glows.addFlat(x, 0.9, z, s.heading, 0.7, 0.7, 1.6, 0.75, 0.1, GLOW.disc);
+  }
+}
+
 /** Four amber blinkers at the corners of `v`. */
 export function hazards(glows: GlowSprites, view: Rect, v: Vehicle): void {
   const s = v.sim;

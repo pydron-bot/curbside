@@ -97,6 +97,14 @@ export interface VehicleState {
    */
   spin: number;
   /**
+   * Indicating a turn (Low Key's lane drivers): −1 left, +1 right, 0 not;
+   * the road it's turning into and the junction (-1: none). The look
+   * blinks it; people at a crossing over that road read it.
+   */
+  signal?: number;
+  signalEdge?: number;
+  signalNode?: number;
+  /**
    * Collision shape (circles along the body). Set from the archetype when a
    * car is built or restyled; left out (a standard car) by createVehicleState,
    * so Object.assign(sim, createVehicleState(...)) keeps the car's own.
@@ -146,6 +154,9 @@ export function copyVehicleState(dst: VehicleState, src: VehicleState): void {
   dst.burnout = src.burnout;
   dst.launchTime = src.launchTime;
   dst.spin = src.spin;
+  dst.signal = src.signal;
+  dst.signalEdge = src.signalEdge;
+  dst.signalNode = src.signalNode;
   dst.body = src.body;
 }
 
@@ -542,7 +553,7 @@ const SPIN_POWER = 0.35;
 export const SPIN_RECOVER = 0.7;
 
 export function createVehicleState(x = 0, z = 0, heading = Math.PI): VehicleState {
-  return { x, z, heading, vx: 0, vz: 0, yawRate: 0, y: 0, vy: 0, airborne: false, slide: 0, burnout: 0, launchTime: 0, spin: 0 };
+  return { x, z, heading, vx: 0, vz: 0, yawRate: 0, y: 0, vy: 0, airborne: false, slide: 0, burnout: 0, launchTime: 0, spin: 0, signal: 0, signalEdge: -1, signalNode: -1 };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

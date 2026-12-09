@@ -232,8 +232,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **People crossing** (`world/crosswalks.ts`, sidewalks.ts `linkCorners` /
   `chooseAtEnd`, crowd.ts `atCrossing`; tested in
   `tests/islandCrossings.test.ts`): a zebra over each arm of every junction
-  of three or more roads (not causeways, not an arm too short for one at
-  each end), 2 m out from the disc, 3.2 m wide, the arm's stop line moved
+  of three or more roads, one at a bend (over its first arm), not on a
+  causeway; an arm too short for one at each end (under 20 m between the
+  discs) gets one at its busier end if there's 10 m, 2 m out from the disc, 3.2 m wide, the arm's stop line moved
   back behind it (`stopLineBack`): one table for the walkers, the drivers
   and the paving, so they agree. A junction's corners are the pavement
   between neighbouring arms (by angle); at a walk's end a walker goes on
@@ -244,7 +245,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   over: at lights on the green of the traffic alongside them
   (`GraphSignals.walkLeft`: the other group's) with more than 4 s of it left
   and nothing on or within 1.5 s of the crossing (a turner already swinging
-  out of the junction counts at its full speed); elsewhere for a 4.5 s gap.
+  out of the junction counts at its full speed, and so does one indicating
+  to turn in over it, `VehicleState.signal`, unless it's stopped to give
+  way); elsewhere for a 4.5 s gap. Lane drivers indicate 30 m before a
+  left or right turn and through it (`indicate` in laneDriver.ts; amber
+  blinkers on that side's corners, `indicator` in trafficLook.ts).
   Then the city's reaction ripple, brisk pace, 1.9 m wide to drivers, and
   the bold fifth going against a red once fed up (crowd.ts's traits and
   rules, [world.md](world.md) *People crossing*). Over the boulevard's
@@ -521,11 +526,8 @@ road queries allocates.
 
 - A race's finish line isn't drawn (nor is the grid's junction).
 - No hidden packages (Stage 5).
-- No marked crossing at a junction of two roads (a bend), over a causeway
-  or an arm too short for one at each end; walkers there go round.
-  Mid-block only jaywalkers cross. A walker reads a turner from where it's
-  heading, not its indicator, so the odd one steps off just before a car
-  turns in (the driver waits).
+- No crossing over a causeway (no sidewalks there) or an arm under 10 m;
+  mid-block only jaywalkers cross.
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Boats don't hit cars in the
   water (they stop for them) or each other (their loops are apart).

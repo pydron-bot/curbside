@@ -159,6 +159,18 @@ function offsetOf(g: RoadGraph, lane: number, k: number, shift = 0): number {
 const right = (lane: number): number => (laneBack(lane) === 0 ? 1 : -1);
 
 /** Pick the lane after `r.lane` (toward the goal if it has one); at a dead end, flag it. */
+/** Indicating this far before the end of the lane, m (and through the turn). */
+const SIGNAL_AHEAD = 30;
+
+/** The indicator for the turn coming up (VehicleState.signal and the road and junction it's turning at). */
+export function indicate(g: RoadGraph, r: LaneRoute, car: VehicleState): void {
+  const soon = r.turning || g.laneEnd(r.lane) - r.s < SIGNAL_AHEAD;
+  const kind = soon && !r.deadEnd ? g.turnKind(r.lane, r.next) : 'straight';
+  car.signal = kind === 'left' ? -1 : kind === 'right' ? 1 : 0;
+  car.signalEdge = car.signal !== 0 ? laneEdge(r.next) : -1;
+  car.signalNode = car.signal !== 0 ? g.laneTo(r.lane) : -1;
+}
+
 function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
   r.next =
     r.goalEdge >= 0 ? g.stepTowardPoint(r.lane, r.goalEdge, r.goalS) : r.goal >= 0 ? g.stepToward(r.lane, r.goal) : g.chooseNext(r.lane, rand);
@@ -414,6 +426,7 @@ export function driveLanes(
   const vF = forwardSpeed(car);
   const off = trackRoute(g, r, car.x, car.z, rand);
   if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r);
+  indicate(g, r, car);
 
   // Steer for a point ahead along the route (over toward the kerb while a siren gets by,
   // out into the oncoming lane while overtaking).
