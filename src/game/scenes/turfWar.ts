@@ -137,8 +137,8 @@ export class TurfWar implements Scene {
     const r = life.d.rand;
     const at = life.d.focus();
     let border: TurfBorder | null = null;
-    // A few random picks among the borders in the ring.
-    for (let tries = 0; tries < 12 && !border; tries++) {
+    // A few random picks among the borders in the ring (a map with none, where no gang's area meets a rival's: never).
+    for (let tries = 0; tries < 12 && !border && this.borders.length > 0; tries++) {
       const b = this.borders[Math.floor(r() * this.borders.length)];
       const d = len2(b.x - at.x, b.z - at.z);
       if (d < START_RING[0] || !life.near('turf', b.x, b.z) || !life.onRoute(b.x, b.z)) continue;
