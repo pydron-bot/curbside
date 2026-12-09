@@ -58,10 +58,14 @@ Each stage is its own branch and release, smoke-tested.
    `maps/cityContent.json` (written once from the old tables, the script
    in git history at `tools/content/cityContent.mjs`), Low Key's is in its
    file. Taxi fares and the Chaos Run stay the grid's until stage 5.
-4. **The editor for map files.** Reuses today's view, undo, picks, CHANGES,
+4. **The editor for map files.** *(done on `claude/map-editor`, [map-editor.md](systems/map-editor.md))* Reuses today's view, undo, picks, CHANGES,
    IMPORT/EXPORT and PLAY ON; new tools: NEW MAP, roads (junctions, curve
    handles, edge and junction panels), shapes (land, water, sand, parks,
    areas), lots and pads, props and fills, places, content, checks.
+   Done with PLAY ON on a player's map kept on this device (world
+   `custom:<id>`, its own save); jobs, gangs and arcs edit as file text
+   only. Low Key's file is the source now (the generator-equality test
+   went).
 5. **The City on the graph.** An exporter writes it as a graph map; urban
    buildings and ground on the graph renderer; the grid-only features
    ported (wrong-way smoke, delivery routing, RACE CRASHER, stinger

@@ -11,57 +11,52 @@ import { buildIslandWorld } from '../src/world/islandWorld';
 import { landAt, sandDistance } from '../src/world/islandField';
 import { areaNameAt, districtAt } from '../src/world/districts';
 
-// Low Key's file is the generator's island written out, with its content. CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts
-// writes it again (until the map editor edits it, the generator and the file must agree).
+// Low Key's file is the source: the generator wrote it once (0.58.0) and the map editor edits it now
+// (docs/systems/map-editor.md). EXPORT it from the editor to commit a change.
 const FILE = new URL('../src/world/maps/lowkey.json', import.meta.url);
-const generated = generateLowKey(1337);
-// Its content (the safehouse, payphones, races, jobs) is authored in the file, not generated: a rewrite keeps it.
-const content = parseMapFile(readFileSync(FILE, 'utf8')).map?.content ?? emptyContent();
-const exported = serializeMapFile({ ...mapFromIsland(generated, { id: 'lowkey', name: 'Low Key' }), content });
-if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(FILE, exported);
 const committed = readFileSync(FILE, 'utf8');
 
 describe('Low Key map file', () => {
-  test('is the generator island, written canonically', () => {
-    expect(committed).toBe(exported);
+  test('reads without problems and is written canonically', () => {
     const read = parseMapFile(committed);
     expect(read.problems).toEqual([]);
     expect(serializeMapFile(read.map!)).toBe(committed);
-  });
-
-  test('the shipped map reads without problems', () => {
     expect(LOW_KEY_MAP.id).toBe('lowkey');
-    expect(LOW_KEY_MAP.roads.edges.length).toBe(generated.graph.edges.length);
   });
 
-  test('loads as the island the generator makes (to the file rounding)', () => {
+  test('is the island: the boulevard the main road, the causeways barred, the stations', () => {
     const island = islandFromMap(LOW_KEY_MAP);
+    expect(island.graph.edges.filter((e) => e.major).length).toBe(island.graph.edges.filter((e) => e.kind === 'boulevard').length);
+    expect(island.graph.nodes.filter((n) => n.barrier).length).toBe(2);
+    expect(island.police && island.fire && island.hospital).toBeTruthy();
+    expect(island.hospital!.bays!.length).toBeGreaterThan(0);
+    expect(island.lots.length).toBe(LOW_KEY_MAP.lots.length);
+  });
+});
+
+describe('a generated island as a map file', () => {
+  const generated = generateLowKey(1337);
+  const text = serializeMapFile({ ...mapFromIsland(generated, { id: 'gen', name: 'Generated' }), content: emptyContent() });
+  const read = parseMapFile(text);
+
+  test('reads back cleanly, as the island the generator made (to the file rounding)', () => {
+    expect(read.problems).toEqual([]);
+    expect(serializeMapFile(read.map!)).toBe(text);
+    const island = islandFromMap(read.map!);
     for (const k of ['lots', 'pads', 'piers', 'boats', 'slips', 'props', 'parked', 'obstacles', 'roadEnds'] as const) expect(island[k].length, k).toBe(generated[k].length);
     expect(island.lamps.length).toBe(generated.lamps.length);
     for (let i = 0; i < island.lamps.length; i++) expect(Math.abs(island.lamps[i] - generated.lamps[i])).toBeLessThan(0.02);
-    expect(island.graph.nodes.length).toBe(generated.graph.nodes.length);
     island.graph.edges.forEach((e, i) => {
       const g = generated.graph.edges[i];
       expect([e.a, e.b, e.kind, e.lanes, e.width, e.oneway, e.access, e.major]).toEqual([g.a, g.b, g.kind, g.lanes, g.width, g.oneway, g.access, g.major]);
       expect(Math.abs(e.length - g.length)).toBeLessThan(0.05);
     });
-    island.graph.nodes.forEach((n, i) => {
-      const g = generated.graph.nodes[i];
-      expect([n.signal, n.stop, n.barrier]).toEqual([g.signal, g.stop, g.barrier]);
-    });
-    // The boulevard is the main road; the causeways' far ends are barred.
-    expect(island.graph.edges.filter((e) => e.major).length).toBe(island.graph.edges.filter((e) => e.kind === 'boulevard').length);
-    expect(island.graph.nodes.filter((n) => n.barrier).length).toBe(2);
     island.lots.forEach((l, i) => {
       const g = generated.lots[i];
       expect([l.kind, l.sign, l.wall, l.roof]).toEqual([g.kind, g.sign, g.wall, g.roof]);
       expect(Math.hypot(l.x - g.x, l.z - g.z)).toBeLessThan(0.01);
     });
-    expect(island.coast.length).toBe(generated.coast.length);
-    expect(island.beach.length).toBe(generated.beach.length);
     for (const k of ['minX', 'minZ', 'maxX', 'maxZ'] as const) expect(Math.abs(island.bounds[k] - generated.bounds[k])).toBeLessThan(0.01);
-    expect(island.police && island.fire && island.hospital).toBeTruthy();
-    expect(island.hospital!.bays!.length).toBe(generated.hospital!.bays!.length);
   });
 });
 

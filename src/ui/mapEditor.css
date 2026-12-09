@@ -1,6 +1,7 @@
-/* --- Map editor (src/ui/mapEditor.ts): desktop, over the TEST sheet --- */
+/* --- Map editor (src/ui/mapEditor.ts; the graph editor, src/ui/graphEditor.ts, shares it): desktop, over the TEST sheet --- */
 
-#mapeditor {
+#mapeditor,
+#grapheditor {
   position: fixed;
   inset: 0;
   z-index: 70;
@@ -13,7 +14,8 @@
   -webkit-user-select: none;
 }
 
-#mapeditor[hidden] {
+#mapeditor[hidden],
+#grapheditor[hidden] {
   display: none;
 }
 

@@ -20,8 +20,7 @@ import { parseContent, type ContentArc, type MapContent, type PackageWhere, type
 import type { ContentSnap } from '../world/contentSnap';
 import { graphSnap } from '../world/contentSnap';
 import { LANE_OFFSET } from '../world/roads';
-import { WORLD, WORLD_ENTRY } from '../world/mapChoice';
-import { shippedMap } from '../world/shippedMaps';
+import { worldMap } from '../world/worldMap';
 import { graphFromMap } from '../world/mapIsland';
 import type { MapFile } from '../world/mapFile';
 import type { SprayShop } from '../world/landmarks';
@@ -261,7 +260,7 @@ let active: PlayContent | null = null;
 /** The content of the world this page plays. */
 export function content(): PlayContent {
   if (!active) {
-    const map = WORLD_ENTRY.kind === 'graph' ? shippedMap(WORLD) : null;
+    const map = worldMap();
     active = map ? mapContent(map) : resolveContent(CITY_CONTENT, null);
   }
   return active;

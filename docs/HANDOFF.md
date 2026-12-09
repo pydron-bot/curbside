@@ -199,7 +199,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   shelf from the start (no job puts them there). Open: Low Key has no gang
   turf or export bay; collect points aren't snapped (written in place);
   the grid editor still edits the City's content through its map edits.
-  Next is stage 4 (the editor for map files).
+  Stage 4 (branch `claude/map-editor`, unreleased): the editor for map
+  files ([map-editor.md](systems/map-editor.md)): TEST → MAP → MAP EDITOR
+  on Low Key or the test lake, NEW MAP, roads, curves, shapes, areas,
+  PLACE, races, CHECKS, PLAY ON (`?world=custom:<id>`, kept in
+  `curbside.mapfile.<id>`). Low Key's file is the source now. Open: jobs,
+  gangs and arcs edit as file text; no adding a station; VIEW IN 3D
+  reloads. Next is stage 5 (the City on the graph).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

@@ -6,8 +6,12 @@
  * the page.
  *
  * `?world=<id>` in the URL wins (then is remembered); otherwise the stored
- * choice; CURBSIDE_WORLD under Node (tests, tools).
+ * choice; CURBSIDE_WORLD under Node (tests, tools). A player's map kept on
+ * this device (world/customMaps.ts, the graph editor's PLAY ON) is the world
+ * `custom:<map id>`.
  */
+import { customMapId, customMapName, readCustomMapText } from './customMaps';
+
 export type WorldId = string;
 
 export interface WorldEntry {
@@ -17,6 +21,8 @@ export interface WorldEntry {
   kind: 'grid' | 'graph';
   /** Reachable by `?world=` only, not offered on the title screen (test maps). */
   hidden?: boolean;
+  /** A player's map kept on this device (world/customMaps.ts). */
+  custom?: true;
 }
 
 /** The shipped worlds; a graph world's id is its map file's id (world/shippedMaps.ts). */
@@ -30,12 +36,21 @@ export const WORLDS: readonly WorldEntry[] = [
 export const WORLD_KEY = 'curbside.world';
 
 export const WORLD: WorldId = chosenWorld();
-export const WORLD_ENTRY: WorldEntry = WORLDS.find((w) => w.id === WORLD)!;
+export const WORLD_ENTRY: WorldEntry = worldEntry(WORLD)!;
 /** Playing a map file on the road graph (Low Key or another) rather than the grid city. */
 export const GRAPH_WORLD = WORLD_ENTRY.kind === 'graph';
 
+/** A shipped world, or a player's map that's kept here; null if neither. */
+export function worldEntry(id: WorldId): WorldEntry | null {
+  const shipped = WORLDS.find((w) => w.id === id);
+  if (shipped) return shipped;
+  const mapId = customMapId(id);
+  if (!mapId || readCustomMapText(mapId) === null) return null;
+  return { id, name: (customMapName(mapId) ?? mapId).toUpperCase(), kind: 'graph', hidden: true, custom: true };
+}
+
 function valid(v: unknown): v is WorldId {
-  return typeof v === 'string' && WORLDS.some((w) => w.id === v);
+  return typeof v === 'string' && worldEntry(v) !== null;
 }
 
 function chosenWorld(): WorldId {

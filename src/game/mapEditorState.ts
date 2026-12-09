@@ -53,7 +53,9 @@ import { FRENZY_DEFAULTS, clampSeconds, clampTarget, frenzyTitle, type FrenzySpe
 import { anchorBlock, collectRound3, phoneJobs } from './mapSpots';
 import { sceneHosts, type SceneHost } from './sceneHosts';
 
-export type Point = { x: number; z: number };
+export type { Point } from './mapView';
+import type { Point } from './mapView';
+import { History } from './editHistory';
 
 // --- Seam 1: which spots move and which can go ---
 
@@ -311,67 +313,16 @@ export const nodePoint = (n: Node): Point => ({ x: n[0] * BLOCK_SIZE, z: n[1] * 
 // --- Undo history ---
 
 /** Undo / redo over MapEdits snapshots (the edits are immutable, so a snapshot is just the object). */
-export class EditHistory {
-  private past: MapEdits[] = [];
-  private future: MapEdits[] = [];
-
-  constructor(
-    private now: MapEdits,
-    private readonly limit = 200,
-  ) {}
-
-  get current(): MapEdits {
-    return this.now;
-  }
-
-  get canUndo(): boolean {
-    return this.past.length > 0;
-  }
-
-  get canRedo(): boolean {
-    return this.future.length > 0;
-  }
-
-  /** Make `next` current (a no-op if it writes the same file); false if nothing changed. */
-  apply(next: MapEdits): boolean {
-    if (next === this.now || serializeMapEdits(next) === serializeMapEdits(this.now)) return false;
-    this.past.push(this.now);
-    if (this.past.length > this.limit) this.past.shift();
-    this.future.length = 0;
-    this.now = next;
-    return true;
-  }
-
-  undo(): boolean {
-    const prev = this.past.pop();
-    if (!prev) return false;
-    this.future.push(this.now);
-    this.now = prev;
-    return true;
-  }
-
-  redo(): boolean {
-    const next = this.future.pop();
-    if (!next) return false;
-    this.past.push(this.now);
-    this.now = next;
-    return true;
+export class EditHistory extends History<MapEdits> {
+  constructor(now: MapEdits, limit = 200) {
+    // The same file twice is no step.
+    super(now, limit, (a, b) => serializeMapEdits(a) === serializeMapEdits(b));
   }
 }
 
-// --- The view ---
+// --- The view (game/mapView.ts, shared with the graph editor) ---
 
-/** The 2D view: centred on (cx, cz) world m, `scale` CSS px per m, over a width × height CSS px canvas (north up: +z down the screen). */
-export interface MapView {
-  cx: number;
-  cz: number;
-  scale: number;
-  width: number;
-  height: number;
-}
-
-export const SCALE_MIN = 0.25;
-export const SCALE_MAX = 12;
+export { SCALE_MAX, SCALE_MIN, fitView, panBy, toScreen, toWorld, zoomAt, type MapView } from './mapView';
 /** Street props (as dots) from this zoom in, px per m. */
 export const PROPS_FROM_SCALE = 1.6;
 /** Street-level groups (hundreds of hydrants and carts) that draw and pick only from PROPS_FROM_SCALE, like the props. */
@@ -383,35 +334,6 @@ export function anchorShown(a: Anchor, scale: number, keep?: ReadonlySet<string>
 }
 /** Anchor labels from this zoom in, px per m. */
 export const LABELS_FROM_SCALE = 2.2;
-
-export function toScreen(v: MapView, x: number, z: number): { sx: number; sy: number } {
-  return { sx: v.width / 2 + (x - v.cx) * v.scale, sy: v.height / 2 + (z - v.cz) * v.scale };
-}
-
-export function toWorld(v: MapView, sx: number, sy: number): Point {
-  return { x: v.cx + (sx - v.width / 2) / v.scale, z: v.cz + (sy - v.height / 2) / v.scale };
-}
-
-/** Zoom by `factor` keeping the world point under (sx, sy) where it is. */
-export function zoomAt(v: MapView, sx: number, sy: number, factor: number): void {
-  const before = toWorld(v, sx, sy);
-  v.scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, v.scale * factor));
-  const after = toWorld(v, sx, sy);
-  v.cx += before.x - after.x;
-  v.cz += before.z - after.z;
-}
-
-/** Drag the map by (dx, dy) px, keeping its centre within `extent` m of the origin. */
-export function panBy(v: MapView, dx: number, dy: number, extent: number): void {
-  v.cx = Math.max(-extent, Math.min(extent, v.cx - dx / v.scale));
-  v.cz = Math.max(-extent, Math.min(extent, v.cz - dy / v.scale));
-}
-
-/** Fit a square of half-size `extent` m round the origin into the view. */
-export function fitView(v: MapView, extent: number): void {
-  v.cx = v.cz = 0;
-  v.scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.min(v.width, v.height) / (2 * extent)));
-}
 
 // --- Selection and hit-testing ---
 

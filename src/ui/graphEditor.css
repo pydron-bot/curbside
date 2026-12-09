@@ -1,0 +1,90 @@
+/* --- The graph map editor (src/ui/graphEditor.ts): mapEditor.css plus its tools --- */
+
+/* The tools over the map's top-left corner, their options beside them. */
+.ge-toolbar {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ge-tools,
+.ge-opts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgb(9 11 16 / 0.82);
+  pointer-events: auto;
+}
+
+.ge-opts {
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.ge-tool {
+  min-height: 30px;
+  padding: 4px 9px;
+  text-align: center;
+}
+
+.ge-opts[hidden] {
+  display: none;
+}
+
+.ge-opts .me-field {
+  margin: 0;
+}
+
+.ge-doc {
+  padding-top: 8px;
+}
+
+.ge-doc .me-btn {
+  flex: 1;
+  text-align: center;
+}
+
+.me-item.ge-warn {
+  background: rgb(255 170 60 / 0.1);
+  color: #ffd2a1;
+}
+
+.me-item.ge-warn i {
+  background: #ff9a3c;
+}
+
+.ge-swatches {
+  gap: 4px;
+}
+
+.ge-swatch {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+}
+
+.ge-swatch.on {
+  box-shadow: 0 0 0 2px var(--neon-cyan);
+}
+
+#grapheditor .me-field input[type='number'] {
+  max-width: 90px;
+}
+
+#grapheditor h4 b {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}

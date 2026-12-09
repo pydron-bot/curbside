@@ -168,7 +168,7 @@ import { Poles, poleDamage, type PoleItem } from './systems/poles';
 import { PoleFx } from './render/poleFx';
 import { dressCity } from './world/dressing';
 import { GRAPH_WORLD, WORLD, WORLD_ENTRY, switchWorld } from './world/mapChoice';
-import { shippedMap } from './world/shippedMaps';
+import { worldMap } from './world/worldMap';
 import { useGraphWorld } from './game/graphWorldHooks';
 import { buildIslandWorld } from './world/islandWorld';
 import { signalGlows } from './render/island/signalGlows';
@@ -213,6 +213,7 @@ import { enableSeeThrough, worldUniforms } from './render/shaderLib';
 import { addBugReportButton, BugReportSheet } from './ui/bugReport';
 import { ObserveMode } from './ui/observeMode';
 import type { MapEditor } from './ui/mapEditor';
+import type { GraphEditor } from './ui/graphEditor';
 import { LiveMap } from './game/liveMap';
 import type { LookPanel } from './ui/lookPanel';
 import { lookTuning } from './render/lookLive';
@@ -245,7 +246,7 @@ const CAMERA_ATTRACT = [34, 46] as const;
 const NEAR_MISS_DIST = 3.4;
 const NEAR_MISS_SPEED = 10;
 /** A map file on the road graph (Low Key, docs/LOW_KEY.md), when this page plays one: its world in place of the grid city's. */
-const graphWorld = GRAPH_WORLD ? buildIslandWorld(shippedMap(WORLD)!) : null;
+const graphWorld = GRAPH_WORLD ? buildIslandWorld(worldMap()!) : null;
 /** Its traffic lights; its drivers, walkers and scenes on the road graph (game/graphWorldHooks.ts) in place of the grid. */
 const graphSignals = graphWorld ? useGraphWorld(graphWorld) : null;
 /** Low Key's share of the city's traffic (a small town, but a busy one). */
@@ -2485,8 +2486,19 @@ const loadMapEditor = (): Promise<MapEditor> =>
     hud.score.notice("MAP EDITOR DIDN'T LOAD", 'progress');
     throw err;
   }));
+// A map file's world (Low Key, the test lake, a player's map) has the graph editor (ui/graphEditor.ts), loaded the same way.
+let graphEditor: GraphEditor | null = null;
+let graphEditorLoad: Promise<GraphEditor> | null = null;
+const loadGraphEditor = (): Promise<GraphEditor> =>
+  (graphEditorLoad ??= import('./ui/graphEditor')
+    .then(({ GraphEditor }) => (graphEditor = new GraphEditor(document.body, { audio, world: WORLD, navigate: (url) => (progress.progress.flush(), (location.href = url)) })))
+    .catch((err: unknown) => {
+      graphEditorLoad = null;
+      hud.score.notice("MAP EDITOR DIDN'T LOAD", 'progress');
+      throw err;
+    }));
 async function openMapEditor(): Promise<void> {
-  const editor = await loadMapEditor().catch(() => null);
+  const editor = await (GRAPH_WORLD ? loadGraphEditor() : loadMapEditor()).catch(() => null);
   if (!editor || editor.isOpen) return;
   if (!paused) setPaused(true);
   frontDoor.openPanel(editor);
@@ -2545,8 +2557,9 @@ mountTestCorner(
         showFocus: () => input.lastDevice !== 'touch',
         at: () => player.position,
         notice: (text) => hud.score.notice(text, 'progress'),
-        // The editor knows the City's block grid only: Low Key's curved streets and lots aren't blocks.
-        ...(GRAPH_WORLD ? {} : { openEditor: () => void openMapEditor() }),
+        // The grid City's editor, or a map file's (by the world: openMapEditor).
+        openEditor: () => void openMapEditor(),
+        editorKind: GRAPH_WORLD ? 'graph' : 'grid',
         openLook: () => {
           setPaused(false);
           void openLookPanel();
@@ -2602,6 +2615,17 @@ if (editorLook) {
     }
     rig.snapTo(editorLook.x, editorLook.z);
     observe.enterFromTitle();
+    // The graph editor's link lands once (a reload then plays the map from its spawn).
+    try {
+      const url = new URL(location.href);
+      if (url.searchParams.get('edit') === '1') {
+        url.searchParams.delete('edit');
+        url.searchParams.delete('look');
+        history.replaceState(history.state, '', url.toString());
+      }
+    } catch {
+      // No history: a reload lands here again.
+    }
   };
   land();
 }
@@ -2685,7 +2709,7 @@ exposeGetter('observe', () => observe);
 expose('mapEditor', {
   /** null until the editor is first opened (open() resolves once it is). */
   get editor() {
-    return mapEditor;
+    return GRAPH_WORLD ? graphEditor : mapEditor;
   },
   open: openMapEditor,
   districts: () => city.blocks.map((b) => districtOf(b.bx, b.bz)).join(),

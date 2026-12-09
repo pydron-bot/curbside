@@ -101,14 +101,12 @@ content in `src/world/maps/cityContent.json` (the same `content` schema).
 
 ## Low Key's file and the generator
 
-`maps/lowkey.json` is `generateLowKey(1337)` written out, with its
-`content` section (the starter set, hand-written) kept by the rewrite.
-`tests/mapFiles.test.ts` checks the committed file equals a fresh export
-(so a generator change shows up as a file diff) and that the file's island
-matches the generator's to the rounding. To write it again:
-`CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts`. Once the
-editor edits Low Key (stage 4) the file becomes the source and that check
-goes. Rounding to the centimetre moves some seeded scatter (a kerbside
+`maps/lowkey.json` was `generateLowKey(1337)` written out (0.58.0); since
+stage 4 the file is the source: change it in the map editor
+([map-editor.md](map-editor.md)) and EXPORT it over the file. The
+generator stays for `mapFromIsland`'s test: `tests/mapFiles.test.ts`
+checks Low Key's file reads cleanly and is canonical, and that a freshly
+generated island written out reads back as the generator made it. Rounding to the centimetre moves some seeded scatter (a kerbside
 mattress or two); tests that count rare scatter look over a few seeds.
 
 ## Content (`world/mapContent.ts`, `game/content.ts`)
@@ -189,4 +187,6 @@ modes' lock. Taxi fares and the Chaos Run are the grid's (stage 5).
 ## Saves
 
 Low Key's save key is `curbside.save.lowkey`, the map's id (`lowkey`).
-Keys for other map files follow `curbside.save.<id>` (stage 2 onwards).
+Keys for other map files follow `curbside.save.<id>` (stage 2 onwards). A
+player's map kept on this device plays as the world `custom:<id>`, its
+save `curbside.save.custom:<id>` ([map-editor.md](map-editor.md)).

@@ -7,7 +7,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `?world=lowkey|city` (remembered) or the stored `curbside.world`
   (`CURBSIDE_WORLD` under Node). `ISLAND` switches the island in. Shaders
   are built from it (the lamp light below), so switching reloads the page
-  (`switchWorld`).
+  (`switchWorld`). `custom:<id>` is a player's map kept on this device
+  (`worldEntry`, `world/worldMap.ts`; [map-editor.md](map-editor.md)).
 - **Road graph** (`world/roadGraph.ts`, tested in `tests/roadGraph.test.ts`):
   junction nodes joined by edges whose centrelines are centripetal
   Catmull–Rom curves through control points, sampled every 2 m. Lanes are
