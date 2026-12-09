@@ -327,6 +327,9 @@ export function outfitAt(p: Islander, hour: number, day = 0): Outfit {
   return onShift ? { ...p.outfit, shirt: p.uniform, look: p.outfit.look && { ...p.outfit.look, pattern: 0 } } : p.outfit;
 }
 
+/** Discharged this recently (game hours): just out of hospital. */
+export const JUST_OUT = 6;
+
 /** "Rosa Delgado". */
 export const fullName = (p: Islander): string => `${p.first} ${p.last}`;
 
@@ -344,6 +347,8 @@ export class IslanderRoster {
   readonly dischargeAt: Float64Array;
   /** Taken in so far. */
   admissions = 0;
+  /** The hospital's lot, or -1: the just-discharged come out near it. */
+  private readonly hospitalLot: number;
   /** Game days gone by (counted from the hour wrapping past midnight, `clock`). */
   day = 0;
   private lastHour = -1;
@@ -355,6 +360,15 @@ export class IslanderRoster {
     this.onStreet = new Uint8Array(people.length);
     this.gone = new Uint8Array(people.length);
     this.dischargeAt = new Float64Array(people.length);
+    this.hospitalLot = lots.findIndex((l) => l.kind === 'hospital');
+  }
+
+  /** Discharged within the last JUST_OUT game hours (they come out near the hospital, and say so)? */
+  justOut(id: number, hour: number): boolean {
+    const at = this.dischargeAt[id];
+    if (at <= 0) return false;
+    const since = this.hoursNow(hour) - at;
+    return since >= 0 && since < JUST_OUT;
   }
 
   /** The game clock in hours since day 0 (`clock` keeps the day). */
@@ -408,6 +422,11 @@ export class IslanderRoster {
       if (p.job >= 0) {
         const job = this.lots[p.job];
         d = Math.min(d, (job.x - x) ** 2 + (job.z - z) ** 2);
+      }
+      // Just out of hospital: they come out by its doors.
+      if (this.hospitalLot >= 0 && this.dischargeAt[i] > 0 && now - this.dischargeAt[i] < JUST_OUT) {
+        const h = this.lots[this.hospitalLot];
+        d = Math.min(d, (h.x - x) ** 2 + (h.z - z) ** 2);
       }
       // Near their haunts most, but anyone can be anywhere on a 1 km island.
       const weight = 1 / (1 + d / 120 ** 2);

@@ -99,6 +99,20 @@ describe('Low Key islanders', () => {
     expect(roster.inHospital(id, 13)).toBe(false);
   });
 
+  it('says who is just out of hospital, for a few hours', () => {
+    const roster = new IslanderRoster(people, island.lots);
+    roster.clock(10);
+    const out = roster.admit(7, 10);
+    const day = Math.floor(out / 24);
+    const hour = out - day * 24;
+    roster.day = day;
+    expect(roster.justOut(7, hour - 0.5)).toBe(false);
+    expect(roster.justOut(7, hour + 0.5 < 24 ? hour + 0.5 : hour)).toBe(true);
+    roster.day = day + 1;
+    expect(roster.justOut(7, hour)).toBe(false);
+    expect(roster.justOut(8, hour)).toBe(false);
+  });
+
   it('handles hours across midnight', () => {
     expect(within(1, 22, 26)).toBe(true);
     expect(within(23, 22, 26)).toBe(true);

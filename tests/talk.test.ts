@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/game/barks';
 import { buildIslanders } from '../src/game/islanders';
-import { Conversation, TIP, acquaintance, threatOutcome } from '../src/game/talk';
+import { Conversation, TIP, acquaintance, threatOutcome, visitCue } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
 import { TALK_CUES } from '../src/game/talkTypes';
 import { generateLowKey } from '../src/world/lowKey';
@@ -104,5 +104,16 @@ describe('talk', () => {
     expect(gift.text).toContain(`$${gift.cash}`);
     expect(new Conversation(TALK_LINES, people, island.lots, p, rand, fan).open(14, false).effect).toBe('none');
     expect(new Conversation(TALK_LINES, people, island.lots, p, rand, { mood: 'warm', flags: 1 }).open(14, true).effect).toBe('none');
+  });
+
+  it('a patient visited: cold to the one who put them there, glad otherwise, nothing if hostile', () => {
+    expect(visitCue({ mood: 'neutral', flags: 0 })).toBe('visit');
+    expect(visitCue({ mood: 'neutral', flags: 32 })).toBe('visitGrudge');
+    expect(visitCue({ mood: 'fan', flags: 32 })).toBe('visit');
+    expect(visitCue({ mood: 'hostile', flags: 32 })).toBe('refuseTalk');
+    const c = new Conversation(TALK_LINES, people, island.lots, people[5], rand, { mood: 'cold', flags: 32 });
+    const t = c.openVisit(15);
+    expect(t.text.length).toBeGreaterThan(5);
+    expect(c.ended).toBe(false);
   });
 });

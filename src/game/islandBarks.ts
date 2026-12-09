@@ -15,6 +15,8 @@
  * - Shots or a carjack nearby: the nearest few say gunfire / carjack.
  * - Fleeing: fleeing, now and then. Up again after being knocked down
  *   with the player close: hurt.
+ * - Just out of hospital (`justOut`), seeing the player: discharged, once a
+ *   stay (hospitalBy if the player put them there).
  * - Someone who remembers the player calls out (fond, grudge, robbedBy,
  *   hospitalBy); a hostile one the player robbed, threatened or hurt
  *   phones the police about it too (`callPolice`), once a game day, if the
@@ -73,6 +75,8 @@ export interface IslandBarksDeps {
   quiet?: () => number;
   /** The roster's people (tempers, for who backs away from a grudge). */
   people?: readonly Islander[];
+  /** When `id` was last discharged from hospital (game hours) if that was within the last few hours, else 0. */
+  justOut?: (id: number) => number;
   /** A hostile islander phones the police about what the player did to them; false if they can't now. */
   callPolice?: (c: CrowdPed, crime: Crime) => boolean;
   /** The game day (for once-a-day calls). */
@@ -88,6 +92,8 @@ export class IslandBarks {
   private readonly wasDown = new Set<number>();
   /** Per islander: has said hello (so the next stop is smalltalk). */
   private readonly greeted = new Set<number>();
+  /** Per islander: the discharge they've already remarked on. */
+  private readonly outSaid = new Map<number, number>();
   /** The game day each islander last phoned the police on the player. */
   private readonly called = new Map<number, number>();
   /** Scratch for the nearest witnesses. */
@@ -135,6 +141,14 @@ export class IslandBarks {
         continue;
       }
       if (a.mode !== 'walk') continue;
+      // Just out of hospital: they say so once, the first time they see the player.
+      const out = d2 < (RECOGNISE * 1.5) ** 2 ? (this.d.justOut?.(id) ?? 0) : 0;
+      if (out > 0 && this.outSaid.get(id) !== out) {
+        const m = this.d.memory;
+        const theirDoing = m !== undefined && m.has(id, F_HOSPITAL) && m.mood(id, this.d.hour()) !== 'warm' && m.mood(id, this.d.hour()) !== 'fan';
+        if (this.say(c, theirDoing ? 'hospitalBy' : 'discharged')) this.outSaid.set(id, out);
+        continue;
+      }
       // Someone who remembers the player says so when they come close (not every time).
       if (d2 < RECOGNISE * RECOGNISE && this.d.barks.since(id) > RECOGNISE_GAP) {
         const cue = this.memoryCue(id);

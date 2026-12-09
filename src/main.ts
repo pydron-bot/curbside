@@ -1667,7 +1667,10 @@ function frame(now: number) {
         const v = nearestEnterable();
         // Low Key: an islander closer than any car to get into gets talked to instead.
         const who = islandTalk?.nearest() ?? null;
+        // At the hospital's doors: visit a patient.
+        const patient = who ? -1 : (islandTalk?.visitable() ?? -1);
         if (who && (!v || islandTalk!.distanceTo(who) < len2(v.sim.x - player.ped.x, v.sim.z - player.ped.z))) islandTalk!.start(who);
+        else if (patient >= 0) islandTalk!.visit(patient);
         else if (v) boardVehicle(v);
       }
     }
@@ -1823,6 +1826,9 @@ function updateHud(frameSeconds: number) {
   hudFrame.nearBike = nearCar !== null && isBike(nearCar.archetype);
   const talkTo = v || !islandTalk || progress.blocksInput ? null : islandTalk.open ? null : islandTalk.nearest();
   hudFrame.nearTalk = talkTo && (!nearCar || islandTalk!.distanceTo(talkTo) < len2(nearCar.sim.x - player.ped.x, nearCar.sim.z - player.ped.z)) ? islanders!.people[talkTo.islander!].first : null;
+  const visitNow = !hudFrame.nearTalk && islandTalk && !islandTalk.open && !v && !progress.blocksInput ? islandTalk.visitable() : -1;
+  if (visitNow >= 0) hudFrame.nearTalk = islanders!.people[visitNow].first;
+  hudFrame.talkVerb = visitNow >= 0 ? 'VISIT' : 'TALK TO';
   hudFrame.mouseAim = !v && !attract.active && input.mouseAimLive();
   const tool = v ? toolFor(v.archetype) : null;
   hudFrame.driveBy = v !== null && tool === null && gun !== null && WEAPONS[gun].driveBy;
@@ -1834,7 +1840,7 @@ function updateHud(frameSeconds: number) {
   carButtons.update(v ? (gun && WEAPONS[gun].driveBy ? gun : player.arsenal.driveByGun()) : null, nitro.charge, nitro.charge >= NITRO_MIN || nitro.boosting, tool);
   touch.setWeapon(gun, gun !== null || ownsGun());
   touch.setDetonate(combat.charges.live && !attract.active);
-  touch.setMode(v ? 'car' : 'foot', nearCar !== null || hudFrame.nearTalk !== null || (islandTalk?.open ?? false), hudFrame.nearTalk ? 'TALK' : islandTalk?.open ? 'BYE' : undefined);
+  touch.setMode(v ? 'car' : 'foot', nearCar !== null || hudFrame.nearTalk !== null || (islandTalk?.open ?? false), hudFrame.nearTalk ? (visitNow >= 0 ? 'VISIT' : 'TALK') : islandTalk?.open ? 'BYE' : undefined);
 }
 requestAnimationFrame(frame);
 
@@ -1954,6 +1960,7 @@ const islandBarks = barks
       // A hostile islander the player wronged phones it in (scenes/witnesses.ts).
       callPolice: (c, crime) => cityLife.witnesses.grudgeCall(c, crime),
       day: () => islanders?.day ?? 0,
+      justOut: (id) => (islanders!.justOut(id, look.time.hour) ? islanders!.dischargeAt[id] : 0),
       rand,
     })
   : null;
@@ -1979,7 +1986,10 @@ const islandTalk =
         hour: () => look.time.hour,
         cash: () => progress.progress.cash,
         spend: (amount) => progress.progress.spend(amount, 'tip'),
-        earn: (amount) => void progress.pay(amount, 'mugging', 'MUGGED'),
+        earn: (amount, why) => void (why === 'gift' ? progress.pay(amount, 'gift', 'A GIFT') : progress.pay(amount, 'mugging', 'MUGGED')),
+        hospital: lowKey?.island.hospital ?? null,
+        patients: () => islanders.patients(look.time.hour),
+        stayOf: (id) => islanders.dischargeAt[id],
         rand,
       })
     : null;

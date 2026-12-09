@@ -132,7 +132,16 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   (`IslanderRoster.admit`): off the street for 6–30 game hours (half as long
   again if they were in within the last two days); `pickOut` skips them
   till `dischargeAt`. The hospital is a workplace (10–14 staff in teal
-  scrubs: doctors, nurses, paramedics, orderlies).
+  scrubs: doctors, nurses, paramedics, orderlies). For `JUST_OUT` (6) game
+  hours after discharge they come out near the hospital (`pickOut` counts it
+  a haunt) and, the first time they see the player, say so (`discharged`
+  barks; `hospitalBy` if the player put them there and they're not fond).
+  **Visiting**: on foot within 3.5 m of the doors the action button says
+  VISIT {NAME} (`IslandTalk.visitable`: the patient the player put there
+  first, else whoever likes them best) and opens the talk panel with them
+  in bed (`visit` / `visitGrudge` openings, `refuseTalk` if hostile; no
+  threats; "· in hospital" after the title); the first visit of a stay is
+  +10 (`DELTA.visit`). Walking 7 m off ends it.
 - **Guards for an empty grid**: `placeSprayShops`, `placeStation` and
   `placeHospital` return the island's stand-ins when the city has no
   blocks; the pickup crates' instance colours exist even with no pickups.

@@ -70,6 +70,13 @@ export function openingCue(r: Remembered): TalkCue {
   return r.flags & F_TALKED || r.flags & BAD ? 'greetAgain' : 'greet';
 }
 
+/** A patient's opening when the player visits: won't see them, cold (the player put them there), or glad of it. */
+export function visitCue(r: Remembered): TalkCue {
+  if (r.mood === 'hostile') return 'refuseTalk';
+  if (r.mood === 'warm' || r.mood === 'fan') return 'visit';
+  return r.flags & F_HOSPITAL || r.mood === 'cold' ? 'visitGrudge' : 'visit';
+}
+
 /** Robbed before: much less inclined to hand it over again. */
 const ROBBED_AGAIN = 0.45;
 
@@ -144,6 +151,13 @@ export class Conversation {
     private readonly rand: () => number,
     readonly remembered: Remembered = NOBODY,
   ) {}
+
+  /** A visit in hospital: their opening (someone who won't see the player says so, and it's over). */
+  openVisit(hour: number): TalkTurn {
+    const cue = visitCue(this.remembered);
+    if (cue === 'refuseTalk') this.ended = true;
+    return this.turn(cue, hour, cue === 'refuseTalk' ? 'end' : 'none', 0);
+  }
 
   /**
    * Their opening line (someone who won't talk says so, and it's over). A

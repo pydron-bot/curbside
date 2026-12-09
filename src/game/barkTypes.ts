@@ -23,10 +23,11 @@ import type { IslanderRole, Temper } from './islanders';
  * - fond: they like the player (tipped, chatted, friendly).
  * - robbedBy: the player mugged them.
  * - hospitalBy: the player put them in hospital.
+ * - discharged: just out of hospital (anyone sent there), seeing the player; hospitalBy instead if it was the player's doing.
  */
-export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy';
+export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy' | 'discharged';
 
-export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy'];
+export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy', 'discharged'];
 
 /**
  * One line. Left out, `temper` and `role` mean anyone may say it; `hours`

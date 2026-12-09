@@ -99,11 +99,11 @@ export class TalkPanel implements TalkView {
     this.buttons.get(TALK_CHOICES[i].id)!.classList.add('pad-focus');
   }
 
-  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean): void {
+  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean, visiting = false): void {
     this.name.textContent = `${who.first} ${who.last}`;
-    this.title.textContent = who.title;
+    this.title.textContent = visiting ? `${who.title} · in hospital` : who.title;
     this.line.textContent = turn.text;
-    for (const [id, b] of this.buttons) b.disabled = ended || (id === 'tip' && !canTip);
+    for (const [id, b] of this.buttons) b.disabled = ended || (id === 'tip' && !canTip) || (id === 'threaten' && visiting);
     this.el.classList.toggle('ended', ended);
     if (!this.shown) {
       this.shown = true;

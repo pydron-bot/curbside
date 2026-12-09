@@ -95,8 +95,8 @@ megabyte for all of them, and nothing to save but changes.
   `curbside.save.lowkey` with the rest.
 - **Hospital** (built): knocked-out islanders are taken by ambulance to
   the island's hospital and stay off the street for 6–30 game hours.
-  Later: visiting them, a bark on the way out ("Six stitches, thanks to
-  you"), the memory step remembering who put them there.
+  Visiting them (at the hospital's doors), a bark on the way out ("Six
+  stitches, thanks to you") and the memory of who put them there are in.
 - **Death**: a rampage could empty a town of 300. Newcomers arrive over
   time (a rented house's next tourists, a new hire at an empty shop), the
   dead stay gone (their house dark, their shop with a CLOSED sign), and

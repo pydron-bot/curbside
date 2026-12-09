@@ -350,4 +350,19 @@ export const BARK_LINES: BarkBank = {
     { text: 'The nurse knows your name, you know!', temper: 'chatty' },
     { text: 'Ask me about my cast! I\'ll talk all day!', temper: 'chatty', role: 'local' },
   ],
+
+  discharged: [
+    { text: 'Out of the hospital! Never been so happy to see a palm tree.' },
+    { text: 'Free at last. That hospital food should be illegal.' },
+    { text: 'Just got out. Doc says take it easy. Ha!' },
+    { text: 'Back on my feet! Well, mostly.' },
+    { text: 'Fresh air! The ward smelled like bleach and sadness.' },
+    { text: 'They let me out! Somebody get me a cold drink.' },
+    { text: 'Look at me, walking! Like nothing happened!', temper: 'chatty' },
+    { text: 'Out. Bruised. Annoyed. Don\'t talk to me.', temper: 'grumpy' },
+    { text: 'I\'m out! Everyone was so nice in there!', temper: 'friendly' },
+    { text: 'Out of the hospital. Still jumpy. Very jumpy.', temper: 'nervous' },
+    { text: 'Hospital vacation\'s over, man. Back to the beach.', temper: 'laidback' },
+    { text: 'Bandaged up and back to work. No rest on this island.', worker: true },
+  ],
 };

@@ -34,6 +34,8 @@ export const DELTA = {
   hurt: -35,
   hospital: -25,
   witness: -6,
+  /** Visited in hospital (the first visit of a stay). */
+  visit: 10,
 } as const;
 /** Their circle takes this share of a deed against them. */
 export const SPREAD = 0.35;
