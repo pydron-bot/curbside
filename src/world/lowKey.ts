@@ -65,6 +65,16 @@ export interface Pier {
   lamp: boolean;
 }
 
+export interface Slip {
+  /** The pier it's beside (in `piers`), and which side (+1 right of its heading out, −1 left). */
+  pier: number;
+  side: number;
+  /** Where a boat lies in it, bow in to the shore. */
+  x: number;
+  z: number;
+  rot: number;
+}
+
 export interface Boat {
   x: number;
   z: number;
@@ -91,6 +101,8 @@ export interface LowKeyIsland {
   pads: Pad[];
   piers: Pier[];
   boats: Boat[];
+  /** The marina's empty slips: a moored boat's place beside a slip pier with none in it (a boat under way can put in there). */
+  slips: Slip[];
   props: StreetProp[];
   /** Lamp heads, x, z pairs (posts' heads over the road, pier-end lamps). */
   lamps: number[];
@@ -162,6 +174,8 @@ export const BOULEVARD_W = 24;
 export const BOULEVARD_MEDIAN = 4;
 export const STREET_W = 12;
 export const SIDEWALK_W = 3;
+/** An empty marina slip's boat lies this far out along its pier, m. */
+const SLIP_ALONG = 15;
 /** The side streets' offsets from the spine, m (north +, south −). */
 const NORTH_T = 74;
 const SOUTH_T = -72;
@@ -572,6 +586,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   // --- Piers off the north shore and the beach, a marina at the east ---
   const piers: Pier[] = [];
   const boats: Boat[] = [];
+  const slips: Slip[] = [];
   const shoreOut = (s: number, north: boolean) => {
     const t = north ? tNorth(s) : tSouth(s);
     const a = F.at(s, t - (north ? 2 : -2));
@@ -607,7 +622,16 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     const p = shoreOut(s, true);
     piers.push({ ...p, length: 30, width: 2.4, lamp: k % 2 === 0 });
     for (const side of [1, -1]) {
-      if (rand() < 0.3) continue;
+      if (rand() < 0.3) {
+        slips.push({
+          pier: piers.length - 1,
+          side,
+          x: p.x + Math.sin(p.rot) * SLIP_ALONG + Math.cos(p.rot) * side * 3.4,
+          z: p.z + Math.cos(p.rot) * SLIP_ALONG - Math.sin(p.rot) * side * 3.4,
+          rot: p.rot + Math.PI,
+        });
+        continue;
+      }
       const along = 8 + rand() * 16;
       boats.push({
         x: p.x + Math.sin(p.rot) * along + Math.cos(p.rot) * side * 3.4,
@@ -764,7 +788,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   }
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
 
-  return { seed, graph, coast, beach, lots, pads, piers, boats, props, lamps, parked, spawn, roadEnds, police: stations.police, fire: stations.fire, hospital: stations.hospital, obstacles, bounds };
+  return { seed, graph, coast, beach, lots, pads, piers, boats, slips, props, lamps, parked, spawn, roadEnds, police: stations.police, fire: stations.fire, hospital: stations.hospital, obstacles, bounds };
 }
 
 /** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */

@@ -14,7 +14,7 @@ import { BREACH_RADIUS_CAP } from '../systems/breaches';
 import type { Award } from '../systems/score';
 import type { CarSound } from './carSound';
 import { ChaosMeter, MAX_INTENSITY } from './chaos';
-import { AmbientBed, EngineVoice, FireVoice, RainVoice, RotorVoice, SirenVoice, StreetChain, SurfVoice, TyreVoice, type SirenStyle } from './loops';
+import { AmbientBed, EngineVoice, FireVoice, OutboardVoice, RainVoice, RotorVoice, SirenVoice, StreetChain, SurfVoice, TyreVoice, type SirenStyle } from './loops';
 import {
   AIR_FILTER_BELOW,
   Dip,
@@ -140,6 +140,7 @@ const FALLOFF = {
   horn: { ref: 12, max: 160, floor: 0.04 },
   siren: { ref: 16, max: 280, floor: 0.05 },
   rotor: { ref: 22, max: 320, floor: 0.04 },
+  outboard: { ref: 9, max: 130, floor: 0 },
   fire: { ref: 6, max: 70, floor: 0 },
   distant: { ref: 25, max: 400, floor: 0.08 },
   boombox: { ref: EMITTERS.boombox.ref, max: EMITTERS.boombox.max, floor: 0 },
@@ -261,6 +262,7 @@ export class GameAudio {
   private surfIdle = 0;
   private readonly sirens: SirenVoice[] = [];
   private rotorVoice: RotorVoice | null = null;
+  private outboardVoice: OutboardVoice | null = null;
   /** Released continuous voices, disconnected once they've faded. */
   private readonly retiring: Voice[] = [];
   private readonly limiter = new VoiceLimiter<Voice>(LIMITS, MAX_VOICES);
@@ -444,6 +446,28 @@ export class GameAudio {
   /** How near the sea the listener is, 0..1 (Low Key's surf; 0 fades it out). Call every frame or whenever it changes. */
   setSea(amount: number): void {
     this.seaAmount = clamp01(amount);
+  }
+
+  /**
+   * A boat's outboard at (x, z), `throttle` 0..1 (Low Key's nearest boat
+   * under way). Call every frame while there's one in earshot; stop
+   * calling and it fades out.
+   */
+  outboard(x: number, z: number, throttle: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.bank) return;
+    if (!this.outboardVoice) this.outboardVoice = new OutboardVoice(ctx, this.bank, this.worldIn, ctx.currentTime);
+    const o = this.outboardVoice;
+    o.x = x;
+    o.z = z;
+    o.age = 0;
+    o.setThrottle(throttle, ctx.currentTime);
+  }
+
+  /** A swimmer struck by a boat's hull at (x, z). */
+  hullKnock(x: number, z: number): void {
+    this.oneShot('body', { x, z }, FALLOFF.near, 0.7, 0.15, sfx.bodyHit);
+    this.oneShot('ambient', { x, z }, FALLOFF.crash, 0.5, 0.2, sfx.gush);
   }
 
   /** A gull crying at (x, z). */
@@ -883,6 +907,7 @@ export class GameAudio {
       nodesCreated: nodeStats.created,
       sirens: this.sirens.length,
       rotor: this.rotorVoice !== null,
+      outboard: this.outboardVoice !== null,
       fire: this.fire !== null,
       rain: this.rain !== null,
       surf: this.surf !== null,
@@ -952,6 +977,7 @@ export class GameAudio {
     this.streetChain?.v.dispose();
     for (const s of this.sirens) s.v.dispose();
     this.rotorVoice?.v.dispose();
+    this.outboardVoice?.v.dispose();
     for (const x of [this.engine, this.tyres, this.fire, this.ambient, this.rain, this.surf]) x?.v.dispose();
     this.ctx?.close().catch(() => {});
     this.ctx = null;
@@ -1645,6 +1671,18 @@ export class GameAudio {
         const dx = r.x - this.listenerX;
         const d = len2(dx, r.z - this.listenerZ);
         r.place(distanceGain(d, FALLOFF.rotor), panFor(dx), airCutoff(d), now);
+      }
+    }
+    const o = this.outboardVoice;
+    if (o) {
+      o.age += dt;
+      if (o.age > SIREN_STALE) {
+        this.retire(o.v, o.release(now));
+        this.outboardVoice = null;
+      } else {
+        const dx = o.x - this.listenerX;
+        const d = len2(dx, o.z - this.listenerZ);
+        o.place(distanceGain(d, FALLOFF.outboard), panFor(dx), airCutoff(d), now);
       }
     }
   }

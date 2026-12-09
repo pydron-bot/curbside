@@ -705,10 +705,13 @@ maintainCity = (seed) => {
   cityLife.maintainBays();
 };
 // Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).
+let boats: Boats | null = null;
+/** Seconds before a boat can knock the swimmer again. */
+let hullKnockIn = 0;
 if (lowKey) {
   const seaside = cityLife.add(new Seaside(cityLife, lowKey.seaside), 'seaside');
-  const boats = new Boats(lowKey.seaside.loops, cityLife.d.rand);
-  const seasideLook = new SeasideLook(scene, boats, seaside.anglers, look.props);
+  const boats_ = (boats = new Boats(lowKey.seaside.loops, cityLife.d.rand));
+  const seasideLook = new SeasideLook(scene, boats_, seaside.anglers, look.props);
   const inWater = (i: number, out: { x: number; z: number }): boolean => {
     if (i === 0 && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) {
       out.x = player.ped.x;
@@ -718,11 +721,20 @@ if (lowKey) {
     return false;
   };
   frameSystems.add('seaside', 'sim', (dt) => {
-    boats.step(dt, inWater);
+    boats_.step(dt, inWater);
     seasideLook.update(dt);
+    // The nearest boat under way's outboard (one at a time; moored ones are off).
+    const at = attract.active ? attract : player.position;
+    let near: (typeof boats_.list)[number] | null = null;
+    let nd = 130;
+    for (const b of boats_.list) {
+      const d = Math.hypot(b.x - at.x, b.z - at.z);
+      if (b.mode !== 'moored' && d < nd) (near = b), (nd = d);
+    }
+    if (near) audio.outboard(near.x, near.z, near.speed / 6.5);
   });
   look.addGlowSource((g, view) => seasideLook.glows(g, view));
-  expose('boats', boats);
+  expose('boats', boats_);
 }
 /** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
@@ -1102,6 +1114,9 @@ function swimRipple(x: number, z: number, size: number): Ripple {
   r.size = size;
   return r;
 }
+/** A boat going faster than this knocks a swimmer it hits, for this much health per m/s. */
+const HULL_KNOCK_SPEED = 2.5;
+const HULL_KNOCK_HURT = 3;
 /** Swim too far out and the shark comes (systems/shark.ts): island.glb's shark, its fin cutting the water. */
 const shark = lowKey ? new Shark() : null;
 expose('shark', shark);
@@ -1219,6 +1234,19 @@ function simulate(dt: number) {
   if (shark) {
     const swimmer = swimming && player.alive && !attract.active ? player.ped : null;
     shark.step(swimmer, swimmer ? lowKey!.water.offshore(swimmer.x, swimmer.z) : 0, dt, rand, sharkHooks);
+  }
+  // A swimmer can't go through a boat's hull: shoved off it, and knocked about by one going at a lick.
+  hullKnockIn = Math.max(0, hullKnockIn - dt);
+  if (boats && swimming && !attract.active) {
+    for (const b of boats.list) {
+      if (!Boats.shove(b, player.ped, 0.4)) continue;
+      if (b.speed > HULL_KNOCK_SPEED && hullKnockIn <= 0 && player.alive) {
+        hullKnockIn = 1.5;
+        player.hurt(b.speed * HULL_KNOCK_HURT);
+        audio.hullKnock(player.ped.x, player.ped.z);
+        events.emit({ type: 'splash', x: player.ped.x, z: player.ped.z, car: false, byPlayer: false });
+      }
+    }
   }
 
   // Cars flying over people don't touch them.

@@ -2,7 +2,8 @@
  * Where Low Key's seaside life goes (pure data, planned once at boot): spots
  * for people fishing off the piers, spots by the beach umbrellas for people
  * out on the sand (and how far out they wade), and loops offshore for boats
- * under way. The scene (game/scenes/seaside.ts) and the boats
+ * under way, each with a way in to an empty marina slip if one's in reach.
+ * The scene (game/scenes/seaside.ts) and the boats
  * (systems/boats.ts) use them.
  */
 import type { LowKeyIsland } from './lowKey';
@@ -35,6 +36,21 @@ export interface BoatLoop {
   /** Its middle (for picking loops spread apart). */
   cx: number;
   cz: number;
+  /** Its way in to the marina, if it has one. */
+  dock?: Dock;
+}
+
+/** A loop's way in to an empty slip (lowKey.ts `slips`): off the loop at `s`, along `path` to lie in the slip. */
+export interface Dock {
+  /** The slip (index in the island's `slips`). */
+  slip: number;
+  /** Where it leaves the loop, m along it. */
+  s: number;
+  /** x, z pairs: the loop point, out past the pier's end, just past it, in the slip. */
+  path: Float32Array;
+  length: number;
+  /** Lying in the slip, bow in. */
+  heading: number;
 }
 
 export interface SeasidePlan {
@@ -69,9 +85,71 @@ const LOOP_APART = 170;
 const MAX_LOOPS = 5;
 /** Candidate loops along the coast this far apart, m. */
 const COAST_STEP = 40;
+/** Into a slip: straight up its own line beside the pier, this far out from it (lowKey.ts), from this far out past the pier's end; m. */
+const SLIP_OUT = 3.4;
+const PAST_ENDS = [5, 16] as const;
+/** A loop leaves for the marina at most this far from the way in, m. */
+const DOCK_REACH = 160;
+/** Clear of piers and moored boats by this either side of the way in (a hull's half beam and a bit), m. */
+const DOCK_BEAM = 1.6;
 
 export function planSeaside(island: LowKeyIsland, water: IslandWater): SeasidePlan {
-  return { anglers: anglerSpots(island, water), beach: beachSpots(island, water), loops: boatLoops(island, water) };
+  const loops = boatLoops(island, water);
+  dockLoops(loops, island, water);
+  return { anglers: anglerSpots(island, water), beach: beachSpots(island, water), loops };
+}
+
+/** Each loop's way in to the nearest empty slip it can reach on open water, if any. */
+function dockLoops(loops: BoatLoop[], island: LowKeyIsland, water: IslandWater): void {
+  const ins = island.slips.map((slip) => {
+    const p = island.piers[slip.pier];
+    const fx = Math.sin(p.rot), fz = Math.cos(p.rot);
+    const rx = Math.cos(p.rot), rz = -Math.sin(p.rot);
+    const at = (along: number) => [p.x + fx * along + rx * SLIP_OUT * slip.side, p.z + fz * along + rz * SLIP_OUT * slip.side];
+    const path = [...at(p.length + PAST_ENDS[1]), ...at(p.length + PAST_ENDS[0]), slip.x, slip.z];
+    return lineClear(path, island, water) ? path : null;
+  });
+  for (const loop of loops) {
+    let best: Dock | null = null;
+    let near = DOCK_REACH;
+    ins.forEach((path, slip) => {
+      if (!path) return;
+      const p = loop.pts;
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < p.length; i += 2) {
+        const d = Math.hypot(p[i] - path[0], p[i + 1] - path[1]);
+        if (d < bd) (bd = d), (bi = i);
+      }
+      if (bd > near) return;
+      const full = [p[bi], p[bi + 1], ...path];
+      if (!lineClear(full.slice(0, 4), island, water)) return;
+      let length = 0;
+      for (let i = 2; i < full.length; i += 2) length += Math.hypot(full[i] - full[i - 2], full[i + 1] - full[i - 1]);
+      near = bd;
+      best = { slip, s: (bi / p.length) * loop.length, path: Float32Array.from(full), length, heading: island.slips[slip].rot };
+    });
+    if (best) loop.dock = best;
+  }
+}
+
+/** The polyline `pts` (x, z pairs) on water all along, DOCK_BEAM clear of pier decks and moored boats either side. */
+function lineClear(pts: number[], island: LowKeyIsland, water: IslandWater): boolean {
+  for (let i = 2; i < pts.length; i += 2) {
+    const ax = pts[i - 2], az = pts[i - 1], bx = pts[i], bz = pts[i + 1];
+    const l = Math.hypot(bx - ax, bz - az);
+    const ux = (bx - ax) / l, uz = (bz - az) / l;
+    for (let d = 0; d <= l; d += 1) {
+      const x = ax + ux * d, z = az + uz * d;
+      if (!water.wet(x, z)) return false;
+      for (const k of [-1, 0, 1]) if (water.deck(x + uz * k * DOCK_BEAM, z - ux * k * DOCK_BEAM)) return false;
+      for (const m of island.boats) {
+        const mx = Math.sin(m.rot), mz = Math.cos(m.rot);
+        const along = (x - m.x) * mx + (z - m.z) * mz, across = (x - m.x) * mz - (z - m.z) * mx;
+        if (Math.abs(along) < m.length / 2 + 1 && Math.abs(across) < 1.3 + DOCK_BEAM) return false;
+      }
+    }
+  }
+  return true;
 }
 
 function anglerSpots(island: LowKeyIsland, water: IslandWater): SeaSpot[] {

@@ -401,7 +401,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `tests/seaside.test.ts`): anglers along the fishing piers' rails and at
   pier ends, people by the beach umbrellas (and where each wades out to,
   short of the deep), and up to five racetrack loops 22–30 m offshore,
-  clear of the coast, piers, causeways and moored boats.
+  clear of the coast, piers, causeways and moored boats; a loop within
+  160 m of an empty marina slip (lowKey.ts `slips`) gets a way in to it
+  (`dock`: straight up the slip's own line from 16 m past the pier's end).
   `game/scenes/seaside.ts` (island only) peoples the nearest spots out of
   view within 110 m and takes them off past 130 m unseen: anglers from dawn
   to 8 pm (after that only under a pier lamp, till 1 am), a bite every
@@ -410,7 +412,13 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   out for 12–30 s. Scared off, they go as anyone does, and the spot rests
   90 s. `systems/boats.ts` (tested there too) runs a skiff round each loop
   at its own pace, easing off for the turns and stopping for the player
-  swimming ahead; scenery, nothing hits them. `render/island/seasideLook.ts`
+  swimming ahead. One with a way in puts in at the marina every two or
+  three laps (one boat to a slip), lies there 35–80 s, backs out and turns
+  for its loop again. A swimmer is shoved off a hull (`Boats.shove`, an
+  ellipse); one going faster than 2.5 m/s knocks them (3 health per m/s,
+  a thud and a splash). The nearest boat under way within 130 m carries an
+  outboard (`OutboardVoice`, one at a time, pitch and chop on the
+  throttle). `render/island/seasideLook.ts`
   draws them (island.glb's `boat_skiff`, instanced: one draw), the rods and
   lines (line segments: one draw), and as glows the wakes, the floats'
   rings and the boats' red, green and white lights at night.
@@ -500,5 +508,5 @@ road queries allocates.
   heading, not its indicator, so the odd one steps off just before a car
   turns in (the driver waits).
 - Ramps only where a road runs along an axis (ramps.ts's collision).
-- The buildings are still code-drawn boxes. The boats under way are
-  scenery (no collision, no engine sound) and don't put in at the marina.
+- The buildings are still code-drawn boxes. Boats don't hit cars in the
+  water (they stop for them) or each other (their loops are apart).
