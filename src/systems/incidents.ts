@@ -10,6 +10,7 @@
 import { len2 } from '../core/len';
 import { BLOCK_SIZE, ROAD_WIDTH } from '../world/city';
 import type { District } from '../world/districts';
+import { graphKerb, kerbGraph, type Kerb } from '../world/kerbside';
 import type { Crime } from './wanted';
 
 /** A clock spec without its hold (systems/cityScenes.ts SceneSpec). */
@@ -26,38 +27,20 @@ export function inHours(hour: number, [from, to]: readonly [number, number]): bo
   return from <= to ? h >= from && h < to : h >= from || h < to;
 }
 
-/** The kerb in front of a shopfront and the lane beside it (see kerbOf). */
-export interface Kerb {
-  /** On the pavement at the kerb's edge, straight out from the shop, m. */
-  x: number;
-  z: number;
-  /** In the near lane, pulled in to the kerb (where a car stops for it). */
-  laneX: number;
-  laneZ: number;
-  /** That lane's way of travel (the kerb on its right, traffic keeping right). */
-  heading: number;
-}
+export type { Kerb };
 
 /** A car pulled in to the kerb stands this far from the road's centreline, m (as the ice cream van and buses). */
 const PULL_IN = ROAD_WIDTH / 4 + 1.6;
 
-/** Kerbs on Low Key's road graph (world/islandSpots.ts), in place of the grid's block lines. */
-export interface KerbHooks {
-  /** kerbOf: the kerb straight out from a shop door. */
-  out(x: number, z: number, outX: number, outZ: number, out: Kerb): Kerb;
-}
-let kerbs: KerbHooks | null = null;
-export function useKerbs(k: KerbHooks | null): void {
-  kerbs = k;
-}
-
 /**
  * The kerb straight out from a shop at (x, z) whose front faces (outX,
  * outZ) (axis-aligned: world/shopSpots.ts ShopSpot), into `out`: the road's
- * centreline is the next block line that way (on Low Key, useKerbs').
+ * centreline is the next block line that way (on a road graph,
+ * kerbside.ts graphKerb).
  */
 export function kerbOf(x: number, z: number, outX: number, outZ: number, out: Kerb): Kerb {
-  if (kerbs) return kerbs.out(x, z, outX, outZ, out);
+  const g = kerbGraph();
+  if (g) return graphKerb(g, x, z, outX, outZ, out);
   const alongX = outX !== 0;
   const o = alongX ? outX : outZ;
   const c = alongX ? x : z;

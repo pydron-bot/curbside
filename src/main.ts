@@ -265,9 +265,9 @@ if (lowKey) {
     const perch = perchNear(lowKey.island, x, z, 40);
     return perch && (!walk || perch.d < Math.hypot(walk.x - x, walk.z - z)) ? perch : walk;
   });
-  // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
+  // Shop doors, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
   useIslandScenes(lowKey, walks);
-  // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock.
+  // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock, kebab taxis wait.
   useKerbs({ graph: g, doors: lotDoors(lowKey.island.lots) });
 }
 /** Low Key's share of the city's traffic (a small town, but a busy one). */
