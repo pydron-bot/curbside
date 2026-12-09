@@ -25,6 +25,7 @@ import { islandCarts } from './islandSpots';
 import { placeIslandBusStops } from './islandStops';
 import { clutterIsland, type Taken } from './islandClutter';
 import { polesOf, type StreetProps } from './streetProps';
+import { cityBuildings, isCityLot, urbanCells, urbanZones, type UrbanZone } from './cityLots';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
 import type { VehicleArchetype } from '../entities/vehicle';
@@ -47,6 +48,8 @@ export interface IslandWorld {
   gulls: Array<{ x: number; z: number }>;
   /** Anglers' spots on the piers, beachgoers' by the umbrellas, boats' loops offshore (world/seaside.ts). */
   seaside: SeasidePlan;
+  /** The map's city, if it has any (city buildings or grounds): its zones and per-cell ground for the ground shader (world/cityLots.ts). */
+  urban: { zones: UrbanZone[]; cells: Uint8Array } | null;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -91,7 +94,21 @@ const CART_CLEAR = 3.5;
 export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   const island = islandFromMap(map);
   const seed = map.seed;
+  // The city's buildings stand in the collision grid as themselves (the breaches find their faces there).
+  const buildings = cityBuildings(island);
+  let k0 = 0;
+  island.lots.forEach((l, i) => {
+    if (isCityLot(l)) island.obstacles[i] = buildings[k0++];
+  });
   const field = bakeIslandField(island.shapes, island.bounds);
+  /** On a city ground (the yards, parks, plazas): no power lines or verge planting there. */
+  const urbanAt = (x: number, z: number): boolean => {
+    const u = field.urban;
+    if (!u) return false;
+    const c = Math.floor((x - field.minX) / field.cell);
+    const r = Math.floor((z - field.minZ) / field.cell);
+    return c >= 0 && r >= 0 && c < field.cols && r < field.rows && u[r * field.cols + c] > 0;
+  };
   const b = island.bounds;
   const lamps = buildLampField(island.lamps, b.minX, b.minZ, b.maxX, b.maxZ);
 
@@ -100,7 +117,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   // None near a bridge or an overpass: the wires would run through its deck (a pole left out leaves a gap too wide to wire).
   const power = placePowerLines(
     island,
-    (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 0.6)) && island.props.every((p) => Math.hypot(p.x - x, p.z - z) > 2.5) && !island.graph.underDeck(x, z, 18),
+    (x, z) => !water.wet(x, z) && !urbanAt(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 0.6)) && island.props.every((p) => Math.hypot(p.x - x, p.z - z) > 2.5) && !island.graph.underDeck(x, z, 18),
   );
   island.props.push(...power.poles);
   // The §16 models: pier lamps, buoys, the beach, flame trees, pennants, signal heads, boats, the lighthouse.
@@ -141,7 +158,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     ...extras.props.map((p) => ({ x: p.x, z: p.z, r: 4 })),
     ...carts.vendors.map((v) => ({ x: v.x, z: v.z, r: 2 })),
   ];
-  const clutter = clutterIsland(island, water, taken, [...solids, ...extras.solids]);
+  const clutter = clutterIsland(island, { wet: (x, z) => water.wet(x, z), shore: (x, z) => water.shore(x, z), urban: urbanAt }, taken, [...solids, ...extras.solids]);
   for (const p of clutter) {
     const id = island.props.push(p) - 1;
     const r = KNOCKABLE[p.kind];
@@ -154,7 +171,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
 
   // The stations on the boulevard (world/lowKey.ts takeStations); the spawn stands in if a seed had no shop to spare.
   const station = island.police ?? { x: island.spawn.x, z: island.spawn.z, heading: 0 };
-  const city: City = { seed, graph: true, blocks: [], buildings: [], trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, hospital: island.hospital ?? undefined, sprayShops: extras.sprayShops };
+  const city: City = { seed, graph: true, blocks: [], buildings, trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, hospital: island.hospital ?? undefined, sprayShops: extras.sprayShops };
 
   // A share of the island's parking spots get a car; the rest stay empty for the ones people drive in.
   const parked: ParkingSpot[] = [];
@@ -165,6 +182,8 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     const archetype = ARCHETYPES[Math.floor(next() * ARCHETYPES.length)];
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
-  useAreas(island.areas, areaLookup(island.areas, island.bounds));
-  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water) };
+  const areaOf = areaLookup(island.areas, island.bounds);
+  useAreas(island.areas, areaOf);
+  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
+  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban };
 }

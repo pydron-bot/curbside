@@ -30,7 +30,7 @@ import { ROOFS, SIGNS, WALLS, type LotKind, type LowKeyIsland } from '../../worl
 import { DECK_TOP } from '../../world/islandWater';
 
 /** Facade kinds (aBox.x). */
-const KIND: Record<LotKind | 'wood' | 'unit' | 'skylight', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8, hospital: 9, unit: 10, skylight: 11 };
+const KIND: Record<Exclude<LotKind, 'building'> | 'wood' | 'unit' | 'skylight', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8, hospital: 9, unit: 10, skylight: 11 };
 /** Flat-roofed lots, which get rooftop units. */
 const FLAT: ReadonlySet<LotKind> = new Set(['shop', 'motel', 'police', 'hospital']);
 const ROW_PX = 112;
@@ -63,8 +63,8 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
   const gables: Box[] = [];
   const signs: Array<Box & { row: number; neon: string }> = [];
   for (const l of island.lots) {
-    // Models (world/islandDressing.ts): the lighthouse, the firehouse.
-    if (l.kind === 'lighthouse' || l.kind === 'fire') continue;
+    // Models (world/islandDressing.ts): the lighthouse, the firehouse. City buildings: world/cityMesh.ts.
+    if (l.kind === 'lighthouse' || l.kind === 'fire' || l.kind === 'building' || l.style) continue;
     const wall = WALLS[l.wall];
     const roof = ROOFS[l.roof];
     boxes.push({ x: l.x, y: 0, z: l.z, rot: l.rot, w: l.w, h: l.h, d: l.d, kind: KIND[l.kind], seed: l.seed, wall, roof });

@@ -5,7 +5,7 @@
  * road dimmed and hatched, a one-way with arrows). The radar then just copies the part around
  * the player each redraw, so the city costs nothing per frame.
  */
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, WORLD_LIMIT, type City } from '../world/city';
+import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, WORLD_LIMIT, type Building, type City } from '../world/city';
 import type { District } from '../world/districts';
 import type { RoadEdit } from '../world/mapEdits';
 import { RoadRules } from '../world/roadRules';
@@ -90,17 +90,7 @@ export function renderCityMap(city: City, pxPerM = MAP_PX_PER_M): HTMLCanvasElem
     ctx.fillRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
   }
 
-  for (const bd of city.buildings) {
-    const hue = DISTRICT_HUE[bd.district];
-    // Taller buildings read lighter, like roofs catching the sun; the
-    // district shows as a gentle tint, not a colour wash.
-    const light = 36 + Math.min(1, bd.height / 12) * 14 + bd.tint * 6;
-    ctx.fillStyle = `hsl(${hue} 13% ${light.toFixed(0)}%)`;
-    ctx.fillRect(bd.minX, bd.minZ, bd.maxX - bd.minX, bd.maxZ - bd.minZ);
-    ctx.strokeStyle = `hsl(${hue} 22% ${(light + 14).toFixed(0)}%)`;
-    ctx.lineWidth = 0.6;
-    ctx.strokeRect(bd.minX + 0.3, bd.minZ + 0.3, bd.maxX - bd.minX - 0.6, bd.maxZ - bd.minZ - 0.6);
-  }
+  paintBuildings(ctx, city.buildings);
 
   ctx.fillStyle = TREE;
   for (const t of city.trees) {
@@ -209,5 +199,20 @@ function drawRoadRule(ctx: CanvasRenderingContext2D, r: RoadEdit): void {
     ctx.lineTo(...at(t - 2, 2.6));
     ctx.closePath();
     ctx.fill();
+  }
+}
+
+/** The city's buildings on the radar: district tints, taller lighter (a map file's city too, ui/islandMap.ts). */
+export function paintBuildings(ctx: CanvasRenderingContext2D, buildings: readonly Building[]): void {
+  for (const bd of buildings) {
+    const hue = DISTRICT_HUE[bd.district];
+    // Taller buildings read lighter, like roofs catching the sun; the
+    // district shows as a gentle tint, not a colour wash.
+    const light = 36 + Math.min(1, bd.height / 12) * 14 + bd.tint * 6;
+    ctx.fillStyle = `hsl(${hue} 13% ${light.toFixed(0)}%)`;
+    ctx.fillRect(bd.minX, bd.minZ, bd.maxX - bd.minX, bd.maxZ - bd.minZ);
+    ctx.strokeStyle = `hsl(${hue} 22% ${(light + 14).toFixed(0)}%)`;
+    ctx.lineWidth = 0.6;
+    ctx.strokeRect(bd.minX + 0.3, bd.minZ + 0.3, bd.maxX - bd.minX - 0.6, bd.maxZ - bd.minZ - 0.6);
   }
 }

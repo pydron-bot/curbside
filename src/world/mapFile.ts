@@ -78,14 +78,23 @@ export const DECK_MAX_HEIGHT = 12;
 export const DECK_RAMP_PER_M = 7;
 export const DECK_STEEPEST = 4;
 
-/** Ground, painted in file order: land (grass), sand on the land under it, water cut out of it (a lake, a bay). Past every shape is the sea. */
+/**
+ * Ground, painted in file order: land (grass), sand on the land under it,
+ * water cut out of it (a lake, a bay). Past every shape is the sea. The
+ * city's grounds are land too, each with its own look: `paved` (the yards
+ * between buildings), `park` (lawn, paths, a flower bed), `plaza` (slabs and
+ * a fountain), `carpark` (bays) and `waste` (an empty lot).
+ */
 export interface MapSurface {
   id: string;
   kind: SurfaceKind;
   /** A closed outline. */
   poly: Pt[];
 }
-export type SurfaceKind = 'land' | 'sand' | 'water';
+export type SurfaceKind = 'land' | 'sand' | 'water' | UrbanGround;
+export type UrbanGround = 'paved' | 'park' | 'plaza' | 'carpark' | 'waste';
+/** The city's grounds, in the order the ground shader numbers them (world/ground.ts LOT_KIND). */
+export const URBAN_GROUNDS: readonly UrbanGround[] = ['paved', 'park', 'plaza', 'carpark', 'waste'];
 
 /** A named area: what the area card calls it, the District it behaves as. The first outline holding a point wins; outside them all, the nearest. */
 export interface MapArea {
@@ -105,13 +114,19 @@ export interface MapLot {
   w: number;
   d: number;
   h: number;
-  /** Palette indices (lowKey.ts WALLS, ROOFS). */
+  /** Palette indices (lowKey.ts WALLS, ROOFS); a city building's are 0 and unused. */
   wall: number;
   roof: number;
   /** The shop sign's name (lowKey.ts SIGNS), if any. */
   sign?: string;
-  /** 0..1, small variations. */
+  /** 0..1, small variations (a city building's wall colour). */
   seed: number;
+  /**
+   * Drawn as the city's buildings (world/cityMesh.ts) in this district's
+   * look: walls, windows, roofs and their kit, shopfronts, awnings, neon. Its
+   * footprint keeps to a quarter turn. A `building` always has one.
+   */
+  style?: District;
 }
 
 export interface MapPad {
@@ -174,6 +189,8 @@ export interface MapPlaces {
   police?: MapStation;
   fire?: MapStation & { frontX: number; frontZ: number };
   hospital?: MapStation & { bayX: number; bayZ: number };
+  /** Respray booths: the bay's middle, facing the way a car drives in. Without any, a shop with a car park takes one. */
+  sprays?: MapSpot[];
 }
 
 export interface MapFile {
@@ -206,11 +223,11 @@ export interface MapRead {
   problems: string[];
 }
 
-const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water'];
+const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water', ...URBAN_GROUNDS];
 const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
 const ROAD_ACCESS: readonly RoadAccess[] = ['open', 'closed', 'pedestrian'];
 const CONTROLS: ReadonlyArray<MapNode['control']> = ['signal', 'stop'];
-const LOT_KINDS: readonly LotKind[] = ['house', 'trailer', 'shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital'];
+const LOT_KINDS: readonly LotKind[] = ['house', 'trailer', 'shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital', 'building'];
 const ID = /^[A-Za-z0-9_.-]{1,40}$/;
 
 type Obj = Record<string, unknown>;
@@ -376,10 +393,16 @@ export function parseMapFile(input: unknown): MapRead {
     const lid = fresh('lot', o.id);
     if (!lid) return 'missing or repeated id';
     if (!LOT_KINDS.includes(o.kind as LotKind)) return `unknown kind ${String(o.kind)}`;
-    const bad = nums(o, ['x', 'z', 'rot', 'w', 'd', 'h', 'wall', 'roof', 'seed']);
+    const style = (DISTRICTS as readonly unknown[]).includes(o.style) ? (o.style as District) : undefined;
+    if (o.style !== undefined && !style) return `unknown style ${String(o.style)}`;
+    if (o.kind === 'building' && !style) return 'a building needs a style';
+    // A city building's palette is its district's: wall and roof may be left out.
+    const bad = nums(o, style ? ['x', 'z', 'rot', 'w', 'd', 'h', 'seed'] : ['x', 'z', 'rot', 'w', 'd', 'h', 'wall', 'roof', 'seed']);
     if (bad) return bad;
-    const l: MapLot = { id: lid, kind: o.kind as LotKind, x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, h: o.h as number, wall: o.wall as number, roof: o.roof as number, seed: o.seed as number };
+    if (!((o.w as number) > 0 && (o.d as number) > 0 && (o.h as number) > 0)) return 'w, d and h must be positive';
+    const l: MapLot = { id: lid, kind: o.kind as LotKind, x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, h: o.h as number, wall: num(o.wall) ? o.wall : 0, roof: num(o.roof) ? o.roof : 0, seed: o.seed as number };
     if (typeof o.sign === 'string' && o.sign.length > 0) l.sign = o.sign.slice(0, 24);
+    if (style) l.style = style;
     return l;
   });
   const pads = list<MapPad>('pads', MAP_LIMITS.pads, (o) => nums(o, ['x', 'z', 'rot', 'w', 'd']) ?? { x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, bays: o.bays === true });
@@ -426,6 +449,13 @@ export function parseMapFile(input: unknown): MapRead {
   if (hospital && isObj(hosRaw)) {
     if (num(hosRaw.bayX) && num(hosRaw.bayZ)) places.hospital = { ...hospital, bayX: hosRaw.bayX, bayZ: hosRaw.bayZ };
     else problems.push('places.hospital: bayX, bayZ must be numbers');
+  }
+
+  if (placesRaw.sprays !== undefined) {
+    const sprays = Array.isArray(placesRaw.sprays) ? placesRaw.sprays.map(spot) : [];
+    if (!Array.isArray(placesRaw.sprays) || sprays.some((s) => !s)) problems.push('places.sprays: each needs x, z, heading');
+    const ok = sprays.filter((s): s is MapSpot => s !== null);
+    if (ok.length) places.sprays = ok.slice(0, 8);
   }
 
   const map: MapFile = {
@@ -537,6 +567,7 @@ export function serializeMapFile(map: MapFile): string {
   if (map.places.police) places.police = stationOut(map.places.police);
   if (map.places.fire) places.fire = { ...stationOut(map.places.fire), frontX: cm(map.places.fire.frontX), frontZ: cm(map.places.fire.frontZ) };
   if (map.places.hospital) places.hospital = { ...stationOut(map.places.hospital), bayX: cm(map.places.hospital.bayX), bayZ: cm(map.places.hospital.bayZ) };
+  if (map.places.sprays?.length) places.sprays = map.places.sprays.map(spotOut);
   const sections: Array<[string, string]> = [
     ['format', JSON.stringify(MAP_FORMAT)],
     ['version', String(MAP_VERSION)],
@@ -552,7 +583,9 @@ export function serializeMapFile(map: MapFile): string {
       'lots',
       block(
         map.lots.map((l) => {
-          const o: Obj = { id: l.id, kind: l.kind, x: cm(l.x), z: cm(l.z), rot: rad(l.rot), w: cm(l.w), d: cm(l.d), h: cm(l.h), wall: l.wall, roof: l.roof };
+          const o: Obj = { id: l.id, kind: l.kind, x: cm(l.x), z: cm(l.z), rot: rad(l.rot), w: cm(l.w), d: cm(l.d), h: cm(l.h) };
+          if (l.style) o.style = l.style;
+          else Object.assign(o, { wall: l.wall, roof: l.roof });
           if (l.sign) o.sign = l.sign;
           o.seed = rad(l.seed);
           return line(o);

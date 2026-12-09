@@ -1,7 +1,7 @@
-import { Object3D, Vector3, type Camera, type Mesh, type Scene, type WebGLRenderer } from 'three';
+import { Object3D, Vector3, type Camera, type DataTexture, type Mesh, type Scene, type WebGLRenderer } from 'three';
 import { planBuildings, type BuildingPlan } from '../world/buildingPlans';
 import type { City, Rect } from '../world/city';
-import { createCityMesh, type CityMesh } from '../world/cityMesh';
+import { createCityMesh, graphLayout, type CityMesh } from '../world/cityMesh';
 import type { StreetProps } from '../world/streetProps';
 import type { Landmarks } from '../world/landmarkProps';
 import { createGround, refreshGround } from '../world/ground';
@@ -160,13 +160,19 @@ export class Look {
     this.sunShadow = new SunShadow(renderer, this.lighting.sun);
     if (islandWorld) {
       useLampField(islandWorld.lamps);
-      this.ground = createIslandGround(islandWorld.field);
+      const u = islandWorld.urban;
+      this.ground = createIslandGround(islandWorld.field, u && { zones: u.zones, cells: u.cells, buildings: city.buildings });
       scene.add(this.ground);
-      this.plans = [];
-      this.city = null;
+      // A map's city buildings (world/cityLots.ts): the City's meshes and plans, laid out over their extent.
+      this.plans = planBuildings(city);
+      this.city = city.buildings.length ? createCityMesh(city, this.plans, graphLayout(city.buildings)) : null;
+      if (this.city) scene.add(this.city.root);
       const root = new Object3D();
       root.name = 'island';
-      root.add(createIslandPaving(islandWorld.island));
+      const field = islandWorld.field;
+      const zones = this.ground.userData.urbanZones as DataTexture | undefined;
+      const paving = zones ? { zones, origin: [field.minX, field.minZ] as [number, number], cell: field.cell, size: [field.cols, field.rows] as [number, number] } : null;
+      root.add(createIslandPaving(islandWorld.island, paving));
       // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
       const decks = createIslandDecks(islandWorld.island);
       if (decks) root.add(decks.deck, decks.shadow);
@@ -388,13 +394,15 @@ export class Look {
     this.uploaded = true;
     const touched: Object3D[] = [];
     const state: boolean[] = [];
-    (this.city?.root ?? this.island)?.traverse((o) => {
+    const visit = (o: Object3D) => {
       if (!('isMesh' in o)) return;
       touched.push(o);
       state.push(o.frustumCulled, o.visible);
       o.frustumCulled = false;
       o.visible = true;
-    });
+    };
+    this.city?.root.traverse(visit);
+    this.island?.traverse(visit);
     this.renderer.render(this.scene, camera);
     for (let i = 0; i < touched.length; i++) {
       touched[i].frustumCulled = state[i * 2];

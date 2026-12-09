@@ -4,7 +4,10 @@
  * piers, in the radar's dark neon palette. Painted once (cityMap.ts's
  * useMapPainter), in world metres.
  */
-import { SIDEWALK_W, obbCorners, type LowKeyIsland } from '../world/lowKey';
+import { SIDEWALK_W, landKind, obbCorners, type LowKeyIsland } from '../world/lowKey';
+import type { Building } from '../world/city';
+import type { SurfaceKind } from '../world/mapFile';
+import { paintBuildings } from './cityMap';
 
 const SEA = '#0b1b33';
 const SHALLOW = '#123257';
@@ -16,8 +19,11 @@ const LANE = 'rgba(255, 46, 136, 0.3)';
 const LOT = '#2d2a3c';
 const SHOP = '#3b2f4f';
 const WOOD = '#5b4636';
+/** Each ground's fill (the city's as the grid radar's: cityMap.ts). */
+const GROUND: Readonly<Record<SurfaceKind, string>> = { land: LAND, sand: SAND, water: SHALLOW, paved: LOT, park: '#2c5a37', plaza: '#6a6153', carpark: ASPHALT, waste: '#4a4236' };
 
-export function islandMapPainter(island: LowKeyIsland): (ctx: CanvasRenderingContext2D) => void {
+/** `buildings`: the map's city buildings (world/cityLots.ts), painted as the grid radar paints the City's. */
+export function islandMapPainter(island: LowKeyIsland, buildings: readonly Building[] = []): (ctx: CanvasRenderingContext2D) => void {
   return (ctx) => {
     ctx.fillStyle = SEA;
     ctx.fillRect(-5000, -5000, 10000, 10000);
@@ -31,13 +37,13 @@ export function islandMapPainter(island: LowKeyIsland): (ctx: CanvasRenderingCon
     ctx.lineWidth = 26;
     ctx.lineJoin = 'round';
     for (const s of island.shapes) {
-      if (s.kind !== 'land') continue;
+      if (!landKind(s.kind)) continue;
       poly(s.poly);
       ctx.stroke();
     }
     for (const s of island.shapes) {
       poly(s.poly);
-      ctx.fillStyle = s.kind === 'land' ? LAND : s.kind === 'sand' ? SAND : SHALLOW;
+      ctx.fillStyle = GROUND[s.kind];
       ctx.fill();
     }
 
@@ -76,9 +82,11 @@ export function islandMapPainter(island: LowKeyIsland): (ctx: CanvasRenderingCon
     ctx.fillStyle = ASPHALT;
     for (const p of island.pads) fillBox(ctx, p.x, p.z, p.w / 2, p.d / 2, p.rot);
     for (const l of island.lots) {
+      if (l.style) continue;
       ctx.fillStyle = l.kind === 'shop' || l.kind === 'motel' || l.kind === 'boathouse' ? SHOP : LOT;
       fillBox(ctx, l.x, l.z, l.w / 2, l.d / 2, l.rot);
     }
+    paintBuildings(ctx, buildings);
     ctx.fillStyle = WOOD;
     for (const p of island.piers) {
       const fx = Math.sin(p.rot), fz = Math.cos(p.rot);

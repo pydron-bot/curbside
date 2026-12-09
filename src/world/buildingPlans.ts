@@ -294,7 +294,8 @@ export function planRoofNeon(b: Building, citySeed: number, props: readonly Rect
 }
 
 /** Which faces front the street (by Side): within STREET_GAP of the block's sidewalk edge. */
-function streetSides(b: Rect): boolean[] {
+function streetSides(b: Building): boolean[] {
+  if (b.street !== undefined) return [0, 1, 2, 3].map((s) => (b.street! & (1 << s)) !== 0);
   const interior = interiorAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
   return [
     b.minZ - interior.minZ < STREET_GAP,

@@ -779,8 +779,9 @@ export const LOT_SIZES: Readonly<Record<LotKind, { w: number; d: number; h: numb
   police: { w: 16, d: 12, h: 5.2, wall: 9, roof: 6, sign: 'POLICE' },
   fire: { w: 13, d: 11, h: 4.5, wall: 5, roof: 2 },
   hospital: { w: 17, d: 12, h: 6.2, wall: 9, roof: 4, sign: 'HOSPITAL' },
+  building: { w: 18, d: 16, h: 9, wall: 0, roof: 0 },
 };
-export const LOT_KINDS: readonly LotKind[] = ['house', 'shop', 'trailer', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital'];
+export const LOT_KINDS: readonly LotKind[] = ['house', 'shop', 'trailer', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital', 'building'];
 /** The content's roles: one place of each. */
 export const PLACE_ROLES: readonly PlaceRole[] = ['safehouse', 'yard', 'exports'];
 const ROLE_PLACE: Readonly<Record<PlaceRole, Partial<ContentPlace> & { id: string }>> = {

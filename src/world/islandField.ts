@@ -5,7 +5,7 @@
  * reads them from a texture (render/island/islandGround.ts); the sim reads
  * `landAt`/`coastDistance` to know who's in the water. Pure data.
  */
-import type { GroundShape } from './lowKey';
+import { landKind, type GroundShape } from './lowKey';
 
 export interface IslandField {
   minX: number;
@@ -17,6 +17,8 @@ export interface IslandField {
   coast: Float32Array;
   /** Signed distance to the beach's edge, m: + on the sand. */
   sand: Float32Array;
+  /** Per cell, the city ground on top there (index into the shapes + 1; 0 for grass, sand or water), or null with none. */
+  urban: Uint8Array | null;
 }
 
 const INF = 1e20;
@@ -26,19 +28,26 @@ export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: 
   const rows = Math.ceil((bounds.maxZ - bounds.minZ) / cell);
   const land = new Uint8Array(cols * rows);
   const sandMask = new Uint8Array(cols * rows);
-  // Painted in order: land raises ground (grass over any sand), sand covers the land under it, water clears both.
-  for (const s of shapes) {
+  const urban = shapes.some((s) => landKind(s.kind) && s.kind !== 'land') ? new Uint8Array(cols * rows) : null;
+  // Painted in order: land raises ground (grass over any sand; a city ground over grass), sand covers the land under it, water clears all.
+  shapes.forEach((s, k) => {
     const m = fill(s.poly, bounds.minX, bounds.minZ, cell, cols, rows);
     for (let i = 0; i < m.length; i++) {
       if (!m[i]) continue;
-      if (s.kind === 'land') {
+      if (landKind(s.kind)) {
         land[i] = 1;
         sandMask[i] = 0;
-      } else if (s.kind === 'sand') sandMask[i] = land[i];
-      else land[i] = sandMask[i] = 0;
+        if (urban) urban[i] = s.kind === 'land' ? 0 : Math.min(255, k + 1);
+      } else if (s.kind === 'sand') {
+        sandMask[i] = land[i];
+        if (urban && land[i]) urban[i] = 0;
+      } else {
+        land[i] = sandMask[i] = 0;
+        if (urban) urban[i] = 0;
+      }
     }
-  }
-  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand: signedDistance(sandMask, cols, rows, cell) };
+  });
+  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand: signedDistance(sandMask, cols, rows, cell), urban };
 }
 
 /** Bilinear sample of a field at world (x, z); far outside the grid reads `outside`. */

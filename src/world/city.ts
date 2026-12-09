@@ -82,6 +82,8 @@ export interface Building extends Rect {
   /** The police station or the hospital (world/civic.ts), and the side its doors face (0 -z, 1 +x, 2 +z, 3 -x). */
   civic?: 'police' | 'hospital';
   front?: number;
+  /** Which faces front a street (a bit per side, as `front`): a map file's (world/cityLots.ts); else the grid's block says. */
+  street?: number;
 }
 
 export interface Tree {

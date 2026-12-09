@@ -8,7 +8,8 @@
  * junctions, and the car parks and driveways. Each vertex carries what it
  * is and its road coordinates; the fragment shader paints from those.
  */
-import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Vector4, type DataTexture } from 'three';
+import { CITY_LOT_GLSL } from './cityLotGlsl';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import type { LowKeyIsland } from '../../world/lowKey';
@@ -92,7 +93,15 @@ export class Builder {
   }
 }
 
-export function createIslandPaving(island: LowKeyIsland): Mesh {
+/** A map's city (islandGround.ts's zone texture): its sidewalks take the district's paving there. */
+export interface UrbanPaving {
+  zones: DataTexture;
+  origin: [number, number];
+  cell: number;
+  size: [number, number];
+}
+
+export function createIslandPaving(island: LowKeyIsland, urban: UrbanPaving | null = null): Mesh {
   const g = island.graph;
   const b = new Builder();
   const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
@@ -199,7 +208,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
   // Drawn after the ground (renderOrder), its layers in index order; no depth
   // written (nor by the ground, islandGround.ts), so marks on the road a
   // centimetre up still draw over it.
-  const mesh = new Mesh(geo, pavingMaterial(false));
+  const mesh = new Mesh(geo, pavingMaterial(false, urban));
   mesh.receiveShadow = true;
   mesh.renderOrder = 2;
   mesh.name = 'island-paving';
@@ -218,11 +227,17 @@ export const DECK_HOLE = { value: new Vector4() };
  * coordinates. The decks' (islandDecks.ts) is the same program writing
  * depth, so what's under a deck stays under it.
  */
-export function pavingMaterial(depthWrite: boolean): MeshLambertMaterial {
+export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = null): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     shader.uniforms.uDeckHole = DECK_HOLE;
+    if (urban) {
+      shader.uniforms.uZones = { value: urban.zones };
+      shader.uniforms.uZoneOrigin = { value: urban.origin };
+      shader.uniforms.uZoneSize = { value: urban.size };
+      shader.defines = { ...shader.defines, URBAN: '', FIELD_CELL: urban.cell.toFixed(3) };
+    }
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <common>',
@@ -250,6 +265,7 @@ export function pavingMaterial(depthWrite: boolean): MeshLambertMaterial {
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
       ${ISLAND_GRASS_GLSL}
+      ${urban ? URBAN_PAVING_GLSL : ''}
       ${PAVING_GLSL}
       uniform vec4 uDeckHole;`,
     );
@@ -270,9 +286,25 @@ export function pavingMaterial(depthWrite: boolean): MeshLambertMaterial {
       totalEmissiveRadiance += diffuseColor.rgb * (ubStreetLight(vPaveW, up) + ubSirenWash(vPaveW, up) + ubBlastFlash(vPaveW, up));`,
     );
   };
-  mat.customProgramCacheKey = () => 'curbside-island-paving';
+  mat.customProgramCacheKey = () => (urban ? 'curbside-island-paving-urban' : 'curbside-island-paving');
   return mat;
 }
+
+/** The city's sidewalks: the paving of the district they're in (cityLotGlsl.ts), from the ground's zone texture. */
+const URBAN_PAVING_GLSL = /* glsl */ `
+vec3 srgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }
+uniform sampler2D uZones;
+uniform vec2 uZoneOrigin;
+uniform vec2 uZoneSize;
+${CITY_LOT_GLSL}
+/** The district's paving style at w (districts.ts PAVINGS), or -1 off the city. */
+float urbanPaving(vec2 w) {
+  vec2 c = floor((w - uZoneOrigin) / FIELD_CELL);
+  if (c.x < 0.0 || c.y < 0.0 || c.x >= uZoneSize.x || c.y >= uZoneSize.y) return -1.0;
+  vec4 z = texelFetch(uZones, ivec2(c), 0) * 255.0;
+  return z.r > 0.5 ? z.g : -1.0;
+}
+`;
 
 const PAVING_GLSL = /* glsl */ `
 #define CW_HALF ${CROSSWALK_HALF.toFixed(2)}
@@ -383,6 +415,11 @@ vec3 paving() {
     vec3 c = srgbP(0.74, 0.73, 0.69) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
     float joint = ubLine(fract(v / 1.5) - 0.5, 0.47, max(fwidth(v / 1.5), 0.01));
     c *= 1.0 - 0.12 * (1.0 - joint);
+#ifdef URBAN
+    // In a city, the district's paving (granite, brick, tiles, concrete, a verge), laid along the road.
+    float style = urbanPaving(w);
+    if (style >= 0.0) c = cityPaving(w, vec2(v, u), style, -u, max(fwidth(v), 0.01));
+#endif
     float kerb = 1.0 - smoothstep(0.18, 0.28, u);
     return mix(c, srgbP(0.86, 0.85, 0.8), kerb);
   }

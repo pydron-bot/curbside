@@ -30,7 +30,7 @@ import { useIslandScenes } from './islandScenes';
 export function useGraphWorld(world: IslandWorld): GraphSignals {
   const g = world.island.graph;
   useWorldBounds(world.island.bounds);
-  useMapPainter(islandMapPainter(world.island), worldHalfSide());
+  useMapPainter(islandMapPainter(world.island, world.city.buildings), worldHalfSide());
   const signals = new GraphSignals(g);
   useLanes(laneHooks(g, signals));
   useRouter((px, pz, tx, tz, out) => graphRoute(g, px, pz, tx, tz, out));

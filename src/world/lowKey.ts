@@ -17,13 +17,16 @@ import { stopLineBack } from './crosswalks';
 import type { Obb, Rect } from './city';
 import { FIREHOUSE_APRON, FIREHOUSE_D, FIREHOUSE_DOOR_X, FIREHOUSE_W, type FireStation, type Station } from './landmarks';
 import type { Area } from './areas';
+import type { District } from './districts';
+import type { SurfaceKind } from './mapFile';
 import { planDecks, type DeckPlan } from './decks';
 
 export type { Obb } from './city';
 import type { StreetProp, StreetPropKind } from './streetProps';
 import { LAMP_ARM } from './streetLamps';
 
-export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse' | 'police' | 'fire' | 'hospital';
+/** `building`: a city building (its look from `style`: world/cityLots.ts). */
+export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse' | 'police' | 'fire' | 'hospital' | 'building';
 
 export interface Lot {
   kind: LotKind;
@@ -41,8 +44,10 @@ export interface Lot {
   roof: number;
   /** Shop sign (index into SIGNS), or -1. */
   sign: number;
-  /** 0..1, for small variations (windows, awnings). */
+  /** 0..1, for small variations (windows, awnings; a city building's wall colour). */
   seed: number;
+  /** Drawn as a city building in this district's look (world/cityLots.ts), not as the island's. */
+  style?: District;
 }
 
 /** A flat paved area: car parks in front of shops, driveways. */
@@ -92,11 +97,14 @@ export interface ParkSpot {
   heading: number;
 }
 
-/** A shape of ground: land (grass), sand on the land, or water (a lake, a bay) cut out of it. A closed outline, x, z pairs. */
+/** A shape of ground: land (grass, or one of the city's grounds), sand on the land, or water (a lake, a bay) cut out of it. A closed outline, x, z pairs. */
 export interface GroundShape {
-  kind: 'land' | 'sand' | 'water';
+  kind: SurfaceKind;
   poly: Float32Array;
 }
+
+/** Is this ground land (grass or a city ground) rather than sand or water? */
+export const landKind = (k: SurfaceKind): boolean => k !== 'sand' && k !== 'water';
 
 export interface LowKeyIsland {
   seed: number;
@@ -126,6 +134,8 @@ export interface LowKeyIsland {
   fire: FireStation | null;
   /** The hospital (a boulevard shop taken over): its doors, the ambulance bay at the kerb, its ambulances' bays; or null. */
   hospital: IslandHospital | null;
+  /** Respray booths the map places (the bay's middle, facing in); without them a shop with a car park takes one (world/islandExtras.ts). */
+  sprays?: ParkSpot[];
   /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' end barriers. */
   obstacles: Rect[];
   /** The street lamps' posts among `obstacles` (by index into `props`): a car at speed knocks one down (systems/poles.ts). */
@@ -799,7 +809,7 @@ const TREE_KINDS: ReadonlySet<string> = new Set(['palm', 'tree_round', 'tree_tal
  */
 export function finishIsland(parts: IslandParts): LowKeyIsland {
   const { graph, shapes, lots, piers, props } = parts;
-  const coast = shapes.find((s) => s.kind === 'land')?.poly ?? new Float32Array(0);
+  const coast = shapes.find((s) => landKind(s.kind))?.poly ?? new Float32Array(0);
   const beach = shapes.find((s) => s.kind === 'sand')?.poly ?? new Float32Array(0);
   const lamps: number[] = [];
   const obstacles: Rect[] = lots.map((l) => obbRect({ cx: l.x, cz: l.z, hx: l.w / 2, hz: l.d / 2, rot: l.rot }));
@@ -864,7 +874,7 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
     minZ = Math.min(minZ, z);
     maxZ = Math.max(maxZ, z);
   };
-  for (const s of shapes) if (s.kind === 'land') for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
+  for (const s of shapes) if (landKind(s.kind)) for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
   for (const n of graph.nodes) add(n.x, n.z);
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
   return { ...parts, coast, beach, lamps, obstacles, posts, roadEnds, bounds, decks };

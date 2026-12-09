@@ -55,7 +55,12 @@ export function graphFromMap(map: MapFile): RoadGraph {
 /** The island a map file describes. Its first land outline is the coast, its first sand the beach. */
 export function islandFromMap(map: MapFile): LowKeyIsland {
   const signIndex = new Map(SIGNS.map((s, i) => [s.name, i]));
-  const lots: Lot[] = map.lots.map((l) => ({ kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed }));
+  const lots: Lot[] = map.lots.map((l) => {
+    const lot: Lot = { kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed };
+    // A city building keeps to a quarter turn (its walls are drawn along x and z).
+    if (l.style) Object.assign(lot, { style: l.style, rot: Math.round(l.rot / (Math.PI / 2)) * (Math.PI / 2) });
+    return lot;
+  });
   const pierIndex = new Map(map.piers.map((p, i) => [p.id, i]));
   // Blink phases aren't map data: seeded here.
   const phase = mulberry32(map.seed ^ 0x9a5e);
@@ -76,6 +81,7 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
     police: police ? { ...spot(police), bays: police.bays.map(spot) } : null,
     fire: fire ? { ...spot(fire), bays: fire.bays.map(spot), frontX: fire.frontX, frontZ: fire.frontZ } : null,
     hospital: hospital ? { ...spot(hospital), bays: hospital.bays.map(spot), bayX: hospital.bayX, bayZ: hospital.bayZ } : null,
+    ...(map.places.sprays ? { sprays: map.places.sprays.map(spot) } : {}),
   });
 }
 
@@ -99,6 +105,7 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
       ...(island.police ? { police: { ...spot(island.police), bays: (island.police.bays ?? []).map(spot) } } : {}),
       ...(island.fire ? { fire: { ...spot(island.fire), bays: (island.fire.bays ?? []).map(spot), frontX: island.fire.frontX, frontZ: island.fire.frontZ } } : {}),
       ...(island.hospital ? { hospital: { ...spot(island.hospital), bays: (island.hospital.bays ?? []).map(spot), bayX: island.hospital.bayX, bayZ: island.hospital.bayZ } } : {}),
+      ...(island.sprays?.length ? { sprays: island.sprays.map(spot) } : {}),
     },
     surfaces: island.shapes.map((s, i) => ({ id: SHAPE_IDS[i] ?? `${s.kind}${i}`, kind: s.kind, poly: pairs(s.poly) })),
     areas: island.areas.map((a, i) => ({ id: `area${i}`, name: a.name, style: a.style, poly: pairs(a.poly) })),
@@ -128,7 +135,7 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
         };
       }),
     },
-    lots: island.lots.map((l, i) => ({ id: `L${i}`, kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, ...(l.sign >= 0 ? { sign: SIGNS[l.sign].name } : {}), seed: l.seed })),
+    lots: island.lots.map((l, i) => ({ id: `L${i}`, kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, ...(l.sign >= 0 ? { sign: SIGNS[l.sign].name } : {}), seed: l.seed, ...(l.style ? { style: l.style } : {}) })),
     pads: island.pads.map((p) => ({ ...p })),
     piers: island.piers.map((p, i) => ({ id: `pier${i}`, ...p })),
     boats: island.boats.map((b) => ({ ...b })),

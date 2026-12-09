@@ -5,6 +5,7 @@
  */
 import lowKeyRaw from './maps/lowkey.json';
 import testLakeRaw from './maps/testlake.json';
+import cityRaw from './maps/city-graph.json';
 import type { LowKeyIsland } from './lowKey';
 import { parseMapFile, type MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
@@ -20,7 +21,10 @@ export const LOW_KEY_MAP: MapFile = shipped(lowKeyRaw);
 /** A small hand-laid town for testing the map engine (`?world=testlake`; tools/maps/testlake.py writes it). */
 export const TEST_LAKE_MAP: MapFile = shipped(testLakeRaw);
 
-const SHIPPED: readonly MapFile[] = [LOW_KEY_MAP, TEST_LAKE_MAP];
+/** The City as a map file (tools/maps/cityExport.mjs wrote it from the grid generator). */
+export const CITY_MAP: MapFile = shipped(cityRaw);
+
+const SHIPPED: readonly MapFile[] = [LOW_KEY_MAP, TEST_LAKE_MAP, CITY_MAP];
 
 /** A shipped map file by id (a graph world's id, world/mapChoice.ts), or null. */
 export function shippedMap(id: string): MapFile | null {

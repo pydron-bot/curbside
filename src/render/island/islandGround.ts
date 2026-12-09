@@ -7,16 +7,31 @@
  * (islandPaving.ts). A MeshLambertMaterial underneath, so sun, shadows, fog
  * and the street lamps work as on the city's ground.
  */
-import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, RGFormat } from 'three';
+import { ClampToEdgeWrapping, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RGFormat, UnsignedByteType } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import type { IslandField } from '../../world/islandField';
+import type { UrbanZone } from '../../world/cityLots';
+import type { Rect } from '../../world/city';
+import { contactShadows } from '../../world/ground';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
+import { CITY_LOT_GLSL } from './cityLotGlsl';
+
+/** A map's city (world/islandWorld.ts `urban`): its grounds' zones and per-cell facts, and the buildings whose footprints darken the ground round them. */
+export interface UrbanGroundInput {
+  zones: readonly UrbanZone[];
+  cells: Uint8Array;
+  buildings: readonly Rect[];
+}
+
+/** Contact shadows' texel, about the grid city's (~1.1 m), m. */
+const AO_CELL = 1.1;
 
 /** The plane's side, m: well past the fog in every view, so the sea meets the sky. */
 const SEA_SIZE = 6000;
 
-export function createIslandGround(field: IslandField): Mesh {
+export function createIslandGround(field: IslandField, urban: UrbanGroundInput | null = null): Mesh {
   const tex = fieldTexture(field);
+  const city = urban ? urbanTextures(field, urban) : null;
   // No depth written: on the iPhone the depth across this one huge quad is
   // centimetres out, enough for the grass to poke through the paving (8 mm
   // up) and hide the marker ring. Drawn after everything opaque that stands
@@ -30,6 +45,13 @@ export function createIslandGround(field: IslandField): Mesh {
     shader.uniforms.uField = { value: tex };
     shader.uniforms.uFieldOrigin = origin;
     shader.uniforms.uFieldSize = size;
+    if (city) {
+      shader.uniforms.uZones = { value: city.zones };
+      shader.uniforms.uZoneInfo = { value: city.info };
+      shader.uniforms.uAo = { value: city.ao };
+      shader.uniforms.uAoInfo = city.aoInfo;
+      shader.defines = { ...shader.defines, URBAN: '', FIELD_CELL: field.cell.toFixed(3) };
+    }
     shader.vertexShader = after(shader.vertexShader, '#include <common>', 'varying vec2 vGroundXZ;');
     shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = after(
@@ -42,6 +64,7 @@ export function createIslandGround(field: IslandField): Mesh {
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
       ${ISLAND_GRASS_GLSL}
+      ${city ? URBAN_GROUND_GLSL : 'vec3 srgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }'}
       ${ISLAND_GROUND_GLSL}`,
     );
     shader.fragmentShader = replace(
@@ -62,12 +85,14 @@ export function createIslandGround(field: IslandField): Mesh {
       totalEmissiveRadiance += gLamp * groundWater * 0.6;`,
     );
   };
-  mat.customProgramCacheKey = () => 'curbside-island-ground';
+  mat.customProgramCacheKey = () => (city ? 'curbside-island-ground-urban' : 'curbside-island-ground');
   const ground = new Mesh(new PlaneGeometry(SEA_SIZE, SEA_SIZE), mat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   ground.renderOrder = 1;
   ground.name = 'island-ground';
+  // The sidewalks (islandPaving.ts) read the same zones for their district paving.
+  if (city) ground.userData.urbanZones = city.zones;
   return ground;
 }
 
@@ -85,8 +110,50 @@ function fieldTexture(f: IslandField): DataTexture {
   return tex;
 }
 
-const ISLAND_GROUND_GLSL = /* glsl */ `
+/** The city grounds' textures: zone per field cell, the zones' frames, and the buildings' contact shadows. */
+function urbanTextures(f: IslandField, u: UrbanGroundInput) {
+  const zones = new DataTexture(u.cells, f.cols, f.rows, RGBAFormat, UnsignedByteType);
+  zones.minFilter = zones.magFilter = NearestFilter;
+  zones.needsUpdate = true;
+  const n = Math.max(1, u.zones.length);
+  const data = new Float32Array(n * 2 * 4);
+  u.zones.forEach((z, i) => {
+    data.set([z.kind, z.seed, z.cx, z.cz], i * 4);
+    data.set([z.hx, z.hz, z.rect ? 1 : 0, 0], (n + i) * 4);
+  });
+  const info = new DataTexture(data, n, 2, RGBAFormat, FloatType);
+  info.minFilter = info.magFilter = NearestFilter;
+  info.needsUpdate = true;
+  const size = Math.max(f.cols, f.rows) * f.cell;
+  const texels = Math.min(2048, Math.ceil(size / AO_CELL));
+  const ao = contactShadows(u.buildings, f.minX, f.minZ, size, texels);
+  return { zones, info, ao, aoInfo: { value: [f.minX, f.minZ, size] } };
+}
+
+/** A map's city grounds (world/cityLots.ts): the zone under a point, drawn as the City's lots (cityLotGlsl.ts). */
+const URBAN_GROUND_GLSL = /* glsl */ `
 vec3 srgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }
+uniform sampler2D uZones;
+uniform sampler2D uZoneInfo;
+uniform sampler2D uAo;
+uniform vec3 uAoInfo;
+${CITY_LOT_GLSL}
+
+/** The city ground at w (zone: the cell's RGBA bytes), its contact shadows on it. */
+vec3 urbanGround(vec2 w, vec4 zone, float px, inout vec3 glow) {
+  vec4 a = texelFetch(uZoneInfo, ivec2(int(zone.r) - 1, 0), 0);
+  vec4 b = texelFetch(uZoneInfo, ivec2(int(zone.r) - 1, 1), 0);
+  vec2 lp = w - a.zw;
+  float kind = a.x;
+  // A rectangle's edge is exact: past it, the cell's neighbour is the city's yards.
+  if (b.z > 0.5 && (abs(lp.x) > b.x || abs(lp.y) > b.y)) kind = 0.0;
+  vec3 c = cityLot(w, lp, b.xy, kind, a.y, px, glow);
+  float ao = texture(uAo, (w - uAoInfo.xy) / uAoInfo.z).r;
+  return c * mix(0.5, 1.0, ao);
+}
+`;
+
+const ISLAND_GROUND_GLSL = /* glsl */ `
 
 // A wave reaches the shore every this many seconds (staggered along it).
 const float WAVE_PERIOD = 7.0;
@@ -116,6 +183,8 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   // 1 along the beach's stretch of shore (the sand meets the sea), 0 on the grassy and rocky ones.
   float beachK = 1.0 - smoothstep(3.0, 20.0, coast - sand);
   float day = 1.0 - uNight;
+  vec2 dw = fwidth(w);
+  float wpx = max(dw.x, dw.y);
 
   // The swash: each wave runs up the shore fast, then slides back down,
   // the sets staggered along the shore. edge: the water's reach, m up the shore.
@@ -130,7 +199,12 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   vec3 wetSand = srgb(0.76, 0.66, 0.47);
   float sheen = 0.0;
   if (seaK < 1.0) {
+#ifdef URBAN
+    vec4 zone = inField ? texelFetch(uZones, ivec2(floor((w - uFieldOrigin) / FIELD_CELL)), 0) * 255.0 : vec4(0.0);
+    c = zone.r > 0.5 ? urbanGround(w, zone, wpx, glow) : islandGrass(w, sand);
+#else
     c = islandGrass(w, sand);
+#endif
 
     // Sand: the beach, and a thin pale rim along every other shore; ripples blown into the dry sand.
     float ripple = 0.5 + 0.5 * sin(dot(w, vec2(0.83, 0.55)) * 4.0 + ubNoise(w * 0.35) * 6.0);

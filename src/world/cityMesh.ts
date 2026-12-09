@@ -34,7 +34,37 @@ import { STRING_PALETTES, planStringLights, spanHeight, type StringSpan } from '
 /** Blocks per render chunk along each axis (4 → 256 m chunks, 16 chunks). */
 const CHUNK_BLOCKS = 4;
 const CHUNK_SIZE = CHUNK_BLOCKS * BLOCK_SIZE;
-const CHUNKS_PER_SIDE = BLOCKS_PER_SIDE / CHUNK_BLOCKS;
+/** Chunks per side on a map file's city (any size up to the 2 km cap). */
+const MAX_CHUNKS = 8;
+
+/**
+ * Where a city's chunks lie and what's drawn besides its buildings: the
+ * grid's street lamps, string lights and steam vents and its boundary walls
+ * (a map file's lamps are street props and it has no walls).
+ */
+export interface CityMeshLayout {
+  minX: number;
+  minZ: number;
+  chunks: number;
+  grid: boolean;
+}
+
+/** The grid city's layout: its 256 m chunks from the corner. */
+const GRID_LAYOUT: CityMeshLayout = { minX: -HALF_EXTENT, minZ: -HALF_EXTENT, chunks: BLOCKS_PER_SIDE / CHUNK_BLOCKS, grid: true };
+
+/** A map file's city: chunks over its buildings' extent. */
+export function graphLayout(buildings: readonly Rect[]): CityMeshLayout {
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (const b of buildings) {
+    minX = Math.min(minX, b.minX);
+    minZ = Math.min(minZ, b.minZ);
+    maxX = Math.max(maxX, b.maxX);
+    maxZ = Math.max(maxZ, b.maxZ);
+  }
+  if (!buildings.length) minX = minZ = maxX = maxZ = 0;
+  const chunks = Math.min(MAX_CHUNKS, Math.max(1, Math.ceil(Math.max(maxX - minX, maxZ - minZ) / CHUNK_SIZE)));
+  return { minX, minZ, chunks, grid: false };
+}
 
 /** Roof colours (sRGB) by roof type; one is picked per building. */
 const ROOF_COLOURS: Readonly<Record<RoofType, readonly string[]>> = {
@@ -112,7 +142,7 @@ export interface CityMesh {
  * A typical view touches 1–2 chunks: 3 draw calls each once the models are
  * in (the models themselves are a handful of instanced families city-wide).
  */
-export function createCityMesh(city: City, plans: readonly BuildingPlan[] = planBuildings(city)): CityMesh {
+export function createCityMesh(city: City, plans: readonly BuildingPlan[] = planBuildings(city), layout: CityMeshLayout = GRID_LAYOUT): CityMesh {
   const root = new Group();
   root.name = 'city';
 
@@ -173,8 +203,8 @@ export function createCityMesh(city: City, plans: readonly BuildingPlan[] = plan
     mounted.delete(key);
   };
 
-  for (const [key, c] of fillChunks(city, plans)) mount(key, c);
-  root.add(boundaryWallMesh(city, unitBox, propMat));
+  for (const [key, c] of fillChunks(city, plans, layout)) mount(key, c);
+  if (layout.grid) root.add(boundaryWallMesh(city, unitBox, propMat));
 
   return {
     root,
@@ -192,7 +222,7 @@ export function createCityMesh(city: City, plans: readonly BuildingPlan[] = plan
       standInsGone = true;
     },
     rebuild(next: City, nextPlans: readonly BuildingPlan[]) {
-      const built = fillChunks(next, nextPlans);
+      const built = fillChunks(next, nextPlans, layout);
       let n = 0;
       for (const key of new Set([...mounted.keys(), ...built.keys()])) {
         const c = built.get(key);
@@ -229,13 +259,14 @@ export function createCityMesh(city: City, plans: readonly BuildingPlan[] = plan
   };
 }
 
-/** Everything the city draws, sorted into 256 m chunks by key (cx · CHUNKS_PER_SIDE + cz). */
-function fillChunks(city: City, plans: readonly BuildingPlan[]): Map<number, ChunkBuilder> {
+/** Everything the city draws, sorted into 256 m chunks by key (cx · chunks + cz). */
+function fillChunks(city: City, plans: readonly BuildingPlan[], layout: CityMeshLayout): Map<number, ChunkBuilder> {
   const chunks = new Map<number, ChunkBuilder>();
+  const clampChunk = (c: number) => Math.max(0, Math.min(layout.chunks - 1, c));
   const chunkFor = (x: number, z: number) => {
-    const cx = clampChunk(Math.floor((x + HALF_EXTENT) / CHUNK_SIZE));
-    const cz = clampChunk(Math.floor((z + HALF_EXTENT) / CHUNK_SIZE));
-    const key = cx * CHUNKS_PER_SIDE + cz;
+    const cx = clampChunk(Math.floor((x - layout.minX) / CHUNK_SIZE));
+    const cz = clampChunk(Math.floor((z - layout.minZ) / CHUNK_SIZE));
+    const key = cx * layout.chunks + cz;
     let c = chunks.get(key);
     if (!c) chunks.set(key, (c = new ChunkBuilder(`chunk_${cx}_${cz}`)));
     return c;
@@ -272,10 +303,12 @@ function fillChunks(city: City, plans: readonly BuildingPlan[]): Map<number, Chu
 
   // Lines between the station's and the hospital's forecourt bays.
   for (const bay of [...(city.station?.bays ?? []), ...(city.hospital?.bays ?? [])]) addBayLines(chunkFor(bay.x, bay.z), bay, m);
-  for (const lamp of generateStreetLamps()) addLamp(chunkFor(lamp.x, lamp.z), lamp, m);
-  for (const s of planStringLights(city.seed)) addStringLights(chunkFor((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2), s, m);
-  // Steam vent grates in the roads (the steam is particles at night, render/steamLook.ts).
-  for (const v of planSteamVents(city.seed)) chunkFor(v.x, v.z).add('boxes', m.makeScale(1.0, 0.04, 0.7).setPosition(v.x, 0.0, v.z), color.set('#1d1d22'), [0]);
+  if (layout.grid) {
+    for (const lamp of generateStreetLamps()) addLamp(chunkFor(lamp.x, lamp.z), lamp, m);
+    for (const s of planStringLights(city.seed)) addStringLights(chunkFor((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2), s, m);
+    // Steam vent grates in the roads (the steam is particles at night, render/steamLook.ts).
+    for (const v of planSteamVents(city.seed)) chunkFor(v.x, v.z).add('boxes', m.makeScale(1.0, 0.04, 0.7).setPosition(v.x, 0.0, v.z), color.set('#1d1d22'), [0]);
+  }
   // Searchlight housings on downtown's tallest roofs (the beams are glows, render/look.ts).
   for (const s of planSearchlights(city.buildings, plans)) {
     const c = chunkFor(s.x, s.z);
@@ -683,10 +716,6 @@ function hashNumbers(v: readonly number[]): string {
     h = Math.imul(h ^ u[0], 0x01000193);
   }
   return `${v.length}.${(h >>> 0).toString(36)}`;
-}
-
-function clampChunk(c: number) {
-  return Math.max(0, Math.min(CHUNKS_PER_SIDE - 1, c));
 }
 
 /** Matrix placing a unit box (base at y=0) over `r`, from y0 up `height`. */

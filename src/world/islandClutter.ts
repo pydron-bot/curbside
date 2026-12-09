@@ -30,6 +30,8 @@ export interface ClutterGround {
   wet(x: number, z: number): boolean;
   /** Signed distance to the coast, m (+ on land). */
   shore(x: number, z: number): number;
+  /** On a city ground (world/cityLots.ts): no verge planting there. */
+  urban?(x: number, z: number): boolean;
 }
 
 /** Room each new kind takes, m. */
@@ -440,6 +442,7 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
           const z = P.z + P.tx * off * side;
           const r = rand();
           const kind: StreetPropKind = r < 0.45 ? 'agave' : r < 0.8 ? 'palmetto' : 'shrub';
+          if (ground.urban?.(x, z)) continue;
           if (!put(kind, x, z, rand() * 6.28, 0.75 + rand() * 0.35)) continue;
           if (rand() < 0.5) put(kind === 'agave' ? 'agave' : 'shrub', x + P.tx * 1.5, z + P.tz * 1.5, rand() * 6.28, 0.6 + rand() * 0.3);
         }

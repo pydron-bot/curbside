@@ -67,9 +67,12 @@ if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(LAKE_FILE, serializeMapFile(p
 describe('the other shipped maps', () => {
   test('every graph world has a shipped map file that reads cleanly and canonically', () => {
     for (const w of WORLDS.filter((w) => w.kind === 'graph')) {
-      const m = shippedMap(w.id);
-      expect(m?.id, w.id).toBe(w.id);
-      const text = readFileSync(new URL(`../src/world/maps/${w.id}.json`, import.meta.url), 'utf8');
+      const id = w.map ?? w.id;
+      const m = shippedMap(id);
+      expect(m?.id, w.id).toBe(id);
+      // The City's map sits beside the grid city's edits file (maps/city.json) until the grid goes.
+      const file = id === 'city' ? 'city-graph' : id;
+      const text = readFileSync(new URL(`../src/world/maps/${file}.json`, import.meta.url), 'utf8');
       const read = parseMapFile(text);
       expect(read.problems, w.id).toEqual([]);
       expect(serializeMapFile(read.map!), w.id).toBe(text);
@@ -119,6 +122,28 @@ describe('reading map files', () => {
     expect(r.map!.areas.map((a) => a.name)).toEqual(['DOCKS']);
     expect(r.problems.join('\n')).toMatch(/surfaces\[1\]: unknown kind lava/);
     expect(r.problems.join('\n')).toMatch(/areas\[2\]: unknown style space/);
+  });
+
+  test('city lots: a building needs a district style; styled lots need no wall or roof; sprays read', () => {
+    const m = base();
+    m.lots = [
+      { id: 'a', kind: 'building', x: 0, z: 0, rot: 0, w: 10, d: 12, h: 20, style: 'downtown', seed: 0.5 },
+      { id: 'b', kind: 'building', x: 30, z: 0, rot: 0, w: 10, d: 12, h: 20, seed: 0.5 },
+      { id: 'c', kind: 'shop', x: 60, z: 0, rot: 0, w: 10, d: 12, h: 6, style: 'moon', seed: 0.5 },
+      { id: 'd', kind: 'house', x: 90, z: 0, rot: 0, w: 0, d: 12, h: 6, wall: 0, roof: 0, seed: 0.5 },
+    ];
+    m.surfaces = [{ id: 'p', kind: 'park', poly: [[0, 0], [10, 0], [10, 10], [0, 10]] }];
+    m.places = { ...m.places, sprays: [{ x: 5, z: 6, heading: 0 }] };
+    const r = parseMapFile(m);
+    expect(r.map!.lots.map((l) => l.id)).toEqual(['a']);
+    expect(r.map!.lots[0].style).toBe('downtown');
+    expect(r.map!.surfaces[0].kind).toBe('park');
+    expect(r.map!.places.sprays).toEqual([{ x: 5, z: 6, heading: 0 }]);
+    const text = serializeMapFile(r.map!);
+    expect(serializeMapFile(parseMapFile(text).map!)).toBe(text);
+    expect(r.problems.join('\n')).toMatch(/lots\[1\]/);
+    expect(r.problems.join('\n')).toMatch(/lots\[2\]/);
+    expect(r.problems.join('\n')).toMatch(/lots\[3\]/);
   });
 
   test('what isn\'t a map reads as null, with a reason', () => {

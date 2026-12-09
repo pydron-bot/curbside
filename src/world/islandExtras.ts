@@ -54,29 +54,34 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
   const solids: Rect[] = [];
   const sprayShops: SprayShop[] = [];
   let parked = island.parked;
+  /** A booth over the bay at (x, z), driven into heading `heading`. */
+  const booth = (id: string, x: number, z: number, heading: number) => {
+    const s = Math.sin(heading);
+    const c = Math.cos(heading);
+    props.push({ kind: 'spray_booth', x, z, y: 0, heading, sx: 1, sy: 1, sz: 1 });
+    for (const w of BOOTH_WALLS) {
+      // The wall's middle in the booth's frame (x across, z in), turned into the world.
+      const lx = (w.minX + w.maxX) / 2;
+      const lz = (w.minZ + w.maxZ) / 2;
+      solids.push(obbRect({ cx: x + lx * c + lz * s, cz: z - lx * s + lz * c, hx: (w.maxX - w.minX) / 2, hz: (w.maxZ - w.minZ) / 2, rot: heading }));
+    }
+    sprayShops.push({ id, x, z, heading, halfWidth: BAY_HALF_WIDTH, halfLength: BAY_HALF_LENGTH });
+    parked = parked.filter((p) => Math.hypot(p.x - x, p.z - z) > 8);
+  };
+  // The map's own booths, if it places them.
+  (island.sprays ?? []).forEach((b, i) => booth(`spray-${i}`, b.x, b.z, b.heading));
   const want = { x: island.spawn.x - 220, z: island.spawn.z };
   const shops = island.lots
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => l.kind === 'shop')
     .sort((a, b) => Math.hypot(a.l.x - want.x, a.l.z - want.z) - Math.hypot(b.l.x - want.x, b.l.z - want.z));
-  for (const { l } of shops) {
+  for (const { l } of sprayShops.length ? [] : shops) {
     // The pad in front of it: same facing, nearest.
     const pad = island.pads.find((p) => Math.abs(p.rot - l.rot) < 1e-6 && Math.hypot(p.x - l.x, p.z - l.z) < l.d / 2 + p.d + 2 && p.bays);
     if (!pad) continue;
     // Drive in from the road, toward the shop (its front faces the road).
-    const heading = l.rot + Math.PI;
-    const s = Math.sin(heading);
-    const c = Math.cos(heading);
-    props.push({ kind: 'spray_booth', x: pad.x, z: pad.z, y: 0, heading, sx: 1, sy: 1, sz: 1 });
-    for (const w of BOOTH_WALLS) {
-      // The wall's middle in the booth's frame (x across, z in), turned into the world.
-      const lx = (w.minX + w.maxX) / 2;
-      const lz = (w.minZ + w.maxZ) / 2;
-      solids.push(obbRect({ cx: pad.x + lx * c + lz * s, cz: pad.z - lx * s + lz * c, hx: (w.maxX - w.minX) / 2, hz: (w.maxZ - w.minZ) / 2, rot: heading }));
-    }
-    sprayShops.push({ id: 'spray-island', x: pad.x, z: pad.z, heading, halfWidth: BAY_HALF_WIDTH, halfLength: BAY_HALF_LENGTH });
+    booth('spray-island', pad.x, pad.z, l.rot + Math.PI);
     l.sign = SIGN_RESPRAY;
-    parked = parked.filter((p) => Math.hypot(p.x - pad.x, p.z - pad.z) > 8);
     break;
   }
 
