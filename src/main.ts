@@ -264,10 +264,10 @@ if (lowKey) {
   // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock.
   useKerbs({ graph: g, doors: lotDoors(lowKey.island.lots) });
 }
-/** Low Key's share of the city's traffic (a small town). */
-const ISLAND_TRAFFIC = 0.6;
-/** A small town's crowd: fewer about than downtown. */
-const ISLAND_CROWD = 0.8;
+/** Low Key's share of the city's traffic (a small town, but a busy one). */
+const ISLAND_TRAFFIC = 0.75;
+/** A small resort town in season: about as busy as the old town (the owner wanted it busier than 0.8). */
+const ISLAND_CROWD = 1.05;
 const SPAWN_POINT = lowKey ? { x: lowKey.island.spawn.x, z: lowKey.island.spawn.z } : { x: 9.5, z: 9.5 };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;

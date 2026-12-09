@@ -140,7 +140,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **Traffic** (`systems/laneDriver.ts`, `world/graphSignals.ts`, tested in
   `tests/laneDriver.test.ts`): `useLanes(laneHooks(graph, signals))` at
   boot makes systems/traffic.ts's `spawnAi`, `driveAi` and `rerouteAi`
-  work on the graph, so Population's traffic (60% of the city's count),
+  work on the graph, so Population's traffic (75% of the city's count),
   police placement and anything else that drives a driver use it
   unchanged. The route rides on the driver (`ai.lanes`: lane, distance
   along it or along the turn curve, which lane across, metres made). Each
@@ -205,7 +205,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   heads for its walk's next point; pauses stop where they are;
   `resumeWalking` (after fleeing, fighting) snaps to the nearest walk point,
   facing on. Population's `spawnWalkers` puts a group on the sidewalk
-  nearest a point in the spawn ring. The crowd is 0.8× the quality tier's.
+  nearest a point in the spawn ring. The crowd is 1.05× the quality tier's (busier than the first 0.8, at the owner's ask).
 - **People crossing** (`world/crosswalks.ts`, sidewalks.ts `linkCorners` /
   `chooseAtEnd`, crowd.ts `atCrossing`; tested in
   `tests/islandCrossings.test.ts`): a zebra over each arm of every junction
