@@ -1,0 +1,240 @@
+/* --- Low Key's welcome sign (ui/welcomeSign.ts): a sunset board, the wordmark's type --- */
+#welcome-sign {
+  position: fixed;
+  left: 50%;
+  top: max(calc(var(--edge-t) + 58px), 12vh);
+  z-index: 21;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+#welcome-sign[hidden],
+body:not([data-scene='play']) #welcome-sign {
+  display: none;
+}
+
+.ws-board {
+  position: relative;
+  width: clamp(250px, 78vmin, 440px);
+  padding: clamp(10px, 3.2vmin, 18px) clamp(18px, 6vmin, 34px) clamp(12px, 3.8vmin, 22px);
+  border: clamp(2px, 0.7vmin, 4px) solid #fff3d6;
+  border-radius: clamp(10px, 3vmin, 18px);
+  background: #2a0b3d;
+  box-shadow:
+    0 0 0 2px var(--neon-cyan),
+    0 0 18px rgb(46 230 255 / 0.55),
+    0 10px 30px rgb(0 0 0 / 0.55);
+  color: #fff8e6;
+  text-align: center;
+  opacity: 0;
+  transform: rotate(-3deg) skewX(-4deg) scale(1.5);
+  filter: blur(6px);
+}
+
+#welcome-sign.in .ws-board {
+  opacity: 1;
+  transform: rotate(-3deg) skewX(-4deg);
+  filter: none;
+  transition:
+    opacity 0.35s ease,
+    transform 0.7s cubic-bezier(0.2, 1.4, 0.35, 1),
+    filter 0.4s ease;
+}
+
+#welcome-sign.out .ws-board {
+  opacity: 0;
+  transform: rotate(-3deg) skewX(-4deg) translateY(-24px) scale(0.92);
+  filter: none;
+  transition:
+    opacity 0.6s ease,
+    transform 0.7s ease;
+}
+
+/* The sky behind the words: dusk to a hot horizon, the sun going down into the sea. */
+.ws-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #2a0b3d 0%, #6a1b5e 32%, #ff2e88 58%, #ff8a3c 72%);
+}
+
+.ws-sky svg {
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  width: 66%;
+  transform: translateX(-50%);
+  opacity: 0.9;
+}
+
+/* The sea: turquoise, the sun's glint in stripes across it. */
+.ws-sea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28%;
+  background:
+    repeating-linear-gradient(180deg, rgb(255 210 63 / 0.38) 0 2px, transparent 2px 7px) 50% 0 / 38% 100% no-repeat,
+    linear-gradient(180deg, #11b5c4 0%, #0b6f8f 100%);
+}
+
+/* Palms in silhouette on the board's corners. */
+.ws-palm {
+  position: absolute;
+  bottom: -2px;
+  width: 22%;
+  aspect-ratio: 0.6;
+  fill: #1d0b24;
+  stroke: none;
+}
+
+.ws-palm.l {
+  left: -4%;
+}
+
+.ws-palm.r {
+  right: -4%;
+  transform: scaleX(-1);
+}
+
+.ws-palm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ws-palm .ws-trunk {
+  fill: none;
+  stroke: #1d0b24;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.ws-welcome,
+.ws-name,
+.ws-wave,
+.ws-tag {
+  position: relative;
+  display: block;
+}
+
+.ws-welcome {
+  font: italic 900 clamp(10px, 3.2vmin, 15px)/1 var(--display-font);
+  letter-spacing: 0.32em;
+  color: var(--neon-yellow);
+  text-shadow: 0 1px 0 #2b0a26, 0 0 8px rgb(255 210 63 / 0.6);
+}
+
+/* LOW KEY: the wordmark's slanted black type, cream to gold, a turquoise neon tube behind. */
+.ws-name {
+  width: fit-content;
+  margin: clamp(2px, 0.8vmin, 5px) auto 0;
+  font: italic 900 clamp(38px, 13vmin, 76px)/0.95 var(--display-font);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(180deg, #fffdf2 0%, #fff0a0 45%, #ffd23f 70%, #ffb02e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0.05em 0 #2b0a26) drop-shadow(0 0 0.14em rgb(255 46 136 / 0.6));
+}
+
+.ws-name::before {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  color: transparent;
+  -webkit-text-stroke: 0.035em #3ff5d8;
+  transform: translate(0.05em, 0.05em);
+  filter: drop-shadow(0 0 0.08em #3ff5d8);
+  animation: ws-flicker 5s 1s infinite;
+}
+
+@keyframes ws-flicker {
+  0%,
+  37%,
+  39%,
+  41%,
+  100% {
+    opacity: 1;
+  }
+  38%,
+  40% {
+    opacity: 0.3;
+  }
+}
+
+.ws-wave {
+  width: 62%;
+  height: clamp(6px, 2vmin, 10px);
+  margin: clamp(2px, 0.6vmin, 4px) auto clamp(4px, 1.2vmin, 7px);
+}
+
+.ws-wave svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ws-wave path {
+  fill: none;
+  stroke: #3ff5d8;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px rgb(63 245 216 / 0.8));
+}
+
+.ws-tag {
+  font: 800 clamp(8px, 2.5vmin, 12px)/1.2 var(--hud-font);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  color: #fff8e6;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
+}
+
+.ws-tag i {
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin: 0 0.45em 0.12em;
+  border-radius: 50%;
+  background: var(--neon-pink);
+  box-shadow: 0 0 6px var(--neon-pink);
+  vertical-align: middle;
+}
+
+/* The population plate, hung off the bottom edge like a town sign's. */
+.ws-pop {
+  position: absolute;
+  right: 18%;
+  bottom: 0;
+  padding: 0.25em 0.6em;
+  border: 2px solid #fff3d6;
+  border-radius: 4px;
+  background: #0b6f8f;
+  font: italic 900 clamp(8px, 2.4vmin, 11px)/1 var(--display-font);
+  letter-spacing: 0.1em;
+  color: #fff8e6;
+  transform: translateY(70%) rotate(4deg);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-board,
+  #welcome-sign.in .ws-board,
+  #welcome-sign.out .ws-board {
+    transform: rotate(-3deg);
+    filter: none;
+    transition: opacity 0.4s ease;
+  }
+
+  .ws-name::before {
+    animation: none;
+  }
+}

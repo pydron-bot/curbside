@@ -109,6 +109,14 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **Map choice and save**: the title has a LOW KEY / THE CITY entry
   (`switchWorld`, a reload). Low Key saves under `curbside.save.lowkey`,
   and doesn't inherit the city's legacy best.
+- **Welcome sign** (`ui/welcomeSign.ts`, `welcomeSign.css`): the first
+  PLAY on the island each page load (`startGame`), a sunset board slams in
+  over the road under the pause button: WELCOME TO / LOW KEY in the
+  wordmark's slanted black type with a turquoise neon tube behind, a
+  striped sun going down into the sea, palms in silhouette, the tagline
+  and a POP. plate with the roster's head count. It holds 4.2 s, then
+  drifts up and fades; no input, play scene only, a plain fade with
+  reduced motion. `__ub.welcomeSign`.
 - **main.ts**: `lowKey` (world/islandWorld.ts) stands in for the city,
   pickups, ramps and dressing; the spawn and parked cars are the island's.
 - **Stations** (`takeStations` in lowKey.ts, after the lots, with no

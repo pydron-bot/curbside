@@ -6,9 +6,9 @@ its notes to [HISTORY.md](HISTORY.md) and drop it here. How each system works
 is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 `src/core/changelog.ts`.
 
-## Where it is (2026-12-07)
+## Where it is (2026-12-09)
 
-- **Live:** **0.50.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.52.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -47,17 +47,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   beachgoers, boats under way), and the paving no longer hiding the ring
   and tyre marks. **Ask the owner** how busy the island feels on the phone
   (pavements, beach, water), whether the crossings hold traffic up too
-  much, and whether the island's size feels right. Two kerb queries now
-  sit side by side (`kerbOf` in incidents.ts for doors, world/kerbside.ts
-  for pulling in): fold them into one when next in there. **0.45.1**: the
+  much, and whether the island's size feels right. The two kerb queries
+  are folded into one (world/kerbside.ts, 0.52.0). **0.45.1**: the
   island's ground writes no depth (the iPhone's grass flicker and the
   ring in junctions; SwiftShader never showed either, so **ask the owner**
   to confirm on the phone), traffic turns round at the causeway barriers,
   fire trucks drive home to the station.
   **0.46.0** ([HISTORY.md](HISTORY.md)): Low Key's people (roster, barks,
   hospital, talk-to, memory; [LOW_KEY.md](LOW_KEY.md) *The people of Low
-  Key*, [low-key.md](systems/low-key.md)). Open: gamepad can't pick talk
-  choices (fans and foes act since 0.48.0). **Ask the owner** how the talk panel feels on the phone
+  Key*, [low-key.md](systems/low-key.md)). Gamepad picks talk choices since 0.52.0. **Ask the owner** how the talk panel feels on the phone
   and whether barks are too chatty. **0.47.0** (branch
   `claude/city-roster` until it merges): The City gets the same: about
   3,000 named people from its buildings and awnings (flats, hotel guests,
@@ -92,7 +90,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   70–150 s with a fan about) and pay enough. The City's buildings
   changing resets City memory once. **Ask the owner** whether the
   ambulance should come from the hospital even for far calls (now only
-  within 260 m).
+  within 260 m). **0.52.0** (branch `claude/fold-low-key-rest`): the
+  other session's `claude/low-key-rest` folded in (a busier island,
+  boats at the marina, races to a finish line and RACE CRASHER, tows from
+  car parks, hospital visits on both maps, islander looks, lane changes
+  and indicators, food carts, pigeons, grass), with its grudge calls and
+  fans-never-call dropped for the townsfolk acts that already do both;
+  and a welcome sign the first time a run starts on Low Key
+  ([low-key.md](systems/low-key.md) *Welcome sign*). **Ask the owner**
+  how the sign reads on the phone and whether 4 s is long enough.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

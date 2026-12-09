@@ -59,6 +59,7 @@ import { Barks } from './game/barks';
 import { BARK_LINES } from './game/barkLines';
 import { CITY_BARK_LINES } from './game/cityBarkLines';
 import { IslandBarks } from './game/islandBarks';
+import { WelcomeSign } from './ui/welcomeSign';
 import { SpeechOverlay } from './ui/speechOverlay';
 import { TalkPanel } from './ui/talkPanel';
 import { IslandTalk } from './game/islandTalk';
@@ -433,6 +434,9 @@ function cityRoster(): IslanderRoster {
 }
 population.useRoster(islanders);
 expose('islanders', islanders);
+// Low Key's welcome sign (ui/welcomeSign.ts), up the first time a run starts on the island.
+const welcomeSign = lowKey ? new WelcomeSign(document.body, islanders.people.length) : null;
+expose('welcomeSign', welcomeSign);
 /** What the islanders remember of the player (game/islanderMemory.ts); loaded from the save once Progress is up. */
 const townMemory = islanders ? new IslanderMemory(islanders) : null;
 expose('townMemory', townMemory);
@@ -2144,6 +2148,7 @@ function startGame() {
   resolution.holdOff();
   screenAwake.set(true);
   enterGameMode(getDevice().handheld);
+  welcomeSign?.show();
 }
 
 /** Quit to title: drop the run, hide the player, cruise over traffic. */

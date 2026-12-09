@@ -15,6 +15,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.52.0',
+    date: '2026-12-09',
+    title: 'Welcome to Low Key',
+    notes: [
+      'Start a run on Low Key and a sunset welcome sign greets you, with the island\'s population on it.',
+      'Low Key is busier: more people, more traffic, anglers and beachgoers. Islanders dress for the beach, with visors, bucket hats, bandanas, sunglasses and loud shirts.',
+      'Boats put in and out of the marina. Buoys bob on the swell, and the shark rears up with its jaws open.',
+      'Races on the island finish over a chequered line, and RACE CRASHER comes to Low Key: join the pack and be first over the line to win the leader\'s car.',
+      'Traffic changes lanes round slow cars and signals its turns, and walkers read the indicators. More crossings, ramps on the straights, food carts down THE STRIP and pigeons on the car parks.',
+      'Visit patients at the hospital\'s doors, on both maps. People just out of hospital come out by its doors and say so.',
+      'Tow trucks winch parked cars out of car parks and driveways. Pick talk choices with a gamepad.',
+    ],
+  },
+  {
     version: '0.51.0',
     date: '2026-12-09',
     title: 'Ride Along',
