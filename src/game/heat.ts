@@ -76,6 +76,8 @@ export interface HeatDeps {
   ejectDriver(v: Vehicle, fromX: number, fromZ: number): void;
   /** An NPC (police) shot from (x, z) along unit (dx, dz). */
   npcShoot(x: number, z: number, dx: number, dz: number): void;
+  /** The helicopter's door gunner fired a round from over (hx, hz) that lands at (x, z) (5 stars). */
+  heliShoot?(hx: number, hz: number, x: number, z: number): void;
   /** The car's paint changed: show it. */
   repaint(v: Vehicle): void;
   /** Take payment (see SPRAY_COST); false refuses. Defaults to free. */
@@ -152,6 +154,10 @@ export class Heat {
         removePed: (ped) => deps.population.removePed(ped),
       },
       deps.npcShoot,
+      (cue, hx, hz, x, z) => {
+        if (cue === 'aim') bus.emit({ type: 'heliAim', x: hx, z: hz, toX: x, toZ: z });
+        else deps.heliShoot?.(hx, hz, x, z);
+      },
     );
     this.shops = placeSprayShops(deps.city);
     this.station = placeStation(deps.city);

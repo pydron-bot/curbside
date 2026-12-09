@@ -205,3 +205,42 @@ describe('helicopter', () => {
     expect(HELI_FROM).toBe(5);
   });
 });
+
+describe('the helicopter door gunner', () => {
+  const depot = () => ({
+    takeVehicle: (archetype: Vehicle['archetype'], paint: string): Vehicle => {
+      const sim = createVehicleState();
+      return { archetype, paint, sim, prev: { ...sim }, mesh: { siren: false }, ai: null, damage: createDamage(), wreckAge: 0, charred: false } as unknown as Vehicle;
+    },
+    retireVehicle: () => {},
+    addPed: (agent: CrowdPed['agent']) => ({ agent, prev: { ...agent.s } }) as unknown as CrowdPed,
+    removePed: () => {},
+  });
+  /** 30 s of a suspect on foot on an open road (x = 0) at `stars`: the gunner's cues. */
+  const run = (stars: number, armed: boolean, vz = 0) => {
+    const cues = { aim: 0, round: 0 };
+    const police = new PoliceForce(depot(), () => {}, (cue) => cues[cue]++);
+    const suspect = { x: 0, z: 0, vx: 0, vz, heading: 0, inCar: false, armed, down: false, car: null, active: true };
+    police.report(suspect);
+    const ctx: PoliceContext = { stars, tracked: true, suspect, view: viewAround(0, 0), grid, rand: random(9) };
+    for (let i = 0; i < 60 * 30; i++) {
+      suspect.z += vz * DT;
+      ctx.view = viewAround(0, suspect.z);
+      police.step(DT, ctx);
+    }
+    return cues;
+  };
+
+  it('fires bursts at 5 stars, after an aim, on someone armed', () => {
+    const cues = run(5, true);
+    expect(cues.aim).toBeGreaterThan(0);
+    expect(cues.round).toBeGreaterThan(20);
+  });
+
+  it('holds fire below 5 stars, and on someone giving up', () => {
+    expect(run(4, true).round).toBe(0);
+    expect(run(5, false).round).toBe(0);
+    // Walking away with empty hands isn't giving up.
+    expect(run(5, false, 2).round).toBeGreaterThan(0);
+  });
+});

@@ -86,8 +86,11 @@ export type GameEvent =
   /**
    * A gun went off at (x, z) (the muzzle). weapon is null for NPC guns;
    * 'rocket' is a rocket leaving the launcher. driveBy: out of a car window.
+   * heli: the police helicopter's door gun, (x, z) under its door.
    */
-  | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number; weapon: WeaponKind | null; byPlayer: boolean; driveBy?: boolean }
+  | { type: 'shot'; x: number; z: number; dirX: number; dirZ: number; weapon: WeaponKind | null; byPlayer: boolean; driveBy?: boolean; heli?: boolean }
+  /** The police helicopter's door gunner (5 stars) started aiming from over (x, z) at the player near (toX, toZ): bursts follow. */
+  | { type: 'heliAim'; x: number; z: number; toX: number; toZ: number }
   /** A grenade, molotov, stinger, smoke grenade or sticky charge was thrown from (x, z) toward (toX, toZ). */
   | { type: 'throw'; x: number; z: number; toX: number; toZ: number; weapon: 'grenade' | 'molotov' | 'stinger' | 'smoke' | 'charge'; byPlayer: boolean }
   /**
