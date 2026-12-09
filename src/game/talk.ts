@@ -13,7 +13,8 @@
  * housemate or a neighbour (the nearest other home).
  */
 import { fillLine, fits } from './barks';
-import type { Islander, Place } from './islanders';
+import { within, type Islander, type Place } from './islanders';
+import { KEY_PROMPTS, type PromptBank, type PromptLine, type PromptTag } from './playerLines';
 import { TALK_CUES, type TalkBank, type TalkCue, type TalkLine, type TalkRel } from './talkTypes';
 import { LineMemory } from './lineMemory';
 import type { NewsItem, TownNews } from './townNews';
@@ -46,6 +47,8 @@ export interface TalkTurn {
   effect: TalkEffect;
   /** Dollars that changed hands (a tip, a robbery). */
   cash: number;
+  /** What the player said to get it (the choice's words at the time); none for their opening. */
+  said?: string;
 }
 
 /** Threats by temper: [comply, refuse] (the rest flee). */
@@ -91,6 +94,32 @@ const GOSSIP = 0.4;
 export interface TalkShared {
   heard?: LineMemory;
   news?: TownNews | null;
+  /** The player's words for each choice (game/playerLines.ts), the map's. */
+  prompts?: PromptBank;
+}
+
+/** The player's own words share the conversations' LineMemory, past the answers' cues. */
+const PROMPT_CUE = 32;
+
+/** What `r` makes true of a conversation for the player's words (game/playerLines.ts). */
+export function promptTags(r: Remembered, visit: boolean): Set<PromptTag> {
+  const tags = new Set<PromptTag>();
+  const cue = visit ? visitCue(r) : openingCue(r);
+  if (visit) tags.add('visit');
+  if (cue === 'greet') tags.add('new');
+  else if (cue === 'greetAgain') tags.add('again');
+  else if (cue === 'greetFond' || (visit && cue === 'visit' && (r.mood === 'warm' || r.mood === 'fan'))) tags.add('fond');
+  else if (cue === 'greetGrudge' || cue === 'visitGrudge') tags.add('grudge');
+  if (r.flags & F_ROBBED) tags.add('robbed');
+  return tags;
+}
+
+/** Can the player say `l` to `p` at `hour`, given `tags`? */
+export function promptFits(l: PromptLine, p: Islander, hour: number, tags: ReadonlySet<PromptTag>): boolean {
+  if (l.role && l.role !== p.role) return false;
+  if (l.worker !== undefined && l.worker !== p.job >= 0) return false;
+  if (l.hours && !within(hour, l.hours[0], l.hours[1])) return false;
+  return !l.when || tags.has(l.when);
 }
 
 /** Robbed before: much less inclined to hand it over again. */
@@ -160,6 +189,13 @@ export class Conversation {
   /** The stories told in this conversation. */
   private readonly told = new Set<NewsItem>();
   private readonly heard: LineMemory;
+  /** The player's words for each choice right now (the panel's buttons). */
+  readonly labels = Object.fromEntries(TALK_CHOICES.map((c) => [c.id, c.label])) as Record<TalkChoice, string>;
+  /** The line behind each label (null: the plain one). */
+  private readonly prompt = new Map<TalkChoice, PromptLine | null>();
+  /** Times each choice has been picked. */
+  private readonly asked = new Map<TalkChoice, number>();
+  private tags = new Set<PromptTag>();
   ended = false;
 
   constructor(
@@ -176,6 +212,8 @@ export class Conversation {
 
   /** A visit in hospital: their opening (someone who won't see the player says so, and it's over). */
   openVisit(hour: number): TalkTurn {
+    this.tags = promptTags(this.remembered, true);
+    this.words(hour);
     const cue = visitCue(this.remembered);
     if (cue === 'refuseTalk') this.ended = true;
     return this.turn(cue, hour, cue === 'refuseTalk' ? 'end' : 'none', 0);
@@ -186,6 +224,8 @@ export class Conversation {
    * fan, if `canGift` (once a game day, IslandTalk's call), opens with a gift.
    */
   open(hour: number, canGift = false): TalkTurn {
+    this.tags = promptTags(this.remembered, false);
+    this.words(hour);
     const cue = openingCue(this.remembered);
     if (canGift && this.remembered.mood === 'fan' && cue !== 'scared') return this.turn('gift', hour, 'gift', giftOf(this.who, this.rand));
     if (cue === 'scared') {
@@ -205,11 +245,28 @@ export class Conversation {
    */
   choose(choice: TalkChoice, hour: number, cash: number): TalkTurn {
     if (this.ended) return { text: '', effect: 'end', cash: 0 };
+    const said = this.labels[choice];
+    const turn = this.answer(choice, hour, cash);
+    turn.said = said;
+    this.asked.set(choice, (this.asked.get(choice) ?? 0) + 1);
+    if (!this.ended) {
+      // Asked again, the words move on (a follow-up where there is one).
+      this.word(choice, hour);
+      // A story told: nobody asks for the news twice.
+      if (this.told.size > 0) for (const c of TALK_CHOICES) if (this.prompt.get(c.id)?.when === 'news') this.word(c.id, hour);
+    }
+    return turn;
+  }
+
+  private answer(choice: TalkChoice, hour: number, cash: number): TalkTurn {
     const p = this.who;
+    const asked = this.prompt.get(choice);
     switch (choice) {
       case 'chat':
       case 'island':
-        return this.gossip(hour) ?? this.turn(choice, hour, 'none', 0);
+        if (asked?.cue) return this.turn(asked.cue, hour, 'none', 0);
+        // Asked for the news: they tell it if they can.
+        return this.gossip(hour, asked?.when === 'news') ?? this.turn(choice, hour, 'none', 0);
       case 'about':
         return this.turn('about', hour, 'none', 0);
       case 'work':
@@ -231,14 +288,58 @@ export class Conversation {
   }
 
   /** Now and then, a story going round instead of their usual answer; null if not this time. */
-  private gossip(hour: number): TalkTurn | null {
+  private gossip(hour: number, asked = false): TalkTurn | null {
     const news = this.shared.news;
     // One story a conversation is plenty.
-    if (!news || this.told.size > 0 || this.rand() >= GOSSIP) return null;
+    if (!news || this.told.size > 0 || (!asked && this.rand() >= GOSSIP)) return null;
     const told = news.tell(this.who, hour, this.rand, this.told);
     if (!told) return null;
     this.told.add(told.item);
     return { text: told.text, effect: 'none', cash: 0 };
+  }
+
+  /** Words for every choice, for the conversation's start. */
+  private words(hour: number): void {
+    for (const c of TALK_CHOICES) this.word(c.id, hour);
+  }
+
+  /**
+   * Words for `choice` that fit them, the hour and the conversation (a follow-up once it's been asked,
+   * if one fits), the ones the player said lately much less likely; specific ones over plain.
+   */
+  private word(choice: TalkChoice, hour: number): void {
+    const lines = (this.shared.prompts ?? KEY_PROMPTS)[choice];
+    const p = this.who;
+    const again = (this.asked.get(choice) ?? 0) > 0;
+    const tags = this.tags;
+    // A story going round they haven't told: the player can ask for it.
+    const news = this.shared.news;
+    if (news && this.told.size === 0 && news.fresh(this.rand, this.told)) tags.add('news');
+    else tags.delete('news');
+    const c = PROMPT_CUE + TALK_CHOICES.findIndex((t) => t.id === choice);
+    const current = this.prompt.get(choice);
+    for (const follow of again ? [true, false] : [false]) {
+      const ok = (l: PromptLine) => !!l.after === follow && l !== current && promptFits(l, p, hour, tags);
+      let pool = 0;
+      for (const l of lines) if (ok(l)) pool++;
+      let pick = -1;
+      let total = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        if (!ok(l)) continue;
+        const w = (l.when || l.hours || l.role || l.worker !== undefined ? 3 : 1) * this.heard.freshness(c, i, pool);
+        total += w;
+        if (this.rand() * total < w) pick = i;
+      }
+      if (pick >= 0) {
+        this.heard.heard(c, pick);
+        this.prompt.set(choice, lines[pick]);
+        const text = fillLine(lines[pick].text, p, hour).replace(/\{tip\}/g, `$${TIP}`);
+        // "{place}, right?" for someone at the fire station.
+        this.labels[choice] = text[0].toUpperCase() + text.slice(1);
+        return;
+      }
+    }
   }
 
   private turn(cue: TalkCue, hour: number, effect: TalkEffect, cash: number): TalkTurn {

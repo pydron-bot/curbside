@@ -14,6 +14,7 @@
 import { Conversation, TIP, type TalkChoice, type TalkShared, type TalkTurn } from './talk';
 import { LineMemory } from './lineMemory';
 import type { TownNews } from './townNews';
+import type { PromptBank } from './playerLines';
 import type { Islander, Place } from './islanders';
 import type { TalkBank } from './talkTypes';
 import type { CrowdPed } from './population';
@@ -35,8 +36,11 @@ const VISIT_LEAVE = 7;
 const LAST_WORD = 2.6;
 
 export interface TalkView {
-  /** Open (or refresh) the panel: who, the line, whether a tip is affordable; `visiting`: in hospital (no threats). */
-  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean, visiting?: boolean): void;
+  /**
+   * Open (or refresh) the panel: who, the line (and `turn.said`, what the player said), whether a tip is
+   * affordable; `visiting`: in hospital (no threats); `labels`: the player's words for each choice now.
+   */
+  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean, visiting?: boolean, labels?: Readonly<Record<TalkChoice, string>>): void;
   hide(): void;
 }
 
@@ -68,6 +72,8 @@ export interface IslandTalkDeps {
   scare?: (id: number) => void;
   /** The town's news, passed on when asked how it's going or what's good. */
   news?: TownNews | null;
+  /** The player's words for the choices (game/playerLines.ts), the map's; Low Key's if not given. */
+  prompts?: PromptBank;
   rand: () => number;
 }
 
@@ -91,7 +97,7 @@ export class IslandTalk {
   private readonly shared: TalkShared;
 
   constructor(private readonly d: IslandTalkDeps) {
-    this.shared = { heard: new LineMemory(), news: d.news ?? null };
+    this.shared = { heard: new LineMemory(), news: d.news ?? null, prompts: d.prompts };
   }
 
   /** The islander the action button would talk to now, or null. */
@@ -148,7 +154,7 @@ export class IslandTalk {
       const pl = this.d.player();
       this.release(pl.x, pl.z);
     }
-    this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended);
+    this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended, false, this.conversation.labels);
   }
 
   /**
@@ -191,7 +197,7 @@ export class IslandTalk {
         m.note(id, DELTA.visit, 0, hour);
       }
     } else this.closing = LAST_WORD;
-    this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended, true);
+    this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended, true, this.conversation.labels);
   }
 
   /** The player picked `choice` on the panel. */
@@ -231,7 +237,7 @@ export class IslandTalk {
     if (turn.effect === 'robbed' || turn.effect === 'flee' || turn.effect === 'fight') this.d.scare?.(conv.who.id);
     // Runners and fighters don't wait for the panel: they go now, the line stays up a moment.
     if (this.after !== 'none') this.release(pl.x, pl.z);
-    this.d.view.show(conv.who, turn, this.d.cash() >= TIP, conv.ended, visiting);
+    this.d.view.show(conv.who, turn, this.d.cash() >= TIP, conv.ended, visiting, conv.labels);
   }
 
   /** The action button while talking: goodbye. */

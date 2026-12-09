@@ -92,3 +92,19 @@
 #talk.ended .talk-choices {
   opacity: 0.4;
 }
+
+/* What the player just said, small above the answer. */
+.talk-said {
+  margin: 3px 0 0;
+  color: #6b6474;
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.talk-said:empty {
+  display: none;
+}

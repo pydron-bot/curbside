@@ -67,6 +67,7 @@ import { TalkPanel } from './ui/talkPanel';
 import { IslandTalk } from './game/islandTalk';
 import { TALK_LINES } from './game/talkLines';
 import { CITY_TALK_LINES } from './game/cityTalkLines';
+import { CITY_PROMPTS, KEY_PROMPTS } from './game/playerLines';
 import { buildCitizens } from './game/citizens';
 import { TownsfolkView } from './game/townsfolk';
 import { IslanderMemory } from './game/islanderMemory';
@@ -2060,6 +2061,7 @@ const islandTalk =
         afraid: (id) => memoryHooks?.afraid(id) ?? false,
         scare: (id) => memoryHooks?.scare(id, FEAR),
         news: townNews,
+        prompts: lowKey ? KEY_PROMPTS : CITY_PROMPTS,
         rand,
       })
     : null;

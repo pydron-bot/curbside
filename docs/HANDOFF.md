@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-09)
 
-- **Live:** **0.55.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.56.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -138,6 +138,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   news*). **Ask the owner** whether the gossip comes up too often (45% of
   small talk, 40% of chat while there's news) and whether the island
   still sounds repetitive anywhere in particular.
+  **0.56.0** (branch `claude/talk-choices`), from "it's the player's
+  inquiries which feel repetitive the most": the talk panel's seven
+  choices keep their places but the player's words for them vary by who
+  they're talking to, the hour, how they were greeted and what's going
+  round, with follow-ups once asked, a news question, and what the player
+  said shown above the answer (`game/playerLines.ts`,
+  [low-key.md](systems/low-key.md) *Talk-to*). **Ask the owner** whether
+  the changing labels are easy enough to find (positions and keys never
+  move) and whether anything the player says sounds off.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

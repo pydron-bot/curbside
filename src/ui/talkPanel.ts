@@ -3,8 +3,10 @@
  * what they just said, and the choices (game/talk.ts TALK_CHOICES) as
  * buttons, tapped or clicked, picked with the number keys 1–7, or on a pad
  * with the D-pad (or stick) and A, B for goodbye (`nav`). Low at the
- * bottom middle, clear of the sticks and the action buttons. Built once,
- * shown and hidden; the text changes only when a line does.
+ * bottom middle, clear of the sticks and the action buttons. The choices'
+ * words change with the conversation (game/playerLines.ts); what the player
+ * last said sits small above the answer. Built once, shown and hidden; the
+ * text changes only when a line does.
  */
 import './talk.css';
 import { TALK_CHOICES, type TalkChoice, type TalkTurn } from '../game/talk';
@@ -20,6 +22,9 @@ export class TalkPanel implements TalkView {
   private readonly name: HTMLElement;
   private readonly title: HTMLElement;
   private readonly line: HTMLElement;
+  private readonly said: HTMLElement;
+  /** Each button's words (the text after its key). */
+  private readonly words = new Map<TalkChoice, Text>();
   private readonly buttons = new Map<TalkChoice, HTMLButtonElement>();
   /** Set by the owner: the player picked a choice. */
   onChoose: (choice: TalkChoice) => void = () => {};
@@ -31,15 +36,19 @@ export class TalkPanel implements TalkView {
     const el = document.createElement('div');
     el.id = 'talk';
     el.hidden = true;
-    el.innerHTML = '<div class="talk-who"><b></b><span></span></div><p class="talk-line"></p><div class="talk-choices"></div>';
+    el.innerHTML = '<div class="talk-who"><b></b><span></span></div><p class="talk-said"></p><p class="talk-line"></p><div class="talk-choices"></div>';
     this.name = el.querySelector('.talk-who b')!;
     this.title = el.querySelector('.talk-who span')!;
     this.line = el.querySelector('.talk-line')!;
+    this.said = el.querySelector('.talk-said')!;
     const list = el.querySelector('.talk-choices')!;
     TALK_CHOICES.forEach((c, i) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.innerHTML = `<kbd>${i + 1}</kbd>${c.label}`;
+      b.innerHTML = `<kbd>${i + 1}</kbd>`;
+      const words = document.createTextNode(c.label);
+      b.append(words);
+      this.words.set(c.id, words);
       // The game's own pointer handlers (aim, fire) never see a press on the panel.
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       b.addEventListener('click', (e) => {
@@ -99,10 +108,12 @@ export class TalkPanel implements TalkView {
     this.buttons.get(TALK_CHOICES[i].id)!.classList.add('pad-focus');
   }
 
-  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean, visiting = false): void {
+  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean, visiting = false, labels?: Readonly<Record<TalkChoice, string>>): void {
     this.name.textContent = `${who.first} ${who.last}`;
     this.title.textContent = visiting ? `${who.title} · in hospital` : who.title;
     this.line.textContent = turn.text;
+    this.said.textContent = turn.said ? `“${turn.said}”` : '';
+    if (labels) for (const [id, t] of this.words) if (t.data !== labels[id]) t.data = labels[id];
     for (const [id, b] of this.buttons) b.disabled = ended || (id === 'tip' && !canTip) || (id === 'threaten' && visiting);
     this.el.classList.toggle('ended', ended);
     if (!this.shown) {

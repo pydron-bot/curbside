@@ -354,7 +354,20 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   car to get into), the action button talks: the prompt says TALK TO
   {NAME} (E / Y), the touch door button TALK (then BYE). The panel (fixed,
   bottom middle, over the touch layer) shows their name and title, their
-  line, and seven choices (tap, click, or keys 1–7): how's it going, what's
+  line, and seven choices (tap, click, or keys 1–7). The choices stay put
+  but the player's words for them change (`game/playerLines.ts`, tested in
+  `tests/playerLines.test.ts`): each conversation picks a wording per
+  choice that suits the listener and the moment (`promptFits`: local or
+  tourist, a job or none, the hour, the map, and `promptTags`: never met,
+  met before, fond, a grudge, robbed before, a hospital bed, a story going
+  round), specific ones three times likelier than plain, the player's
+  recent ones held back by the same `LineMemory`; once picked, a choice
+  moves on to a follow-up ("Who else?", "Have another $20"). A grudge's
+  "Are we good?" is answered from `greetGrudge` (a line's `cue`), and the
+  news wording ("Heard any news?") gets the story told for certain; once a
+  story's told the news wording goes. What the player said shows small
+  above the answer (`TalkTurn.said`). About 145 player lines; a button
+  holds about 32 characters. The choices: how's it going, what's
   good here (tips naming real businesses, `{spot}`), who do you know (a
   real islander from the roster: family under the same roof, a coworker,
   or a neighbour, `acquaintance`), what do you do (`work`, or `idle` for

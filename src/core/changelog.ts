@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.56.0',
+    date: '2026-12-09',
+    title: 'Small Talk',
+    notes: [
+      'You don\'t ask everyone the same seven things any more: what you say changes with who you\'re talking to, the time of day and how they feel about you.',
+      'Ask again and you follow up ("Who else?", "Have another $20"); when something\'s happened in town you can ask for the news; someone with a grudge gets an "Are we good?"',
+      'The talk panel shows what you just said above their answer.',
+    ],
+  },
+  {
     version: '0.55.0',
     date: '2026-12-09',
     title: 'Word Gets Around',
