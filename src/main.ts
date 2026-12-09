@@ -64,6 +64,7 @@ import { IslandTalk } from './game/islandTalk';
 import { TALK_LINES } from './game/talkLines';
 import { CITY_TALK_LINES } from './game/cityTalkLines';
 import { buildCitizens } from './game/citizens';
+import { TownsfolkView } from './game/townsfolk';
 import { IslanderMemory } from './game/islanderMemory';
 import { IslandMemoryHooks } from './game/islandMemoryHooks';
 import { flashCar } from './systems/passersBy';
@@ -184,6 +185,7 @@ import { Seaside } from './game/scenes/seaside';
 import { Boats } from './systems/boats';
 import { SeasideLook } from './render/island/seasideLook';
 import { CrasherBlips } from './game/crasherBlips';
+import { TipOffBlip } from './game/tipOffBlip';
 import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
 import { CityLifeLook } from './render/cityLifeLook';
@@ -685,6 +687,12 @@ const cityLife = new CityLife({
   mood: cityMood,
   hour: () => look.time.hour,
   reward: (cash, label) => progress.pay(cash, 'street', label),
+  cash: () => progress.progress.cash,
+  spend: (amount, label) => {
+    if (!progress.progress.spend(amount, 'pickpocket')) return false;
+    progress.notice(`${label} -$${amount}`, 'lost');
+    return true;
+  },
   callIn: (crime) => heat.called(crime),
   enlist: (officer) => heat.police.strays.push(officer),
   log: (kind, detail) => logEvent(kind, detail),
@@ -1889,6 +1897,9 @@ radar.setBlip('hospital', { x: cityLife.hospital.x, z: cityLife.hospital.z, kind
 // RACE CRASHER's next junction and prize on the radar (V2-12).
 const crasherBlips = new CrasherBlips(radar, cityLife.races);
 frameSystems.add('crasherBlips', 'real', () => crasherBlips.update());
+// A friend's tip-off that the police are coming (game/scenes/townsfolkActs.ts): where they are, for a few seconds.
+const tipOffBlip = new TipOffBlip(radar, events);
+frameSystems.add('tipOffBlip', 'world', (dt) => tipOffBlip.update(dt));
 // The police scanner (game/scanner.ts): dispatcher lines along the bottom and radar pings on the incidents.
 const scannerHud = new ScannerHud(document.getElementById('hud')!, events);
 expose('scannerHud', scannerHud);
@@ -1987,6 +1998,8 @@ if (islandTalk && talkPanel) {
   frameSystems.add('islandTalk', 'sim', (dt) => islandTalk.update(dt));
 }
 expose('talk', islandTalk);
+// The scenes' view of the townsfolk (game/townsfolk.ts): who drags the player out, helps, warns or grasses.
+if (barks && townMemory) cityLife.d.folk = new TownsfolkView(islanders.people, townMemory, barks, () => look.time.hour);
 const frontDoor = new FrontDoor(document.body, document.getElementById('paused')!, input, audio, {
   startGame,
   enterTitle,
@@ -2035,6 +2048,7 @@ const progress = new ProgressDirector({
   enterTitle: () => enterTitle(),
 });
 expose('progress', progress);
+events.on('draggedOut', (e) => progress.notice(e.stolen ? 'DRAGGED OUT · CAR STOLEN' : 'DRAGGED OUT', 'lost'));
 // The townsfolk remember the player across sessions (SaveData.town; each map saves apart).
 if (townMemory) {
   townMemory.load(progress.progress.data.town);

@@ -102,6 +102,10 @@ import { Reactions } from './scenes/reactions';
 import { Shoplifters } from './scenes/shoplifters';
 import { DogWalkers } from './scenes/dogWalkers';
 import { Deliveries } from './scenes/deliveries';
+import { DraggedOut } from './scenes/draggedOut';
+import { TownsfolkActs } from './scenes/townsfolkActs';
+import { Pickpockets } from './scenes/pickpockets';
+import type { Townsfolk } from './townsfolk';
 import { follows, rootCause, type Cause, type DominoRoot } from '../systems/mess';
 import type { SceneId } from './sceneStarter';
 import { len2 } from '../core/len';
@@ -208,6 +212,11 @@ export interface CityLifeDeps {
    * shots): the link, or null if it didn't start.
    */
   follow?(id: SceneId, x: number, z: number, cause: Cause): Cause | null;
+  /** The townsfolk as the scenes see them (game/townsfolk.ts: moods, tempers, circles, barks); without it, nobody holds a grudge or a soft spot. */
+  folk?: Townsfolk;
+  /** The player's cash, and taking `amount` of it (a pickpocket): false if they haven't got it. */
+  cash?(): number;
+  spend?(amount: number, label: string): boolean;
 }
 
 /** The score kinds an incident pays out. */
@@ -283,6 +292,12 @@ export class CityLife {
   /** City drivers (docs/systems/city-drivers.md): a row on the road; a car broken down in the lane. */
   readonly roadRage: RoadRage;
   readonly breakdowns: Breakdowns;
+  /** The townsfolk acting on what they think of the player (docs/systems/npc-actions.md): hauled out of the car. */
+  readonly draggedOut: DraggedOut;
+  /** ...a hand up, a tip-off, a grass, a kicking for the car, family wading in. */
+  readonly folkActs: TownsfolkActs;
+  /** ...and a stranger lifting the player's cash. */
+  readonly pickpockets: Pickpockets;
   /** The player's gunfire called in: an alarm, a witness, a patrol (V2-10). */
   readonly shotsFired: ShotsFired;
   /** The player's borrowed service vehicle's tool: hose, chime, winch (V2-09). */
@@ -362,6 +377,9 @@ export class CityLife {
     this.accidents = this.add(new Accidents(this));
     this.doubleParking = this.add(new DoubleParking(this));
     this.roadRage = this.add(new RoadRage(this));
+    this.draggedOut = this.add(new DraggedOut(this), 'draggedOut');
+    this.folkActs = this.add(new TownsfolkActs(this), 'folkActs');
+    this.pickpockets = this.witnesses.pickpockets = this.add(new Pickpockets(this));
     this.breakdowns = this.add(new Breakdowns(this));
     // The V2 incidents.
     this.add(new CashRuns(this));

@@ -171,6 +171,12 @@ export type GameEvent =
       suspect?: boolean;
     }
   | { type: 'carjack'; x: number; z: number }
+  /** Someone dragged the player out of their car (game/scenes/draggedOut.ts); `stolen`: and drove off in it. */
+  | { type: 'draggedOut'; x: number; z: number; stolen: boolean }
+  /** A pickpocket lifted `amount` from the player (game/scenes/pickpockets.ts); `back`: the player floored them and got it back. */
+  | { type: 'pickpocketed'; x: number; z: number; amount: number; back: boolean }
+  /** Someone who likes the player pointed out the police at (x, z) (game/scenes/townsfolkActs.ts): the radar marks it a moment. */
+  | { type: 'tipOff'; x: number; z: number }
   /** Low Key: the player threatened an islander for their cash (game/islandTalk.ts); `robbed`: they handed it over (else they ran or squared up). */
   | { type: 'mugging'; x: number; z: number; robbed: boolean }
   /** police: the car belongs to the police (a unit's, or the police model). */

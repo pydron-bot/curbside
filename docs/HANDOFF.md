@@ -57,8 +57,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   **0.46.0** ([HISTORY.md](HISTORY.md)): Low Key's people (roster, barks,
   hospital, talk-to, memory; [LOW_KEY.md](LOW_KEY.md) *The people of Low
   Key*, [low-key.md](systems/low-key.md)). Open: gamepad can't pick talk
-  choices; hostile islanders don't call the police on sight and fans give
-  nothing extra. **Ask the owner** how the talk panel feels on the phone
+  choices (fans and foes act since 0.48.0). **Ask the owner** how the talk panel feels on the phone
   and whether barks are too chatty. **0.47.0** (branch
   `claude/city-roster` until it merges): The City gets the same: about
   3,000 named people from its buildings and awnings (flats, hotel guests,
@@ -67,8 +66,14 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   ([city-people.md](systems/city-people.md)); a dodge now reaches both
   Reactions (`dodged`) and the barks (`dodgedBark`), and barks avoid a
   line someone just said. **Ask the owner** how the city's pavements read
-  with names and bubbles on the phone. Next, the owner's NPC actions
-  (pulled out of your car, fans and foes) on both maps.
+  with names and bubbles on the phone. **0.48.0** (branch
+  `claude/pull-out`, on top of 0.47.0): the owner's NPC actions, both maps
+  ([npc-actions.md](systems/npc-actions.md)): road-ragers and people with
+  a grudge drag you out of your car (and may take it), fans help you up,
+  tip you off about police and won't call you in, foes grass and kick
+  your parked car in, family wade into fights, pickpockets. **Ask the
+  owner** whether drags come too often at the lights, and how the
+  pickpocket reads on the phone.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

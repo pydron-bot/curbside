@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.48.0',
+    date: '2026-12-09',
+    title: 'Hands Off',
+    notes: [
+      'Hit someone\'s car and stop, and they may catch you up, get out and drag you from your seat. Then they square up, shout, or drive off in your car. Floor it while they run for the door and you\'re away.',
+      'People with a grudge do the same: sit still in traffic near someone who hates you and they may storm over.',
+      'Your fans help you up when you\'re knocked down, tell you when the police are coming (a blip on the radar), and see nothing when you start trouble.',
+      'Your enemies phone the police when they see you, and kick your car in if you leave it parked near them.',
+      'Knock someone down and their family or workmates may wade in.',
+      'Pickpockets: a stranger brushes past and runs off with some of your cash. Floor them before they get away to get it back.',
+    ],
+  },
+  {
     version: '0.47.0',
     date: '2026-12-09',
     title: 'The People of the City',

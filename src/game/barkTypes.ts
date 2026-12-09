@@ -23,10 +23,18 @@ import type { IslanderRole, Temper } from './islanders';
  * - fond: they like the player (tipped, chatted, friendly).
  * - robbedBy: the player mugged them.
  * - hospitalBy: the player put them in hospital.
+ * Acting on it (scenes/townsfolkActs.ts and scenes/draggedOut.ts):
+ * - dragOut: yanking the player out of their own car at a light (road rage, a grudge).
+ * - joinFight: piling in because the player is fighting their family or workmate.
+ * - helpUp: helping the player up after they were knocked down (kindly, or fond of them).
+ * - warnCops: tipping the player off that police are close while they're wanted (fond).
+ * - snitch: on the phone to the police about the player, loud enough to hear (grudge).
+ * - vandal: kicking or keying the player's parked car (grudge).
+ * - pickpocketed: calling out a stranger who just lifted the player's cash.
  */
-export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy';
+export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy' | 'dragOut' | 'joinFight' | 'helpUp' | 'warnCops' | 'snitch' | 'vandal' | 'pickpocketed';
 
-export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy'];
+export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy', 'dragOut', 'joinFight', 'helpUp', 'warnCops', 'snitch', 'vandal', 'pickpocketed'];
 
 /**
  * One line. Left out, `temper` and `role` mean anyone may say it; `hours`

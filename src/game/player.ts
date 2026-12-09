@@ -215,6 +215,35 @@ export class Player {
   }
 
   /**
+   * Somebody at the driver's door hauled them out (game/scenes/draggedOut.ts):
+   * thrown on the ground beside the car, dazed for `stun` seconds, no harm
+   * done. Not while dead or held. Returns the car they lost.
+   */
+  /**
+   * A passer-by gave them a hand up (game/scenes/townsfolkActs.ts): up in
+   * `upIn` s at most, `heal` health back. Not when dead, in custody or at
+   * the wheel.
+   */
+  helpedUp(heal: number, upIn: number): void {
+    if (!this.alive || this.arrested || this.driving) return;
+    if (this.stunned > upIn) this.stunned = upIn;
+    this.health = Math.min(this.maxHealth, this.health + heal);
+  }
+
+  draggedOut(throwSpeed: number, stun: number): Vehicle | null {
+    const v = this.driving;
+    if (!v || !this.alive || this.arrested) return null;
+    const side = v.sim.heading + Math.PI / 2;
+    this.exit(Math.sin(side) * throwSpeed, Math.cos(side) * throwSpeed);
+    // On their back, facing the car.
+    this.ped.heading = side + Math.PI;
+    this.prev.heading = this.ped.heading;
+    this.stunned = Math.max(this.stunned, stun);
+    this.bus.emit({ type: 'pedDown', x: this.ped.x, z: this.ped.z, cause: 'punch', byPlayer: false, isPlayer: true });
+    return v;
+  }
+
+  /**
    * Busted: dragged out of the car, weapons taken, held on the ground for
    * BUSTED_SECONDS. Refused while dead or already held. `fine` is the points
    * the run lost, passed on in the 'busted' event.

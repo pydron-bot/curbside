@@ -10,6 +10,8 @@
  * scared off, or the player gets out of range first. With nobody about
  * to see it, report() says no and heat counts the crime at once, as
  * before. Someone knocking down a fleeing mugger isn't reported at all.
+ * Anyone fond of the player (deps.folk: warm or a fan) looks the other way
+ * (systems/npcActs.ts keepsQuiet): the next nearest makes the call.
  */
 import { scare } from '../../systems/crowd';
 import type { Crime } from '../../systems/wanted';
@@ -19,7 +21,9 @@ import type { Scene, SceneCtx } from '../cityLife';
 import { witnessText, type LabelSink } from '../debugLabels';
 import { handBack, roomFor } from './people';
 import type { Muggings } from './muggings';
+import type { Pickpockets } from './pickpockets';
 import { len2 } from '../../core/len';
+import { keepsQuiet } from '../../systems/npcActs';
 
 /** At most this many react to one crime (the nearest). */
 const MAX_WITNESSES = 5;
@@ -71,6 +75,8 @@ export class Witnesses implements Scene {
   /** The nearest who saw it (reused for each crime). */
   private readonly seen: CrowdPed[] = [];
   private readonly seenD: number[] = [];
+  /** The pickpocket on the run (scenes/pickpockets.ts): taking them down is no crime either. */
+  pickpockets: Pickpockets | null = null;
 
   constructor(
     private readonly life: SceneCtx,
@@ -90,7 +96,7 @@ export class Witnesses implements Scene {
     const life = this.life;
     if (!DELAYED_CRIMES.has(crime) || !life.d.playing()) return false;
     // The mugger on the run, taken down: everyone's glad.
-    if (crime === 'assault' && this.muggings?.isMugger(x, z)) return true;
+    if (crime === 'assault' && (this.muggings?.isMugger(x, z) || this.pickpockets?.isThief(x, z))) return true;
     // Another crime here while the last is still being called in: it goes on the same call.
     for (const p of this.phones) {
       const r = p.report;
@@ -100,8 +106,8 @@ export class Witnesses implements Scene {
       return true;
     }
     const report: Report = { x, z, crimes: [crime], calling: 0, through: false };
-    this.react(x, z, report);
-    return report.calling > 0;
+    // Seen only by people who'd never tell: it's as if nobody saw (heat waits on a call that never comes).
+    return this.react(x, z, report) || report.calling > 0;
   }
 
   step(dt: number): void {
@@ -222,8 +228,9 @@ export class Witnesses implements Scene {
    * Whoever saw (x, z) reacts: callers on `report` (if any), filmers, runners.
    * `all`: never mind which way they face (a range: also only those still
    * walking, within it: they heard it, and the ones running are busy).
+   * True if everyone who saw it keeps quiet.
    */
-  private react(x: number, z: number, report: Report | null, all: boolean | number = false): void {
+  private react(x: number, z: number, report: Report | null, all: boolean | number = false): boolean {
     const life = this.life;
     const rand = life.d.rand;
     const seen = this.seen;
@@ -252,10 +259,19 @@ export class Witnesses implements Scene {
       seen[k] = c;
       seenD[k] = d;
     }
+    const folk = life.d.folk;
+    let first = true;
+    let hushed = 0;
     for (let i = 0; i < seen.length; i++) {
       const c = seen[i];
+      // A fan (or a friend) didn't see a thing: they look away, and the next nearest is the one who calls.
+      if (report && folk && keepsQuiet(folk.mood(c))) {
+        hushed++;
+        continue;
+      }
       const room = this.phones.length < MAX_PHONES;
-      const what = react(rand, i === 0, room && report !== null && report.calling < CALLERS_EACH);
+      const what = react(rand, first, room && report !== null && report.calling < CALLERS_EACH);
+      first = false;
       if (what === 'flee' || !room) {
         scare(c.agent, x, z, 4);
         continue;
@@ -273,6 +289,7 @@ export class Witnesses implements Scene {
         until: life.now + film,
       });
     }
+    return hushed > 0 && hushed === seen.length;
   }
 
   /** The call got through: the crimes count now. */

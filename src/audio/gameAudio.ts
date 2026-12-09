@@ -755,6 +755,12 @@ export class GameAudio {
       }
       case 'mugging':
         return; // heard in the islander's own words (their reply on the talk panel)
+      case 'draggedOut':
+        return this.oneShot('door', e, FALLOFF.near, 0.9, 0.15, sfx.carjack, 0.4);
+      case 'pickpocketed':
+        return this.oneShot('pickup', e, FALLOFF.near, 0.6, 0.1, sfx.cashSpill, 0.3);
+      case 'tipOff':
+        return; // heard in their own words (the bark)
       default: {
         const unhandled: never = e;
         return unhandled;

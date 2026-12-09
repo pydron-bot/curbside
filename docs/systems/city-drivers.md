@@ -74,6 +74,10 @@ view ×3), the other the car 2–25 m ahead in its lane on its route.
 Street event `roadRage` (a horn), scanner topic `roadRage`; labels
 `ROAD RAGE (tailgating | chasing | stopped)`.
 
+A driver in a road rage with the *player* (heat's, from a crash) who
+catches them stood still may get out and drag them from their seat:
+[npc-actions.md](npc-actions.md) *Dragged out*.
+
 ## Breakdowns
 
 `scenes/breakdowns.ts`, rules in `systems/breakdowns.ts` (pure, same
