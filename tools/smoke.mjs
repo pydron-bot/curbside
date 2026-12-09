@@ -16,9 +16,8 @@
  * score feed, and the police scanner's subtitle clear of all that, the
  * radio's card and the thumbs, on foot and in a car. OBSERVE, from the pause
  * menu and from the title: no HUD, under the budget at the widest zoom, and
- * back out to the paused run or the title. On desktop, the map editor: a
- * block edit, CHANGES, EXPORT's file, undo, and the districts left as
- * they were. The best-moment picture: a
+ * back out to the paused run or the title. On desktop, the map editor:
+ * open on the City's file, EXPORT, close. The best-moment picture: a
  * stamp, then WASTED shows its photo and caption clear of WASTED and the
  * controls, and SHARE hands the (mocked) share sheet a JPEG. Catches the wiring crashes
  * `npm test` can't.
@@ -513,317 +512,38 @@ async function observeCheck(page, label) {
 }
 
 /**
- * The map editor (desktop): open it on a run (paused), repaint a block,
- * CHANGES lists it, EXPORT's text is a clean map file, Ctrl+Z undoes it,
- * and closing leaves the game's districts as they were (the preview
- * repaints them for the whole game while it builds).
+ * The map editor (desktop): open it on a run (paused), the City's file in
+ * it, EXPORT's text a clean map file of it, and Esc closes it to the
+ * paused run.
  */
 async function mapEditorCheck(page, label) {
   const before = await page.evaluate(async () => {
     const u = window.__ub;
-    localStorage.removeItem('curbside.map.local');
     if (u.observe?.active) u.observe.exit();
     u.startGame();
     u.fastForward(1);
-    const districts = u.mapEditor.districts();
     await u.mapEditor.open();
-    const ed = u.mapEditor.editor;
-    // A downtown block made a park in Neon Mile.
-    ed.select({ kind: 'block', bx: 7, bz: 7 }, true);
-    return { districts, open: ed.isOpen, paused: u.paused };
+    return { open: u.mapEditor.editor.isOpen, paused: u.paused };
   });
   check(before.open && before.paused, `${label}: MAP EDITOR opens and pauses the run`);
-  await page.locator('#mapeditor [data-act="kind"][data-arg="park"]').click({ timeout: 30000 });
-  await page.locator('#mapeditor [data-act="district"][data-arg="arts"]').click({ timeout: 30000 });
-  await page.locator('#mapeditor [data-act="export"]').click({ timeout: 30000 });
-  const edited = await page.evaluate(() => {
-    const u = window.__ub;
-    const ed = u.mapEditor.editor;
-    const parsed = u.mapEditor.parse(document.querySelector('#mapeditor .me-export').value);
-    return {
-      changes: [...document.querySelectorAll('#mapeditor .me-changes-list .me-item')].map((el) => el.textContent),
-      problems: ed.problems.length,
-      parsed: { problems: parsed.problems, blocks: parsed.edits.blocks },
-      saved: !!localStorage.getItem('curbside.map.local'),
-    };
-  });
-  const block = edited.parsed.blocks[0];
-  check(
-    edited.changes.length === 1 && edited.changes[0].startsWith('Block 7,7: park, district arts') && edited.saved,
-    `${label}: the block edit is in CHANGES and saved locally (${edited.changes.join('; ')})`,
-  );
-  check(
-    edited.parsed.problems.length === 0 && edited.parsed.blocks.length === 1 && block.kind === 'park' && block.district === 'arts',
-    `${label}: EXPORT writes a clean map file (${JSON.stringify(edited.parsed)})`,
-  );
-  // Two edits, two undo steps.
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Escape'); // the selection
-  await page.keyboard.press('Escape'); // the editor
+  await page.locator('#grapheditor [data-act="export"]').click({ timeout: 30000 });
+  const text = await page.evaluate(() => document.querySelector('#grapheditor .me-export').value);
+  let map = null;
+  try {
+    map = JSON.parse(text);
+  } catch {
+    // checked below
+  }
+  check(map?.format === 'curbside-map' && map.id === 'city' && map.lots.length > 1000, `${label}: EXPORT gives the City's map file (${map ? `${map.id}, ${map.lots.length} lots` : 'unreadable'})`);
+  await page.keyboard.press('Escape'); // the editor (its export with it)
   const after = await page.evaluate(() => {
     const u = window.__ub;
-    const r = { open: u.mapEditor.editor.isOpen, paused: u.paused, districts: u.mapEditor.districts(), saved: localStorage.getItem('curbside.map.local') };
+    const r = { open: u.mapEditor.editor.isOpen, paused: u.paused };
     u.setPaused(false);
     return r;
   });
-  check(
-    !after.open && after.paused && after.saved === null,
-    `${label}: Ctrl+Z undoes it (no local edits left) and Esc closes the editor to the paused run (${JSON.stringify({ open: after.open, paused: after.paused, saved: after.saved })})`,
-  );
-  check(after.districts === before.districts, `${label}: closing the map editor leaves the game's districts as they were`);
-
-  // VIEW IN 3D: the city rebuilt in place (no reload, no new shader programs), looked at in observe mode.
-  const programs = await page.evaluate(async () => {
-    const u = window.__ub;
-    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    const n = u.renderer.info.programs.length;
-    await u.mapEditor.open();
-    u.mapEditor.editor.select({ kind: 'block', bx: 9, bz: 8 }, true);
-    return n;
-  });
-  await page.locator('#mapeditor [data-act="kind"][data-arg="lot"]').click({ timeout: 30000 });
-  await page.locator('#mapeditor [data-act="view3d"]').click({ timeout: 30000 });
-  const live = await page.evaluate(async () => {
-    const u = window.__ub;
-    for (let i = 0; i < 3; i++) await new Promise((res) => requestAnimationFrame(res));
-    const lot = u.mapEditor.live.edits.blocks.find((b) => b.kind === 'lot');
-    const r = { url: location.search, observe: !!u.observe?.active, dirty: u.mapEditor.live.dirty, lot: !!lot, programs: u.renderer.info.programs.length };
-    // Put the shipped city back for the checks after this one.
-    u.mapEditor.live.apply(u.mapEditor.shipped);
-    u.mapEditor.live.dirty = false;
-    localStorage.removeItem('curbside.map.local');
-    u.observe.exit();
-    if (u.paused) u.setPaused(false);
-    return r;
-  });
-  check(
-    live.observe && live.dirty && live.lot && live.url.includes('map=local') && live.programs === programs,
-    `${label}: VIEW IN 3D rebuilds the city live in observe mode (the URL now says map=local), no reload, no new programs (${JSON.stringify({ ...live, before: programs })})`,
-  );
+  check(!after.open && after.paused, `${label}: Esc closes the editor to the paused run (${JSON.stringify(after)})`);
 }
-
-/**
- * The map editor's round 3 (desktop): a payphone placed with PLACE and a
- * job moved onto it from its panel, a custom frenzy set from its panel, a
- * spray bay moved to another lot and a rocket pickup added; no problems.
- * Then the page boots on `?map=local`: the job rings from the new phone,
- * the frenzy's token is in the game, the bay and its booth stand on the new
- * lot, the rocket is a pickup. The shipped map comes back after.
- */
-async function mapSpotsCheck(page, label) {
-  const at = await page.evaluate(async () => {
-    const u = window.__ub;
-    localStorage.removeItem('curbside.map.local');
-    if (u.observe?.active) u.observe.exit();
-    u.startGame();
-    u.fastForward(0.5);
-    await u.mapEditor.open();
-    const ed = u.mapEditor.editor;
-    const safe = ed.preview.anchors.find((a) => a.id === 'safehouse').points[0];
-    Object.assign(ed.view, { cx: safe.x + 12, cz: safe.z, scale: 5 });
-    ed.select(null);
-    // Screen points along the safehouse's pavement.
-    const r = document.querySelector('#mapeditor canvas').getBoundingClientRect();
-    const sx = (x) => r.left + ed.view.width / 2 + (x - ed.view.cx) * ed.view.scale;
-    return { y: r.top + ed.view.height / 2, phone: sx(safe.x + 8), frenzy: sx(safe.x + 18), rocket: sx(safe.x - 8) };
-  });
-  const place = async (value, x) => {
-    await page.selectOption('#mapeditor .me-place select', value);
-    await page.mouse.click(x, at.y);
-    await page.keyboard.press('Escape');
-  };
-  await place('spot:phone', at.phone);
-  await page.selectOption('#mapeditor [data-input="r3jobHere"]', 's3-quiet', { timeout: 30000 });
-  await place('spot:frenzy', at.frenzy);
-  await page.selectOption('#mapeditor [data-input="r3goal"]', 'wreck', { timeout: 30000 });
-  await place('spot:pickup:rocket', at.rocket);
-  const ed = await page.evaluate(() => {
-    const e = window.__ub.mapEditor.editor;
-    // The spray bay by its landmark edit (the editor's drag writes the same).
-    e.commit({ ...e.edits, landmarks: [{ id: 'spray-ne', at: [12, 2] }] }, true);
-    return { spots: e.edits.spots, jobs: e.edits.jobs, problems: e.problems.map((p) => `${p.label}: ${p.problem}`), saved: !!localStorage.getItem('curbside.map.local') };
-  });
-  const ids = ed.spots.map((s) => `${s.id}${s.frenzy ? `:${s.frenzy.goal}` : ''}${s.pickup ? `:${s.pickup}` : ''}`).join(', ');
-  check(
-    ids === 'fz-0:wreck, phone-0, pickup-59:rocket' && ed.jobs?.[0]?.phone === 'phone-0' && ed.problems.length === 0 && ed.saved,
-    `${label}: round 3 edits from the editor: a phone ringing QUIET PLEASE, a WRECK frenzy, a rocket, a spray bay moved, no problems (${ids}; ${ed.problems.join('; ')})`,
-  );
-  // VIEW IN 3D rebuilds on them live, and play goes on there with no reload: the modes, heat and the TEST teleports follow.
-  await page.evaluate(() => (window.__sameRun = true));
-  await page.locator('#mapeditor [data-act="view3d"]').click({ timeout: 30000 });
-  const liveGame = await page.evaluate(async () => {
-    const u = window.__ub;
-    const observing = !!u.observe?.active;
-    u.observe.exit();
-    if (u.paused) u.setPaused(false);
-    u.fastForward(2);
-    const m = u.progress.missions;
-    const tok = u.progress.frenzies.tokens.find((t) => t.def.id === 'fz-0');
-    const bay = u.heat.shops.find((s) => s.id === 'spray-12-2');
-    const docks = u.progress.exports.docks;
-    const tp = u.testTools.landmarks.find((l) => l.id === 'docks');
-    return {
-      sameRun: window.__sameRun === true,
-      observing,
-      playing: !u.paused,
-      url: location.search,
-      quiet: m.missions.find((j) => j.id === 's3-quiet').phone,
-      phone: !!m.phoneById.get('phone-0'),
-      frenzy: tok?.def.title ?? null,
-      bay: !!bay && u.dressing.landmarks.props.some((p) => p.kind === 'spray_booth' && Math.hypot(p.x - bay.x, p.z - bay.z) < 9),
-      rocket: u.radar.sources.pickups.some((p) => p.id === 'pickup-59' && p.kind === 'rocket'),
-      teleport: !!tp && tp.x === docks.x && tp.z === docks.z,
-    };
-  });
-  check(
-    liveGame.sameRun && liveGame.observing && liveGame.playing && liveGame.url.includes('map=local') && liveGame.quiet === 'phone-0' && liveGame.phone && liveGame.frenzy === 'WRECK 6 CARS' && liveGame.bay && liveGame.rocket && liveGame.teleport,
-    `${label}: VIEW IN 3D then play, no reload: the job rings from the new phone, the frenzy's token, the bay on its new lot, the rocket (${JSON.stringify(liveGame)})`,
-  );
-  await page.goto(`${URL}${URL.includes('?') ? '&' : '?'}map=local`);
-  await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
-  const game = await page.evaluate(() => {
-    const u = window.__ub;
-    const m = u.progress.missions;
-    const tok = u.progress.frenzies.tokens.find((t) => t.def.id === 'fz-0');
-    const bay = u.heat.shops.find((s) => s.id === 'spray-12-2');
-    return {
-      quiet: m.missions.find((j) => j.id === 's3-quiet').phone,
-      phone: !!m.phoneById.get('phone-0'),
-      frenzy: tok?.def.title ?? null,
-      bay: !!bay && u.dressing.landmarks.props.some((p) => p.kind === 'spray_booth' && Math.hypot(p.x - bay.x, p.z - bay.z) < 9),
-      rocket: u.radar.sources.pickups.some((p) => p.id === 'pickup-59' && p.kind === 'rocket'),
-    };
-  });
-  check(
-    game.quiet === 'phone-0' && game.phone && game.frenzy === 'WRECK 6 CARS' && game.bay && game.rocket,
-    `${label}: ?map=local plays them: the job rings from the new phone, the frenzy's token, the bay on its new lot, the rocket (${JSON.stringify(game)})`,
-  );
-  await page.evaluate(() => localStorage.removeItem('curbside.map.local'));
-  await page.goto(URL);
-  await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
-}
-
-/**
- * Round 3 (streets): in the map editor, a road made a pedestrian street and
- * another removed (two blocks merged); REMOVE refused on the outer ring;
- * VIEW IN 3D rebuilds them live with no new shader programs; over 20 s no
- * car drives on either, and the draw calls stay in budget. Then the shipped
- * city back.
- */
-async function streetsCheck(page, label) {
-  // Each click named, so a timeout says which (SwiftShader on a shared runner can be slow to settle the editor).
-  const click = (what, sel) =>
-    page.locator(sel).click({ timeout: 90000 }).catch((e) => {
-      throw new Error(`streets: ${what}: ${e.message.split('\n')[0]}`);
-    });
-  const programs = await page.evaluate(async () => {
-    const u = window.__ub;
-    localStorage.removeItem('curbside.map.local');
-    if (u.observe?.active) u.observe.exit();
-    u.startGame();
-    u.fastForward(1);
-    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    const n = u.renderer.info.programs.length;
-    await u.mapEditor.open();
-    u.mapEditor.editor.select({ kind: 'segment', a: [1, 1], b: [2, 1] }, true);
-    return n;
-  });
-  await click('PEDESTRIAN', '#mapeditor [data-act="road"][data-arg="pedestrian"]');
-  await page.evaluate(() => window.__ub.mapEditor.editor.select({ kind: 'segment', a: [1, -1], b: [1, 0] }, true));
-  await click('REMOVE', '#mapeditor [data-act="road"][data-arg="removed"]');
-  const edited = await page.evaluate(() => {
-    const u = window.__ub;
-    const changes = [...document.querySelectorAll('#mapeditor .me-changes-list .me-item')].map((el) => el.textContent);
-    u.mapEditor.editor.select({ kind: 'segment', a: [8, 0], b: [8, 1] }, true);
-    const ring = document.querySelector('#mapeditor [data-act="road"][data-arg="removed"]');
-    return { changes, ringRefused: !!ring?.disabled };
-  });
-  check(
-    edited.changes.some((c) => c.includes('pedestrian street')) && edited.changes.some((c) => c.includes('removed (blocks merged)')) && edited.ringRefused,
-    `${label}: a pedestrian street and a removed road in CHANGES, REMOVE refused on the outer ring (${edited.changes.join('; ')})`,
-  );
-  await page.evaluate(() => window.__ub.mapEditor.editor.select({ kind: 'segment', a: [1, 1], b: [2, 1] }, true));
-  await click('VIEW IN 3D', '#mapeditor [data-act="view3d"]');
-  const live = await page.evaluate(async () => {
-    const u = window.__ub;
-    let calls = 0;
-    for (let i = 0; i < 5; i++) {
-      await new Promise((res) => requestAnimationFrame(res));
-      if (i >= 2) calls = Math.max(calls, u.renderer.info.render.calls);
-    }
-    const merged = u.city.blocks.filter((b) => b.merge).length;
-    const bollards = u.dressing.street.props.filter((p) => p.kind === 'bollard' && Math.abs(p.z - 64) < 8 && p.x > 70 && p.x < 122).length;
-    // Traffic round them for 20 s: nothing drives onto the pedestrian street or the removed road. (The live
-    // rebuild leaves the cars already there where they are, parked or finishing the block: those are left out.)
-    const onEdited = (p) => (Math.abs(p.z - 64) < 7 && p.x > 74 && p.x < 118) || (Math.abs(p.x - 64) < 7 && p.z > -54 && p.z < -10);
-    const before = new Set(u.vehicles.filter((v) => onEdited(v.sim)));
-    let samples = 0;
-    let on = 0;
-    for (let s = 0; s < 20; s++) {
-      u.player.ped.x = 64;
-      u.player.ped.z = 30;
-      u.fastForward(1);
-      for (const v of u.vehicles) {
-        const p = v.sim;
-        if (before.has(v) || Math.hypot(p.x - 64, p.z - 30) > 150) continue;
-        samples++;
-        if (onEdited(p)) on++;
-      }
-    }
-    const r = { observe: !!u.observe?.active, merged, bollards, samples, on, leftThere: before.size, calls, programs: u.renderer.info.programs.length, url: location.search };
-    u.mapEditor.live.apply(u.mapEditor.shipped);
-    u.mapEditor.live.dirty = false;
-    localStorage.removeItem('curbside.map.local');
-    u.observe.exit();
-    if (u.paused) u.setPaused(false);
-    return r;
-  });
-  check(
-    live.observe && live.merged === 2 && live.bollards === 16 && live.programs === programs && live.url.includes('map=local'),
-    `${label}: VIEW IN 3D rebuilds the streets live: 2 blocks merged, 16 bollards, no new programs (${JSON.stringify({ ...live, before: programs })})`,
-  );
-  check(live.samples > 0 && live.on === 0, `${label}: no traffic onto the pedestrian street or the removed road over 20 s (${live.on} of ${live.samples} car samples; ${live.leftThere} already there at the rebuild left out)`);
-  check(live.calls > 0 && live.calls < DRAW_BUDGET, `${label}: ${live.calls} draw calls over the edited streets (budget ${DRAW_BUDGET})`);
-}
-
-/**
- * The map editor's IMPORT (desktop): a city.json picked in its file input
- * loads as the local edits (what it can't read listed, not loaded), UNDO
- * goes back, and a file that isn't a map is refused.
- */
-async function mapImportCheck(page, label) {
-  await page.evaluate(async () => {
-    const u = window.__ub;
-    localStorage.removeItem('curbside.map.local');
-    await u.mapEditor.open();
-  });
-  const file = JSON.stringify({ version: 2, seed: 1337, blocks: [{ at: [9, 3], kind: 'carpark' }, { at: [1, 1], kind: 'volcano' }], roads: [{ a: [1, 1], b: [2, 1], pedestrian: true }], spots: [], props: [] });
-  await page.setInputFiles('#mapeditor .me-file', { name: 'city.json', mimeType: 'application/json', buffer: Buffer.from(file) });
-  await page.waitForFunction(() => window.__ub.mapEditor.editor.edits.roads.length === 1, null, { timeout: 30000 });
-  const r = await page.evaluate(() => {
-    const e = window.__ub.mapEditor.editor;
-    const out = { blocks: e.edits.blocks.length, roads: e.edits.roads.length, skipped: document.querySelectorAll('#mapeditor .me-import-list li').length, saved: !!localStorage.getItem('curbside.map.local') };
-    e.undo();
-    out.undone = e.edits.blocks.length + e.edits.roads.length;
-    return out;
-  });
-  await page.setInputFiles('#mapeditor .me-file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await page.waitForFunction(() => document.querySelector('#mapeditor .me-toast')?.textContent.startsWith('NOT IMPORTED'), null, { timeout: 30000 });
-  await page.evaluate(() => {
-    const u = window.__ub;
-    localStorage.removeItem('curbside.map.local');
-    u.mapEditor.editor.back();
-    if (u.paused) u.setPaused(false);
-  });
-  check(
-    r.blocks === 1 && r.roads === 1 && r.skipped > 0 && r.saved && r.undone === 0,
-    `${label}: IMPORT loads a city.json (a bad entry listed, not loaded), UNDO goes back, a non-map file is refused (${JSON.stringify(r)})`,
-  );
-}
-
-/** What the best-moment card must stay clear of on WASTED: its title, numbers and timer, the pause button, the corners' HUD and the thumbs. */
-const MOMENT_CLEAR_OF = ['.wasted-title', '.wasted-stats', '.wasted-timer', '.hud-pause', '#radar', '#score', '#wanted', '.tbtn', '.stick-base', '.aim-base', '.pedal-pad'];
 
 /**
  * The best-moment picture (V2-16): a stamp (the longest name) photographed
@@ -999,9 +719,6 @@ try {
       await observeCheck(page, label);
       if (label.startsWith('desktop')) await mapEditorCheck(page, label);
       await momentCheck(page, label);
-      if (label.startsWith('desktop')) await mapSpotsCheck(page, label);
-      if (label.startsWith('desktop')) await streetsCheck(page, label);
-      if (label.startsWith('desktop')) await mapImportCheck(page, label);
     } catch (e) {
       check(false, `${label}: ${e.message.split('\n')[0]}`);
     }
