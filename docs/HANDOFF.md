@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.45.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.46.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -50,6 +50,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   much, and whether the island's size feels right. Two kerb queries now
   sit side by side (`kerbOf` in incidents.ts for doors, world/kerbside.ts
   for pulling in): fold them into one when next in there.
+  **0.46.0** ([HISTORY.md](HISTORY.md)): Low Key's people (roster, barks,
+  hospital, talk-to, memory; [LOW_KEY.md](LOW_KEY.md) *The people of Low
+  Key*, [low-key.md](systems/low-key.md)). Open: gamepad can't pick talk
+  choices; hostile islanders don't call the police on sight and fans give
+  nothing extra; Reactions and the barks both read `dodged` and bumps on
+  the island now (whichever runs first). **Ask the owner** how the talk
+  panel feels on the phone and whether barks are too chatty.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

@@ -981,4 +981,21 @@ most this.
   first browser run had 1,031 walker samples inside junction discs, after
   0; the soak runs struck nobody once dodging stepped back from the road
   rather than sideways into it.
-
+- **0.46.0 (2026-12-08), The People of Low Key.** The owner asked how many
+  people could live and work on Low Key (a census of the lots said about
+  300 residents, 250–350 jobs and 150–250 tourists), whether each could be
+  unique and tracked, and, after a YouTuber's modular key-colour
+  characters, for a dialogue and reaction system; then a hospital. Built
+  in the order of docs/LOW_KEY.md *The people of Low Key*: the roster
+  (438 from the seed; the jobs the locals couldn't fill went to 20
+  stranded mainland staff at the motel, the bridges being out), barks,
+  the hospital, talk-to, memory. The barks' and talk's lines (~520) were
+  drafted by a subagent from typed cue files. Headless checks: every island
+  walker an islander; bubbles stacked when two spoke side by side; an
+  ambulance admitted a KO'd islander in ~20 s; the talk panel's choices
+  were swallowed on the phone by the touch layer until it moved to
+  `document.body`; a nervous islander mugged twice went cold, then
+  hostile (refused to talk), their circle at -26, all of it surviving a
+  reload. Merged over 0.45.0, which had started running the city's medics,
+  fights and reactions on the island: its `Scene.island` list replaced
+  this branch's own.
