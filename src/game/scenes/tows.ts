@@ -162,6 +162,21 @@ export class Tows implements Scene, SceneDriver {
     return null;
   }
 
+  /**
+   * Can a truck take `v` at all: not a bike or a big model, nothing an
+   * activity or a statement needs, not already on a hook, and (on a road
+   * graph) on the carriageway: the truck would wedge itself on the pavement
+   * getting into a car park or a driveway, and couldn't back out with a
+   * car on the hook. (A townsfolk's tow call: scenes/townsfolkActs.ts.)
+   */
+  canTow(v: Vehicle, g: RoadGraph | null = kerbGraph()): boolean {
+    const life = this.life;
+    if (isBike(v.archetype) || v.police || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) return false;
+    // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
+    if (life.accidents.waiting(v)) return false;
+    return !g || onCarriageway(g, v.sim.x, v.sim.z);
+  }
+
   /** Pick the car to tow and send a truck for it. */
   private dispatch(): void {
     const life = this.life;
@@ -201,12 +216,7 @@ export class Tows implements Scene, SceneDriver {
     let bestScore = 0;
     for (const v of life.d.vehicles) {
       if (v === p.driving || v.ai || v.police || v.ambient || v.bay || v.scene || v.exported || v.tipped || !v.mesh.root.visible) continue;
-      if (isBike(v.archetype) || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) continue;
-      // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
-      if (life.accidents.waiting(v)) continue;
-      // On a road graph, only cars on the carriageway (or its kerb): the truck would wedge itself on the pavement
-      // getting into a car park or a driveway, and couldn't back out with a car on the hook.
-      if (g && !onCarriageway(g, v.sim.x, v.sim.z)) continue;
+      if (!this.canTow(v, g)) continue;
       // The car the player just left stays put for them, unless it's a wreck.
       if (v === p.lastDriven && !v.damage.wrecked) continue;
       // A crash left in the lane (scenes/accidents.ts, a dumped getaway car) goes first, like a wreck.

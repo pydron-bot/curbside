@@ -15,12 +15,40 @@
  *   car parked up and kicks it in a few times; come back and they're off.
  * - **Family sticks together**: knock someone down and their family or
  *   workmates nearby (the roster's circles) wade in.
+ * - **A wave**: someone fond of the player stops and waves as they go by.
+ * - **Cheers and tuts**: land a stunt and the fond (and some easy-going
+ *   sorts) cheer; the cold and hostile tut.
+ * - **A gift**: a fan walks up and presses a little cash on the player.
+ * - **A tow call**: someone cold toward the player but not one to kick the
+ *   car in phones for a tow truck instead (scenes/tows.ts).
+ * - **Payback**: someone the player put in hospital, out again, comes for
+ *   them on foot, and their family and workmates nearby pile in.
  *
  * Only in play, never while an activity holds the street; each act has its
  * gap and each person their turn. No new people: they're all passers-by.
  */
 import { F_HOSPITAL, F_HURT, F_ROBBED, F_THREATENED } from '../islanderMemory';
-import { GRASS_CALL, HELP_HEAL, HELP_UP_IN, VANDAL_DAMAGE, VANDAL_KICKS, grasses, helpChance, joinsFight, vandal, warns } from '../../systems/npcActs';
+import {
+  GIFT_ODDS,
+  GRASS_CALL,
+  HELP_HEAL,
+  HELP_UP_IN,
+  PAYBACK_FIGHT,
+  TOW_CALL,
+  VANDAL_DAMAGE,
+  VANDAL_KICKS,
+  callsTow,
+  giftAmount,
+  gives,
+  grasses,
+  helpChance,
+  joinsFight,
+  paysBack,
+  stuntReaction,
+  vandal,
+  warns,
+  waveChance,
+} from '../../systems/npcActs';
 import { applyDamage } from '../../systems/damage';
 import { speed } from '../../entities/vehicle';
 import type { CrowdPed, Vehicle } from '../population';
@@ -29,14 +57,15 @@ import type { LabelSink } from '../debugLabels';
 import { handBack } from './people';
 import { passer } from './passersBy';
 import { len2 } from '../../core/len';
+import { Tows } from './tows';
 
-type Act = 'help' | 'grass' | 'vandal';
+type Act = 'help' | 'grass' | 'vandal' | 'wave' | 'gift' | 'tow' | 'payback';
 
 interface Doing {
   c: CrowdPed;
   act: Act;
   timer: number;
-  /** Kicks landed; a call through. */
+  /** Kicks landed; a call through; a payback's reached the player. */
   n: number;
 }
 
@@ -76,6 +105,32 @@ const VANDAL_FOR = 10;
 const JOIN_REACH = 18;
 const JOIN_MAX = 2;
 const JOIN_FIGHT = 12;
+/** A wave: the player within this far on foot, or this far driving this slow (m, m/s); stood waving this long, s. */
+const WAVE_FOOT = 9;
+const WAVE_CAR = 14;
+const WAVE_SLOW = 9;
+const WAVE_FOR = 1.6;
+/** A wave at most every this long, s; a person once per this long, s. */
+const WAVE_GAP = 6;
+const WAVE_RETRY = 300;
+/** A stunt is seen from within this far, m, by this many at most (cheering: held, waving). */
+const STUNT_SEEN = 40;
+const STUNT_CHEERS = 2;
+/** A gift: a fan within this far, m; one every this long, s; a fan once per this long, s; given up after this long, s. */
+const GIFT_REACH = 16;
+const GIFT_GAP = 150;
+const GIFT_RETRY = 1800;
+const GIFT_FOR = 10;
+/** A tow call at most every this long, s. */
+const TOW_GAP = 240;
+/** Payback: someone they put in hospital within this far, m (on foot); one every this long, s; a person once per this long, s. */
+const PAYBACK_REACH = 22;
+const PAYBACK_GAP = 120;
+const PAYBACK_RETRY = 1800;
+const PAYBACK_ODDS = 0.7;
+/** Close enough to swing, m; given up marching after this long, s. */
+const PAYBACK_AT = 2.2;
+const PAYBACK_FOR = 12;
 /** At most this many acts at once (passers-by held). */
 const MAX_DOING = 3;
 
@@ -84,13 +139,17 @@ export class TownsfolkActs implements Scene {
   readonly island = true;
   readonly doing: Doing[] = [];
   /** What's been done (tests, __ub). */
-  readonly done = { helped: 0, warned: 0, grassed: 0, kicked: 0, joined: 0 };
+  readonly done = { helped: 0, warned: 0, grassed: 0, kicked: 0, joined: 0, waved: 0, cheered: 0, tutted: 0, gifted: 0, towCalled: 0, paidBack: 0 };
   private scan = 0;
   /** Sim time the player last went down (-∞: not lately). */
   private downAt = -Infinity;
   private warnAt = 0;
   private grassAt = 0;
   private vandalAt = 0;
+  private waveAt = 0;
+  private giftAt = 0;
+  private towAt = 0;
+  private paybackAt = 0;
   private readonly tried = new Map<number, number>();
   private readonly helpTried = new Set<CrowdPed>();
   private readonly door = { x: 0, z: 0 };
@@ -103,6 +162,7 @@ export class TownsfolkActs implements Scene {
         this.helpTried.clear();
       } else if (e.byPlayer) this.wadeIn(e.x, e.z);
     });
+    life.d.bus.on('stunt', (e) => this.stunt(e.x, e.z));
   }
 
   get running(): number {
@@ -124,8 +184,13 @@ export class TownsfolkActs implements Scene {
     this.warn();
     if (this.doing.length >= MAX_DOING) return;
     if (this.life.now - this.downAt < HELP_LOOK && !d.player.driving) this.help();
-    if (d.stars() === 0) this.grass();
+    if (d.stars() === 0) {
+      this.payback();
+      this.grass();
+    }
     this.kick();
+    this.gift();
+    this.wave();
   }
 
   // --- Starting ---------------------------------------------------------------------
@@ -207,10 +272,22 @@ export class TownsfolkActs implements Scene {
       const id = c.islander;
       if (id === undefined || !passer(c)) continue;
       if (len2(c.agent.s.x - v.sim.x, c.agent.s.z - v.sim.z) > VANDAL_REACH) continue;
-      if (!vandal(folk.mood(c), folk.temper(c)) || !this.turn(id, VANDAL_RETRY)) continue;
-      if (d.rand() >= VANDAL_ODDS) continue;
-      this.vandalAt = life.now + VANDAL_GAP;
-      this.start(c, 'vandal').c.agent.march = true;
+      const mood = folk.mood(c);
+      const temper = folk.temper(c);
+      if (vandal(mood, temper)) {
+        if (!this.turn(id, VANDAL_RETRY) || d.rand() >= VANDAL_ODDS) continue;
+        this.vandalAt = life.now + VANDAL_GAP;
+        this.start(c, 'vandal').c.agent.march = true;
+        return;
+      }
+      // Not one to put the boot in: a call to have it towed instead.
+      if (!callsTow(mood, temper) || life.now < this.towAt || !(Tows.of(life)?.canTow(v) ?? false)) continue;
+      if (!this.turn(id, VANDAL_RETRY) || d.rand() >= VANDAL_ODDS) continue;
+      this.towAt = life.now + TOW_GAP;
+      const g = this.start(c, 'tow');
+      c.phone = true;
+      g.timer = -TOW_CALL;
+      folk.say(c, 'towCall', true);
       return;
     }
   }
@@ -247,6 +324,98 @@ export class TownsfolkActs implements Scene {
     }
   }
 
+  /** Someone fond of the player sees them go by, slowly enough, and waves. */
+  private wave(): void {
+    const life = this.life;
+    const d = life.d;
+    if (life.now < this.waveAt || this.doing.length >= MAX_DOING) return;
+    const car = d.player.driving;
+    if (car && speed(car.sim) > WAVE_SLOW) return;
+    const reach = car ? WAVE_CAR : WAVE_FOOT;
+    const at = d.player.position;
+    const folk = d.folk!;
+    for (const c of d.population.crowd) {
+      const id = c.islander;
+      if (id === undefined || !passer(c)) continue;
+      if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > reach) continue;
+      const odds = waveChance(folk.mood(c));
+      if (odds <= 0 || !this.turn(id, WAVE_RETRY) || d.rand() >= odds) continue;
+      this.waveAt = life.now + WAVE_GAP;
+      this.cheer(c, 'wave');
+      this.done.waved++;
+      return;
+    }
+  }
+
+  /** The player landed a stunt at (x, z): those who saw it cheer or tut. */
+  private stunt(x: number, z: number): void {
+    const life = this.life;
+    const d = life.d;
+    const folk = d.folk;
+    if (!folk || !d.playing() || d.opening()) return;
+    let cheers = 0;
+    let tutted = false;
+    for (const c of d.population.crowd) {
+      if (c.islander === undefined || !passer(c)) continue;
+      if (len2(c.agent.s.x - x, c.agent.s.z - z) > STUNT_SEEN) continue;
+      const r = stuntReaction(folk.mood(c), folk.temper(c), d.rand);
+      if (r === 'cheer' && cheers < STUNT_CHEERS && this.doing.length < MAX_DOING) {
+        this.cheer(c, 'cheer');
+        cheers++;
+        this.done.cheered++;
+      } else if (r === 'tut' && !tutted && folk.say(c, 'tut')) {
+        tutted = true;
+        this.done.tutted++;
+      }
+      if (cheers >= STUNT_CHEERS && tutted) return;
+    }
+  }
+
+  /** Stood still a moment, facing the player, an arm up, saying `cue` (a wave, a cheer). */
+  private cheer(c: CrowdPed, cue: 'wave' | 'cheer'): void {
+    this.start(c, 'wave');
+    c.model.hail(WAVE_FOR);
+    this.life.d.folk?.say(c, cue);
+  }
+
+  /** A fan sees the player about and comes over with a little something. */
+  private gift(): void {
+    const life = this.life;
+    const d = life.d;
+    if (life.now < this.giftAt || !d.reward || d.player.driving || d.stars() > 0 || this.doing.length >= MAX_DOING) return;
+    const at = d.player.ped;
+    const folk = d.folk!;
+    for (const c of d.population.crowd) {
+      const id = c.islander;
+      if (id === undefined || !passer(c) || !gives(folk.mood(c))) continue;
+      if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > GIFT_REACH || !this.turn(id, GIFT_RETRY)) continue;
+      if (d.rand() >= GIFT_ODDS) continue;
+      this.giftAt = life.now + GIFT_GAP;
+      this.start(c, 'gift');
+      return;
+    }
+  }
+
+  /** Someone the player put in hospital, out again, spots them on foot and comes for them. */
+  private payback(): void {
+    const life = this.life;
+    const d = life.d;
+    if (life.now < this.paybackAt || d.player.driving || this.doing.length >= MAX_DOING) return;
+    const at = d.player.ped;
+    const folk = d.folk!;
+    for (const c of d.population.crowd) {
+      const id = c.islander;
+      if (id === undefined || !passer(c) || !folk.has(c, F_HOSPITAL)) continue;
+      if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > PAYBACK_REACH) continue;
+      if (!paysBack(folk.mood(c), folk.temper(c)) || !this.turn(id, PAYBACK_RETRY)) continue;
+      if (d.rand() >= PAYBACK_ODDS) continue;
+      this.paybackAt = life.now + PAYBACK_GAP;
+      this.start(c, 'payback').c.agent.march = true;
+      folk.say(c, 'payback', true);
+      return;
+    }
+  }
+
   // --- Acting it out ------------------------------------------------------------------
 
   private start(c: CrowdPed, act: Act): Doing {
@@ -273,6 +442,48 @@ export class TownsfolkActs implements Scene {
       p.helpedUp(HELP_HEAL, HELP_UP_IN);
       life.d.folk?.say(c, 'helpUp', true);
       this.done.helped++;
+      return false;
+    }
+    if (g.act === 'wave') {
+      // Stood still, facing the player, an arm up.
+      const at = p.position;
+      life.walkTo(c, a.s.x, a.s.z);
+      life.lookAt(c, at.x, at.z);
+      return g.timer < WAVE_FOR;
+    }
+    if (g.act === 'gift') {
+      if (p.driving || g.timer > GIFT_FOR) return false;
+      const at = p.ped;
+      life.walkTo(c, at.x, at.z);
+      life.lookAt(c, at.x, at.z);
+      if (len2(at.x - a.s.x, at.z - a.s.z) > HELP_AT) return true;
+      life.d.reward?.(giftAmount(life.d.rand), 'A GIFT');
+      life.d.folk?.say(c, 'gift', true);
+      c.model.hail(0.8);
+      this.done.gifted++;
+      return false;
+    }
+    if (g.act === 'tow') {
+      // On the phone by the car; the truck's sent once the call's through. Back in it first and it's off.
+      const v = p.lastDriven;
+      if (!v || v === p.driving || v.damage.wrecked) return false;
+      life.walkTo(c, a.s.x, a.s.z);
+      life.lookAt(c, v.sim.x, v.sim.z);
+      if (g.timer < 0) return true;
+      if (g.n === 0) {
+        g.n = 1;
+        if (Tows.of(life)?.force(p.lastDriven)) this.done.towCalled++;
+      }
+      return g.timer < 1.5;
+    }
+    if (g.act === 'payback') {
+      // March up to them; in reach, the fists come out (in letGo, once they're back on the street).
+      if (p.driving || g.timer > PAYBACK_FOR) return false;
+      const at = p.ped;
+      life.walkTo(c, at.x, at.z);
+      life.lookAt(c, at.x, at.z);
+      if (len2(at.x - a.s.x, at.z - a.s.z) > PAYBACK_AT) return true;
+      g.n = 1;
       return false;
     }
     if (g.act === 'grass') {
@@ -337,13 +548,41 @@ export class TownsfolkActs implements Scene {
     g.c.agent.march = false;
     g.c.phone = false;
     handBack(this.life, g.c);
+    if (g.act === 'payback' && g.n === 1 && this.life.present(g.c)) this.fight(g.c);
+  }
+
+  /** `c` squares up to the player, and their family and workmates nearby pile in. */
+  private fight(c: CrowdPed): void {
+    const life = this.life;
+    const folk = life.d.folk;
+    const a = c.agent;
+    if (a.mode !== 'walk') return;
+    a.cower = 0;
+    a.mode = 'fight';
+    a.timer = PAYBACK_FIGHT;
+    a.attackCooldown = 0.3;
+    this.done.paidBack++;
+    if (!folk) return;
+    let n = 0;
+    for (const o of life.d.population.crowd) {
+      if (n >= JOIN_MAX) break;
+      if (!passer(o) || !folk.related(o, c)) continue;
+      if (len2(o.agent.s.x - a.s.x, o.agent.s.z - a.s.z) > JOIN_REACH || !joinsFight(folk.mood(o), folk.temper(o))) continue;
+      o.agent.cower = 0;
+      o.agent.mode = 'fight';
+      o.agent.timer = JOIN_FIGHT;
+      o.agent.attackCooldown = 0.5;
+      folk.say(o, 'joinFight', true);
+      n++;
+      this.done.joined++;
+    }
   }
 
   reset(): void {
     for (const g of this.doing) this.letGo(g);
     this.doing.length = 0;
     this.downAt = -Infinity;
-    this.warnAt = this.grassAt = this.vandalAt = 0;
+    this.warnAt = this.grassAt = this.vandalAt = this.waveAt = this.giftAt = this.towAt = this.paybackAt = 0;
     this.tried.clear();
     this.helpTried.clear();
   }
@@ -352,7 +591,16 @@ export class TownsfolkActs implements Scene {
     for (const g of this.doing) {
       const s = g.c.agent.s;
       if (!out.wants(s.x, s.z)) continue;
-      out.ped(g.c, g.act === 'help' ? 'HELPING UP' : g.act === 'grass' ? (g.n ? 'GRASSED' : 'GRASSING') : 'KICKING THE CAR IN', 'people');
+      out.ped(g.c, LABEL[g.act] ?? (g.n ? 'GRASSED' : 'GRASSING'), 'people');
     }
   }
 }
+
+const LABEL: Partial<Record<Act, string>> = {
+  help: 'HELPING UP',
+  vandal: 'KICKING THE CAR IN',
+  wave: 'WAVING',
+  gift: 'A GIFT',
+  tow: 'CALLING A TOW',
+  payback: 'PAYBACK',
+};

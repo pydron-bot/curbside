@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.48.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.49.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -78,7 +78,14 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   buildings as on Low Key (white walls, blue or red band, lettered canopy,
   cruisers and ambulances nose-in in a forecourt, roof marks), and
   ambulances pull out of the hospital and drive back in on both maps
-  ([city-stations.md](systems/city-stations.md)). The City's buildings
+  ([city-stations.md](systems/city-stations.md)), live. **0.50.0** (branch
+  `claude/npc-acts-2`): more NPC actions, both maps
+  ([npc-actions.md](systems/npc-actions.md) *More of the same*): waves,
+  cheers and tuts at stunts, a fan's gift of cash, a tow call on your
+  parked car, and payback from someone you put in hospital (their family
+  piling in). The bark key has 3 cues left: widen `key`'s 5 bits before
+  adding more. **Ask the owner** whether the gifts and waves come too
+  often. The City's buildings
   changing resets City memory once. **Ask the owner** whether the
   ambulance should come from the hospital even for far calls (now only
   within 260 m).

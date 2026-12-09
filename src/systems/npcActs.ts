@@ -110,3 +110,39 @@ export function pickpocketTake(cash: number, rand: () => number): number {
 }
 /** Floor the pickpocket within this long (s) and the cash comes back. */
 export const PICKPOCKET_CATCH = 25;
+
+// --- More of the same: waves, cheers, gifts, tow calls, payback -------------------
+
+/** Waves at the player going by: fans mostly, the fond now and then. */
+export function waveChance(mood: Mood | null): number {
+  return mood === 'fan' ? 0.7 : mood === 'warm' ? 0.35 : 0;
+}
+
+/** A stunt nearby: cheered by the fond and some easy-going sorts, tutted at by the cold and hostile (most of them). */
+export function stuntReaction(mood: Mood | null, temper: Temper | null, rand: () => number): 'cheer' | 'tut' | null {
+  if (temper === null) return null;
+  const r = rand();
+  if (mood === 'fan' || mood === 'warm') return r < 0.85 ? 'cheer' : null;
+  if (mood === 'hostile' || mood === 'cold') return r < (temper === 'nervous' ? 0.3 : 0.6) ? 'tut' : null;
+  const cheers = { chatty: 0.45, friendly: 0.4, laidback: 0.35, grumpy: 0.05, nervous: 0.15 }[temper];
+  if (r < cheers) return 'cheer';
+  return r < cheers + (temper === 'grumpy' ? 0.4 : 0.1) ? 'tut' : null;
+}
+
+/** Presses a little cash on the player: only fans, and only some of the time. */
+export const GIFT_ODDS = 0.35;
+export const gives = (mood: Mood | null): boolean => mood === 'fan';
+/** What a fan hands over, $10–40. */
+export const giftAmount = (rand: () => number): number => 10 + Math.round(rand() * 6) * 5;
+
+/** Has the player's parked car towed: someone cold toward them but not grumpy enough to put the boot in (the hostile kick it). */
+export const callsTow = (mood: Mood | null, temper: Temper | null): boolean =>
+  temper !== null && (mood === 'hostile' || mood === 'cold') && !vandal(mood, temper);
+/** Spent on the phone before the tow truck's sent, s. */
+export const TOW_CALL = 4;
+
+/** Out of hospital and after the player who put them there: hostile and not the timid or the kindly (those phone the police). */
+export const paysBack = (mood: Mood | null, temper: Temper | null): boolean =>
+  mood === 'hostile' && (temper === 'grumpy' || temper === 'chatty' || temper === 'laidback');
+/** Swinging this long, s. */
+export const PAYBACK_FIGHT = 14;

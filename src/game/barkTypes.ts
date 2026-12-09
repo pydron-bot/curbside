@@ -31,10 +31,15 @@ import type { IslanderRole, Temper } from './islanders';
  * - snitch: on the phone to the police about the player, loud enough to hear (grudge).
  * - vandal: kicking or keying the player's parked car (grudge).
  * - pickpocketed: calling out a stranger who just lifted the player's cash.
+ * - wave: waving at the player as they pass (fond).
+ * - cheer / tut: the player pulled off a stunt nearby (fond or neutral cheer; cold or hostile tut).
+ * - gift: pressing a little cash on the player (a fan).
+ * - towCall: on the phone to have the player's parked car towed (a grudge, too timid to kick it in).
+ * - payback: out of hospital and coming for the player who put them there.
  */
-export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy' | 'dragOut' | 'joinFight' | 'helpUp' | 'warnCops' | 'snitch' | 'vandal' | 'pickpocketed';
+export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy' | 'dragOut' | 'joinFight' | 'helpUp' | 'warnCops' | 'snitch' | 'vandal' | 'pickpocketed' | 'wave' | 'cheer' | 'tut' | 'gift' | 'towCall' | 'payback';
 
-export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy', 'dragOut', 'joinFight', 'helpUp', 'warnCops', 'snitch', 'vandal', 'pickpocketed'];
+export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy', 'dragOut', 'joinFight', 'helpUp', 'warnCops', 'snitch', 'vandal', 'pickpocketed', 'wave', 'cheer', 'tut', 'gift', 'towCall', 'payback'];
 
 /**
  * One line. Left out, `temper` and `role` mean anyone may say it; `hours`

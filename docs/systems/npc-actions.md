@@ -2,9 +2,10 @@
 
 The townsfolk acting on what they think of the player, on both maps. A
 road-rager or someone with a grudge drags them out of the car; fans help them
-up, tip them off and keep quiet; foes phone the police and kick the parked
-car in; family wade into a fight; and a stranger now and then lifts some
-cash. The memory says who thinks what ([city-people.md](city-people.md),
+up, tip them off, keep quiet, wave, cheer their stunts and press a little
+cash on them; foes phone the police, kick the parked car in or have it
+towed, tut at their stunts, and come back out of hospital for payback;
+family wade into a fight; and a stranger now and then lifts some cash. The memory says who thinks what ([city-people.md](city-people.md),
 [low-key.md](low-key.md) *Memory*). The rules are pure in
 `systems/npcActs.ts` (tested in `tests/npcActs.test.ts`, which also runs each
 scene end to end on the real city). Three city scenes act them out
@@ -69,6 +70,33 @@ scene end to end on the real city). Three city scenes act them out
     Up to 2 of their circle within 18 m who `joinsFight` (not the nervous,
     not the fond) go into fight mode on the player for 12 s, saying
     `joinFight`.
+- **More of the same** (0.50.0, also `townsfolkActs.ts`; rules
+  `waveChance`, `stuntReaction`, `gives`, `callsTow`, `paysBack`):
+  - *A wave:* the player on foot within 9 m, or driving under 9 m/s within
+    14 m. Someone warm (0.35) or a fan (0.7) stops, faces them and waves
+    (`model.hail`, `WAVE_FOR` 1.6 s) saying `wave`. One per 6 s; each person
+    once per 5 min.
+  - *Cheers and tuts:* on a `stunt`, up to 2 within 40 m who roll `cheer`
+    (the fond 0.85; neutral chatty 0.45, friendly 0.4, laidback 0.35,
+    nervous 0.15, grumpy 0.05) stop and wave saying `cheer`; one who rolls
+    `tut` (the cold and hostile 0.6, nervous 0.3; neutral grumpy 0.4,
+    others 0.1) says `tut` and walks on.
+  - *A gift:* the player on foot, no stars. A fan within 16 m rolls
+    `GIFT_ODDS` (0.35), walks up and hands over `giftAmount` ($10–40 in
+    fives) through `deps.reward` (`A GIFT`), saying `gift`. One per 150 s;
+    each fan once per 30 min.
+  - *A tow call:* the kicking's scan, for someone `callsTow` (cold and not
+    grumpy: the hostile and the cold grumpy kick it in instead) when
+    `Tows.canTow` the car (no bikes, big models, police or kept cars; on
+    the carriageway). On the phone by the car for `TOW_CALL` (4 s) saying
+    `towCall`, then `Tows.force(car)` sends a truck. Back in the car first
+    and it's off. One per 4 min.
+  - *Payback:* the player on foot, no stars. Someone with `F_HOSPITAL`
+    who `paysBack` (hostile and grumpy, chatty or laidback; the friendly
+    and nervous grass instead) within 22 m rolls 0.7, says `payback` and
+    marches over. Within 2.2 m (12 s at most) they're let go into a fight
+    (`PAYBACK_FIGHT`, 14 s) and up to 2 of their circle within 18 m who
+    `joinsFight` pile in. One per 2 min; each person once per 30 min.
 - **Pickpockets** (`scenes/pickpockets.ts`, `cityLife.pickpockets`). On the
   clock (`pickpocket`: every 3–6 min, first after 150 s, `LOUD` holds). The
   player must be on foot with at least $15 (`deps.cash`). A passer-by who
@@ -87,8 +115,10 @@ scene end to end on the real city). Three city scenes act them out
   back }` and `tipOff { x, z }`. GameAudio plays a door slam and the
   carjack sound, a cash pickup, and nothing for the tip-off.
 - **Barks** (`game/barkTypes.ts`, both banks): `dragOut`, `joinFight`,
-  `helpUp`, `warnCops`, `snitch`, `vandal`, `pickpocketed`. That makes 23
-  of the 32 cues the line key has room for.
+  `helpUp`, `warnCops`, `snitch`, `vandal`, `pickpocketed`, and since
+  0.50.0 `wave`, `cheer`, `tut`, `gift`, `towCall`, `payback`. That makes 29
+  of the 32 cues the line key has room for (`key` in game/barks.ts packs
+  the cue in 5 bits).
 - **Budget:** no new meshes or draw calls (passers-by and pooled cars).
   Each scene scans the crowd every 0.5–1 s, and a drag is one record, so
   nothing allocates per frame.

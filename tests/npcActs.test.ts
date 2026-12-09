@@ -4,7 +4,8 @@
  * each scene end to end on the real city, stepped as main.ts's simulate()
  * does: dragged out of the car by a road-rager and by someone with a
  * grudge (and getting away), a hand up, a tip-off, a grass, the car kicked
- * in, family wading in, a pickpocket caught, and a fan keeping quiet.
+ * in, family wading in, a pickpocket caught, a fan keeping quiet, a wave,
+ * cheers and tuts, a gift, a tow call and payback.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ColorRepresentation } from 'three';
@@ -27,19 +28,27 @@ import { driverFor, type Obstacle } from '../src/systems/traffic';
 import {
   DRAG_RELIEF,
   HELP_UP_IN,
+  PAYBACK_FIGHT,
+  TOW_CALL,
   VANDAL_DAMAGE,
   VANDAL_KICKS,
   dragOutcome,
+  callsTow,
+  giftAmount,
+  gives,
   grasses,
   grudgeDragChance,
   helpChance,
   joinsFight,
   keepsQuiet,
+  paysBack,
   pickpocketTake,
   rageGoesForDoor,
   rageOdds,
+  stuntReaction,
   vandal,
   warns,
+  waveChance,
 } from '../src/systems/npcActs';
 import { generateCity, type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
@@ -97,6 +106,27 @@ describe('npc actions: the rules', () => {
     expect(joinsFight('fan', 'grumpy')).toBe(false);
     expect(joinsFight('hostile', 'nervous')).toBe(false);
     expect(joinsFight(null, null)).toBe(false);
+  });
+
+  it('fans wave, cheer and give; the cold phone a tow; the hostile they put in hospital come back for more', () => {
+    expect(waveChance('fan')).toBeGreaterThan(waveChance('warm'));
+    expect(waveChance('neutral')).toBe(0);
+    expect(stuntReaction('fan', 'grumpy', () => 0.5)).toBe('cheer');
+    expect(stuntReaction('hostile', 'chatty', () => 0.5)).toBe('tut');
+    expect(stuntReaction('neutral', 'chatty', () => 0.3)).toBe('cheer');
+    expect(stuntReaction('neutral', 'grumpy', () => 0.3)).toBe('tut');
+    expect(stuntReaction(null, null, () => 0)).toBeNull();
+    expect(gives('fan') && !gives('warm') && !gives(null)).toBe(true);
+    for (const r of [0, 0.3, 0.99]) {
+      const n = giftAmount(() => r);
+      expect(n % 5 === 0 && n >= 10 && n <= 40).toBe(true);
+    }
+    expect(callsTow('cold', 'nervous')).toBe(true);
+    expect(callsTow('cold', 'grumpy')).toBe(false); // kicks it in
+    expect(callsTow('hostile', 'friendly')).toBe(false); // kicks it in
+    expect(callsTow('neutral', 'nervous')).toBe(false);
+    expect(paysBack('hostile', 'grumpy') && paysBack('hostile', 'laidback')).toBe(true);
+    expect(paysBack('hostile', 'friendly') || paysBack('hostile', 'nervous') || paysBack('cold', 'grumpy')).toBe(false);
   });
 
   it('a pickpocket lifts $15–$80, a quarter at most, nothing from the nearly skint', () => {
@@ -442,7 +472,8 @@ describe('the townsfolk, good and bad', () => {
 
   it('someone the player hurt sees them and phones the police; knock them down first and the call never comes', () => {
     const w = world();
-    const foe = w.ped(26, 'hostile', 'grumpy');
+    // Friendly (a grumpy one would come for them: payback).
+    const foe = w.ped(26, 'hostile', 'friendly');
     w.flagged.add(foe);
     w.roll(0.1);
     expect(w.run(10, () => w.calls.length > 0)).toBe(true);
@@ -450,7 +481,7 @@ describe('the townsfolk, good and bad', () => {
     expect(w.said.some((s) => s.c === foe && s.cue === 'snitch')).toBe(true);
 
     const v = world();
-    const foe2 = v.ped(26, 'hostile', 'grumpy');
+    const foe2 = v.ped(26, 'hostile', 'friendly');
     v.flagged.add(foe2);
     v.roll(0.1);
     expect(v.run(2, () => v.life.folkActs.doing.length > 0)).toBe(true);
@@ -531,5 +562,71 @@ describe('the townsfolk, good and bad', () => {
     other.agent.s.heading = 0;
     expect(w.life.witnesses.report('assault', 13, 30)).toBe(true);
     expect(w.life.witnesses.phones.map((p) => p.ped)).toEqual([other]);
+  });
+
+  it('someone fond of the player stops and waves as they walk by', () => {
+    const w = world();
+    // Warm, not a fan (a fan would come over with a gift first).
+    const fan = w.ped(30, 'warm', 'chatty');
+    w.roll(0.1);
+    expect(w.run(2, () => w.life.folkActs.done.waved > 0)).toBe(true);
+    expect(fan.model.hail).toHaveBeenCalled();
+    expect(w.said.some((s) => s.c === fan && s.cue === 'wave')).toBe(true);
+    // Let go once the wave's done.
+    w.run(2.5);
+    expect(fan.agent.scene).toBeFalsy();
+  });
+
+  it('land a stunt and a fan cheers while a foe tuts', () => {
+    const w = world();
+    const fan = w.ped(20, 'fan', 'grumpy');
+    const foe = w.ped(24, 'hostile', 'chatty');
+    w.roll(0.5);
+    w.bus.emit({ type: 'stunt', x: 13, z: 30, airtime: 1.2, distance: 20, spin: 0, points: 500, label: 'BIG AIR' });
+    expect(w.said.some((s) => s.c === fan && s.cue === 'cheer')).toBe(true);
+    expect(w.said.some((s) => s.c === foe && s.cue === 'tut')).toBe(true);
+    expect(fan.model.hail).toHaveBeenCalled();
+  });
+
+  it('a fan walks up and presses a little cash on the player', () => {
+    const w = world();
+    const fan = w.ped(24, 'fan', 'friendly');
+    w.roll(0.1);
+    expect(w.run(10, () => w.life.folkActs.done.gifted > 0)).toBe(true);
+    expect(w.rewards).toEqual([giftAmount(() => 0.1)]);
+    expect(w.said.some((s) => s.c === fan && s.cue === 'gift')).toBe(true);
+  });
+
+  it('the player\'s car left parked: someone cold phones for a tow truck', () => {
+    const w = world();
+    const v = atTheWheel(w);
+    w.player.exit();
+    Object.assign(w.player.ped, { x: 13, z: 60 });
+    const caller = w.ped(28, 'cold', 'nervous');
+    w.roll(0.1);
+    expect(w.run(2, () => w.life.folkActs.doing.some((g) => g.act === 'tow'))).toBe(true);
+    expect(caller.phone).toBe(true);
+    expect(w.said.some((s) => s.c === caller && s.cue === 'towCall')).toBe(true);
+    w.roll(null);
+    expect(w.run(TOW_CALL + 1, () => w.life.folkActs.done.towCalled > 0)).toBe(true);
+    expect(w.life.tows.tows.map((t) => t.car)).toEqual([v]);
+  });
+
+  it('someone the player put in hospital comes for them, and family piles in', () => {
+    const w = world();
+    const foe = w.ped(24, 'hostile', 'grumpy');
+    const sister = w.ped(20, 'neutral', 'chatty');
+    w.flagged.add(foe);
+    w.family.push(foe, sister);
+    w.roll(0.1);
+    expect(w.run(2, () => w.life.folkActs.doing.some((g) => g.act === 'payback'))).toBe(true);
+    expect(w.said.some((s) => s.c === foe && s.cue === 'payback')).toBe(true);
+    w.roll(null);
+    expect(w.run(12, () => w.life.folkActs.done.paidBack > 0)).toBe(true);
+    expect(foe.agent.mode).toBe('fight');
+    expect(foe.agent.timer).toBeLessThanOrEqual(PAYBACK_FIGHT);
+    expect(sister.agent.mode).toBe('fight');
+    // Not a word to the police: they settle it themselves.
+    expect(w.calls).toHaveLength(0);
   });
 });

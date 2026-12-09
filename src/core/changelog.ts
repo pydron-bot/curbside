@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.50.0',
+    date: '2026-12-09',
+    title: 'Good Neighbours',
+    notes: [
+      'People who like you wave as you go by, and cheer when you land a stunt near them. People who don\'t tut.',
+      'Your biggest fans sometimes walk up and press a few dollars into your hand.',
+      'Leave your car parked near someone who\'s gone off you and they may phone for a tow truck. Get back in before it arrives.',
+      'Put someone in hospital and they may come looking for you once they\'re out, with their family close behind.',
+    ],
+  },
+  {
     version: '0.49.0',
     date: '2026-12-09',
     title: 'Blues and Twos',
