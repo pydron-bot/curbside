@@ -55,7 +55,7 @@ export function islandMapPainter(island: LowKeyIsland): (ctx: CanvasRenderingCon
     };
     ctx.lineCap = 'round';
     for (const [width, colour] of [
-      [(e: number) => g.edges[e].width + (g.edges[e].kind === 'causeway' ? 0 : SIDEWALK_W * 2), WALK],
+      [(e: number) => g.edges[e].width + (g.edges[e].kind === 'causeway' || g.edges[e].deck ? 0 : SIDEWALK_W * 2), WALK],
       [(e: number) => g.edges[e].width, ASPHALT],
     ] as const) {
       ctx.strokeStyle = colour;

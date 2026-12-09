@@ -52,7 +52,7 @@ export function buildWalks(g: RoadGraph, inset: number, blocked: (x: number, z: 
   const P = { x: 0, z: 0, tx: 0, tz: 1 };
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind === 'causeway') continue;
+    if (E.kind === 'causeway' || E.deck) continue;
     const s0 = Math.min(E.length / 2, g.nodes[E.a].radius + 1);
     const s1 = Math.max(E.length / 2, E.length - g.nodes[E.b].radius - 1);
     const n = Math.max(2, Math.ceil((s1 - s0) / STEP) + 1);

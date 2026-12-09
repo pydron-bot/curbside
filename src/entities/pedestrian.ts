@@ -25,6 +25,8 @@ export interface PedState {
   heading: number;
   vx: number;
   vz: number;
+  /** The floor they're on: a deck's height (a bridge, an overpass), else 0 or left out. Only the player climbs onto decks. */
+  floor?: number;
 }
 
 /** dst = src, field by field (last step's state, kept every step for interpolation). */
@@ -34,6 +36,7 @@ export function copyPedState(dst: PedState, src: PedState): void {
   dst.heading = src.heading;
   dst.vx = src.vx;
   dst.vz = src.vz;
+  dst.floor = src.floor;
 }
 
 export interface MoveInput {

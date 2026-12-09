@@ -160,6 +160,7 @@ import { type Rect } from './world/city';
 import { buildCity } from './world/civic';
 import { ACTIVE_MAP, SHIPPED_MAP } from './world/shippedMap';
 import { StaticGrid } from './world/collision';
+import { Decks, floorOf, sameLevel, upOnDeck } from './world/decks';
 import { mulberry32 } from './world/random';
 import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
@@ -286,6 +287,9 @@ expose('ramps', ramps);
 const dressing = graphWorld ? graphWorld.dressing : dressCity(city, pickups, ramps);
 expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
+/** Bridges and overpasses (world/decks.ts): who's on which floor, the parapets up on a deck, the ramps the crowd keeps off. */
+const decks = graphWorld ? new Decks(graphWorld.island.graph, graphWorld.island.decks) : null;
+expose('decks', decks);
 const rand = mulberry32(Date.now() >>> 0);
 const rig = new CameraRig(1);
 rig.angled = viewAngle(settings.view, location.search);
@@ -787,7 +791,7 @@ const people = new PeoplePose({
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
   // Wading in deeper by the metre, then swimming low in it.
-  standY: () => (playerSwimming() ? -SWIM_DEPTH : graphWorld && !player.driving ? standHeight(graphWorld.water, DECK_TOP, player.ped.x, player.ped.z) : 0),
+  standY: () => (playerSwimming() ? -SWIM_DEPTH : graphWorld && !player.driving ? standHeight(graphWorld.water, DECK_TOP, player.ped.x, player.ped.z, player.ped.floor) : 0),
   groundY: graphWorld ? (x, z) => standHeight(graphWorld.water, DECK_TOP, x, z) : undefined,
 });
 expose('people', people);
@@ -1062,13 +1066,14 @@ function releasePlayer() {
 const obstacles: Obstacle[] = [];
 /** Obstacle records reused every step (one per car and ped). */
 const obstaclePool: Obstacle[] = [];
-function addObstacle(x: number, z: number, halfWidth: number, isPlayer = false, owner: Vehicle['sim'] | null = null) {
-  const o = obstaclePool[obstacles.length] ?? (obstaclePool[obstacles.length] = { x: 0, z: 0, halfWidth: 0, player: false, owner: null });
+function addObstacle(x: number, z: number, halfWidth: number, isPlayer = false, owner: Vehicle['sim'] | null = null, floor = owner ? floorOf(owner) : 0) {
+  const o = obstaclePool[obstacles.length] ?? (obstaclePool[obstacles.length] = { x: 0, z: 0, halfWidth: 0, player: false, owner: null, floor: 0 });
   o.x = x;
   o.z = z;
   o.halfWidth = halfWidth;
   o.player = isPlayer;
   o.owner = owner;
+  o.floor = floor;
   obstacles.push(o);
 }
 const vehicleStates: Array<Vehicle['sim']> = [];
@@ -1144,11 +1149,12 @@ const sharkHooks: SharkHooks = {
 };
 /** On foot out of their depth in Low Key's sea: no aiming, shooting or punching there (wading in the shallows is fine). */
 function playerSwimming(): boolean {
-  return graphWorld !== null && !player.driving && swimsAt(graphWorld.water, player.ped.x, player.ped.z);
+  return graphWorld !== null && !player.driving && swimsAt(graphWorld.water, player.ped.x, player.ped.z, player.ped.floor);
 }
 /** In the water but on their feet (the shallows): slowed, still armed. */
 function playerWading(): boolean {
-  return graphWorld !== null && !player.driving && graphWorld.water.wet(player.ped.x, player.ped.z) && !swimsAt(graphWorld.water, player.ped.x, player.ped.z);
+  const { x, z, floor } = player.ped;
+  return graphWorld !== null && !player.driving && graphWorld.water.wet(x, z, floor) && !swimsAt(graphWorld.water, x, z, floor);
 }
 /** The surf is heard this far inland, m; a nearby gull cries every few seconds (s), heard this far off (m). */
 const SURF_REACH = 70;
@@ -1189,7 +1195,7 @@ function simulate(dt: number) {
     const v = vehicles[i];
     vehicleObstacles(v.sim, v === driving, addObstacle);
   }
-  if (!driving && !attract.active) addObstacle(player.ped.x, player.ped.z, 0.4, true);
+  if (!driving && !attract.active) addObstacle(player.ped.x, player.ped.z, 0.4, true, null, floorOf(player.ped));
   for (let i = 0; i < population.crowd.length; i++) {
     const c = population.crowd[i];
     addObstacle(c.agent.s.x, c.agent.s.z, pedObstacleWidth(c.agent));
@@ -1257,11 +1263,11 @@ function simulate(dt: number) {
     }
   }
 
-  // Cars flying over people don't touch them.
+  // Cars flying over people don't touch them (nor do cars up on a deck: the crowd and the furniture are on the ground).
   vehicleStates.length = 0;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
-    if (v.sim.y < 0.8) vehicleStates.push(v.sim);
+    if (v.sim.y < 0.8 && !upOnDeck(floorOf(v.sim))) vehicleStates.push(v.sim);
   }
   const target = playerTarget();
   // Only once the furniture is drawn (props.glb in): nothing invisible to knock.
@@ -1298,9 +1304,11 @@ function simulate(dt: number) {
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
     if (hold && observe!.held(v)) continue;
-    let impact = collideVehicleStatic(v.sim, collision, contact, v.prev);
+    // Up on a deck only its parapets are solid; below, the ground's walls (and the decks' low sides and columns).
+    const up = decks !== null && upOnDeck(floorOf(v.sim));
+    let impact = collideVehicleStatic(v.sim, up ? decks.deckGrid : collision, contact, v.prev);
     // A ramp's sides and back are solid to anything not riding up it.
-    if (!v.sim.airborne && v.sim.y <= 0 && !enteringRamp(v.sim, ramps)) impact = Math.max(impact, collideVehicleStatic(v.sim, rampGrid, contact, v.prev));
+    if (!up && !v.sim.airborne && v.sim.y <= 0 && !enteringRamp(v.sim, ramps)) impact = Math.max(impact, collideVehicleStatic(v.sim, rampGrid, contact, v.prev));
     if (impact <= 0) continue;
     const hit = impactDamage(impact) * (v === driving ? PLAYER_CRASH_SHARE : 1);
     applyDamage(v.damage, hit);
@@ -1310,6 +1318,8 @@ function simulate(dt: number) {
     }
     if (isBike(v.archetype) && bikeThrows(impact)) throwRider(v, impact);
   }
+  // Floors follow the road under each car (up and down the decks' ramps), now it's where the walls leave it.
+  if (decks?.any) for (let i = 0; i < vehicles.length; i++) decks.ride(vehicles[i].sim);
   prof.begin(P_CARPAIRS);
   for (let i = 0; i < vehicles.length; i++) {
     for (let j = i + 1; j < vehicles.length; j++) {
@@ -1449,14 +1459,19 @@ function simulate(dt: number) {
     if (stepDamage(v.damage, dt)) explode(v);
   }
   if (!player.driving && !hold) {
-    for (let i = 0; i < vehicleStates.length; i++) {
-      const s = vehicleStates[i];
-      collidePedVehicle(player.ped, s);
+    const floor = floorOf(player.ped);
+    for (let i = 0; i < vehicles.length; i++) {
+      const s = vehicles[i].sim;
+      if (s.y < 0.8 && sameLevel(floorOf(s), floor)) collidePedVehicle(player.ped, s);
     }
     // Static last so a car can't shove the player into a wall (or a ramp).
-    collidePedStatic(player.ped, collision);
-    collidePedStatic(player.ped, rampGrid);
-    if (look.props.loaded) knockables.collidePed(player.ped);
+    if (decks && upOnDeck(floor)) collidePedStatic(player.ped, decks.deckGrid);
+    else {
+      collidePedStatic(player.ped, collision);
+      collidePedStatic(player.ped, rampGrid);
+      if (look.props.loaded) knockables.collidePed(player.ped);
+    }
+    decks?.stand(player.ped);
   }
   prof.begin(P_COLLIDE);
   prof.begin(P_PEDCOLLIDE);
@@ -1471,6 +1486,8 @@ function simulate(dt: number) {
     }
     collidePedStatic(c.agent.s, collision);
     collidePedStatic(c.agent.s, rampGrid);
+    // The crowd keeps to the ground: off the decks' ramps.
+    if (decks?.any) collidePedStatic(c.agent.s, decks.rampGrid);
     if (look.props.loaded) knockables.collidePed(c.agent.s);
   }
   prof.end(P_PEDCOLLIDE);
@@ -1764,7 +1781,9 @@ function frame(now: number) {
   const controls = player.driving && !attract.active ? input.readVehicle(player.driving.sim) : null;
   const steer = controls ? controls.steer : 0;
   for (const v of vehicles) {
-    v.mesh.root.position.set(lerp(v.prev.x, v.sim.x, alpha), lerp(v.prev.y, v.sim.y, alpha), lerp(v.prev.z, v.sim.z, alpha));
+    // Drawn at its height over the road, on the road's floor (a deck's).
+    v.mesh.floor = lerp(floorOf(v.prev), floorOf(v.sim), alpha);
+    v.mesh.root.position.set(lerp(v.prev.x, v.sim.x, alpha), v.mesh.floor + lerp(v.prev.y, v.sim.y, alpha), lerp(v.prev.z, v.sim.z, alpha));
     if (sinking) v.mesh.root.position.y -= sinking.depth(v);
     v.mesh.root.rotation.y = lerpAngle(v.prev.heading, v.sim.heading, alpha);
     for (const w of v.mesh.frontWheels) w.rotation.y = v === player.driving ? -steer * 0.5 : 0;
@@ -1799,6 +1818,8 @@ function frame(now: number) {
   progress.update(frameSeconds);
   heatPresenter.update(frameSeconds, focus.x, focus.z, playing);
 
+  // Up on a bridge or an overpass, the view rises with the player.
+  rig.floor = observe?.active || attract.active ? 0 : player.floor;
   if (observe?.active) observe.update(frameSeconds);
   else if (attract.active) titleCam.update(frameSeconds, viewW);
   else if (player.driving) {
@@ -1862,8 +1883,11 @@ function viewOfPlayer(): PlayerView {
   playerView.speed = v ? speed(v.sim) : len2(player.ped.vx, player.ped.vz);
   playerView.alive = player.alive && !attract.active; // no marker over the title
   playerView.reach = v ? (v.sim.body ?? CAR_BODY).reach : 0;
-  // On a pier's deck the ring goes on the deck (in the water it stays on the surface).
-  playerView.y = v ? 0 : Math.max(0, o.position.y);
+  // On a pier's deck the ring goes on the deck (in the water it stays on the surface); driving, on the road's floor (a bridge's),
+  // a little over it on a deck so a ramp's slope doesn't cut it.
+  const floor = player.floor;
+  playerView.y = (v ? (v.mesh.floor ?? 0) : Math.max(0, o.position.y)) + (floor > 0.05 ? 0.25 : 0);
+  playerView.under = decks !== null && decks.over(o.position.x, o.position.z, floor);
   return playerView;
 }
 

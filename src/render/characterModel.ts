@@ -259,14 +259,16 @@ export class CharacterBatch {
       this.mesh.setMatrixAt(row, this.m);
       model.write(this.data, row * this.rowTexels * 4, this.boneCount);
       const e = this.m.elements;
+      // On whatever they stand on (a pier, a bridge's deck); a swimmer's stays on the water.
+      const fy = Math.max(0, model.root.position.y);
       if (model.lying) {
         // Knocked down: flat on the back, head ~1.7 m behind the feet.
-        shadows?.add(e[12] - e[8] * 0.8, e[14] - e[10] * 0.8, Math.atan2(e[8], e[10]), 0.4, 0.9, 0.25, 0.45);
+        shadows?.add(e[12] - e[8] * 0.8, e[14] - e[10] * 0.8, Math.atan2(e[8], e[10]), 0.4, 0.9, 0.25, 0.45, fy);
       } else if (model.kneeling) {
         // Kneeling (busted, cowering): the legs lie back along the ground.
-        shadows?.add(e[12] - e[8] * 0.35, e[14] - e[10] * 0.35, Math.atan2(e[8], e[10]), 0.35, 0.6, 0.25, 0.5);
+        shadows?.add(e[12] - e[8] * 0.35, e[14] - e[10] * 0.35, Math.atan2(e[8], e[10]), 0.35, 0.6, 0.25, 0.5, fy);
       } else {
-        shadows?.add(e[12], e[14], 0, 0.3, 0.3, 0.25, 0.5);
+        shadows?.add(e[12], e[14], 0, 0.3, 0.3, 0.25, 0.5, fy);
       }
       shown.push(model);
       row++;

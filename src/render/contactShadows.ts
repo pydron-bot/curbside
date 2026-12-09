@@ -43,17 +43,17 @@ export class ContactShadows {
   /**
    * A shadow centred at (x, z), its length along `heading` (the game's
    * heading: nose along (sin h, cos h)). Half-sizes in metres; `soft` is the
-   * width of the fuzzy edge.
+   * width of the fuzzy edge; `y` the floor it's on (0, the ground).
    */
-  add(x: number, z: number, heading: number, halfWidth: number, halfLength: number, soft: number, opacity: number): void {
+  add(x: number, z: number, heading: number, halfWidth: number, halfLength: number, soft: number, opacity: number, y = 0): void {
     if (this.count >= this.capacity) return;
     const i = this.count++;
     const sx = 2 * (halfWidth + soft);
     const sz = 2 * (halfLength + soft);
     const c = Math.cos(heading);
     const s = Math.sin(heading);
-    // Rotation about Y by `heading`, scaled, at (x, 0.03, z).
-    this.m.set(c * sx, 0, s * sz, x, 0, 1, 0, 0.03, -s * sx, 0, c * sz, z, 0, 0, 0, 1);
+    // Rotation about Y by `heading`, scaled, at (x, y + 0.03, z) (y: a bridge's deck under it).
+    this.m.set(c * sx, 0, s * sz, x, 0, 1, 0, y + 0.03, -s * sx, 0, c * sz, z, 0, 0, 0, 1);
     this.mesh.setMatrixAt(i, this.m);
     this.shape.setXYZW(i, halfWidth, halfLength, soft, Math.min(1, opacity * this.strength));
   }

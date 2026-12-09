@@ -54,7 +54,28 @@ export interface MapEdge {
   major?: true;
   /** Speed limit, m/s. */
   speed?: number;
+  /** Raised on a deck: a bridge or an overpass (its junctions stay on the ground). */
+  deck?: MapDeck;
 }
+
+/**
+ * A raised road: `height` m up (the deck's road surface), reached by ramps
+ * `ramp[0]` m long from the junction at a and `ramp[1]` m from b (each
+ * starting where the junction's disc ends). In the file `ramp` is one
+ * number for both, and left out for the default (DECK_RAMP_PER_M a metre
+ * of height).
+ */
+export interface MapDeck {
+  height: number;
+  ramp: [number, number];
+}
+
+/** A deck's height, m: low enough over water, high enough to pass a road under (DECK_CLEAR). */
+export const DECK_MIN_HEIGHT = 1;
+export const DECK_MAX_HEIGHT = 12;
+/** Default ramp length per metre of height (about 1 in 7), and the steepest allowed (1 in 4). */
+export const DECK_RAMP_PER_M = 7;
+export const DECK_STEEPEST = 4;
 
 /** Ground, painted in file order: land (grass), sand on the land under it, water cut out of it (a lake, a bay). Past every shape is the sea. */
 export interface MapSurface {
@@ -314,9 +335,32 @@ export function parseMapFile(input: unknown): MapRead {
     if (num(o.speed) && o.speed > 0) e.speed = o.speed;
     if (o.access === 'closed' || o.access === 'pedestrian') e.access = o.access;
     if (o.major === true) e.major = true;
+    if (o.deck !== undefined) {
+      const deck = readDeck(o.deck);
+      if (typeof deck === 'string') problems.push(`${where}: ${deck} (left on the ground)`);
+      else e.deck = deck;
+    }
     edges.push(e);
   });
   if (edgesIn.length > MAP_LIMITS.edges) problems.push(`roads.edges: over the cap of ${MAP_LIMITS.edges}`);
+  // A deck's ramps must fit between its junctions' discs (as the road graph sizes them).
+  const disc = new Map<string, number>();
+  const degree0 = new Map<string, number>();
+  for (const e of edges) {
+    for (const n of [e.a, e.b]) {
+      degree0.set(n, (degree0.get(n) ?? 0) + 1);
+      disc.set(n, Math.max(disc.get(n) ?? 0, e.width / 2));
+    }
+  }
+  const radius = (n: string) => ((degree0.get(n) ?? 0) > 1 ? (disc.get(n) ?? 0) + 2 : 0);
+  for (const e of edges) {
+    if (!e.deck) continue;
+    const room = curveLength(nodes, e) - radius(e.a) - radius(e.b);
+    if (e.deck.ramp[0] + e.deck.ramp[1] > room) {
+      problems.push(`roads.edges ${e.id}: the deck's ramps (${e.deck.ramp[0] + e.deck.ramp[1]} m) don't fit its ${Math.max(0, Math.round(room))} m between the junctions (left on the ground)`);
+      delete e.deck;
+    }
+  }
   // Kept, but worth saying: traffic down a one-way road into a dead end has nowhere to go.
   const degree = new Map<string, number>();
   for (const e of edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
@@ -407,6 +451,29 @@ export function parseMapFile(input: unknown): MapRead {
   return { map, problems };
 }
 
+/** A deck as read: height in range, ramps (one number or [a, b]; default DECK_RAMP_PER_M × height) no steeper than DECK_STEEPEST. */
+function readDeck(v: unknown): MapDeck | string {
+  if (!isObj(v) || !num(v.height)) return 'deck needs a height';
+  const h = v.height;
+  if (h < DECK_MIN_HEIGHT || h > DECK_MAX_HEIGHT) return `deck height must be ${DECK_MIN_HEIGHT} to ${DECK_MAX_HEIGHT} m`;
+  const r = v.ramp;
+  const ramp: [number, number] | null =
+    r === undefined ? [h * DECK_RAMP_PER_M, h * DECK_RAMP_PER_M] : num(r) ? [r, r] : Array.isArray(r) && r.length === 2 && num(r[0]) && num(r[1]) ? [r[0], r[1]] : null;
+  if (!ramp) return 'deck ramp must be a number or [a, b]';
+  if (Math.min(ramp[0], ramp[1]) < h * DECK_STEEPEST) return `deck ramps must be ${h * DECK_STEEPEST} m or longer (1 in ${DECK_STEEPEST} at the steepest)`;
+  return { height: h, ramp };
+}
+
+/** Roughly how long an edge's centreline is (through its via points), m: for the ramps' fit. */
+function curveLength(nodes: readonly MapNode[], e: MapEdge): number {
+  const a = nodes.find((n) => n.id === e.a)!;
+  const b = nodes.find((n) => n.id === e.b)!;
+  const pts: Pt[] = [[a.x, a.z], ...(e.via ?? []), [b.x, b.z]];
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return len;
+}
+
 /** What the map covers: its land, roads and lots (no margin), m. */
 export function mapExtent(map: MapFile): { minX: number; minZ: number; maxX: number; maxZ: number } {
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -451,6 +518,14 @@ export function serializeMapFile(map: MapFile): string {
     if (e.access) o.access = e.access;
     if (e.major) o.major = true;
     if (e.speed) o.speed = cm(e.speed);
+    if (e.deck) {
+      const d: Obj = { height: cm(e.deck.height) };
+      const [ra, rb] = [cm(e.deck.ramp[0]), cm(e.deck.ramp[1])];
+      const def = cm(e.deck.height * DECK_RAMP_PER_M);
+      if (ra !== rb) d.ramp = [ra, rb];
+      else if (ra !== def) d.ramp = ra;
+      o.deck = d;
+    }
     if (e.via?.length) o.via = e.via.map(pt2);
     return line(o);
   });

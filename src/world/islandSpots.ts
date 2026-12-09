@@ -93,7 +93,7 @@ export function graphCrossing(g: RoadGraph, x: number, z: number, inset: number,
   if (!hit || hit.node >= 0) return false;
   const E = g.edges[hit.edge];
   // Over the boulevard only by way of its median (a stop on it); never a causeway.
-  if (E.kind === 'causeway' || (E.kind === 'boulevard' && !(E.median > 0))) return false;
+  if (E.kind === 'causeway' || E.deck || (E.kind === 'boulevard' && !(E.median > 0))) return false;
   const line = E.width / 2 + inset;
   if (Math.abs(Math.abs(hit.lateral) - line) > 1.5) return false;
   if (hit.s < g.nodes[E.a].radius + corner || hit.s > E.length - g.nodes[E.b].radius - corner) return false;
@@ -137,7 +137,7 @@ export function islandVerges(island: LowKeyIsland, back: number, step: number, c
   const near = 2.5;
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind === 'causeway') continue;
+    if (E.kind === 'causeway' || E.deck) continue;
     const s0 = g.nodes[E.a].radius + 14;
     const s1 = E.length - g.nodes[E.b].radius - 14;
     for (const side of [1, -1]) {

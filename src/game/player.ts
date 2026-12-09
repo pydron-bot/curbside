@@ -115,6 +115,11 @@ export class Player {
     return this.driving ? this.driving.sim : this.ped;
   }
 
+  /** The floor they're on (a deck's height, else 0), in a car or on foot. */
+  get floor(): number {
+    return (this.driving ? this.driving.sim.floor : this.ped.floor) ?? 0;
+  }
+
   /** Could they get into a car right now (range and speed are the caller's call)? */
   get canEnter(): boolean {
     return this.ready && this.driving === null;
@@ -136,7 +141,7 @@ export class Player {
     const v = this.driving;
     if (!v) return null;
     const door = driverDoorPosition(v.sim);
-    Object.assign(this.ped, { x: door.x, z: door.z, heading: v.sim.heading, vx, vz });
+    Object.assign(this.ped, { x: door.x, z: door.z, heading: v.sim.heading, vx, vz, floor: v.sim.floor ?? 0 });
     Object.assign(this.prev, this.ped);
     this.driving = null;
     this.lastDriven = v;

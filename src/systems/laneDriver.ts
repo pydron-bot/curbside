@@ -20,7 +20,7 @@ import { laneBack, laneEdge, type Pose, type RoadGraph, type RoadHit } from '../
 import type { GraphSignals } from '../world/graphSignals';
 import { CROSSWALK_HALF, CROSSWALK_OUT, crossingBusy, stopLineBack } from '../world/crosswalks';
 import { len2 } from '../core/len';
-import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, lastBlocker, stripClear, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
+import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, lastBlocker, offLevel, stripClear, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
 
 export interface LaneRoute {
   /** The lane being driven, and the one taken at its end. */
@@ -183,11 +183,12 @@ function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
 }
 
 /**
- * Put `r` on the road nearest (x, z), going the way that's closest to
- * `heading` (nose along (sin h, cos h)). False if no road within `reach` m.
+ * Put `r` on the road nearest (x, z) at height `y` (a deck's, or the
+ * ground's), going the way that's closest to `heading` (nose along
+ * (sin h, cos h)). False if no road within `reach` m.
  */
-export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, rand: () => number, r: LaneRoute, reach = 40): boolean {
-  const hit = g.nearest(x, z, reach, HIT);
+export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, rand: () => number, r: LaneRoute, reach = 40, y = 0): boolean {
+  const hit = g.nearest(x, z, reach, HIT, y);
   if (!hit) return false;
   const hx = Math.sin(heading);
   const hz = Math.cos(heading);
@@ -324,7 +325,7 @@ function mustGiveWay(g: RoadGraph, r: LaneRoute, car: VehicleState, obstacles: O
   const major = mine.major;
   for (const o of obstacles) {
     const other = o.owner;
-    if (!other || other === car) continue;
+    if (!other || other === car || offLevel(o, car)) continue;
     const d = len2(o.x - N.x, o.z - N.z);
     if (d < N.radius) {
       // In the junction and moving through it (a stopped car in it is a wreck or a queue: go round).
@@ -359,7 +360,7 @@ const reachOf = (car: VehicleState): number => car.body?.reach ?? CAR_BODY.reach
 
 /** Start turning round where it stands, swinging toward the middle of the road (the far lane has the room). */
 function startAbout(g: RoadGraph, r: LaneRoute, car: VehicleState): void {
-  const hit = g.nearest(car.x, car.z, LOST_DISTANCE, HIT);
+  const hit = g.nearest(car.x, car.z, LOST_DISTANCE, HIT, car.floor);
   if (!hit || hit.node >= 0) return;
   g.centre(hit.edge, hit.s, P);
   const toMiddle = wrapAngle(Math.atan2(P.x - car.x, P.z - car.z) - car.heading);
@@ -369,8 +370,8 @@ function startAbout(g: RoadGraph, r: LaneRoute, car: VehicleState): void {
 }
 
 /** Is (x, z) near the edge of the road `edge` or past its end at `end` (0: its a end, else its b end)? */
-function tight(g: RoadGraph, edge: number, atB: boolean, x: number, z: number): boolean {
-  const hit = g.nearest(x, z, LOST_DISTANCE, HIT);
+function tight(g: RoadGraph, edge: number, atB: boolean, x: number, z: number, y = 0): boolean {
+  const hit = g.nearest(x, z, LOST_DISTANCE, HIT, y);
   if (!hit) return true;
   if (hit.node >= 0 || hit.edge !== edge) return false;
   const E = g.edges[edge];
@@ -381,7 +382,7 @@ function tight(g: RoadGraph, edge: number, atB: boolean, x: number, z: number): 
 function turnAround(g: RoadGraph, r: LaneRoute, car: VehicleState, vF: number, rand: () => number, dt: number): VehicleControls | null {
   const edge = laneEdge(r.lane);
   const atB = laneBack(r.lane) === 0;
-  const hit = g.nearest(car.x, car.z, LOST_DISTANCE, HIT);
+  const hit = g.nearest(car.x, car.z, LOST_DISTANCE, HIT, car.floor);
   if (!hit) {
     r.about = 0;
     return null;
@@ -390,14 +391,14 @@ function turnAround(g: RoadGraph, r: LaneRoute, car: VehicleState, vF: number, r
   g.centre(hit.edge, hit.s, P);
   const back = Math.atan2(atB ? -P.tx : P.tx, atB ? -P.tz : P.tz);
   if (Math.abs(wrapAngle(back - car.heading)) < ABOUT_DONE) {
-    routeFrom(g, car.x, car.z, car.heading, rand, r);
+    routeFrom(g, car.x, car.z, car.heading, rand, r, 40, car.floor);
     return null;
   }
   r.aboutT += dt;
   const fx = Math.sin(car.heading) * reachOf(car);
   const fz = Math.cos(car.heading) * reachOf(car);
   const forward = r.about > 0;
-  const lead = forward ? tight(g, edge, atB, car.x + fx, car.z + fz) : tight(g, edge, atB, car.x - fx, car.z - fz);
+  const lead = forward ? tight(g, edge, atB, car.x + fx, car.z + fz, car.floor) : tight(g, edge, atB, car.x - fx, car.z - fz, car.floor);
   if (r.aboutT > 0.5 && (lead || r.aboutT > ABOUT_LEG || (r.aboutT > 1.2 && Math.abs(vF) < 0.15))) {
     r.about = -r.about;
     r.aboutT = 0;
@@ -423,7 +424,7 @@ export function driveLanes(
   let r = ai.lanes;
   if (!r) {
     r = ai.lanes = newRoute();
-    if (!routeFrom(g, car.x, car.z, car.heading, rand, r)) {
+    if (!routeFrom(g, car.x, car.z, car.heading, rand, r, 40, car.floor)) {
       ai.stalled += dt;
       return speedTo(0, forwardSpeed(car), 0);
     }
@@ -435,7 +436,7 @@ export function driveLanes(
   }
   const vF = forwardSpeed(car);
   const off = trackRoute(g, r, car.x, car.z, rand);
-  if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r);
+  if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r, 40, car.floor);
   indicate(g, r, car);
 
   // Steer for a point ahead along the route (over toward the kerb while a siren gets by,
@@ -646,7 +647,7 @@ function isPlayerAhead(car: VehicleState, obstacles: Obstacle[]): boolean {
   const fx = Math.sin(car.heading);
   const fz = Math.cos(car.heading);
   for (const o of obstacles) {
-    if (!o.player || o.owner === car) continue;
+    if (!o.player || o.owner === car || offLevel(o, car)) continue;
     const along = (o.x - car.x) * fx + (o.z - car.z) * fz;
     const lateral = Math.abs((o.z - car.z) * fx - (o.x - car.x) * fz);
     if (along > 0.5 && along < 8 && lateral < 1.1 + o.halfWidth) return true;
@@ -682,18 +683,18 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
     reroute(ai, car, rand) {
       const r = (ai.lanes ??= newRoute());
       r.goal = r.goalEdge = -1;
-      routeFrom(g, car.x, car.z, car.heading, rand, r);
+      routeFrom(g, car.x, car.z, car.heading, rand, r, 40, car.floor);
       ai.stuck = 0;
       ai.reversing = 0;
       ai.attempts = 0;
       ai.stalled = 0;
       ai.bestProgress = r.odo;
     },
-    aimAt(ai, x, z) {
+    aimAt(ai, x, z, y) {
       const r = ai.lanes;
       if (!r) return;
-      // The road the point is on, so it turns into it rather than passing the junction nearest it.
-      const hit = g.nearest(x, z, AIM_REACH, HIT);
+      // The road the point is on (at its level: the deck, or the road under it), so it turns into it rather than passing the junction nearest it.
+      const hit = g.nearest(x, z, AIM_REACH, HIT, y);
       if (hit && hit.node < 0) {
         if (r.goalEdge === hit.edge && Math.abs(r.goalS - hit.s) < AIM_SLACK) return;
         r.goal = -1;

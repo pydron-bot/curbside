@@ -80,13 +80,15 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
     break;
   }
 
+  /** Ramps and kickers this far from a deck's raised part at least, m. */
+  const RAMP_DECK_CLEAR = 35;
   // --- Ramps and kickers: where a road runs straight (whichever way it runs), a clear run-up and landing.
   const ramps: Ramp[] = [];
   const spots: Array<{ x: number; z: number; heading: number }> = [];
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
     // Not where no car gets (a closed road behind its barriers, a pedestrian street).
-    if (E.kind === 'causeway' || E.access !== 'open') continue;
+    if (E.kind === 'causeway' || E.deck || E.access !== 'open') continue;
     for (let s = g.nodes[E.a].radius + RAMP_CLEAR; s < E.length - g.nodes[E.b].radius - RAMP_CLEAR; s += 8) {
       g.centre(e, Math.max(0, s - STRAIGHT_BACK), P);
       const back = Math.atan2(P.tx, P.tz);
@@ -95,6 +97,8 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
       g.centre(e, s, P);
       const ang = Math.atan2(P.tx, P.tz);
       if (Math.abs(wrap(back - ang)) > STRAIGHT_SLACK || Math.abs(wrap(on - ang)) > STRAIGHT_SLACK) continue;
+      // Not where a jump would fly into a bridge or an overpass.
+      if (g.underDeck(P.x, P.z, RAMP_DECK_CLEAR)) continue;
       // Either way along it.
       spots.push({ x: P.x, z: P.z, heading: rand() < 0.5 ? ang : wrap(ang + Math.PI) });
     }
@@ -128,7 +132,7 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
   };
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind === 'causeway') continue;
+    if (E.kind === 'causeway' || E.deck) continue;
     const n = Math.max(1, Math.round((E.length / PICKUP_EVERY) * (0.6 + rand() * 0.8)));
     for (let i = 0; i < n; i++) {
       const s = g.nodes[E.a].radius + rand() * Math.max(1, E.length - g.nodes[E.a].radius - g.nodes[E.b].radius);

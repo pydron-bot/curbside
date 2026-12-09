@@ -306,11 +306,12 @@ export class CarBatch {
       const d = am.dims;
       const heading = Math.atan2(sin, cos);
       const mid = (d.front - d.rear) / 2;
-      // Off the ground (a ramp, a jump) the shadow stays on the road, softer and fainter with height.
-      const lift = Math.max(0, e[13]);
-      shadows.add(x + sin * mid, z + cos * mid, heading, d.halfWidth * 0.98, (d.front + d.rear) / 2, 0.45 + lift * 0.25, 0.62 / (1 + lift * 0.35));
+      // Off the ground (a ramp, a jump) the shadow stays on the road, softer and fainter with height (on a bridge's deck, the deck's the road).
+      const fy = car.floor ?? 0;
+      const lift = Math.max(0, e[13] - fy);
+      shadows.add(x + sin * mid, z + cos * mid, heading, d.halfWidth * 0.98, (d.front + d.rear) / 2, 0.45 + lift * 0.25, 0.62 / (1 + lift * 0.35), fy);
       this.addLights(glows, car, rec, d, x, z, sin, cos, heading, night * lights, time);
-      if (car.underglow >= 0 && !car.charred) this.addUnderglow(glows, car.underglow, d, x, z, sin, cos, heading, mid, night, time);
+      if (car.underglow >= 0 && !car.charred) this.addUnderglow(glows, car.underglow, d, x, z, sin, cos, heading, mid, night, time, fy);
     }
     for (let k = 0; k < SIREN_SLOTS; k++) if (this.sirenD2[k] === Infinity) sirens[k].z = 0;
     for (let k = 0; k < list.length; k++) {
@@ -350,13 +351,13 @@ export class CarBatch {
   }
 
   /** Neon under the body: faint by day, bright at night, a slow breath. */
-  private addUnderglow(glows: GlowSprites, hex: number, d: CarDims, x: number, z: number, sin: number, cos: number, heading: number, mid: number, night: number, time: number): void {
+  private addUnderglow(glows: GlowSprites, hex: number, d: CarDims, x: number, z: number, sin: number, cos: number, heading: number, mid: number, night: number, time: number, fy: number): void {
     const k = (0.3 + 0.7 * night) * 0.9 * (1 + 0.08 * Math.sin(time * 2.6 + x * 0.1)) * look.underglow;
     const r = (((hex >> 16) & 255) / 255) ** 2.2 * k;
     const g = (((hex >> 8) & 255) / 255) ** 2.2 * k;
     const b = ((hex & 255) / 255) ** 2.2 * k;
     // An oval pool well past the body's outline: the body hides the middle, the rim shows round it.
-    glows.addFlat(x + sin * mid, 0.05, z + cos * mid, heading, d.halfWidth * 2 + 3, d.front + d.rear + 3, r, g, b, GLOW.disc);
+    glows.addFlat(x + sin * mid, fy + 0.05, z + cos * mid, heading, d.halfWidth * 2 + 3, d.front + d.rear + 3, r, g, b, GLOW.disc);
   }
 
   private addLights(
@@ -372,6 +373,8 @@ export class CarBatch {
     beams: number,
     time: number,
   ): void {
+    // Up on a bridge's deck, the pools and flares go up with the car.
+    const fy = car.floor ?? 0;
     // The LOOK panel's HEADLIGHTS: beams, flares and tail lights (not the light they cast).
     const hl = look.headlights;
     if (beams > 0.01) {
@@ -379,27 +382,27 @@ export class CarBatch {
       // lamps sit at ±BEAM_LAMP of its half-width, so its width puts them on this model's.
       const reach = 13;
       const width = Math.min(10, Math.max(4.5, (2 * d.lampX) / BEAM_LAMP));
-      glows.addFlat(x + sin * (d.front + reach / 2 - 0.3), 0.07, z + cos * (d.front + reach / 2 - 0.3), heading, width, reach, 0.34 * beams * hl, 0.29 * beams * hl, 0.2 * beams * hl, GLOW.cone);
+      glows.addFlat(x + sin * (d.front + reach / 2 - 0.3), fy + 0.07, z + cos * (d.front + reach / 2 - 0.3), heading, width, reach, 0.34 * beams * hl, 0.29 * beams * hl, 0.2 * beams * hl, GLOW.cone);
       for (let side = -1; side <= 1; side += 2) {
         const lx = x + sin * (d.front - 0.1) + cos * side * d.lampX;
         const lz = z + cos * (d.front - 0.1) - sin * side * d.lampX;
-        glows.addFlat(lx, 0.8, lz, heading, 1.1, 1.1, 0.9 * beams * hl, 0.8 * beams * hl, 0.6 * beams * hl, GLOW.disc);
+        glows.addFlat(lx, fy + 0.8, lz, heading, 1.1, 1.1, 0.9 * beams * hl, 0.8 * beams * hl, 0.6 * beams * hl, GLOW.disc);
       }
     }
     const tail = (0.55 * beams + 1.5 * rec.brake) * hl;
     if (tail > 0.02) {
-      glows.addFlat(x - sin * (d.rear + 0.2), 0.75, z - cos * (d.rear + 0.2), heading, d.halfWidth * 2.3, 0.9, tail, 0.06 * tail, 0.04 * tail, GLOW.bar);
+      glows.addFlat(x - sin * (d.rear + 0.2), fy + 0.75, z - cos * (d.rear + 0.2), heading, d.halfWidth * 2.3, 0.9, tail, 0.06 * tail, 0.04 * tail, GLOW.bar);
       // At speed, a light trail streaming off them (carNeon.ts).
       const trail = beams > 0.05 ? trailLength(rec.speed) : 0;
       if (trail > 0) {
         const k = 0.22 * beams * tail * look.underglow;
-        glows.addFlat(x - sin * (d.rear + trail / 2), 0.72, z - cos * (d.rear + trail / 2), heading + Math.PI, d.halfWidth * 1.7, trail, k, 0.02 * k, 0.06 * k, GLOW.beam);
+        glows.addFlat(x - sin * (d.rear + trail / 2), fy + 0.72, z - cos * (d.rear + trail / 2), heading + Math.PI, d.halfWidth * 1.7, trail, k, 0.02 * k, 0.06 * k, GLOW.beam);
       }
       // At night, their red smeared on the damp road behind (ground.ts's sheen).
       const wet = tail * beams;
       if (wet > 0.02) {
         const len = 2.6 + 1.6 * rec.brake;
-        glows.addFlat(x - sin * (d.rear + len / 2), 0.06, z - cos * (d.rear + len / 2), heading + Math.PI, d.halfWidth * 1.9, len, 0.22 * wet, 0.015 * wet, 0.04 * wet, GLOW.beam);
+        glows.addFlat(x - sin * (d.rear + len / 2), fy + 0.06, z - cos * (d.rear + len / 2), heading + Math.PI, d.halfWidth * 1.9, len, 0.22 * wet, 0.015 * wet, 0.04 * wet, GLOW.beam);
       }
     }
     if (car.siren && !car.charred) {
@@ -415,11 +418,11 @@ export class CarBatch {
       const g = blue ? 0.45 : 0.1;
       const b = blue ? 2.6 : 0.08;
       const flare = 2.2 * (0.5 + 0.5 * size);
-      glows.addFlat(bx, top, bz, heading, flare, flare, r, g, b, GLOW.disc);
+      glows.addFlat(bx, fy + top, bz, heading, flare, flare, r, g, b, GLOW.disc);
       // Wash on the road around the car.
       const wash = 0.18 + 0.22 * worldUniforms.uNight.value;
       const pool = 11 * (0.55 + 0.45 * size);
-      glows.addFlat(x, 0.08, z, heading, pool, pool, r * wash, g * wash, b * wash, GLOW.disc);
+      glows.addFlat(x, fy + 0.08, z, heading, pool, pool, r * wash, g * wash, b * wash, GLOW.disc);
     }
   }
 

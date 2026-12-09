@@ -12,6 +12,14 @@
  * its start node to the edge's length at its end node; the junction discs
  * cover the first and last `node.radius` metres. Hot-path queries write into
  * caller storage and allocate nothing.
+ *
+ * Levels: an edge can be raised on a deck (`deck`: a bridge or an
+ * overpass), ramping up from its junctions' discs to `height` and back
+ * down. `heightAt` is the road's height along it; `nearest`, `onRoad` and
+ * `floorAt` take the height of whoever's asking (0, the ground, unless
+ * given) and only see road within LEVEL_SLACK of it, so where two roads
+ * cross in plan a car on the deck gets the deck and one underneath the
+ * road below.
  */
 import { len2 } from '../core/len';
 
@@ -50,7 +58,23 @@ export interface EdgeSpec {
   major?: boolean;
   /** Speed limit, m/s. */
   speed?: number;
+  /** Raised on a deck (a bridge or an overpass); nodes stay on the ground. */
+  deck?: DeckSpec;
 }
+
+/** A raised road: `height` m up in the middle, ramps of `rampA` / `rampB` m from the junction discs at its a and b ends. */
+export interface DeckSpec {
+  height: number;
+  rampA: number;
+  rampB: number;
+}
+
+/** A lookup at one height sees road within this much of it, m (a ramp's foot is ground; a deck's middle isn't). */
+export const LEVEL_SLACK = 2.5;
+/** Things whose floors differ by more than this are on different levels (they pass over and under each other), m. */
+export const LEVEL_GAP = 2;
+/** A deck holds a car this far past its kerb lines (the parapet's foot), m. */
+export const DECK_LIP = 0.6;
 
 export interface GraphNode {
   readonly x: number;
@@ -77,6 +101,8 @@ export interface GraphEdge {
   readonly access: RoadAccess;
   readonly major: boolean;
   readonly speed: number;
+  /** Raised on a deck, or null (on the ground). */
+  readonly deck: DeckSpec | null;
   /** Centreline samples a→b, and the distance along at each. */
   readonly xs: Float32Array;
   readonly zs: Float32Array;
@@ -102,6 +128,8 @@ export interface RoadHit {
   dist: number;
   /** The junction disc the point is in, or -1. */
   node: number;
+  /** The road's height there (0 unless it's on a deck), m. */
+  height?: number;
 }
 
 export type TurnKind = 'straight' | 'left' | 'right' | 'uturn';
@@ -127,6 +155,8 @@ export class RoadGraph {
   maxZ = -Infinity;
   /** The specs the edges were built from (their via points: map files write these, not the samples). */
   readonly specs: readonly EdgeSpec[];
+  /** The edges on decks. */
+  readonly raised: number[] = [];
   private cells = new Map<number, number[]>();
   private distCache = new Map<number, Float64Array>();
 
@@ -169,6 +199,7 @@ export class RoadGraph {
       access: spec.access ?? 'open',
       major: !!spec.major,
       speed: spec.speed ?? (spec.kind === 'boulevard' || spec.kind === 'causeway' ? 17 : 12),
+      deck: spec.deck && spec.deck.height > 0 ? { ...spec.deck } : null,
       xs,
       zs,
       cum,
@@ -176,6 +207,7 @@ export class RoadGraph {
     });
     A.edges.push(id);
     if (spec.b !== spec.a) B.edges.push(id);
+    if (this.edges[id].deck) this.raised.push(id);
   }
 
   private index(): void {
@@ -219,6 +251,66 @@ export class RoadGraph {
     }
     const segLen = cum[hi] - cum[lo] || 1;
     return segPose(E, lo, (s - cum[lo]) / segLen, out);
+  }
+
+  /**
+   * The road's height `s` m along edge a→b: 0 on the ground and in the
+   * junction discs; on a deck, eased up its ramp from the disc's edge to
+   * the deck's height and back down the other end.
+   */
+  heightAt(edge: number, s: number): number {
+    const E = this.edges[edge];
+    const D = E.deck;
+    if (!D) return 0;
+    const up = (s - this.nodes[E.a].radius) / D.rampA;
+    const down = (E.length - this.nodes[E.b].radius - s) / D.rampB;
+    const k = up < down ? up : down;
+    if (k <= 0) return 0;
+    if (k >= 1) return D.height;
+    // Eased at both ends of the ramp: no kink at its foot or its top.
+    return D.height * k * k * (3 - 2 * k);
+  }
+
+  /** Slope of the road a→b at `s` along edge (rise per metre; + climbing toward b). */
+  slopeAt(edge: number, s: number): number {
+    if (!this.edges[edge].deck) return 0;
+    return this.heightAt(edge, s + 0.5) - this.heightAt(edge, s - 0.5);
+  }
+
+  /**
+   * The height of the road surface under someone at (x, z) whose feet (or
+   * wheels) are at `y`: a deck's height where they're on one (kerb to kerb
+   * and a little over, DECK_LIP), else 0 (the ground, or a road on it).
+   */
+  floorAt(x: number, z: number, y = 0): number {
+    if (this.raised.length === 0) return 0;
+    const h = this.nearest(x, z, 20, HIT, y);
+    if (!h || h.node >= 0) return 0;
+    const E = this.edges[h.edge];
+    if (!E.deck || h.dist > E.width / 2 + DECK_LIP) return 0;
+    return h.height ?? 0;
+  }
+
+  /**
+   * Is (x, z) under (or on) a deck's raised part, within `pad` m of its
+   * sides? For placing tall things (trees, poles) at load; not a hot path.
+   */
+  underDeck(x: number, z: number, pad = 0, minHeight = 0.5): boolean {
+    for (const e of this.raised) {
+      const E = this.edges[e];
+      const reach = E.width / 2 + pad;
+      for (let i = 0; i < E.xs.length - 1; i++) {
+        const ax = E.xs[i], az = E.zs[i];
+        const dx = E.xs[i + 1] - ax, dz = E.zs[i + 1] - az;
+        const l2 = dx * dx + dz * dz || 1;
+        let t = ((x - ax) * dx + (z - az) * dz) / l2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const px = ax + dx * t - x, pz = az + dz * t - z;
+        if (px * px + pz * pz > reach * reach) continue;
+        if (this.heightAt(e, E.cum[i] + t * Math.sqrt(l2)) >= minHeight) return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -356,9 +448,11 @@ export class RoadGraph {
 
   /**
    * The road nearest (x, z) within `maxDist` of its centreline, or null.
-   * Inside a junction disc `node` is set and `dist` is 0.
+   * Inside a junction disc `node` is set and `dist` is 0. Only road within
+   * LEVEL_SLACK of height `y` counts (the ground's unless given): on a deck
+   * pass the deck's height.
    */
-  nearest(x: number, z: number, maxDist: number, out: RoadHit): RoadHit | null {
+  nearest(x: number, z: number, maxDist: number, out: RoadHit, y = 0): RoadHit | null {
     let best = maxDist * maxDist;
     let found = false;
     const r = Math.ceil(maxDist / CELL);
@@ -381,11 +475,16 @@ export class RoadGraph {
           const pz = az + dz * t - z;
           const d2 = px * px + pz * pz;
           if (d2 < best) {
+            const segL = Math.sqrt(l2);
+            const s = E.cum[i] + t * segL;
+            // Another level (a deck overhead, or the road under one): not this one's.
+            const h = E.deck ? this.heightAt(e, s) : 0;
+            if (h - y > LEVEL_SLACK || y - h > LEVEL_SLACK) continue;
             best = d2;
             found = true;
-            const segL = Math.sqrt(l2);
             out.edge = e;
-            out.s = E.cum[i] + t * segL;
+            out.s = s;
+            out.height = h;
             // + to the right of a→b: right of (dx, dz) is (−dz, dx).
             out.lateral = ((x - ax) * -dz + (z - az) * dx) / segL;
             out.dist = Math.sqrt(d2);
@@ -406,9 +505,9 @@ export class RoadGraph {
     return out;
   }
 
-  /** Is (x, z) on the carriageway (kerb to kerb, junctions included)? */
-  onRoad(x: number, z: number): boolean {
-    const h = this.nearest(x, z, 20, HIT);
+  /** Is (x, z) on the carriageway (kerb to kerb, junctions included), at height `y` (the ground unless given)? */
+  onRoad(x: number, z: number, y = 0): boolean {
+    const h = this.nearest(x, z, 20, HIT, y);
     if (!h) return false;
     if (h.node >= 0) return true;
     return h.dist <= this.edges[h.edge].width / 2;

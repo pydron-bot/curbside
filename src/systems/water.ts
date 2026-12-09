@@ -20,18 +20,26 @@ const WADE_SLOPE = 0.5;
 export const WADE_OUT = 2;
 export const WADE: PedSpec = { walkSpeed: 1.8, runSpeed: 3.8, accel: 12, turnRate: 10 };
 
-/** Swimming at (x, z), not just wading. `wet` and `shore` as for standHeight. */
-export function swimsAt(w: { wet(x: number, z: number): boolean; shore(x: number, z: number): number }, x: number, z: number): boolean {
-  return w.wet(x, z) && w.shore(x, z) < -WADE_OUT;
+/** Swimming at (x, z) on floor `floor` (up on a bridge you're dry), not just wading. `wet` and `shore` as for standHeight. */
+export function swimsAt(w: { wet(x: number, z: number, y?: number): boolean; shore(x: number, z: number): number }, x: number, z: number, floor = 0): boolean {
+  return w.wet(x, z, floor) && w.shore(x, z) < -WADE_OUT;
 }
 
 /**
- * Where someone's feet are drawn at (x, z) on Low Key, m: up on a pier's
- * deck, down in the sea (deeper the further out, to SWIM_DEPTH), else 0.
- * `wet` and `deck` are the world's (world/islandWater.ts), `shore` its
- * signed distance to the coast (negative at sea).
+ * Where someone's feet are drawn at (x, z) on Low Key, m: up on a bridge or
+ * an overpass (`floor`, world/decks.ts), up on a pier's deck, down in the
+ * sea (deeper the further out, to SWIM_DEPTH), else 0. `wet` and `deck`
+ * are the world's (world/islandWater.ts), `shore` its signed distance to
+ * the coast (negative at sea).
  */
-export function standHeight(w: { wet(x: number, z: number): boolean; deck(x: number, z: number): boolean; shore(x: number, z: number): number }, deckTop: number, x: number, z: number): number {
+export function standHeight(
+  w: { wet(x: number, z: number): boolean; deck(x: number, z: number): boolean; shore(x: number, z: number): number },
+  deckTop: number,
+  x: number,
+  z: number,
+  floor = 0,
+): number {
+  if (floor > 0) return floor;
   if (w.deck(x, z)) return deckTop;
   if (!w.wet(x, z)) return 0;
   return -Math.min(SWIM_DEPTH, Math.max(0.15, -w.shore(x, z) * WADE_SLOPE));
@@ -54,10 +62,13 @@ export interface SinkSim {
   vz: number;
   yawRate: number;
   airborne: boolean;
+  /** The floor it's on (a deck's height; 0 or left out on the ground). */
+  floor?: number;
 }
 
 export interface Wet {
-  wet(x: number, z: number): boolean;
+  /** `y`: the floor the car's on (a bridge's deck is dry over the water). */
+  wet(x: number, z: number, y?: number): boolean;
 }
 
 export interface SinkHooks<V> {
@@ -94,13 +105,13 @@ export class Sinking<V extends { sim: SinkSim }> {
       const s = v.sim;
       let t = this.time.get(v);
       // Back on dry land: recycled into traffic somewhere else (the pool reuses cars).
-      if (t !== undefined && !this.water.wet(s.x, s.z)) {
+      if (t !== undefined && !this.water.wet(s.x, s.z, s.floor)) {
         this.time.delete(v);
         t = undefined;
       }
       if (t === undefined) {
         // Still flying over it (a jump off a pier) or on land.
-        if (s.airborne || s.y > 0.05 || !this.water.wet(s.x, s.z)) continue;
+        if (s.airborne || s.y > 0.05 || !this.water.wet(s.x, s.z, s.floor)) continue;
         t = 0;
         hooks.splash(v);
       }

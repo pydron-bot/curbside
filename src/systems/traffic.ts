@@ -35,6 +35,7 @@ import {
 } from '../world/roads';
 import type { SignalView } from '../world/signals';
 import { len2 } from '../core/len';
+import { LEVEL_GAP } from '../world/roadGraph';
 import { TRAITS, reactDelay, type DriverTrait } from './driverTraits';
 import type { LaneRoute } from './laneDriver';
 
@@ -127,16 +128,16 @@ export interface LaneHooks {
   spawn(x: number, z: number, rand: () => number, heading?: number): { driver: AiDriver; x: number; z: number; heading: number } | null;
   drive(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number): VehicleControls;
   reroute(ai: AiDriver, car: VehicleState, rand: () => number): void;
-  /** Take the turns that lead toward (x, z) from now on (a pursuit following the roads). */
-  aimAt(ai: AiDriver, x: number, z: number): void;
+  /** Take the turns that lead toward (x, z) from now on (a pursuit following the roads); `y`: the floor it's on (a deck's). */
+  aimAt(ai: AiDriver, x: number, z: number, y?: number): void;
 }
 
 let laneHooks: LaneHooks | null = null;
 
-/** On a road graph, steer `ai`'s turns toward (x, z) and return true; false on the grid (the caller routes itself). */
-export function aimLanes(ai: AiDriver, x: number, z: number): boolean {
+/** On a road graph, steer `ai`'s turns toward (x, z) (on floor `y`: a deck's) and return true; false on the grid (the caller routes itself). */
+export function aimLanes(ai: AiDriver, x: number, z: number, y?: number): boolean {
   if (!laneHooks) return false;
-  laneHooks.aimAt(ai, x, z);
+  laneHooks.aimAt(ai, x, z, y);
   return true;
 }
 
@@ -161,6 +162,14 @@ export interface Obstacle {
   player?: boolean;
   /** The vehicle this point is part of (a long one is several points): never in its own way. */
   owner?: VehicleState | null;
+  /** The floor it's on (a deck's height; 0 or left out on the ground): another level's isn't in the way. */
+  floor?: number;
+}
+
+/** Is obstacle `o` on another level from `car` (over or under it on a deck)? */
+export function offLevel(o: Obstacle, car: VehicleState): boolean {
+  const d = (o.floor ?? 0) - (car.floor ?? 0);
+  return d > LEVEL_GAP || d < -LEVEL_GAP;
 }
 
 /** Bodies reaching further than this from their middle show other drivers a point per collision circle, m. */
@@ -825,7 +834,7 @@ function oncomingInWay(ai: AiDriver, car: VehicleState, obstacles: Obstacle[]): 
   const clearTime = (2 * (car.body ?? CAR_BODY).reach + ROAD_WIDTH) / ai.turnSpeed + GIVE_WAY_MARGIN;
   for (const o of obstacles) {
     const other = o.owner;
-    if (!other || other === car) continue;
+    if (!other || other === car || offLevel(o, car)) continue;
     const rx = o.x - cx;
     const rz = o.z - cz;
     // Up the road ahead of us (the oncoming side), or in the junction.
@@ -859,7 +868,7 @@ function exitTaken(ai: AiDriver, car: VehicleState, obstacles: Obstacle[]): bool
   const half = ROAD_WIDTH / 2;
   for (const o of obstacles) {
     const other = o.owner;
-    if (!other || other === car) continue;
+    if (!other || other === car || offLevel(o, car)) continue;
     const rx = o.x - cx;
     const rz = o.z - cz;
     const along = rx * e.x + rz * e.z;
@@ -892,7 +901,7 @@ export function clearDistance(car: VehicleState, obstacles: Obstacle[], shift = 
   blockerIsPlayer = false;
   blockerOwner = null;
   for (const o of obstacles) {
-    if (o.owner === car) continue;
+    if (o.owner === car || offLevel(o, car)) continue;
     const rx = o.x - car.x;
     const rz = o.z - car.z;
     const along = rx * fx + rz * fz;
@@ -922,7 +931,7 @@ export function stripClear(car: VehicleState, obstacles: Obstacle[], shift: numb
   const fx = Math.sin(car.heading);
   const fz = Math.cos(car.heading);
   for (const o of obstacles) {
-    if (o.owner === car) continue;
+    if (o.owner === car || offLevel(o, car)) continue;
     const rx = o.x - car.x;
     const rz = o.z - car.z;
     const along = rx * fx + rz * fz;
@@ -941,7 +950,7 @@ export function oncomingClearOf(car: VehicleState, obstacles: Obstacle[], range:
   const fx = Math.sin(car.heading);
   const fz = Math.cos(car.heading);
   for (const o of obstacles) {
-    if (o.owner === car) continue;
+    if (o.owner === car || offLevel(o, car)) continue;
     const rx = o.x - car.x;
     const rz = o.z - car.z;
     const along = rx * fx + rz * fz;

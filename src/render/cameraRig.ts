@@ -72,6 +72,12 @@ export class CameraRig {
   private liftNow = 0;
   /** Extra height wanted (m), e.g. while armed on foot; eased in and out. */
   lift = 0;
+  /**
+   * The floor the player's on (a bridge's deck, m): the camera rises with
+   * it, eased, so a deck isn't seen from closer than the road.
+   */
+  floor = 0;
+  private floorNow = 0;
   /** Look-ahead toward the aim (world m from the target), wanted and eased (aimAt). */
   private aimWantX = 0;
   private aimWantZ = 0;
@@ -189,6 +195,7 @@ export class CameraRig {
     this.x = x;
     this.z = z;
     if (height !== undefined) this.height = height;
+    this.floorNow = this.floor;
     this.leadX = this.leadZ = 0;
     this.aimLeadX = this.aimLeadZ = this.aimWantX = this.aimWantZ = 0;
     this.timeScale = 1;
@@ -204,6 +211,7 @@ export class CameraRig {
     if (speed > 1) wantHeight += (wantHeight - o.minHeight) * ((o.verticalClimb * vz * vz) / (speed * speed));
     this.height += (wantHeight - this.height) * (1 - Math.exp(-o.zoomRate * dt));
     this.liftNow += (this.lift - this.liftNow) * (1 - Math.exp(-2 * dt));
+    this.floorNow += (this.floor - this.floorNow) * (1 - Math.exp(-3 * dt));
 
     // Lead per axis, limited to a share of what's visible on that axis.
     const halfH = (this.height + this.liftNow) * Math.tan((this.baseFov * DEG) / 2);
@@ -301,12 +309,13 @@ export class CameraRig {
     // Behind the look point along screen-down, and screen-up (rolled by the shake), both turned by yaw.
     const sy = Math.sin(this.yaw);
     const cy = Math.cos(this.yaw);
-    this.camera.position.set(this.x + jx + sy * back, h, this.z + jz + cy * back);
+    const f = this.floorNow;
+    this.camera.position.set(this.x + jx + sy * back, h + f, this.z + jz + cy * back);
     const roll = this.reducedMotion ? 0 : s * this.opts.shakeRoll * smoothNoise(t * 0.8, 3);
     const ux = Math.sin(roll);
     const uz = -Math.cos(roll);
     this.camera.up.set(ux * cy + uz * sy, 0, uz * cy - ux * sy);
-    this.camera.lookAt(this.x + jx, 0, this.z + jz);
+    this.camera.lookAt(this.x + jx, f, this.z + jz);
     const fov = (a ? a.fov : this.baseFov) + this.fov.value;
     if (Math.abs(fov - this.camera.fov) > 1e-4) {
       this.camera.fov = fov;

@@ -8,7 +8,7 @@
  * junctions, and the car parks and driveways. Each vertex carries what it
  * is and its road coordinates; the fragment shader paints from those.
  */
-import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Vector4 } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import type { LowKeyIsland } from '../../world/lowKey';
@@ -22,11 +22,13 @@ const ROAD_ONE_WAY = 2;
 const ROAD_PEDESTRIAN = 4;
 
 /** Surface kinds (aKind). */
-const K_ROAD = 0;
+export const K_ROAD = 0;
 const K_JUNCTION = 1;
 const K_WALK = 2;
 const K_PARK = 3;
 const K_DRIVE = 4;
+/** Bare concrete: the decks' parapets, sides and columns (islandDecks.ts); u, v in metres, aSurf.w a shade. */
+export const K_CONCRETE = 5;
 
 /**
  * Height over the ground, m. The layers are stacked by draw order, not
@@ -45,9 +47,11 @@ const L_PAD = 1;
 const L_ROAD = 2;
 const L_JUNCTION = 3;
 
-class Builder {
+export class Builder {
   pos: number[] = [];
-  /** kind, u (across, m), v (along, m), unused */
+  /** Normals, if any vertex was given one (else all straight up). */
+  nrm: number[] = [];
+  /** kind, u (across, m), v (along, m), shade (concrete; 0 is 1) */
   a0: number[] = [];
   /** half width, median, lanes, flags (ROAD_* bits) */
   a1: number[] = [];
@@ -62,9 +66,10 @@ class Builder {
     this.idx = this.layers[layer];
   }
 
-  vert(x: number, y: number, z: number, kind: number, u: number, v: number, p1: number[], p2: number[]): number {
+  vert(x: number, y: number, z: number, kind: number, u: number, v: number, p1: number[], p2: number[], nx = 0, ny = 1, nz = 0, shade = 0): number {
     this.pos.push(x, y, z);
-    this.a0.push(kind, u, v, 0);
+    this.nrm.push(nx, ny, nz);
+    this.a0.push(kind, u, v, shade);
     this.a1.push(...p1);
     this.a2.push(...p2);
     return this.pos.length / 3 - 1;
@@ -77,9 +82,7 @@ class Builder {
   build(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
-    const n = new Float32Array(this.pos.length);
-    for (let i = 1; i < n.length; i += 3) n[i] = 1;
-    g.setAttribute('normal', new BufferAttribute(n, 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nrm), 3));
     g.setAttribute('aSurf', new BufferAttribute(new Float32Array(this.a0), 4));
     g.setAttribute('aRoad', new BufferAttribute(new Float32Array(this.a1), 4));
     g.setAttribute('aStops', new BufferAttribute(new Float32Array(this.a2), 4));
@@ -97,6 +100,8 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
 
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
+    // A bridge or an overpass is drawn up on its deck (islandDecks.ts), not here.
+    if (E.deck) continue;
     const ra = g.nodes[E.a].radius;
     const rb = g.nodes[E.b].radius;
     const s0 = Math.max(0, ra - 1);
@@ -155,9 +160,11 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       const d = Math.min(N.radius, E.length / 2);
       g.centre(e, E.a === n ? d : E.length - d, P);
       const hw = E.width / 2;
+      // No sidewalk up a deck's ramp.
+      const ww = E.deck ? hw : hw + SIDEWALK_W;
       for (const side of [-1, 1]) {
         road.push(P.x - P.tz * hw * side, P.z + P.tx * hw * side);
-        walk.push(P.x - P.tz * (hw + SIDEWALK_W) * side, P.z + P.tx * (hw + SIDEWALK_W) * side);
+        walk.push(P.x - P.tz * ww * side, P.z + P.tx * ww * side);
       }
     }
     const fan = (pts: number[], kind: number, y: number, u: number) => {
@@ -192,9 +199,30 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
   // Drawn after the ground (renderOrder), its layers in index order; no depth
   // written (nor by the ground, islandGround.ts), so marks on the road a
   // centimetre up still draw over it.
-  const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite: false });
+  const mesh = new Mesh(geo, pavingMaterial(false));
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 2;
+  mesh.name = 'island-paving';
+  return mesh;
+}
+
+/**
+ * A hole through the decks over the player when they're under one (x, y, z
+ * of their feet, radius; radius 0: none), so a bridge never hides who you
+ * are (Look.render sets it each frame).
+ */
+export const DECK_HOLE = { value: new Vector4() };
+
+/**
+ * The paving's material: painted from each vertex's kind and road
+ * coordinates. The decks' (islandDecks.ts) is the same program writing
+ * depth, so what's under a deck stays under it.
+ */
+export function pavingMaterial(depthWrite: boolean): MeshLambertMaterial {
+  const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
+    shader.uniforms.uDeckHole = DECK_HOLE;
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <common>',
@@ -222,7 +250,17 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
       ${ISLAND_GRASS_GLSL}
-      ${PAVING_GLSL}`,
+      ${PAVING_GLSL}
+      uniform vec4 uDeckHole;`,
+    );
+    // Over the player (2 m or more above their feet), a round hole with a dithered rim.
+    shader.fragmentShader = after(
+      shader.fragmentShader,
+      '#include <clipping_planes_fragment>',
+      `if (uDeckHole.w > 0.0 && vPaveW.y > uDeckHole.y + 2.0) {
+        float d = length(vPaveW.xz - uDeckHole.xz) / uDeckHole.w;
+        if (d < 1.0 && (d < 0.75 || ubHash(floor(gl_FragCoord.xy)) > (d - 0.75) * 4.0)) discard;
+      }`,
     );
     shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = paving() * ubCloudShade(vPaveW.xz);`);
     shader.fragmentShader = after(
@@ -233,11 +271,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
     );
   };
   mat.customProgramCacheKey = () => 'curbside-island-paving';
-  const mesh = new Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 2;
-  mesh.name = 'island-paving';
-  return mesh;
+  return mat;
 }
 
 const PAVING_GLSL = /* glsl */ `
@@ -351,6 +385,13 @@ vec3 paving() {
     c *= 1.0 - 0.12 * (1.0 - joint);
     float kerb = 1.0 - smoothstep(0.18, 0.28, u);
     return mix(c, srgbP(0.86, 0.85, 0.8), kerb);
+  }
+  if (kind > 4.5) {
+    // Bare concrete (a deck's sides, parapets, columns): weathered panels, joints every 6 m along.
+    vec3 c = srgbP(0.67, 0.66, 0.62) * (0.9 + 0.08 * ubNoise(vec2(v * 0.6, u * 1.7) + w * 0.05) + 0.03 * ubHash(floor(vec2(v, u) * 6.0)));
+    float joint = ubLine(fract(v / 6.0) - 0.5, 0.49, max(fwidth(v / 6.0), 0.004));
+    float shade = vSurf.w > 0.0 ? vSurf.w : 1.0;
+    return c * shade * (1.0 - 0.2 * (1.0 - joint));
   }
   // Car parks (bays) and driveways (plain concrete).
   float hu = vRoad.x;

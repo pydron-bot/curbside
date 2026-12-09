@@ -66,7 +66,7 @@ export interface Crosswalks {
 export function hasCrosswalk(g: RoadGraph, e: number, n: number): boolean {
   const E = g.edges[e];
   const N = g.nodes[n];
-  if (E.kind === 'causeway' || N.edges.length < 2) return false;
+  if (E.kind === 'causeway' || E.deck || N.edges.length < 2) return false;
   // A bend: one crossing (over its first arm), not one each side of it.
   if (N.edges.length === 2 && e !== N.edges[0]) return false;
   const clear = E.length - g.nodes[E.a].radius - g.nodes[E.b].radius;

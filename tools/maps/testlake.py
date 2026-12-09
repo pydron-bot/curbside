@@ -2,7 +2,7 @@
 """Writes src/world/maps/testlake.json: a small hand-laid test town for the map engine
 (a 3×3 block of streets, a lake, a curved lane; a one-way pair down the west and east
 sides, stop signs where they meet Main Street, a short pedestrian street and a closed
-one). Run, then `CURBSIDE_WRITE_MAPS=1 npx vitest run
+one; a bridge over the lake and an overpass carrying High Street over the middle street). Run, then `CURBSIDE_WRITE_MAPS=1 npx vitest run
 tests/mapFiles.test.ts` puts it in canonical form."""
 import json, math, random, os
 random.seed(7)
@@ -21,20 +21,36 @@ for i, x in enumerate(xs):
 PX = -75
 nodes.append({"id": "plaza", "x": PX, "z": -S})
 nodes.append({"id": "plaza-end", "x": PX, "z": -S - 55})
-def edge(eid, a, b, style="street", width=12, lanes=(1, 1), speed=12, via=None, median=None, access=None, major=False):
+# High Street's ends on the west and east sides (it rides an overpass over the middle street),
+# and the lake bridge's on Main Street and the south road.
+HZ = -75
+BX = 75
+nodes.append({"id": "high-w", "x": -S, "z": HZ})
+nodes.append({"id": "high-e", "x": S, "z": HZ})
+nodes.append({"id": "lake-n", "x": BX, "z": 0})
+nodes.append({"id": "lake-s", "x": BX, "z": 170})
+def edge(eid, a, b, style="street", width=12, lanes=(1, 1), speed=12, via=None, median=None, access=None, major=False, deck=None):
     e = {"id": eid, "a": a, "b": b, "style": style, "width": width, "lanes": list(lanes), "speed": speed}
     if via: e["via"] = via
     if median: e["median"] = median
     if access: e["access"] = access
     if major: e["major"] = True
+    if deck: e["deck"] = deck
     edges.append(e)
 # Main Street east-west through the middle: a boulevard, the main road.
 edge("main-w", nid(0, 1), nid(1, 1), "boulevard", 24, (2, 2), 17, median=4, major=True)
-edge("main-e", nid(1, 1), nid(2, 1), "boulevard", 24, (2, 2), 17, median=4, major=True)
-# The west side one way south (a→b), the east side one way north (b→a): two lanes each.
-for j in range(2):
-    edge(f"ns0{j}", nid(0, j), nid(0, j + 1), lanes=(2, 0))
-    edge(f"ns2{j}", nid(2, j), nid(2, j + 1), lanes=(0, 2))
+edge("main-e", nid(1, 1), "lake-n", "boulevard", 24, (2, 2), 17, median=4, major=True)
+edge("main-e2", "lake-n", nid(2, 1), "boulevard", 24, (2, 2), 17, median=4, major=True)
+# The west side one way south (a→b), the east side one way north (b→a): two lanes each
+# (the north halves split where High Street meets them).
+edge("ns00", nid(0, 0), "high-w", lanes=(2, 0)); edge("ns00b", "high-w", nid(0, 1), lanes=(2, 0))
+edge("ns20", nid(2, 0), "high-e", lanes=(0, 2)); edge("ns20b", "high-e", nid(2, 1), lanes=(0, 2))
+edge("ns01", nid(0, 1), nid(0, 2), lanes=(2, 0))
+edge("ns21", nid(2, 1), nid(2, 2), lanes=(0, 2))
+# High Street: over the middle street on a deck 6.5 m up, 45 m ramps each end.
+edge("high", "high-w", "high-e", deck={"height": 6.5, "ramp": 45})
+# The lake bridge: off Main Street, 4.5 m over the water, down to the south road.
+edge("lake-br", "lake-n", "lake-s", deck={"height": 4.5, "ramp": [28, 26]})
 edge("mid-n", nid(1, 0), nid(1, 1))
 # Closed (roadworks): barriers across both ends; the lights at Main Street give it no turn.
 edge("mid-s", nid(1, 1), nid(1, 2), access="closed")
@@ -43,7 +59,8 @@ edge("north-w", nid(0, 0), "plaza"); edge("north-w2", "plaza", nid(1, 0)); edge(
 edge("plaza-walk", "plaza", "plaza-end", width=10, access="pedestrian")
 # The south-east road bends out round the lake's shore.
 edge("south-w", nid(0, 2), nid(1, 2))
-edge("south-e", nid(1, 2), nid(2, 2), "lane", 9, via=[[50, 168], [100, 168]])
+edge("south-e", nid(1, 2), "lake-s", "lane", 9, via=[[40, 166]])
+edge("south-e2", "lake-s", nid(2, 2), "lane", 9, via=[[110, 166]])
 # Lots along both sides of every straight street, fronts to the road.
 SIGNS = ["TIKI LOUNGE", "PALM MOTEL", "BAIT & TACKLE"]
 def frontage(ax, az, bx, bz, skip=None):
@@ -66,13 +83,16 @@ def frontage(ax, az, bx, bz, skip=None):
 LX, LZ, RX, RZ = 75, 75, 48, 38
 lake = lambda x, z: (x - LX) ** 2 / (RX + 22) ** 2 + (z - LZ) ** 2 / (RZ + 22) ** 2 < 1
 for (a, b) in [((-S, -S), (0, -S)), ((0, -S), (S, -S)), ((-S, -S), (-S, 0)), ((-S, 0), (-S, S)), ((S, -S), (S, 0)), ((S, 0), (S, S)), ((0, -S), (0, 0)), ((0, 0), (0, S)), ((-S, S), (0, S))]:
-    frontage(*a, *b, skip=lambda x, z: lake(x, z) or (abs(x - PX) < 16 and z < -S))
+    frontage(*a, *b, skip=lambda x, z: lake(x, z) or (abs(x - PX) < 16 and z < -S) or abs(z - HZ) < 16)
 for i in range(12):
     x = -S + 10 + i * 25
     props.append({"kind": "streetlamp", "x": x, "z": -16.5, "heading": 0})
-    props.append({"kind": "streetlamp", "x": x + 12, "z": 16.5, "heading": math.pi})
+    # Not in the bridge's road.
+    if abs(x + 12 - BX) > 10: props.append({"kind": "streetlamp", "x": x + 12, "z": 16.5, "heading": math.pi})
 for k in range(18):
     a = k / 18 * 2 * math.pi
+    # None under the bridge.
+    if abs(LX + (RX + 14) * math.cos(a) - BX) < 14: continue
     props.append({"kind": "palm", "x": round(LX + (RX + 14) * math.cos(a), 2), "z": round(LZ + (RZ + 14) * math.sin(a), 2), "heading": round(a, 4), "scale": 1.1})
 for k in range(6):
     parking.append({"x": -S + 7.5, "z": -120 + k * 8, "heading": 0})

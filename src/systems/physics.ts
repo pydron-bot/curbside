@@ -217,7 +217,8 @@ function resolveStatic(s: VehicleState, grid: StaticGrid, contact: Point | undef
 export function bodiesMayTouch(a: VehicleState, b: VehicleState): boolean {
   const reach = bodyOf(a).reach + bodyOf(b).reach;
   if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return false;
-  return Math.abs(a.y - b.y) <= CLEARANCE;
+  // Heights over the ground: a car on a deck (floor) is over the ones under it.
+  return Math.abs(a.y + (a.floor ?? 0) - b.y - (b.floor ?? 0)) <= CLEARANCE;
 }
 
 /**

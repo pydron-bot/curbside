@@ -54,7 +54,8 @@ export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: n
   const lanes: number[] = [];
   for (let e = 0; e < g.edges.length; e++) {
     const k = g.edges[e].kind;
-    if (k !== 'boulevard' && k !== 'street') continue;
+    // Not up on a deck either (no sidewalk there).
+    if ((k !== 'boulevard' && k !== 'street') || g.edges[e].deck) continue;
     // Only by lanes the buses drive (one way up a one-way street; none on a closed or pedestrian one).
     for (const lane of [laneOf(e, 0), laneOf(e, 1)]) if (g.drivable(lane)) lanes.push(lane);
   }

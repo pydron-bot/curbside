@@ -105,7 +105,7 @@ export function graphTurfBorders(
   const P = { x: 0, z: 0, tx: 0, tz: 1 };
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind === 'causeway') continue;
+    if (E.kind === 'causeway' || E.deck) continue;
     const s0 = g.nodes[E.a].radius + 1;
     const s1 = E.length - g.nodes[E.b].radius - 1;
     for (const side of [1, -1]) {

@@ -25,6 +25,8 @@ export interface CarMesh {
   wear: number;
   /** Bodywork damage, 0 .. 1 (dents and scratches): the game sets it from health each frame. */
   damage: number;
+  /** The road's height under it (a bridge's deck), m: its shadow and light pools go there. The game sets it each frame. */
+  floor?: number;
 }
 
 /** Surface kinds, per vertex; the car shader looks up paint/glass/lights by these. */

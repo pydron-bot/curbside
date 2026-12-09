@@ -20,7 +20,8 @@
  */
 import { forwardSpeed, speed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import { turnToward, type Dir } from '../world/roads';
-import { aimLanes, driveAi, rerouteAi, type AiDriver, type Obstacle } from './traffic';
+import { LEVEL_GAP } from '../world/roadGraph';
+import { aimLanes, driveAi, offLevel, rerouteAi, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 
 export type PursuitMode = 'route' | 'chase' | 'ram' | 'pit' | 'box';
@@ -38,6 +39,8 @@ export interface PursuitTarget {
   seen: boolean;
   /** The position is current (seen, or dispatch is tracking them): drive there flat out. */
   known: boolean;
+  /** The floor they're on (a bridge's or an overpass's deck; 0 or left out on the ground). */
+  floor?: number;
 }
 
 export interface PursuitDriver {
@@ -177,6 +180,9 @@ export function headOn(car: VehicleState, t: PursuitTarget): boolean {
 /** Pick this step's mode. */
 export function choosePursuitMode(d: PursuitDriver, car: VehicleState, t: PursuitTarget, distance: number): PursuitMode {
   if (!t.seen || distance > ROUTE_DISTANCE) return 'route';
+  // Up on a deck over us, or down under one: the way there is by the roads.
+  const level = (t.floor ?? 0) - (car.floor ?? 0);
+  if (level > LEVEL_GAP || level < -LEVEL_GAP) return 'route';
   const quarrySpeed = len2(t.vx, t.vz);
   if (d.boxes && distance < BOX_DISTANCE && (!t.inCar || quarrySpeed < BOX_SPEED)) return 'box';
   if (d.aggression >= 0.5 && d.ramCooldown <= 0 && distance < RAM_DISTANCE && !headOn(car, t)) {
@@ -217,7 +223,7 @@ export function drivePursuit(
     d.road.urgent = true;
     const c = driveAi(d.road, car, obstacles, rand, dt);
     // driveAi picks turns at random as it passes a junction: steer it toward the goal instead.
-    if (!aimLanes(d.road, t.x, t.z) && d.road.phase === 'approach') d.road.next = routeToward(d.road.ix, d.road.iz, d.road.dir, t.x, t.z);
+    if (!aimLanes(d.road, t.x, t.z, t.floor) && d.road.phase === 'approach') d.road.next = routeToward(d.road.ix, d.road.iz, d.road.dir, t.x, t.z);
     return c;
   }
 
@@ -333,7 +339,7 @@ function swerve(car: VehicleState, obstacles: Obstacle[], t: PursuitTarget, out:
   let bestAlong = reach;
   let side = 0;
   for (const o of obstacles) {
-    if (o.owner === car) continue;
+    if (o.owner === car || offLevel(o, car)) continue;
     const rx = o.x - car.x;
     const rz = o.z - car.z;
     const along = rx * fx + rz * fz;

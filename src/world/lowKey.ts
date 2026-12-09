@@ -17,6 +17,7 @@ import { stopLineBack } from './crosswalks';
 import type { Obb, Rect } from './city';
 import { FIREHOUSE_APRON, FIREHOUSE_D, FIREHOUSE_DOOR_X, FIREHOUSE_W, type FireStation, type Station } from './landmarks';
 import type { Area } from './areas';
+import { planDecks, type DeckPlan } from './decks';
 
 export type { Obb } from './city';
 import type { StreetProp, StreetPropKind } from './streetProps';
@@ -129,6 +130,8 @@ export interface LowKeyIsland {
   obstacles: Rect[];
   /** The street lamps' posts among `obstacles` (by index into `props`): a car at speed knocks one down (systems/poles.ts). */
   posts: Array<{ prop: number; rect: Rect }>;
+  /** Bridges and overpasses: their parapets, ramps and columns (world/decks.ts). */
+  decks: DeckPlan;
   /** Everything worth drawing, with a margin: the ground and the sea extend past it. */
   bounds: Rect;
 }
@@ -779,7 +782,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
 }
 
 /** What an island is made of: the rest (lamp heads, collision, the causeways' ends, bounds) follows from it. */
-export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'posts' | 'roadEnds' | 'bounds' | 'coast' | 'beach'>;
+export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'posts' | 'roadEnds' | 'bounds' | 'coast' | 'beach' | 'decks'>;
 
 /** Trees and palms stand on a trunk (collision), m either side. */
 const TRUNK_HALF = 0.4;
@@ -846,6 +849,9 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
       if (sb < Infinity) bar(e, sb, false, 0);
     }
   }
+  // Bridges and overpasses: solid from the ground where they're low, and their columns.
+  const decks = planDecks(graph);
+  obstacles.push(...decks.ground);
   // Lamps at the piers' ends.
   for (const p of piers) {
     if (!p.lamp) continue;
@@ -861,7 +867,7 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
   for (const s of shapes) if (s.kind === 'land') for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
   for (const n of graph.nodes) add(n.x, n.z);
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
-  return { ...parts, coast, beach, lamps, obstacles, posts, roadEnds, bounds };
+  return { ...parts, coast, beach, lamps, obstacles, posts, roadEnds, bounds, decks };
 }
 
 /** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */

@@ -1,7 +1,8 @@
 /**
  * Where Low Key's sea is deep enough to sink a car or set someone swimming:
- * past the shore's edge, but not on a road over the water (a causeway) or a
- * pier's deck.
+ * past the shore's edge, but not on a road over the water (a causeway, a
+ * bridge's deck) or a pier's deck. By level: under a bridge it's still
+ * water; up on it (`y`, the floor someone's on) it's dry.
  * Pure (no three.js); the field is the coast's baked distance (islandField.ts).
  */
 import { coastDistance, type IslandField } from './islandField';
@@ -15,10 +16,10 @@ export const CAR_DEPTH = 6;
 export const DECK_TOP = 0.75;
 
 export interface IslandWater {
-  /** Is (x, z) water you swim in? */
-  wet(x: number, z: number): boolean;
-  /** Is (x, z) deep enough to sink a car (past the shallows)? */
-  deep(x: number, z: number): boolean;
+  /** Is (x, z) water you swim in (for someone on floor `y`: 0, the ground's, unless given)? */
+  wet(x: number, z: number, y?: number): boolean;
+  /** Is (x, z) deep enough to sink a car (past the shallows), on floor `y`? */
+  deep(x: number, z: number, y?: number): boolean;
   /** Is (x, z) on a pier's deck (stand DECK_TOP up)? */
   deck(x: number, z: number): boolean;
   /** Signed distance to the coast, m (+ on land): for steering a swimmer back. */
@@ -66,20 +67,20 @@ export function islandWater(island: LowKeyIsland, field: IslandField): IslandWat
     }
     return best;
   };
-  const onCauseway = (x: number, z: number): boolean => {
+  const onCauseway = (x: number, z: number, y: number): boolean => {
     if (!anyOver) return false;
-    const h = g.nearest(x, z, 20, hit);
+    const h = g.nearest(x, z, 20, hit, y);
     if (!h) return false;
     if (h.node >= 0) return true;
     // A little over the edge still holds (the barrier's lip).
     return overWater[h.edge] === 1 && h.dist <= g.edges[h.edge].width / 2 + 0.6;
   };
   return {
-    wet(x, z) {
-      return coastDistance(field, x, z) < -SHORE_GRACE && !onDeck(x, z) && !onCauseway(x, z);
+    wet(x, z, y = 0) {
+      return coastDistance(field, x, z) < -SHORE_GRACE && !onDeck(x, z) && !onCauseway(x, z, y);
     },
-    deep(x, z) {
-      return coastDistance(field, x, z) < -CAR_DEPTH && !onDeck(x, z) && !onCauseway(x, z);
+    deep(x, z, y = 0) {
+      return coastDistance(field, x, z) < -CAR_DEPTH && !onDeck(x, z) && !onCauseway(x, z, y);
     },
     deck: onDeck,
     shore(x, z) {

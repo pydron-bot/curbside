@@ -38,7 +38,7 @@ export function placePowerLines(island: LowKeyIsland, free: (x: number, z: numbe
   const P = { x: 0, z: 0, tx: 0, tz: 1 };
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind !== 'street') continue;
+    if (E.kind !== 'street' || E.deck) continue;
     const side = e % 2 === 0 ? -1 : 1;
     const ra = g.nodes[E.a].radius;
     const rb = g.nodes[E.b].radius;

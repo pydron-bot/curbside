@@ -309,8 +309,8 @@ export class DrivingFx {
         continue;
       }
       this.damage(v, rec, dt, scale);
-      // Wrecks, cars off the ground and cars in the sea leave no marks.
-      if (v.damage.wrecked || s.y > 0.05 || (wetAt !== null && wetAt(s.x, s.z))) {
+      // Wrecks, cars off the ground, up a ramp or on a deck (the marks lie on the ground) and cars in the sea leave no marks.
+      if (v.damage.wrecked || s.y > 0.05 || (s.floor ?? 0) > 0.05 || (wetAt !== null && wetAt(s.x, s.z))) {
         rec.left.reset();
         rec.right.reset();
         continue;

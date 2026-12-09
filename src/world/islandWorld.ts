@@ -97,7 +97,11 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
 
   const water = islandWater(island, field);
   // Power poles down the streets (before the street props are listed: they're among them).
-  const power = placePowerLines(island, (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 0.6)) && island.props.every((p) => Math.hypot(p.x - x, p.z - z) > 2.5));
+  // None near a bridge or an overpass: the wires would run through its deck (a pole left out leaves a gap too wide to wire).
+  const power = placePowerLines(
+    island,
+    (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 0.6)) && island.props.every((p) => Math.hypot(p.x - x, p.z - z) > 2.5) && !island.graph.underDeck(x, z, 18),
+  );
   island.props.push(...power.poles);
   // The §16 models: pier lamps, buoys, the beach, flame trees, pennants, signal heads, boats, the lighthouse.
   const dressed = dressIsland(island, water);

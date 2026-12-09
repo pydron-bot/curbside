@@ -81,6 +81,12 @@ export interface VehicleState {
   yawRate: number;
   /** Height of the car above the road, m (0 on the ground; >0 on a ramp or flying). */
   y: number;
+  /**
+   * Height of the road under it, m: a deck's (a bridge, an overpass:
+   * world/decks.ts), else 0. It's drawn at floor + y; cars on other floors
+   * don't touch.
+   */
+  floor?: number;
   /** Vertical speed, m/s (while airborne). */
   vy: number;
   /** Off the ground: no grip, no steering, no engine until it lands. */
@@ -148,6 +154,7 @@ export function copyVehicleState(dst: VehicleState, src: VehicleState): void {
   dst.vz = src.vz;
   dst.yawRate = src.yawRate;
   dst.y = src.y;
+  dst.floor = src.floor;
   dst.vy = src.vy;
   dst.airborne = src.airborne;
   dst.slide = src.slide;
@@ -553,7 +560,7 @@ const SPIN_POWER = 0.35;
 export const SPIN_RECOVER = 0.7;
 
 export function createVehicleState(x = 0, z = 0, heading = Math.PI): VehicleState {
-  return { x, z, heading, vx: 0, vz: 0, yawRate: 0, y: 0, vy: 0, airborne: false, slide: 0, burnout: 0, launchTime: 0, spin: 0, signal: 0, signalEdge: -1, signalNode: -1 };
+  return { x, z, heading, vx: 0, vz: 0, yawRate: 0, y: 0, floor: 0, vy: 0, airborne: false, slide: 0, burnout: 0, launchTime: 0, spin: 0, signal: 0, signalEdge: -1, signalNode: -1 };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

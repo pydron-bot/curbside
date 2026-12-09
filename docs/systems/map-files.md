@@ -40,6 +40,12 @@ works out from it is derived at load. Plan and stages:
   main road (Low Key's boulevard); traffic off the others gives way to it
   at plain junctions. Routing (`lanesFrom`, `distancesTo`, `drivable`)
   keeps to the ways traffic may drive.
+- **Decks**: `deck: { height, ramp }` raises an edge (a bridge or an
+  overpass; [decks.md](decks.md)). `height` 1–12 m is the road surface;
+  `ramp` is one length or `[a end, b end]`, m, from the edge of each
+  junction's disc (default 7 m per metre of height, written only when not
+  the default; one number when both ends match). Its junctions stay on the
+  ground.
 - **Nodes**: `control` `signal` (lights: no arm for a lane nobody drives
   in on) or `stop` (drivers off a minor road stop at the line, then give
   way); `barrier: true` on a dead end puts a barrier across the road 1 m
@@ -55,7 +61,9 @@ works out from it is derived at load. Plan and stages:
 - `parseMapFile(textOrJson) → { map, problems }` never throws. Bad entries
   are dropped with a reason (unknown kind, style or access, an edge to a
   missing node, a repeated id, lanes that are neither the same both ways
-  nor one way). An unknown `control` is reported and left off; a one-way
+  nor one way). A bad deck (height out of range, a ramp steeper than 1 in 4,
+  or ramps that don't fit between the junctions' discs, measured along the
+  curve) is reported and the road kept on the ground. An unknown `control` is reported and left off; a one-way
   road to a dead end is reported but kept. It refuses the whole map (null)
   when it isn't JSON, isn't `curbside-map`, has another version, has no
   usable id or no spawn, or covers more than `MAP_MAX_EXTENT` (2 km) either

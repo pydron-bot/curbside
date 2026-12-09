@@ -35,7 +35,8 @@ import { WorldProps } from './worldProps';
 import { publicUrl } from '../core/paths';
 import type { IslandWorld } from '../world/islandWorld';
 import { createIslandGround } from './island/islandGround';
-import { createIslandPaving } from './island/islandPaving';
+import { DECK_HOLE, createIslandPaving } from './island/islandPaving';
+import { createIslandDecks } from './island/islandDecks';
 import { createIslandBuildings } from './island/islandBuildings';
 import { createSky, type Sky } from './island/sky';
 import { createPowerLines } from './island/powerLines';
@@ -53,8 +54,10 @@ export interface PlayerView {
   alive: boolean;
   /** Driving: how far the vehicle's body reaches (CarBody.reach), sizing the ring. */
   reach: number;
-  /** On foot: the ground under them, m (a pier's deck; 0 elsewhere). */
+  /** The ground under them, m: on foot a pier's deck, on foot or driving a bridge's; 0 elsewhere. */
   y?: number;
+  /** Under a bridge or an overpass: a hole opens in its deck over them. */
+  under?: boolean;
 }
 
 /** Marker colour (linear): a warm gold that reads on asphalt, paving and grass. */
@@ -164,6 +167,9 @@ export class Look {
       const root = new Object3D();
       root.name = 'island';
       root.add(createIslandPaving(islandWorld.island));
+      // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
+      const decks = createIslandDecks(islandWorld.island);
+      if (decks) root.add(decks.deck, decks.shadow);
       const buildings = createIslandBuildings(islandWorld.island);
       root.add(buildings.root);
       root.add(createPowerLines(islandWorld.power));
@@ -280,6 +286,9 @@ export class Look {
     this.pickups.update(worldUniforms.uTime.value, this.glows, view);
     camera.getWorldPosition(this.eyeAt);
     this.aimSeeThrough(p);
+    const hole = DECK_HOLE.value;
+    if (p && p.alive && p.under) hole.set(p.x, p.y ?? 0, p.z, p.driving ? 3 + p.reach : 3.2);
+    else hole.w = 0;
     this.glows.eye.x = this.eyeAt.x;
     this.glows.eye.y = this.eyeAt.y;
     this.glows.eye.z = this.eyeAt.z;
@@ -428,11 +437,13 @@ export class Look {
       const fast = Math.min(1, Math.max(0, (p.speed - 4) / 10));
       const k = (0.35 + 0.2 * pulse) * Math.max(0.3, 1 - fast);
       const m = driveMarker(p.reach, this.markerSize);
-      this.glows.addFlat(p.x, 0.05, p.z, p.heading, m.ring, m.ring, r * k, g * k, b * k, GLOW.ring);
+      // On the road's floor (a bridge's deck), not the ground under it.
+      const y = p.y ?? 0;
+      this.glows.addFlat(p.x, y + 0.05, p.z, p.heading, m.ring, m.ring, r * k, g * k, b * k, GLOW.ring);
       if (fast > 0.05) {
         const kc = 0.8 * fast;
         const ahead = m.ahead;
-        this.glows.addFlat(p.x + Math.sin(p.heading) * ahead, 0.06, p.z + Math.cos(p.heading) * ahead, p.heading, 1.5 * m.chevron, 1.1 * m.chevron, r * kc, g * kc, b * kc, GLOW.chevron);
+        this.glows.addFlat(p.x + Math.sin(p.heading) * ahead, y + 0.06, p.z + Math.cos(p.heading) * ahead, p.heading, 1.5 * m.chevron, 1.1 * m.chevron, r * kc, g * kc, b * kc, GLOW.chevron);
       }
     }
   }

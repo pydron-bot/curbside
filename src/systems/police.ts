@@ -183,6 +183,8 @@ export interface Suspect {
   down: boolean;
   /** Their car, if driving. */
   car: VehicleState | null;
+  /** The floor they're on (a deck's height; 0 or left out on the ground). */
+  floor?: number;
   /** In play (alive, free, not behind the title): otherwise nobody chases. */
   active: boolean;
 }
@@ -327,6 +329,7 @@ export class PoliceForce {
     q.vx = q.vz = 0;
     q.heading = t.heading;
     q.inCar = t.inCar;
+    q.floor = t.floor;
     q.seen = q.known = false;
     return q;
   }
@@ -395,6 +398,7 @@ export class PoliceForce {
     t.vz = s.vz;
     t.heading = s.heading;
     t.inCar = s.inCar;
+    t.floor = s.floor;
   }
 
   /** Call `fn` with each officer's current mode (tests, debugging). */

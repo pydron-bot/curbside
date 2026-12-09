@@ -108,7 +108,7 @@ export function inLane(g: RoadGraph, lane: number, s: number, k: number, out: Ke
 
 /** Is `s` m along `lane` at least `clear` m from both its junctions (and not on a causeway, or a lane nobody drives)? */
 export function midBlock(g: RoadGraph, lane: number, s: number, clear: number): boolean {
-  if (g.edges[laneEdge(lane)].kind === 'causeway' || !g.drivable(lane)) return false;
+  if (g.edges[laneEdge(lane)].kind === 'causeway' || g.edges[laneEdge(lane)].deck || !g.drivable(lane)) return false;
   return s >= g.laneStart(lane) + clear && s <= g.laneEnd(lane) - clear;
 }
 
@@ -154,7 +154,7 @@ export function pickKerb(
   let found = false;
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind === 'causeway') continue;
+    if (E.kind === 'causeway' || E.deck) continue;
     // Nowhere along this road can come within `hi` (no further from its start than its length and width): skip it.
     if (len2(E.xs[0] - x, E.zs[0] - z) > hi + E.length + E.width) continue;
     for (const back of [0, 1] as const) {

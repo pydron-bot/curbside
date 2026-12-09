@@ -420,6 +420,7 @@ export class Heat {
     s.vz = at.vz;
     s.heading = car ? car.sim.heading : player.ped.heading;
     s.inCar = car !== null;
+    s.floor = player.floor;
     s.armed = !car && player.arsenal.current !== null;
     s.down = !car && player.stunned > 0;
     s.car = car ? car.sim : null;
@@ -587,6 +588,7 @@ export class Heat {
     t.vz = s.vz;
     t.heading = s.heading;
     t.inCar = s.inCar;
+    t.floor = s.floor;
   }
 }
 

@@ -46,6 +46,7 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
     access: e.access,
     major: e.major,
     speed: e.speed,
+    deck: e.deck ? { height: e.deck.height, rampA: e.deck.ramp[0], rampB: e.deck.ramp[1] } : undefined,
   }));
   const signIndex = new Map(SIGNS.map((s, i) => [s.name, i]));
   const lots: Lot[] = map.lots.map((l) => ({ kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed }));
@@ -115,6 +116,7 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
           ...(e.access !== 'open' ? { access: e.access } : {}),
           ...(e.major ? { major: true as const } : {}),
           speed: e.speed,
+          ...(e.deck ? { deck: { height: e.deck.height, ramp: [e.deck.rampA, e.deck.rampB] as [number, number] } } : {}),
           ...(via?.length ? { via: via.map((p): Pt => [p.x, p.z]) } : {}),
         };
       }),
