@@ -7,12 +7,13 @@
  * crew's bins the kerbside `trash_bin` (the `street` family, which is in
  * view nearly everywhere). A player in a street race (RACE CRASHER) sees
  * the next junction marked on the road (a chevron the way out, a ring),
- * and the car they won ringed in gold. No mesh or program of its own;
+ * and the car they won ringed in gold. On a road graph a race's finish line
+ * is chequered across the road, a gold beacon at each end. No mesh or program of its own;
  * nothing allocates per frame. Police lights are the cars'
  * own (CarMesh.siren).
  */
 import type { Rect } from '../world/city';
-import type { StreetRaces } from '../game/scenes/streetRaces';
+import type { FinishLine, StreetRaces } from '../game/scenes/streetRaces';
 import type { Accidents } from '../game/scenes/accidents';
 import type { DoubleParking } from '../game/scenes/doubleParking';
 import type { Vehicle } from '../game/population';
@@ -21,6 +22,7 @@ import { near } from './cityLifeLook';
 import type { Effects } from './effects';
 import { GLOW, type GlowSprites } from './glowSprites';
 import type { WorldProps } from './worldProps';
+import { beacon, chequer, MARK } from './progressLook';
 import { BLOCK_SIZE } from '../world/city';
 import { dirHeading } from '../world/roads';
 import { routeTurn } from '../systems/trafficScenes';
@@ -51,6 +53,11 @@ export class RaceLook implements CityLookPart {
         glows.addFlat(x, 0.07, z, out, 4.5, 4.5, (last ? 2 : 1.9) * k, (last ? 1.5 : 0.3) * k, (last ? 0.3 : 1.2) * k, GLOW.chevron);
         glows.addFlat(x, 0.06, z, this.time, 10, 10, 0.9 * k, (last ? 0.7 : 0.15) * k, (last ? 0.15 : 0.6) * k, GLOW.ring);
       }
+    }
+    // On a road graph: each race's finish line across the road, chequered, posts of light at its ends (brighter when the player's in it).
+    for (const race of this.races.races) {
+      const f = race.finish;
+      if (f && near(view, f.x, f.z, f.half + 2)) finishLine(glows, f, race === r ? 0.9 + 0.3 * pulse : 0.6);
     }
     const pz = this.races.prize;
     if (pz && pz.handed) {
@@ -88,6 +95,14 @@ export class RaceLook implements CityLookPart {
       }
     }
   }
+}
+
+/** A chequered strip across the road at a finish line (the race mode's), and a beacon at each end. */
+function finishLine(glows: GlowSprites, f: FinishLine, k: number): void {
+  const h = Math.atan2(f.tx, f.tz);
+  chequer(glows, f.x, f.z, h, f.half * 2, k, Math.max(8, Math.round(f.half / 0.9)));
+  // Across: right of travel is (−tz, tx).
+  for (const side of [-1, 1]) beacon(glows, f.x - f.tz * side * (f.half + 0.4), f.z + f.tx * side * (f.half + 0.4), 1.4, 10, MARK.gold, k);
 }
 
 /** Hazard lights on crashed cars and double-parked trucks; the courier's parcels, the crew's bins. */

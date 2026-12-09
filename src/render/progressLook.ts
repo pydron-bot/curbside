@@ -155,12 +155,11 @@ export function gate(g: GlowSprites, x: number, z: number, heading: number, widt
 }
 
 /** A chequered start line across the road (white squares in two rows), `heading` the way out. */
-export function chequer(g: GlowSprites, x: number, z: number, heading: number, width: number, k: number): void {
+export function chequer(g: GlowSprites, x: number, z: number, heading: number, width: number, k: number, n = 8): void {
   const ax = Math.cos(heading);
   const az = -Math.sin(heading);
   const fx = Math.sin(heading);
   const fz = Math.cos(heading);
-  const n = 8;
   const cell = width / n;
   for (let row = 0; row < 2; row++) {
     for (let i = 0; i < n; i++) {

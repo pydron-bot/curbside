@@ -494,7 +494,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   280–520 m off, the leader's way (`finishLine`; over it, `overLine`, first
   wins). RACE CRASHER: driving alongside a racer its way (within 35°, 10
   m/s or more, 30 m), 120 m or more from the line, and you're in; over the
-  line first and the racer nearest it hands over its car. Turf borders are where the crew changes along a pavement
+  line first and the racer nearest it hands over its car. The line is
+  drawn chequered across the road with a gold beacon at each end (brighter
+  while you're in; `RaceLook`), and it's your radar blip. Turf borders are where the crew changes along a pavement
   (`graphTurfBorders`). Tows line up on the side with more room (the
   median counts) for a car on the carriageway; a parked car off it (a car
   park, a driveway) is towed from the kerb if it's within 14 m of a
@@ -524,7 +526,6 @@ road queries allocates.
 
 ## Gaps
 
-- A race's finish line isn't drawn (nor is the grid's junction).
 - No hidden packages (Stage 5).
 - No crossing over a causeway (no sidewalks there) or an arm under 10 m;
   mid-block only jaywalkers cross.
