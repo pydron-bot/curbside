@@ -25,6 +25,8 @@
  */
 import { ServeQueue } from '../../systems/cityScenes';
 import { crowdSpot, queueSpot } from '../../world/streetSpots';
+import { kerbGraph } from '../../world/kerbside';
+import type { RoadGraph, RoadHit } from '../../world/roadGraph';
 import type { CrowdPed } from '../population';
 import type { SceneCtx } from '../cityLife';
 import { len2 } from '../../core/len';
@@ -170,7 +172,10 @@ export class Gathering {
     const s = this.spec;
     if (s.place) return s.place(i, this.spot);
     if (this.queue) return queueSpot(this.x, this.z, this.heading, s.side ?? 2, i, this.spot);
-    return crowdSpot(this.x, this.z, s.radius ?? 3, i, this.spot, this.heading, s.arc ?? Math.PI * 2);
+    crowdSpot(this.x, this.z, s.radius ?? 3, i, this.spot, this.heading, s.arc ?? Math.PI * 2);
+    const g = kerbGraph();
+    if (g) offRoad(g, this.x, this.z, this.spot);
+    return this.spot;
   }
 
   private drop(i: number): void {
@@ -180,3 +185,42 @@ export class Gathering {
     this.until.delete(c);
   }
 }
+
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const AT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+/** A ringside place pushed off the road stands this far back from its edge, m. */
+const KERB_BACK = 0.6;
+
+/**
+ * On a road graph (Low Key's 3 m sidewalks), a ring round (x, z) that's
+ * off the road keeps off it too: a place out in the road is pulled back
+ * across to the kerb on the ring's side, so the crowd lines the kerb
+ * there instead. Still facing the middle. A ring in the road (a fight in
+ * the street) is left alone.
+ */
+export function offRoad(g: RoadGraph, x: number, z: number, spot: { x: number; z: number; heading: number }): void {
+  const at = g.nearest(x, z, 20, AT);
+  if (!at || at.node >= 0) return;
+  const E = g.edges[at.edge];
+  if (at.dist <= E.width / 2) return;
+  const h = g.nearest(spot.x, spot.z, 20, HIT);
+  if (!h || (h.node < 0 && h.dist > g.edges[h.edge].width / 2)) return;
+  if (h.node < 0 && h.edge === at.edge) {
+    // Across the road to the ring's own side.
+    const side = at.lateral >= 0 ? 1 : -1;
+    const push = side * (E.width / 2 + KERB_BACK) - h.lateral;
+    g.centre(h.edge, h.s, P);
+    // Right of a→b is (−tz, tx).
+    spot.x += -P.tz * push;
+    spot.z += P.tx * push;
+  }
+  // Out in another road or a junction (a corner): in toward the middle until it's off it.
+  for (let k = 0; k < 12 && g.onRoad(spot.x, spot.z); k++) {
+    spot.x += (x - spot.x) * 0.25;
+    spot.z += (z - spot.z) * 0.25;
+  }
+  spot.heading = Math.atan2(x - spot.x, z - spot.z);
+}
+
+const P = { x: 0, z: 0, tx: 0, tz: 1 };
+

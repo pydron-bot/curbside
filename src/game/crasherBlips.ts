@@ -1,6 +1,7 @@
 /**
  * Gatecrashing on the radar (V2-12): while the player's in a street race
- * (RACE CRASHER), its next junction pulses in the racers' pink, pinned to
+ * (RACE CRASHER), its next junction (on a road graph, the finish line)
+ * pulses in the racers' pink, pinned to
  * the rim when it's off the radar; the car they won is a gold `★` (from
  * the win, as it finishes and pulls up) until they take it. update() once
  * a frame from main.ts; the options objects are reused (Radar.setBlip
@@ -32,10 +33,11 @@ export class CrasherBlips {
   update(): void {
     const r = this.races.crashing;
     const c = r?.crasher;
-    if (r && c && c.next < r.route.length) {
-      const n = r.route[c.next];
-      this.next.x = n.ix * BLOCK_SIZE;
-      this.next.z = n.iz * BLOCK_SIZE;
+    if (r && c && (r.finish || c.next < r.route.length)) {
+      // On a road graph, the finish line; on the grid, the next junction.
+      const n = r.finish ? null : r.route[c.next];
+      this.next.x = n ? n.ix * BLOCK_SIZE : r.finish!.x;
+      this.next.z = n ? n.iz * BLOCK_SIZE : r.finish!.z;
       this.radar.setBlip(NEXT, this.next);
       this.nextOn = true;
     } else if (this.nextOn) {

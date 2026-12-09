@@ -10,6 +10,7 @@
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, RGFormat } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import type { IslandField } from '../../world/islandField';
+import { ISLAND_GRASS_GLSL } from './grassGlsl';
 
 /** The plane's side, m: well past the fog in every view, so the sea meets the sky. */
 const SEA_SIZE = 6000;
@@ -40,6 +41,7 @@ export function createIslandGround(field: IslandField): Mesh {
       uniform vec2 uFieldSize;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
+      ${ISLAND_GRASS_GLSL}
       ${ISLAND_GROUND_GLSL}`,
     );
     shader.fragmentShader = replace(
@@ -128,21 +130,14 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   vec3 wetSand = srgb(0.76, 0.66, 0.47);
   float sheen = 0.0;
   if (seaK < 1.0) {
-    // Grass: lush, in patches, with darker clumps of scrub and paler worn bits.
-    float patchy = ubFbm(w * 0.045);
-    vec3 grass = mix(srgb(0.36, 0.62, 0.22), srgb(0.46, 0.7, 0.26), smoothstep(0.35, 0.7, patchy));
-    float clump = smoothstep(0.55, 0.75, ubFbm(w * 0.32 + 7.0));
-    grass = mix(grass, srgb(0.22, 0.45, 0.16), clump * 0.75);
-    float worn = smoothstep(0.7, 0.85, ubFbm(w * 0.11 + 31.0));
-    grass = mix(grass, srgb(0.62, 0.62, 0.38), worn * 0.4);
-    grass *= 0.92 + 0.12 * ubNoise(w * 2.3);
+    c = islandGrass(w, sand);
 
     // Sand: the beach, and a thin pale rim along every other shore; ripples blown into the dry sand.
     float ripple = 0.5 + 0.5 * sin(dot(w, vec2(0.83, 0.55)) * 4.0 + ubNoise(w * 0.35) * 6.0);
     vec3 dry = srgb(0.93, 0.84, 0.6) * (0.93 + 0.07 * ubNoise(w * 1.7 + vec2(0.0, ubNoise(w * 0.4) * 3.0)) + 0.03 * ripple);
     float rim = 1.0 - smoothstep(1.5, 4.5, coast);
     float beach = max(smoothstep(-px, px, sand), rim);
-    c = mix(grass, dry, beach);
+    c = mix(c, dry, beach);
     // Wet below the waves' highest reach, darkest and shiny just behind the water as it slides back;
     // a scatter of shell and weed along the tide line.
     float tideLine = reach + 0.4;

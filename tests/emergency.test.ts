@@ -14,6 +14,7 @@ import {
   alarmLit,
   alarmPattern,
   onBody,
+  TowTrail,
   towPose,
   towPriority,
   wallFireAt,
@@ -184,6 +185,52 @@ describe('towPose', () => {
     expect(out.x).toBeLessThan(0);
     expect(out.z).toBeLessThan(0);
     expect(Math.hypot(out.x - hx, out.z)).toBeCloseTo(2.3);
+  });
+
+  it("rides the truck's own path round a corner (TowTrail), not cutting it", () => {
+    // The truck drives north, then a quarter circle of radius 8 to the east, then east.
+    const R = 8;
+    const truckAt = (u: number): Pose => {
+      if (u < 20) return { x: 0, z: u, heading: 0 };
+      const a = (u - 20) / R;
+      if (a < Math.PI / 2) return { x: R - R * Math.cos(a), z: 20 + R * Math.sin(a), heading: a };
+      const e = u - 20 - (R * Math.PI) / 2;
+      return { x: R + e, z: 20 + R, heading: Math.PI / 2 };
+    };
+    // On the path: north up x = 0, round the arc, east along z = 28.
+    const offPath = (x: number, z: number) =>
+      z <= 20 ? Math.abs(x) : x >= R ? Math.abs(z - 20 - R) : Math.abs(Math.hypot(x - R, z - 20) - R);
+    const trail = new TowTrail();
+    const t0 = truckAt(10);
+    trail.seed(0, 10 - (3.2 + TOW_GAP + 2.3), 0, 10 - (3.2 + TOW_GAP), t0.x, t0.z);
+    const out: Pose = { x: 0, z: 0, heading: 0 };
+    let worst = 0;
+    let straight = 0;
+    for (let u = 10; u < 50; u += 0.1) {
+      const t = truckAt(u);
+      trail.add(t.x, t.z);
+      expect(trail.pose(t, 3.2, 2.3, out)).toBe(true);
+      worst = Math.max(worst, offPath(out.x, out.z));
+      // towPose alone (a trailer pulled straight at the hook) for comparison.
+      const naive = towPose(t, 3.2, 2.3, out, { x: 0, z: 0, heading: 0 });
+      straight = Math.max(straight, offPath(naive.x, naive.z));
+    }
+    expect(worst).toBeLessThan(0.15);
+    expect(straight).toBeGreaterThan(worst);
+  });
+
+  it('pushes the car straight back off the hook when the truck reverses (TowTrail.ride)', () => {
+    const trail = new TowTrail();
+    const car: Pose = { x: 0, z: -(3.2 + TOW_GAP + 2.3), heading: 0 };
+    for (let z = 0; z < 10; z += 0.2) trail.ride({ x: 0, z, heading: 0 }, 5, 3.2, 2.3, car);
+    let last = 10;
+    for (let z = 10; z > 2; z -= 0.2) trail.ride({ x: 0, z: (last = z), heading: 0 }, -2, 3.2, 2.3, car);
+    expect(car.x).toBeCloseTo(0, 3);
+    expect(car.z).toBeCloseTo(last - (3.2 + TOW_GAP + 2.3), 3);
+    // And forward again from there: still right behind.
+    for (let z = 2; z < 8; z += 0.2) trail.ride({ x: 0, z, heading: 0 }, 5, 3.2, 2.3, car);
+    expect(car.z).toBeLessThan(8 - (3.2 + TOW_GAP + 2.3) + 0.3);
+    expect(car.z).toBeGreaterThan(8 - (3.2 + TOW_GAP + 2.3) - 0.5);
   });
 
   it('winches smoothly from 0 to 1 and holds there', () => {

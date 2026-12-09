@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/game/barks';
 import { buildIslanders, islandPlaces } from '../src/game/islanders';
-import { Conversation, TIP, acquaintance, threatOutcome } from '../src/game/talk';
+import { Conversation, TIP, acquaintance, threatOutcome, visitCue } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
 import { TALK_CUES } from '../src/game/talkTypes';
 import { generateLowKey } from '../src/world/lowKey';
@@ -52,7 +52,7 @@ describe('talk', () => {
     const p = people.find((q) => people.some((r) => r.id !== q.id && r.home === q.home && r.last === q.last))!;
     const rels = new Set<string>();
     for (let i = 0; i < 40; i++) {
-      const k = acquaintance(people, island.lots, p, rand)!;
+      const k = acquaintance(people, islandPlaces(island), p, rand)!;
       expect(k.other.id).not.toBe(p.id);
       if (k.rel === 'family') expect(k.other.home).toBe(p.home);
       if (k.rel === 'coworker') expect(k.other.job).toBe(p.job);
@@ -93,5 +93,27 @@ describe('talk', () => {
     const c = talk();
     expect(c.choose('bye', 12, 0).effect).toBe('end');
     expect(c.ended).toBe(true);
+  });
+
+  it('a fan opens with a gift when allowed, fond otherwise', () => {
+    const fan = { mood: 'fan' as const, flags: 1 };
+    const p = people[3];
+    const gift = new Conversation(TALK_LINES, people, islandPlaces(island), p, rand, fan).open(14, true);
+    expect(gift.effect).toBe('gift');
+    expect(gift.cash).toBeGreaterThanOrEqual(10);
+    expect(gift.text).toContain(`$${gift.cash}`);
+    expect(new Conversation(TALK_LINES, people, islandPlaces(island), p, rand, fan).open(14, false).effect).toBe('none');
+    expect(new Conversation(TALK_LINES, people, islandPlaces(island), p, rand, { mood: 'warm', flags: 1 }).open(14, true).effect).toBe('none');
+  });
+
+  it('a patient visited: cold to the one who put them there, glad otherwise, nothing if hostile', () => {
+    expect(visitCue({ mood: 'neutral', flags: 0 })).toBe('visit');
+    expect(visitCue({ mood: 'neutral', flags: 32 })).toBe('visitGrudge');
+    expect(visitCue({ mood: 'fan', flags: 32 })).toBe('visit');
+    expect(visitCue({ mood: 'hostile', flags: 32 })).toBe('refuseTalk');
+    const c = new Conversation(TALK_LINES, people, islandPlaces(island), people[5], rand, { mood: 'cold', flags: 32 });
+    const t = c.openVisit(15);
+    expect(t.text.length).toBeGreaterThan(5);
+    expect(c.ended).toBe(false);
   });
 });

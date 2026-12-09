@@ -49,6 +49,10 @@ export class Shark {
   menace = 0;
   /** How far the fin is up out of the water, 0..1 (drawn by its height). */
   show = 0;
+  /** Charging: how far it still has to go, m (Infinity otherwise): the lunge is drawn from it. */
+  gap = Infinity;
+  /** 1 at the bite, easing back to 0 (the jaws snapping shut, the lunge sinking back). */
+  chomp = 0;
   private angle = 0;
   private leaving = 0;
 
@@ -93,7 +97,10 @@ export class Shark {
           break;
         }
         this.swimTo(swimmer.x, swimmer.z, CHARGE_SPEED, dt);
-        if (Math.hypot(swimmer.x - this.x, swimmer.z - this.z) <= BITE_RANGE) {
+        this.gap = Math.hypot(swimmer.x - this.x, swimmer.z - this.z);
+        if (this.gap <= BITE_RANGE) {
+          this.gap = Infinity;
+          this.chomp = 1;
           hooks.bite(this.x, this.z);
           this.menace = 0;
           this.leave();
@@ -106,6 +113,8 @@ export class Shark {
         if (this.leaving <= 0) this.state = 'away';
         break;
     }
+    if (this.state !== 'charging') this.gap = Infinity;
+    this.chomp = Math.max(0, this.chomp - dt * 1.4);
     const up = this.state === 'circling' || this.state === 'charging' ? 1 : 0;
     this.show += Math.sign(up - this.show) * Math.min(Math.abs(up - this.show), dt * (up ? 1.2 : 0.4));
   }

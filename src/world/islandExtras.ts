@@ -33,8 +33,10 @@ const RAMPS = 6;
 const KICKERS = 6;
 const RAMP_SPACING = 120;
 const KICKER_SPACING = 70;
-/** Off the axis by no more than this a stretch of road can take a ramp, rad. */
-const AXIS_SLACK = 0.06;
+/** A stretch of road straight enough for a ramp: its heading this far back and on within this of the ramp's, m, rad. */
+const STRAIGHT_BACK = 20;
+const STRAIGHT_ON = 24;
+const STRAIGHT_SLACK = 0.06;
 /** A ramp's clear run before and after (no junction), m. */
 const RAMP_CLEAR = 24;
 /** The booth's half sizes (the bay inside its walls), m. */
@@ -78,19 +80,22 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
     break;
   }
 
-  // --- Ramps and kickers: where a road runs straight along an axis.
+  // --- Ramps and kickers: where a road runs straight (whichever way it runs), a clear run-up and landing.
   const ramps: Ramp[] = [];
-  const spots: Array<{ x: number; z: number; dir: Dir }> = [];
+  const spots: Array<{ x: number; z: number; heading: number }> = [];
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
     if (E.kind === 'causeway') continue;
     for (let s = g.nodes[E.a].radius + RAMP_CLEAR; s < E.length - g.nodes[E.b].radius - RAMP_CLEAR; s += 8) {
+      g.centre(e, Math.max(0, s - STRAIGHT_BACK), P);
+      const back = Math.atan2(P.tx, P.tz);
+      g.centre(e, Math.min(E.length, s + STRAIGHT_ON), P);
+      const on = Math.atan2(P.tx, P.tz);
       g.centre(e, s, P);
       const ang = Math.atan2(P.tx, P.tz);
-      const dir = nearestDir(ang);
-      if (Math.abs(wrap(ang - dirHeading(dir))) > AXIS_SLACK) continue;
+      if (Math.abs(wrap(back - ang)) > STRAIGHT_SLACK || Math.abs(wrap(on - ang)) > STRAIGHT_SLACK) continue;
       // Either way along it.
-      spots.push({ x: P.x, z: P.z, dir: rand() < 0.5 ? dir : (((dir + 2) % 4) as Dir) });
+      spots.push({ x: P.x, z: P.z, heading: rand() < 0.5 ? ang : wrap(ang + Math.PI) });
     }
   }
   shuffle(spots, rand);
@@ -100,18 +105,15 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
     for (const p of spots) {
       if (n >= count) break;
       if (!far(p.x, p.z, spacing)) continue;
-      ramps.push({ kind, x: p.x, z: p.z, dir: p.dir, heading: dirHeading(p.dir), ...RAMP_SIZES[kind] });
+      ramps.push({ kind, x: p.x, z: p.z, dir: nearestDir(p.heading), heading: p.heading, ...RAMP_SIZES[kind] });
       n++;
     }
   }
-  // Off the end of the longest pier that runs near enough along an axis, wide enough to take a car: into the sea.
-  const pier = island.piers
-    .filter((p) => p.width >= 3 && p.length >= 25 && Math.abs(wrap(p.rot - dirHeading(nearestDir(p.rot)))) < 0.1)
-    .sort((a, b) => b.length - a.length)[0];
+  // Off the end of the longest pier wide enough to take a car: into the sea.
+  const pier = island.piers.filter((p) => p.width >= 3 && p.length >= 25).sort((a, b) => b.length - a.length)[0];
   if (pier) {
-    const dir = nearestDir(pier.rot);
     const along = pier.length - RAMP_SIZES.ramp.length / 2 - 1;
-    ramps.push({ id: 'pier-ramp', kind: 'ramp', x: pier.x + Math.sin(pier.rot) * along, z: pier.z + Math.cos(pier.rot) * along, dir, heading: dirHeading(dir), ...RAMP_SIZES.ramp });
+    ramps.push({ id: 'pier-ramp', kind: 'ramp', x: pier.x + Math.sin(pier.rot) * along, z: pier.z + Math.cos(pier.rot) * along, dir: nearestDir(pier.rot), heading: pier.rot, ...RAMP_SIZES.ramp });
   }
   // The pier's jump is the wooden pier_ramp model (the same footprint and lip as `ramp`).
   for (const r of ramps) props.push({ kind: r.id === 'pier-ramp' ? 'pier_ramp' : r.kind, x: r.x, z: r.z, y: 0, heading: r.heading, sx: 1, sy: 1, sz: 1 });

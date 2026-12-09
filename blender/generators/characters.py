@@ -222,7 +222,7 @@ def half_frustum(name, bottom, top, z0, z1, mat, side):
 # away in the vertex shader (characterModel.ts), so one body still draws
 # everyone in one call. Option 0 is always the body as built (its own hair
 # and back, no hat): the player's look. Hats and bags take the `accent` slot.
-VARIANT_HAIR, VARIANT_HAT, VARIANT_BACK = 0, 1, 2
+VARIANT_HAIR, VARIANT_HAT, VARIANT_BACK, VARIANT_FACE = 0, 1, 2, 3
 OWN_HAIR = ("_hair", "_peak", "_ponytail", "_hairback")
 
 
@@ -253,12 +253,25 @@ def add_variants(spec, name, d, parts, attach):
     add(ico(f"{name}_afro", 0.2, (0, 0.03, top + 0.08), hair, subdiv=1, scale=(1, 1, 0.85)), "head", VARIANT_HAIR, 2)
     add(cylinder(f"{name}_bun", 0.07, 0.1, (0, 0.05, top + 0.17), hair, verts=6), "head", VARIANT_HAIR, 3)
     add(box(f"{name}_longback", (0.27, 0.1, 0.34), (0, 0.1, d.neck_z + 0.02), hair), "head", VARIANT_HAIR, 5)
-    # Hats: 1 beanie (the crown), 2 ball cap (crown + peak), 3 wide sun hat.
+    # Hats: 1 beanie (the crown), 2 ball cap (crown + peak), 3 wide sun hat,
+    # 4 visor (a band and a peak, the hair showing), 5 bucket hat (a short
+    # crown, a drooping brim: the anglers'), 6 bandana (a tight crown, a knot behind).
     add(ico(f"{name}_crown", 0.15, (0, 0.015, top + 0.07), accent, subdiv=1, scale=(1, 1.05, 0.74)), "head",
         VARIANT_HAT, 1, 2)
     add(box(f"{name}_cappeak", (0.2, 0.15, 0.025), (0, -0.17, top + 0.065), accent), "head", VARIANT_HAT, 2)
     add(cylinder(f"{name}_brim", 0.27, 0.025, (0, 0, top + 0.08), accent, verts=10), "head", VARIANT_HAT, 3)
     add(cylinder(f"{name}_sunhat", 0.15, 0.12, (0, 0, top + 0.13), accent, verts=8), "head", VARIANT_HAT, 3)
+    add(cylinder(f"{name}_visorband", 0.145, 0.04, (0, 0.01, top + 0.06), accent, verts=10), "head", VARIANT_HAT, 4)
+    add(box(f"{name}_visorpeak", (0.22, 0.16, 0.02), (0, -0.18, top + 0.05), accent), "head", VARIANT_HAT, 4)
+    add(frustum(f"{name}_bucketbrim", (0.22, 0.22), (0.16, 0.16), top + 0.03, top + 0.08, accent, sides=10), "head",
+        VARIANT_HAT, 5)
+    add(cylinder(f"{name}_bucket", 0.15, 0.1, (0, 0.01, top + 0.12), accent, verts=10), "head", VARIANT_HAT, 5)
+    add(ico(f"{name}_bandana", 0.146, (0, 0.015, top + 0.065), accent, subdiv=1, scale=(1, 1.05, 0.66)), "head",
+        VARIANT_HAT, 6)
+    add(ico(f"{name}_bandanaknot", 0.045, (0, 0.15, top + 0.02), accent, subdiv=1), "head", VARIANT_HAT, 6)
+    # Face: 1 sunglasses (dark lenses across the eyes, over the nose nub).
+    shades = material(f"{name}_lens", (18, 18, 22), 0.25)
+    add(box(f"{name}_shades", (0.2, 0.04, 0.045), (0, -0.125, top + 0.015), shades), "head", VARIANT_FACE, 1)
     # Backs: 1 backpack, 2 shoulder bag (on the left hip, a strap across), 3 nothing (drops the body's own).
     add(box(f"{name}_pack", (0.4 * sw, 0.22, 0.44), (0, 0.14 * dp + 0.11, torso_mid + 0.04), accent), "chest",
         VARIANT_BACK, 1)

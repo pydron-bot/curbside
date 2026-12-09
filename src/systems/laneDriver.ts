@@ -20,7 +20,7 @@ import { laneBack, laneEdge, type Pose, type RoadGraph, type RoadHit } from '../
 import type { GraphSignals } from '../world/graphSignals';
 import { CROSSWALK_HALF, CROSSWALK_OUT, crossingBusy, stopLineBack } from '../world/crosswalks';
 import { len2 } from '../core/len';
-import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
+import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, lastBlocker, stripClear, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
 
 export interface LaneRoute {
   /** The lane being driven, and the one taken at its end. */
@@ -47,6 +47,16 @@ export interface LaneRoute {
   /** Or the point it's making for, on this edge (−1: none) this far along it a→b, m. */
   goalEdge: number;
   goalS: number;
+  /**
+   * Overtaking on a one-lane road: how far over into the oncoming lane
+   * (0..1, eased), where it's heading (0 or 1), and the odometer reading it
+   * can pull back in at.
+   */
+  pass: number;
+  passWant: number;
+  passUntil: number;
+  /** Seconds before it'll change lanes again (two-lane roads). */
+  changeIn: number;
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
@@ -93,6 +103,36 @@ const STUCK_SECONDS = 1.5;
 const REVERSE_SECONDS = 1;
 const PANIC_SPEED = 3;
 const HONK_PLAYER = 1.5;
+/**
+ * Lane changes (two lanes each way): stuck behind something going under
+ * this share of its pace, within CHANGE_GAP m, it moves over if the other
+ * lane is clear CHANGE_BACK m behind to the gap + CHANGE_AHEAD ahead, at
+ * most every CHANGE_EVERY s, not within CHANGE_END m of either junction
+ * (the crossings are there).
+ */
+const CHANGE_SLOWER = 0.6;
+const CHANGE_GAP = 16;
+const CHANGE_BACK = 9;
+const CHANGE_AHEAD = 12;
+const CHANGE_EVERY = 6;
+const CHANGE_END = 22;
+/**
+ * Overtaking on a one-lane road: stopped PASS_WAIT s behind a vehicle that
+ * isn't moving (a breakdown, a wreck, a double-parked van), not at a light
+ * or a crossing, with PASS_ROOM m of road left past it, it pulls out when
+ * the oncoming lane is clear PASS_CLEAR m ahead, eases over in PASS_EASE s,
+ * passes PASS_PAST m beyond it and pulls back in; something coming the other
+ * way within PASS_ABORT m sends it back.
+ */
+const PASS_WAIT = 2.5;
+const PASS_ROOM = 14;
+const PASS_CLEAR = 45;
+const PASS_EASE = 1.1;
+const PASS_PAST = 9;
+const PASS_ABORT = 16;
+const PASS_SPEED = 6;
+/** Behind something standing still mid-block on a one-lane road, it stops this much further back: room to pull out, m. */
+const PASS_BACKOFF = 3.5;
 
 const controls: VehicleControls = { throttle: 0, steer: 0, handbrake: false };
 const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
@@ -105,7 +145,7 @@ const AIM_SLACK = 4;
 const NO_RAND = (): number => 0.5;
 
 export function newRoute(): LaneRoute {
-  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0 };
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0, pass: 0, passWant: 0, passUntil: 0, changeIn: 0 };
 }
 
 /** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has; `shift` more toward the kerb, staying on the road. */
@@ -119,6 +159,18 @@ function offsetOf(g: RoadGraph, lane: number, k: number, shift = 0): number {
 const right = (lane: number): number => (laneBack(lane) === 0 ? 1 : -1);
 
 /** Pick the lane after `r.lane` (toward the goal if it has one); at a dead end, flag it. */
+/** Indicating this far before the end of the lane, m (and through the turn). */
+const SIGNAL_AHEAD = 30;
+
+/** The indicator for the turn coming up (VehicleState.signal and the road and junction it's turning at). */
+export function indicate(g: RoadGraph, r: LaneRoute, car: VehicleState): void {
+  const soon = r.turning || g.laneEnd(r.lane) - r.s < SIGNAL_AHEAD;
+  const kind = soon && !r.deadEnd ? g.turnKind(r.lane, r.next) : 'straight';
+  car.signal = kind === 'left' ? -1 : kind === 'right' ? 1 : 0;
+  car.signalEdge = car.signal !== 0 ? laneEdge(r.next) : -1;
+  car.signalNode = car.signal !== 0 ? g.laneTo(r.lane) : -1;
+}
+
 function chooseNext(g: RoadGraph, r: LaneRoute, rand: () => number): void {
   r.next =
     r.goalEdge >= 0 ? g.stepTowardPoint(r.lane, r.goalEdge, r.goalS) : r.goal >= 0 ? g.stepToward(r.lane, r.goal) : g.chooseNext(r.lane, rand);
@@ -156,6 +208,7 @@ export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, r
   r.turning = false;
   r.u = 0;
   r.about = 0;
+  r.pass = r.passWant = 0;
   r.k = rand() < 0.5 ? 0 : 1;
   chooseNext(g, r, rand);
   return true;
@@ -373,11 +426,22 @@ export function driveLanes(
   const vF = forwardSpeed(car);
   const off = trackRoute(g, r, car.x, car.z, rand);
   if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r);
+  indicate(g, r, car);
 
-  // Steer for a point ahead along the route (over toward the kerb while a siren gets by).
+  // Steer for a point ahead along the route (over toward the kerb while a siren gets by,
+  // out into the oncoming lane while overtaking).
   ai.yielding = Math.max(0, ai.yielding - dt);
   const yielding = ai.yielding > 0;
+  r.changeIn = Math.max(0, r.changeIn - dt);
+  if (r.pass !== r.passWant) r.pass = r.passWant > r.pass ? Math.min(1, r.pass + dt / PASS_EASE) : Math.max(0, r.pass - dt / PASS_EASE);
+  // Overtaking is only ever on a lane (a turn or a changed road ends it).
+  if (r.turning || g.edges[laneEdge(r.lane)].lanes !== 1) r.pass = r.passWant = 0;
+  const passShift = r.pass > 0 ? -2 * offsetOf(g, r.lane, 0) * r.pass : 0;
   routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q, yielding ? YIELD_SHIFT : 0);
+  if (passShift !== 0) {
+    Q.x += -Q.tz * passShift;
+    Q.z += Q.tx * passShift;
+  }
   const aim = wrapAngle(Math.atan2(Q.x - car.x, Q.z - car.z) - car.heading);
   const steer = Math.max(-1, Math.min(1, -aim * 2.5));
 
@@ -457,9 +521,25 @@ export function driveLanes(
     }
   }
 
-  // The car ahead (or the player, or someone on foot).
-  const gap = clearDistance(car, obstacles, 0);
-  const safe = FOLLOW_STOP * (panic ? 0.5 : 1);
+  // The car ahead (or the player, or someone on foot). Overtaking: whatever's
+  // in the lane it's heading for, and straight ahead too (the one it's getting
+  // round, while it's still in front), let close in.
+  const lightHeld = want;
+  let gap = clearDistance(car, obstacles, 0);
+  const blocker = lastBlocker();
+  const single = !r.turning && g.edges[laneEdge(r.lane)].lanes === 1;
+  // Behind something standing still mid-block: further back, room to pull out round it.
+  const roomy = single && blocker !== null && len2(blocker.vx, blocker.vz) < 0.5 && g.laneEnd(r.lane) - r.s - gap > PASS_ROOM + PASS_PAST;
+  const safe = FOLLOW_STOP * (panic ? 0.5 : 1) + (roomy && r.pass === 0 ? PASS_BACKOFF : 0);
+  if (!r.turning && !r.deadEnd && !yielding && r.about === 0) gap = overtake(g, r, ai, car, obstacles, gap, blocker, lightHeld, vF);
+  if (r.pass > 0) {
+    const across = -2 * offsetOf(g, r.lane, 0);
+    const lane = clearDistance(car, obstacles, r.passWant === 1 ? across * (1 - r.pass) : -across * r.pass);
+    const straight = clearDistance(car, obstacles, 0);
+    gap = Math.min(lane, straight + safe - 0.6);
+    // Slow while swinging out, then on past.
+    want = Math.min(want, Math.max(1.5 + (PASS_SPEED - 1.5) * r.pass, Math.min(vF, PASS_SPEED)));
+  }
   if (gap < Infinity) {
     want = Math.min(want, Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, gap - safe)));
     if (gap < safe + 1 && isPlayerAhead(car, obstacles)) {
@@ -504,6 +584,45 @@ export function driveLanes(
 
   ai.wantSpeed = want;
   return speedTo(want, vF, steer);
+}
+
+/**
+ * Getting round what's in the way: a lane change on a road with two lanes
+ * each way, or out into the oncoming lane past something stopped on a
+ * one-lane road, and back in. Returns the gap to follow (the new lane's).
+ */
+function overtake(g: RoadGraph, r: LaneRoute, ai: AiDriver, car: VehicleState, obstacles: Obstacle[], gap: number, blocker: VehicleState | null, free: number, vF: number): number {
+  const E = g.edges[laneEdge(r.lane)];
+  const toEnd = g.laneEnd(r.lane) - r.s;
+  const off = offsetOf(g, r.lane, r.k);
+  if (E.lanes >= 2) {
+    if (r.changeIn > 0 || gap > CHANGE_GAP || !blocker || toEnd < CHANGE_END || r.s - g.laneStart(r.lane) < CHANGE_END) return gap;
+    if (len2(blocker.vx, blocker.vz) > ai.cruise * CHANGE_SLOWER || free < ai.cruise * CHANGE_SLOWER) return gap;
+    const k = r.k === 0 ? 1 : 0;
+    const shift = offsetOf(g, r.lane, k) - off;
+    if (!stripClear(car, obstacles, shift, CHANGE_BACK, gap + CHANGE_AHEAD)) return gap;
+    r.k = k;
+    r.changeIn = CHANGE_EVERY;
+    return clearDistance(car, obstacles, shift);
+  }
+  if (E.median > 0.1) return gap;
+  const across = -2 * offsetOf(g, r.lane, 0);
+  if (r.passWant === 1) {
+    // Out there: back in once past it, or at once if something's coming.
+    // (Strips are relative to the car, which is r.pass of the way across.)
+    const coming = !stripClear(car, obstacles, across * (1 - r.pass), 0, PASS_ABORT);
+    if (coming || (r.odo >= r.passUntil && stripClear(car, obstacles, -across * r.pass, 3, 6))) r.passWant = 0;
+    return gap;
+  }
+  if (r.pass > 0) return gap;
+  // Stopped behind something standing still (not a queue at a light or a crossing), room to get by.
+  if (!blocker || ai.held < PASS_WAIT || vF > 0.5 || gap > 12 || free < 3 || len2(blocker.vx, blocker.vz) > 0.5) return gap;
+  if (toEnd < gap + PASS_ROOM + PASS_PAST) return gap;
+  if (!stripClear(car, obstacles, across, 6, Math.min(PASS_CLEAR, toEnd))) return gap;
+  r.passWant = 1;
+  r.passUntil = r.odo + gap + 2 * (blocker.body?.reach ?? CAR_BODY.reach) + 2.4 + PASS_PAST;
+  ai.held = 0;
+  return clearDistance(car, obstacles, across);
 }
 
 /** Was the obstacle the last clearDistance() found the player? (Checked again here: cheap, and keeps traffic.ts's state private.) */

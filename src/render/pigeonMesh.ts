@@ -207,7 +207,7 @@ export class PigeonLook {
         if (b.x < view.minX - CULL_MARGIN || b.x > view.maxX + CULL_MARGIN || b.z < view.minZ - CULL_MARGIN || b.z > view.maxZ + CULL_MARGIN) continue;
         e.set(b.pitch, b.heading, 0);
         q.setFromEuler(e);
-        p.set(b.x, b.y, b.z);
+        p.set(b.x, b.floor + b.y, b.z);
         s.setScalar(SIZE * b.scale);
         this.mesh.setMatrixAt(n, m4.compose(p, q, s));
         this.flap.array[n * 2] = b.flap;

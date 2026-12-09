@@ -52,9 +52,9 @@ map.
   its wardens, the five districts, rain, roadworks, pigeons). Barks keep a
   ring of the last 8 lines anyone said (`Barks.recent`) and pick another
   while one fits, so a busy pavement doesn't echo.
-- **Reactions and barks** both see a dodge: crowd.ts sets `dodged` (the
-  shaken fist, scenes/reactions.ts) and `dodgedBark` (the word,
-  `IslandBarks`). A bump gets Reactions' shove or OI! and a `bumped` line.
+- **Reactions and barks** both see a dodge: scenes/reactions.ts reads
+  crowd.ts `dodged` (the shaken fist) and hands the person on through
+  `onDodge` to `IslandBarks.nearMiss` (the word). A bump gets Reactions' shove or OI! and a `bumped` line.
 - **Save:** `SaveData.town` in the city's own save (each map saves apart),
   under the roster's signature, as on Low Key.
 

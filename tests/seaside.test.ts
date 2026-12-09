@@ -86,4 +86,41 @@ describe('Boats under way', () => {
     expect(a.x).toBeCloseTo(b.x, 3);
     expect(a.z).toBeCloseTo(b.z, 3);
   });
+  it('puts in at the marina now and then, lies there a while, then backs out and goes round again', () => {
+    const world = buildIslandWorld(1337);
+    const docked = world.seaside.loops.filter((l) => l.dock);
+    expect(docked.length).toBeGreaterThanOrEqual(1);
+    for (const l of docked) {
+      const slip = world.island.slips[l.dock!.slip];
+      const b = new Boats([l], () => 0.5);
+      const boat = b.list[0];
+      const seen = new Set<string>();
+      let closest = Infinity;
+      for (let i = 0; i < 60 * 60 * 12; i++) {
+        b.step(1 / 30, none);
+        seen.add(boat.mode);
+        if (boat.mode === 'moored') closest = Math.min(closest, Math.hypot(boat.x - slip.x, boat.z - slip.z));
+        // Never over land or a pier deck.
+        expect(world.water.wet(boat.x, boat.z)).toBe(true);
+        expect(world.water.deck(boat.x, boat.z)).toBe(false);
+        if (seen.has('out') && boat.mode === 'loop') break;
+      }
+      expect([...seen]).toEqual(['loop', 'in', 'moored', 'out']);
+      expect(closest).toBeLessThan(0.1);
+      // Back on its loop.
+      const at = poseAt(l, boat.s, { x: 0, z: 0, heading: 0 });
+      expect(Math.hypot(at.x - boat.x, at.z - boat.z)).toBeLessThan(0.5);
+    }
+  });
+
+  it('shoves a swimmer off the hull', () => {
+    const b = new Boats([loop], () => 0.3);
+    const boat = b.list[0];
+    const p = { x: boat.x + Math.cos(boat.heading) * 0.5, z: boat.z - Math.sin(boat.heading) * 0.5 };
+    expect(Boats.shove(boat, p, 0.4)).toBe(true);
+    const across = (p.x - boat.x) * Math.cos(boat.heading) - (p.z - boat.z) * Math.sin(boat.heading);
+    expect(across).toBeCloseTo(1.7, 2);
+    expect(Boats.shove(boat, p, 0.4)).toBe(false);
+    expect(Boats.shove(boat, { x: boat.x + 10, z: boat.z + 10 }, 0.4)).toBe(false);
+  });
 });

@@ -99,6 +99,9 @@ export class FrontDoor {
     this.stack.push(this.title);
   }
 
+  /** Set by the owner: a panel open over play (the talk panel) that takes menu commands. */
+  playNav: ((cmd: NavCommand) => void) | null = null;
+
   /** Per frame, before the game reads input: menu navigation and pause toggles. */
   update(): void {
     const pauses = this.input.consumePause();
@@ -172,7 +175,11 @@ export class FrontDoor {
 
   private route(cmd: NavCommand): void {
     const top = this.stack[this.stack.length - 1];
-    if (!top) return; // in play: menu keys are game keys
+    if (!top) {
+      // In play menu keys are game keys, but an in-play panel (the talk panel) can take them.
+      this.playNav?.(cmd);
+      return;
+    }
     if (cmd === 'back') top.back();
     else top.nav.handle(cmd);
   }

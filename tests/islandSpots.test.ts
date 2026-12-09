@@ -3,7 +3,8 @@ import { buildWalks } from '../src/systems/sidewalks';
 import type { Kerb } from '../src/systems/incidents';
 import type { Crossing } from '../src/systems/passersBy';
 import { inRect } from '../src/world/islandExtras';
-import { graphCrossing, graphKerb, islandCarts, islandShopSpots, islandVerges } from '../src/world/islandSpots';
+import { graphKerb } from '../src/world/kerbside';
+import { graphCrossing, islandCarts, islandShopSpots, islandVerges, perchNear } from '../src/world/islandSpots';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { insidePoly, polyDistance, SIDEWALK_W } from '../src/world/lowKey';
 import type { RoadHit } from '../src/world/roadGraph';
@@ -52,9 +53,10 @@ describe("Low Key's places for the pavement scenes", () => {
     }
   });
 
-  it('take a jaywalker straight over a street to the walking line opposite, never the boulevard', () => {
+  it('take a jaywalker straight over a street to the walking line opposite, over the boulevard by its median', () => {
     const walks = buildWalks(g, SIDEWALK_W / 2);
     const out: Crossing = { x: 0, z: 0, nx: 0, nz: 0 };
+    const width0 = (e: number) => g.edges[e].width;
     let streets = 0;
     let boulevard = 0;
     for (const k of walks.walks) {
@@ -63,7 +65,12 @@ describe("Low Key's places for the pavement scenes", () => {
         const h = g.nearest(x, z, 30, hit)!;
         const kind = g.edges[h.edge].kind;
         if (!graphCrossing(g, x, z, SIDEWALK_W / 2, 12, out)) continue;
-        if (kind === 'boulevard') boulevard++;
+        if (kind === 'boulevard') {
+          boulevard++;
+          // A stop on the median, halfway over.
+          expect(out.refuge).toBe(true);
+          expect(Math.hypot(out.mx! - x, out.mz! - z)).toBeCloseTo((width0(h.edge) + SIDEWALK_W) / 2, 0);
+        } else expect(out.refuge).toBe(false);
         streets++;
         const width = g.edges[h.edge].width;
         expect(Math.hypot(out.x - x, out.z - z)).toBeCloseTo(width + SIDEWALK_W, 0);
@@ -74,7 +81,7 @@ describe("Low Key's places for the pavement scenes", () => {
       }
     }
     expect(streets).toBeGreaterThan(100);
-    expect(boulevard).toBe(0);
+    expect(boulevard).toBeGreaterThan(10);
   });
 
   it('pitch buskers on open ground behind the sidewalk, facing it', () => {
@@ -109,3 +116,30 @@ describe("Low Key's places for the pavement scenes", () => {
     expect(world.dressing.street.vendors.length).toBe(carts.vendors.length);
   });
 });
+
+describe("Low Key's pigeon perches", () => {
+  const world = buildIslandWorld(1337);
+  const { island, water } = world;
+
+  it('perches flocks inside a car park, or on a wide pier\'s deck, never in the water', () => {
+    let pads = 0, piers = 0;
+    for (const p of island.pads) {
+      const at = perchNear(island, p.x + 50, p.z - 30, 200)!;
+      expect(at).not.toBeNull();
+      if (at.open) pads++;
+      expect(water.wet(at.x, at.z) && !water.deck(at.x, at.z)).toBe(false);
+    }
+    for (const p of island.piers) {
+      if (p.width < 3) continue;
+      const at = perchNear(island, p.x + Math.sin(p.rot) * p.length * 0.6, p.z + Math.cos(p.rot) * p.length * 0.6, 5)!;
+      expect(at.open).toBe(false);
+      expect(water.deck(at.x, at.z)).toBe(true);
+      piers++;
+    }
+    expect(pads).toBeGreaterThan(0);
+    expect(piers).toBeGreaterThan(0);
+    // Out of reach of all of them: none.
+    expect(perchNear(island, 5000, 5000, 40)).toBeNull();
+  });
+});
+

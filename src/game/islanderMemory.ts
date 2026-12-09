@@ -34,6 +34,8 @@ export const DELTA = {
   hurt: -35,
   hospital: -25,
   witness: -6,
+  /** Visited in hospital (the first visit of a stay). */
+  visit: 10,
 } as const;
 /** Their circle takes this share of a deed against them. */
 export const SPREAD = 0.35;
@@ -77,6 +79,11 @@ export class IslanderMemory {
     this.flags = new Uint8Array(n);
     this.at = new Float64Array(n);
     this.circle = people.map((p) => people.filter((q) => q.id !== p.id && ((q.home === p.home && q.last === p.last) || (p.job >= 0 && q.job === p.job))).map((q) => q.id));
+  }
+
+  /** The game day (the roster keeps it). */
+  get day(): number {
+    return this.roster.day;
   }
 
   /** Game hours from day 0 at `hour` (the roster keeps the day). */

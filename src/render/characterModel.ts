@@ -40,34 +40,39 @@ type OutfitSlot = 'skin' | 'hair' | 'shirt' | 'pants' | 'shoes' | 'accent';
 /**
  * A crowd body's variant parts (blender characters.py add_variants), one
  * option per group, 0 being the body as built: hair 0 own, 1 crop, 2 afro,
- * 3 bun, 4 bald, 5 long; hat 0 none, 1 beanie, 2 ball cap, 3 sun hat; back
- * 0 own, 1 backpack, 2 shoulder bag, 3 none. `pattern` is drawn on the
- * shirt: 0 plain, 1 stripes, 2 open jacket over an accent tee, 3 accent
- * sleeves, 4 hi-vis vest. Hats, bags and patterns take the accent colour.
- * Bodies without variant parts ignore all but the pattern.
+ * 3 bun, 4 bald, 5 long; hat 0 none, 1 beanie, 2 ball cap, 3 sun hat,
+ * 4 visor, 5 bucket hat, 6 bandana; back 0 own, 1 backpack, 2 shoulder bag,
+ * 3 none; face 0 none, 1 sunglasses. `pattern` is drawn on the shirt:
+ * 0 plain, 1 stripes, 2 open jacket over an accent tee, 3 accent sleeves,
+ * 4 hi-vis vest, 5 a loud floral (Low Key's tourists). Hats, bags and
+ * patterns take the accent colour. Bodies without variant parts ignore all
+ * but the pattern.
  */
 export interface CrowdLook {
   hair: number;
   hat: number;
   back: number;
   pattern: number;
+  face?: number;
 }
 /**
- * Palette slots by material suffix. `badge` is fixed colour (the GLB's own,
- * never an outfit's), for a cop's badge or any other part that must not be
- * recoloured.
+ * Palette slots by material suffix. `badge` and `lens` are fixed colours
+ * (the GLB's own, never an outfit's): `badge` for a cop's badge, a coat's
+ * collar or any other part that must not be recoloured, `lens` for the
+ * crowd's sunglasses (the coat body's badge slot is its pale collar).
  */
-type PaletteSlot = OutfitSlot | 'badge';
-const SLOTS: readonly PaletteSlot[] = ['skin', 'hair', 'shirt', 'pants', 'shoes', 'badge', 'accent'];
-const SLOT_DEFAULT: Record<PaletteSlot, string> = { skin: '#808080', hair: '#808080', shirt: '#e6c43c', pants: '#808080', shoes: '#808080', badge: '#d9b54a', accent: '#c84632' };
+type PaletteSlot = OutfitSlot | 'badge' | 'lens';
+const SLOTS: readonly PaletteSlot[] = ['skin', 'hair', 'shirt', 'pants', 'shoes', 'badge', 'accent', 'lens'];
+const SLOT_DEFAULT: Record<PaletteSlot, string> = { skin: '#808080', hair: '#808080', shirt: '#e6c43c', pants: '#808080', shoes: '#808080', badge: '#d9b54a', accent: '#c84632', lens: '#121216' };
 const SHIRT_SLOT = SLOTS.indexOf('shirt');
 const ACCENT_SLOT = SLOTS.indexOf('accent');
 
 /**
  * A shirt's pattern (CrowdLook.pattern; + 8 on an arm) in the body's own
  * space (y up, +z the front): stripes round the torso and sleeves, an open
- * jacket showing the accent tee down the front, accent sleeves, or a hi-vis
- * vest with silver bands.
+ * jacket showing the accent tee down the front, accent sleeves, a hi-vis
+ * vest with silver bands, or a loud floral: big blooms in the accent colour
+ * with pale centres, leaves between, sleeves too.
  */
 const CROWD_PATTERN_GLSL = /* glsl */ `
 vec3 crowdPattern(vec3 base, vec3 accent, int pattern, vec3 p) {
@@ -79,6 +84,17 @@ vec3 crowdPattern(vec3 base, vec3 accent, int pattern, vec3 p) {
   if (k == 4 && !arm) {
     float band = step(abs(p.y - 1.12), 0.03) + step(abs(p.y - 1.3), 0.03);
     return band > 0.5 ? vec3(0.75, 0.76, 0.78) : vec3(0.75, 0.95, 0.05);
+  }
+  if (k == 5) {
+    // Wrapped round the body: across (x + z) and up (y), staggered rows.
+    vec2 q = vec2((p.x + p.z) * 9.0, p.y * 9.0);
+    q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
+    vec2 f = fract(q) - 0.5;
+    float r = length(f);
+    vec3 leaf = mix(base, vec3(0.1, 0.35, 0.18), 0.55);
+    vec3 c = abs(f.x - f.y) < 0.09 && r > 0.3 ? leaf : base;
+    c = r < 0.3 ? accent : c;
+    return r < 0.09 ? mix(accent, vec3(1.0, 0.95, 0.8), 0.7) : c;
   }
   return base;
 }`;
@@ -368,13 +384,14 @@ export class CharacterBatch {
         texelFetch(uCrowdTex, ivec2(crowdBone + 1, crowdRow), 0),
         texelFetch(uCrowdTex, ivec2(crowdBone + 2, crowdRow), 0),
         texelFetch(uCrowdTex, ivec2(crowdBone + 3, crowdRow), 0));
-      // Misc texel: flash, then the crowd look's hair, hat and back (+ 8 × shirt pattern).
+      // Misc texel: flash, then the crowd look's hair, hat (+ 16 × face) and back (+ 8 × shirt pattern).
       vec4 crowdMisc = texelFetch(uCrowdTex, ivec2(uBoneCount * 4 + ${SLOTS.length}, crowdRow), 0);
       bool crowdHidden = false;
       if (aVariant >= 0.0) {
         int group = int(aVariant + 0.5) / 256;
         int mask = int(aVariant + 0.5) - group * 256;
-        float pick = group == 0 ? crowdMisc.g : group == 1 ? crowdMisc.b : mod(crowdMisc.a, 8.0);
+        // Hat and face share a channel (hat + 16 × face), back and pattern another (back + 8 × pattern).
+        float pick = group == 0 ? crowdMisc.g : group == 1 ? mod(crowdMisc.b, 16.0) : group == 2 ? mod(crowdMisc.a, 8.0) : floor(crowdMisc.b / 16.0);
         crowdHidden = ((mask >> int(pick + 0.5)) & 1) == 0;
       }`;
     shader.vertexShader = after(
@@ -649,7 +666,7 @@ export class CharacterModel {
   setOutfit(outfit: Outfit): void {
     Object.assign(this.outfit, outfit);
     SLOTS.forEach((slot, i) => {
-      const c = slot === 'badge' ? undefined : this.outfit[slot as OutfitSlot];
+      const c = slot === 'badge' || slot === 'lens' ? undefined : this.outfit[slot as OutfitSlot];
       if (c === undefined) this.batch.defaultColour(i, this.palette[i]);
       else this.palette[i].set(c);
     });
@@ -982,7 +999,7 @@ export class CharacterModel {
     data[o] = this.flashTime > 0 ? 0.9 : 0;
     const look = this.outfit.look;
     data[o + 1] = look?.hair ?? 0;
-    data[o + 2] = look?.hat ?? 0;
+    data[o + 2] = (look?.hat ?? 0) + 16 * (look?.face ?? 0);
     data[o + 3] = (look?.back ?? 0) + 8 * (look?.pattern ?? 0);
   }
 

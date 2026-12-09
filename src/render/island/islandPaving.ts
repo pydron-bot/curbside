@@ -9,6 +9,7 @@
  */
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
+import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import type { LowKeyIsland } from '../../world/lowKey';
 import { SIDEWALK_W } from '../../world/lowKey';
 import type { Pose } from '../../world/roadGraph';
@@ -213,6 +214,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       varying vec3 vPaveW;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
+      ${ISLAND_GRASS_GLSL}
       ${PAVING_GLSL}`,
     );
     shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = paving() * ubCloudShade(vPaveW.xz);`);
@@ -279,7 +281,7 @@ vec3 paving() {
         float kerb = smoothstep(med * 0.5 - 0.35, med * 0.5 - 0.25, au);
         // Paved through where people cross, to wait on halfway.
         if (zebra > 0.0) return mix(srgbP(0.74, 0.73, 0.69) * (0.92 + 0.1 * ubNoise(w * 0.9)), srgbP(0.86, 0.85, 0.8), kerb);
-        vec3 grass = mix(srgbP(0.3, 0.56, 0.2), srgbP(0.4, 0.64, 0.24), ubNoise(w * 0.8)) * (0.9 + 0.15 * ubNoise(w * 3.1));
+        vec3 grass = islandGrass(w, -100.0);
         return mix(grass, srgbP(0.78, 0.77, 0.72), kerb);
       }
       float y = ubLine(au - (med * 0.5 + 0.35), 0.07, aa);

@@ -496,6 +496,73 @@ export class SirenVoice {
 }
 
 /**
+ * A boat's outboard (Low Key's boats under way): a buzzy two-stroke putter
+ * (a sawtooth and its octave through a lowpass, chopped at the firing rate)
+ * over a little water hiss, its pitch and chop following the throttle,
+ * placed like the rotor. One at a time: the nearest boat's.
+ */
+export class OutboardVoice {
+  readonly v: Voice;
+  x = 0;
+  z = 0;
+  /** Game seconds since the last outboard() call; a stale one is released. */
+  age = 0;
+  private readonly air: BiquadFilterNode;
+  private readonly pan: StereoPannerNode | null;
+  private readonly a: OscillatorNode;
+  private readonly b: OscillatorNode;
+  private readonly lfo: OscillatorNode;
+  private readonly tone: BiquadFilterNode;
+
+  constructor(ctx: BaseAudioContext, bank: NoiseBank, dest: AudioNode, now: number) {
+    const v = (this.v = new Voice(ctx, bank, now, 0));
+    this.pan = typeof ctx.createStereoPanner === 'function' ? v.track(ctx.createStereoPanner()) : null;
+    if (this.pan) v.chain(v.out, this.pan, dest);
+    else v.out.connect(dest);
+    const chop = v.gain(0.6);
+    this.lfo = v.osc('square', 22, now);
+    const depth = v.gain(0.35);
+    v.chain(this.lfo, depth);
+    depth.connect(chop.gain);
+    this.a = v.osc('sawtooth', 55, now);
+    this.b = v.osc('sawtooth', 110.7, now);
+    const bg = v.gain(0.45);
+    this.tone = v.filter('lowpass', 600, 1.4);
+    this.a.connect(this.tone);
+    v.chain(this.b, bg, this.tone);
+    v.chain(this.tone, chop);
+    const hiss = v.noise(bank.pink, now, undefined, 1, true);
+    const hp = v.filter('bandpass', 1600, 0.6);
+    const hg = v.gain(0.12);
+    this.air = v.filter('lowpass', 12000, 0.5);
+    const level = v.gain(0.5);
+    chop.connect(level);
+    v.chain(hiss, hp, hg, level);
+    v.chain(level, this.air, v.out);
+  }
+
+  /** `throttle` 0 (idling) .. 1 (flat out). */
+  setThrottle(throttle: number, now: number): void {
+    const t = Math.max(0, Math.min(1, throttle));
+    const f = 42 + 70 * t;
+    to(this.a.frequency, f, now, 0.25);
+    to(this.b.frequency, f * 2.013, now, 0.25);
+    to(this.lfo.frequency, f / 2.4, now, 0.25);
+    to(this.tone.frequency, 380 + 900 * t, now, 0.25);
+  }
+
+  place(gain: number, pan: number, cutoff: number, now: number): void {
+    to(this.v.out.gain, gain, now, 0.1);
+    if (this.pan) to(this.pan.pan, pan, now, 0.1);
+    to(this.air.frequency, cutoff, now, 0.15);
+  }
+
+  release(now: number): number {
+    return this.v.release(now, 0.6);
+  }
+}
+
+/**
  * A police helicopter overhead: low rumble chopped at the blade rate (~17 Hz
  * amplitude modulation from one oscillator) with a faint turbine whine,
  * placed like a siren (level, pan, air absorption). Six nodes, one loop.

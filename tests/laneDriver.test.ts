@@ -179,14 +179,68 @@ describe('lane drivers at a junction', () => {
     expect(ai.lanes!.lane).not.toBe(lane);
   });
 
-  it('queue behind a stopped car', () => {
+  it('queue behind a stopped car, then pull out round it when the way is clear and back in', () => {
     const g = cross();
-    const { ai, sim, rand } = carOn(g, 3, 90, Math.PI);
-    const stopped: VehicleState = createVehicleState(3, 50, Math.PI);
+    const { ai, sim, rand } = carOn(g, 3, 95, Math.PI);
+    const stopped: VehicleState = createVehicleState(3, 60, Math.PI);
     const obstacles: Obstacle[] = [{ x: stopped.x, z: stopped.z, halfWidth: 1, owner: stopped }];
-    for (let t = 0; t < 10; t += DT) stepVehicle(sim, driveLanes(g, null, ai, sim, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
+    for (let t = 0; t < 5; t += DT) stepVehicle(sim, driveLanes(g, null, ai, sim, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
     expect(sim.z).toBeGreaterThan(stopped.z + 4);
     expect(sim.z).toBeLessThan(stopped.z + 12);
+    let closest = Infinity;
+    let minX = Infinity;
+    let backIn = NaN;
+    for (let t = 0; t < 14 && Number.isNaN(backIn); t += DT) {
+      obstacles[1] = { x: sim.x, z: sim.z, halfWidth: 1, owner: sim };
+      stepVehicle(sim, driveLanes(g, null, ai, sim, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
+      closest = Math.min(closest, Math.hypot(sim.x - stopped.x, sim.z - stopped.z));
+      minX = Math.min(minX, sim.x);
+      if (sim.z < 30) backIn = sim.x;
+    }
+    // Past it, out in the oncoming lane on the way (left of travel: −x going north), and back in its own before the junction.
+    expect(minX).toBeLessThan(0);
+    expect(closest).toBeGreaterThan(2.2);
+    expect(backIn).toBeGreaterThan(1.5);
+  });
+
+  it('stay behind a stopped car while something is coming the other way', () => {
+    const g = cross();
+    const { ai, sim, rand } = carOn(g, 3, 95, Math.PI);
+    const stopped: VehicleState = createVehicleState(3, 60, Math.PI);
+    const oncoming: VehicleState = createVehicleState(-3, 40, 0);
+    const obstacles: Obstacle[] = [
+      { x: stopped.x, z: stopped.z, halfWidth: 1, owner: stopped },
+      { x: oncoming.x, z: oncoming.z, halfWidth: 1, owner: oncoming },
+    ];
+    for (let t = 0; t < 10; t += DT) stepVehicle(sim, driveLanes(g, null, ai, sim, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
+    expect(sim.z).toBeGreaterThan(stopped.z + 4);
+    expect(sim.x).toBeGreaterThan(1.5);
+  });
+
+  it('change lanes round a slow car on a road with two lanes each way', () => {
+    // A T at the far end (a dead end has no overtaking: everyone's turning round there).
+    const g = new RoadGraph(
+      [{ x: 0, z: 0 }, { x: 0, z: -300 }, { x: 100, z: -300 }, { x: -100, z: -300 }],
+      [
+        { a: 0, b: 1, kind: 'boulevard', width: 24, median: 4, lanes: 2 },
+        { a: 1, b: 2, kind: 'street', width: 12 },
+        { a: 1, b: 3, kind: 'street', width: 12 },
+      ],
+    );
+    // Heading north (−z) on a→b: the right of travel is +x; lane 0 by the median, lane 1 by the kerb.
+    const { ai, sim, rand } = carOn(g, 6, -20, Math.PI);
+    ai.lanes!.k = 0;
+    const slow: VehicleState = createVehicleState(g.laneOffset(0, 0), -60, Math.PI);
+    slow.vz = -2;
+    const obstacles: Obstacle[] = [{ x: slow.x, z: slow.z, halfWidth: 1, owner: slow }];
+    const k0 = ai.lanes!.k;
+    for (let t = 0; t < 12; t += DT) {
+      slow.z += slow.vz * DT;
+      obstacles[0].z = slow.z;
+      stepVehicle(sim, driveLanes(g, null, ai, sim, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
+    }
+    expect(ai.lanes!.k).not.toBe(k0);
+    expect(sim.z).toBeLessThan(slow.z - 5);
   });
 
   it('pull over toward the kerb and slow for a siren', () => {

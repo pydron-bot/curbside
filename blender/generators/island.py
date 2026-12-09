@@ -10,9 +10,10 @@ Materials with a meaning for the game:
   window_glow                  the cruiser's window band, lit at night
   lamp_glow                    the buoy's light, lit at night
 
-The shark is an armature called `shark` (bones `root` > `spine` > `tail`, like
-pigeon.glb's rig) with rigid parts on the bones: the tail section and caudal fin
-on `tail`, everything else on `spine`, so the code can wag the tail. Its origin
+The shark is an armature called `shark` (bones `root` > `spine` > `tail` and
+`jaw`, like pigeon.glb's rig) with rigid parts on the bones: the tail section
+and caudal fin on `tail`, the lower jaw and its teeth on `jaw`, everything else
+on `spine`, so the code can wag the tail and open the mouth. Its origin
 is the dorsal fin's root, which sits at the waterline: the body is under it.
 """
 import math
@@ -52,6 +53,8 @@ def mats():
         "shark": material("shark_back", (74, 88, 102), 0.6),
         "belly": material("shark_belly", (214, 218, 214), 0.6),
         "eye": material("shark_eye", (14, 14, 16), 0.3),
+        "tooth": material("shark_tooth", (244, 242, 232), 0.4),
+        "mouth": material("shark_mouth", (120, 34, 40), 0.7),
         "buoy_red": material("buoy_red", (206, 40, 34), 0.5),
         "white": material("white", (230, 232, 235), 0.5),
         "lamp_glow": material("lamp_glow", (255, 236, 180), 0.3),
@@ -199,7 +202,11 @@ def shark(m):
     tail = rig_data.edit_bones.new("tail")
     tail.head, tail.tail = (0, 0.85, -0.25), (0, 1.6, -0.22)
     tail.parent = spine
-    for b in (root, spine, tail):
+    # The lower jaw hinges under the snout, behind the eyes (the code opens it for the lunge).
+    jaw = rig_data.edit_bones.new("jaw")
+    jaw.head, jaw.tail = (0, -0.78, -0.4), (0, -1.2, -0.42)
+    jaw.parent = spine
+    for b in (root, spine, tail, jaw):
         b.roll = 0
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -232,8 +239,31 @@ def shark(m):
     b2 = bend(0.95)
     second = hull("shark_dorsal2", [(b2, 0.9, -0.12), (b2, 1.1, -0.13), (b2, 1.07, 0.0), (b2 + 0.02, 1.0, -0.12),
                                    (b2 - 0.02, 1.0, -0.12)], back)
+    # The mouth: a dark gullet and the upper teeth under the snout (on the spine), the lower
+    # jaw with its teeth on `jaw`. Closed, the jaw tucks up under the belly line.
+    bj = bend(-1.0)
+    parts_spine.append(hull("shark_gullet", [
+        (bj - 0.15, -0.8, -0.36), (bj + 0.15, -0.8, -0.36), (bj - 0.08, -1.18, -0.33), (bj + 0.08, -1.18, -0.33),
+        (bj - 0.12, -0.84, -0.3), (bj + 0.12, -0.84, -0.3)], m["mouth"]))
+    upper = []
+    for i in range(5):
+        y = -0.86 - i * 0.075
+        w = 0.13 - i * 0.012
+        for x in (-1, 1):
+            upper.append((bj + x * w, y, -0.37))
+        upper.append((bj, y - 0.035, -0.43))
+    parts_spine.append(hull("shark_teeth_upper", upper, m["tooth"]))
+    lower_jaw = hull("shark_jaw", [
+        (bj - 0.15, -0.76, -0.38), (bj + 0.15, -0.76, -0.38), (bj - 0.13, -0.78, -0.47), (bj + 0.13, -0.78, -0.47),
+        (bj - 0.07, -1.18, -0.4), (bj + 0.07, -1.18, -0.4), (bj, -1.2, -0.44)], belly)
+    lower_teeth = hull("shark_teeth_lower", [
+        (bj - 0.12, -0.84, -0.37), (bj + 0.12, -0.84, -0.37), (bj - 0.06, -1.15, -0.37), (bj + 0.06, -1.15, -0.37),
+        (bj, -1.0, -0.33), (bj - 0.09, -0.92, -0.33), (bj + 0.09, -0.92, -0.33)], m["tooth"])
     for p in parts_spine:
         parent_to_bone(p, rig, "spine")
+    for p in (lower_jaw, lower_teeth):
+        parent_to_bone(p, rig, "jaw")
+    parts_spine += [lower_jaw, lower_teeth]
     parts_tail = [tail_body, caudal, second]
     for p in parts_tail:
         parent_to_bone(p, rig, "tail")

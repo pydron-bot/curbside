@@ -662,4 +662,19 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'Off towards the canal, constable.', role: 'local' },
     { text: 'They went... north? Which way is north?', role: 'tourist' },
   ],
+
+  discharged: [
+    { text: 'Out of hospital! Never been so glad to see a bus stop.' },
+    { text: 'Free at last. That hospital tea should be illegal.' },
+    { text: 'Just got out. Doctor says take it easy. Ha!' },
+    { text: 'Back on my feet! Well, mostly.' },
+    { text: 'Fresh air! Well, city air. Close enough.' },
+    { text: 'They let me out! Someone put the kettle on.' },
+    { text: 'Look at me, walking! Like nothing happened!', temper: 'chatty' },
+    { text: 'Out. Bruised. Annoyed. Don\'t talk to me.', temper: 'grumpy' },
+    { text: 'I\'m out! The nurses were lovely, every one of them!', temper: 'friendly' },
+    { text: 'Out of hospital. Still jumpy. Very jumpy.', temper: 'nervous' },
+    { text: 'Ward\'s behind me, mate. Back to the pub.', temper: 'laidback' },
+    { text: 'Stitched up and back on shift. No rest in this city.', worker: true },
+  ],
 };

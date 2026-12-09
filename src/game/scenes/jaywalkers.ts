@@ -73,7 +73,20 @@ interface Jaywalker {
   car: Vehicle | null;
   /** The car they leapt clear of (crowd.ts dodge): a fist after it once they land. */
   dodged: Vehicle | null;
+  /** Over a median road: on the median now (the far carriageway to go). */
+  halfway: boolean;
 }
+
+/** Where a jaywalker is making for: the median first if there is one, then the far side. */
+function goalX(j: Jaywalker): number {
+  return j.to.refuge && !j.halfway ? j.to.mx! : j.to.x;
+}
+function goalZ(j: Jaywalker): number {
+  return j.to.refuge && !j.halfway ? j.to.mz! : j.to.z;
+}
+
+/** A beat on the median, s (a careful one waits up to KERB_WAIT for a gap, as at the kerb). */
+const MEDIAN = [0.3, 1] as const;
 
 export class Jaywalkers implements Scene {
   /** Runs on Low Key too: over a street mid-block (useCrossings). */
@@ -160,6 +173,7 @@ export class Jaywalkers implements Scene {
   /** Where `c` would cross to, into this.cross; false if not mid-block on a road. */
   private crossing(c: CrowdPed): boolean {
     const a = c.agent;
+    this.cross.refuge = false;
     // On the island: over a street mid-block, to the sidewalk opposite.
     const island = islandCrossing(a.s.x, a.s.z, this.cross);
     if (island !== null) return island;
@@ -194,6 +208,7 @@ export class Jaywalkers implements Scene {
         reacted: 'none',
         car: null,
         dodged: null,
+        halfway: false,
       } satisfies Jaywalker);
     j.c = c;
     j.dirX = this.dir.x;
@@ -211,6 +226,7 @@ export class Jaywalkers implements Scene {
     j.reacted = 'none';
     j.car = null;
     j.dodged = null;
+    j.halfway = false;
     life.borrow(c);
     c.agent.march = true;
     this.walkers.push(j);
@@ -272,15 +288,28 @@ export class Jaywalkers implements Scene {
         j.hurry = true;
         return true;
       }
-      case 'cross':
+      case 'cross': {
         if (soonest < HURRY_SECONDS) j.hurry = true;
         a.march = !j.hurry;
-        if (standAt(life, c, j.to.x, j.to.z) || len2(s.x - j.to.x, s.z - j.to.z) < ARRIVED) {
+        const gx = goalX(j), gz = goalZ(j);
+        if (standAt(life, c, gx, gz) || len2(s.x - gx, s.z - gz) < ARRIVED) {
+          if (j.to.refuge && !j.halfway) {
+            // On the median: a beat (and a look for a gap) before the far side.
+            j.halfway = true;
+            j.phase = 'kerb';
+            j.timer = 0;
+            j.wait = MEDIAN[0] + life.d.rand() * (MEDIAN[1] - MEDIAN[0]);
+            j.hurry = false;
+            j.threat = null;
+            j.honked = false;
+            return true;
+          }
           rejoin(life, c, j.dirX, j.dirZ);
           return false;
         }
         this.nearMisses(j);
         return true;
+      }
     }
   }
 
@@ -291,7 +320,7 @@ export class Jaywalkers implements Scene {
     let soonest = Infinity;
     let car: Vehicle | null = null;
     // The road still to cross.
-    const span = Math.max(0, (j.to.x - s.x) * j.to.nx + (j.to.z - s.z) * j.to.nz);
+    const span = Math.max(0, (goalX(j) - s.x) * j.to.nx + (goalZ(j) - s.z) * j.to.nz);
     for (const v of life.d.vehicles) {
       if (!v.mesh.root.visible || v.damage.wrecked) continue;
       const t = threatIn(s.x, s.z, v.sim.x, v.sim.z, v.sim.vx, v.sim.vz, (v.sim.body ?? CAR_BODY).halfWidth, j.to.nx, j.to.nz, span);

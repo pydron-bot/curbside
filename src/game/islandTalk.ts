@@ -6,7 +6,10 @@
  * closes when either walks off, they're knocked down or start running, or
  * the player gets in a car. A tip costs the player TIP; a threat is a
  * mugging to the police (`mugging` event) whatever comes of it: cash
- * handed over (then they hurry off), a fight, or they run.
+ * handed over (then they hurry off), a fight, or they run. A fan opens with
+ * a gift of cash, once a game day each. At the hospital's doors the action
+ * button visits a patient instead (`visitable`, `visit`): the same panel,
+ * no threats, the first visit of a stay counting for something.
  */
 import { Conversation, TIP, type TalkChoice, type TalkTurn } from './talk';
 import type { Islander, Place } from './islanders';
@@ -14,7 +17,7 @@ import type { TalkBank } from './talkTypes';
 import type { CrowdPed } from './population';
 import type { Barks } from './barks';
 import type { EventBus } from '../core/events';
-import { DELTA, F_ROBBED, F_THREATENED, F_TIPPED, type IslanderMemory } from './islanderMemory';
+import { DELTA, F_HOSPITAL, F_ROBBED, F_THREATENED, F_TIPPED, type IslanderMemory } from './islanderMemory';
 import { scare } from '../systems/crowd';
 
 /** Talk to someone this close, m. */
@@ -23,12 +26,15 @@ export const TALK_RANGE = 2.4;
 const LEAVE_RANGE = 4.5;
 /** Someone who won't hand it over squares up this long, s. */
 const REFUSE_FIGHT = 10;
+/** Visit from this close to the hospital's doors, m; further than VISIT_LEAVE and the visit's over. */
+export const VISIT_RANGE = 3.5;
+const VISIT_LEAVE = 7;
 /** A last line (bye, a threat's answer) stays up this long before the panel closes, s. */
 const LAST_WORD = 2.6;
 
 export interface TalkView {
-  /** Open (or refresh) the panel: who, the line, and whether a tip is affordable. */
-  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean): void;
+  /** Open (or refresh) the panel: who, the line, whether a tip is affordable; `visiting`: in hospital (no threats). */
+  show(who: Islander, turn: TalkTurn, canTip: boolean, ended: boolean, visiting?: boolean): void;
   hide(): void;
 }
 
@@ -48,8 +54,13 @@ export interface IslandTalkDeps {
   cash(): number;
   /** Take `amount` from the player (false if they can't). */
   spend(amount: number): boolean;
-  /** Give the player `amount` (with a notice). */
-  earn(amount: number): void;
+  /** Give the player `amount` (with a notice): a mugging's take or a fan's gift. */
+  earn(amount: number, why: 'mugging' | 'gift'): void;
+  /** The hospital's doors (visiting), or null. */
+  hospital?: { x: number; z: number } | null;
+  /** Who's in hospital now, and when each gets out (game hours). */
+  patients?: () => readonly number[];
+  stayOf?: (id: number) => number;
   rand: () => number;
 }
 
@@ -63,6 +74,12 @@ export class IslandTalk {
   private after: 'none' | 'flee' | 'fight' = 'none';
   /** Conversations had, for tuning. */
   count = 0;
+  /** The game day each fan last gave the player something (once a day each). */
+  private readonly gifted = new Map<number, number>();
+  /** The patient being visited in hospital (no CrowdPed: they're in bed), or -1. */
+  visiting = -1;
+  /** Per patient, the stay (its discharge) the player last visited them in: the first visit of a stay counts. */
+  private readonly visited = new Map<number, number>();
 
   constructor(private readonly d: IslandTalkDeps) {}
 
@@ -105,18 +122,69 @@ export class IslandTalk {
     this.count++;
     this.d.barks.hush(who.id);
     this.hold();
-    const opening = this.conversation.open(hour);
+    const canGift = this.gifted.get(who.id) !== m.day;
+    const opening = this.conversation.open(hour, canGift);
+    if (opening.effect === 'gift') {
+      this.gifted.set(who.id, m.day);
+      this.d.earn(opening.cash, 'gift');
+    }
     // Talking counts for something, unless they won't.
     if (!this.conversation.ended) m.talked(who.id, hour);
     else this.closing = LAST_WORD;
     this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended);
   }
 
+  /**
+   * At the hospital's doors on foot: the patient the action button would
+   * visit (the one the player put there first, then whoever likes them
+   * best), or -1.
+   */
+  visitable(): number {
+    const h = this.d.hospital;
+    const pl = this.d.player();
+    if (!h || !pl.free || !this.d.patients || (h.x - pl.x) ** 2 + (h.z - pl.z) ** 2 > VISIT_RANGE * VISIT_RANGE) return -1;
+    const m = this.d.memory;
+    const hour = this.d.hour();
+    let best = -1;
+    let bestScore = -Infinity;
+    for (const id of this.d.patients()) {
+      const score = (m.has(id, F_HOSPITAL) ? 1000 : 0) + m.attitudeOf(id, hour);
+      if (score > bestScore) ((bestScore = score), (best = id));
+    }
+    return best;
+  }
+
+  /** Visit patient `id` in hospital. */
+  visit(id: number): void {
+    this.end();
+    const who = this.d.people[id];
+    const hour = this.d.hour();
+    const m = this.d.memory;
+    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, { mood: m.mood(id, hour), flags: m.flags[id] });
+    this.visiting = id;
+    this.closing = 0;
+    this.after = 'none';
+    this.count++;
+    const opening = this.conversation.openVisit(hour);
+    if (!this.conversation.ended) {
+      m.talked(id, hour);
+      const stay = this.d.stayOf?.(id) ?? 0;
+      if (this.visited.get(id) !== stay) {
+        this.visited.set(id, stay);
+        m.note(id, DELTA.visit, 0, hour);
+      }
+    } else this.closing = LAST_WORD;
+    this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended, true);
+  }
+
   /** The player picked `choice` on the panel. */
   choose(choice: TalkChoice): void {
     const conv = this.conversation;
     const c = this.target;
-    if (!conv || !c || this.closing > 0) return;
+    const visiting = this.visiting >= 0;
+    if (!conv || (!c && !visiting) || this.closing > 0) return;
+    // No threats at a hospital bed (the panel greys it out).
+    if (visiting && choice === 'threaten') return;
     const turn = conv.choose(choice, this.d.hour(), this.d.cash());
     const pl = this.d.player();
     switch (turn.effect) {
@@ -125,26 +193,26 @@ export class IslandTalk {
         this.d.memory.note(conv.who.id, DELTA.tip, F_TIPPED, this.d.hour());
         break;
       case 'robbed':
-        this.d.earn(turn.cash);
+        this.d.earn(turn.cash, 'mugging');
         this.d.memory.note(conv.who.id, DELTA.robbed, F_ROBBED, this.d.hour(), true);
-        this.d.bus.emit({ type: 'mugging', x: c.agent.s.x, z: c.agent.s.z, robbed: true });
+        this.d.bus.emit({ type: 'mugging', x: c!.agent.s.x, z: c!.agent.s.z, robbed: true });
         this.after = 'flee';
         break;
       case 'flee':
         this.d.memory.note(conv.who.id, DELTA.threatened, F_THREATENED, this.d.hour(), true);
-        this.d.bus.emit({ type: 'mugging', x: c.agent.s.x, z: c.agent.s.z, robbed: false });
+        this.d.bus.emit({ type: 'mugging', x: c!.agent.s.x, z: c!.agent.s.z, robbed: false });
         this.after = 'flee';
         break;
       case 'fight':
         this.d.memory.note(conv.who.id, DELTA.threatened, F_THREATENED, this.d.hour(), true);
-        this.d.bus.emit({ type: 'mugging', x: c.agent.s.x, z: c.agent.s.z, robbed: false });
+        this.d.bus.emit({ type: 'mugging', x: c!.agent.s.x, z: c!.agent.s.z, robbed: false });
         this.after = 'fight';
         break;
     }
     if (conv.ended) this.closing = LAST_WORD;
     // Runners and fighters don't wait for the panel: they go now, the line stays up a moment.
     if (this.after !== 'none') this.release(pl.x, pl.z);
-    this.d.view.show(conv.who, turn, this.d.cash() >= TIP, conv.ended);
+    this.d.view.show(conv.who, turn, this.d.cash() >= TIP, conv.ended, visiting);
   }
 
   /** The action button while talking: goodbye. */
@@ -155,14 +223,20 @@ export class IslandTalk {
 
   update(dt: number): void {
     const c = this.target;
-    if (!this.conversation || !c) return;
+    if (!this.conversation) return;
     if (this.closing > 0) {
       this.closing -= dt;
       if (this.closing <= 0) this.end();
-      else if (this.after === 'none') this.hold();
+      else if (this.after === 'none' && c) this.hold();
       return;
     }
     const pl = this.d.player();
+    if (this.visiting >= 0) {
+      const h = this.d.hospital;
+      if (!pl.free || !h || (h.x - pl.x) ** 2 + (h.z - pl.z) ** 2 > VISIT_LEAVE * VISIT_LEAVE) this.end();
+      return;
+    }
+    if (!c) return;
     const a = c.agent;
     const gone = !c.model.root.visible || a.mode !== 'walk' || a.scene || !pl.free || this.distanceTo(c) > LEAVE_RANGE;
     if (gone) this.end();
@@ -175,6 +249,7 @@ export class IslandTalk {
     if (c && this.after === 'none') c.agent.pause = 0;
     this.conversation = null;
     this.target = null;
+    this.visiting = -1;
     this.closing = 0;
     this.d.view.hide();
   }

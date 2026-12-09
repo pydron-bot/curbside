@@ -28,8 +28,8 @@ const SHOW_RANGE = 110;
 /** ...and their people taken off past this (when out of view), m. */
 const DROP_RANGE = 130;
 /** At most this many anglers and beach spots at once. */
-const MAX_ANGLERS = 6;
-const MAX_GROUPS = 4;
+const MAX_ANGLERS = 8;
+const MAX_GROUPS = 6;
 /** Anglers' hours (lit spots only outside the day's), beachgoers'. */
 const ANGLER_DAY = [5.5, 20] as const;
 const ANGLER_NIGHT_END = 1;
@@ -45,7 +45,7 @@ const SWIM_STAY = [12, 30] as const;
 /** A spot left (scared off, someone taken) rests this long, s. */
 const REST = 90;
 /** Two to a beach spot this often. */
-const PAIR_CHANCE = 0.6;
+const PAIR_CHANCE = 0.7;
 
 const BEACH_OUTFITS = [
   { shirt: '#f2c94c', pants: '#2d9cdb' },

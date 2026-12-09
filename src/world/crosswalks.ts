@@ -16,8 +16,9 @@ export const CROSSWALK_HALF = 1.6;
 /** Where an arm's stop line is, back from the disc, m: behind its crossing, or just short of the disc without one. */
 const STOP_LINE_CROSSWALK = CROSSWALK_OUT + CROSSWALK_HALF + 0.6;
 const STOP_LINE_PLAIN = 0.6;
-/** An arm needs this much road between the two junction discs for a crossing at each end (else neither: they're one junction), m. */
+/** An arm needs this much road between the two junction discs for a crossing at each end, m; this much for one, at its busier end. */
 const MIN_CLEAR = 20;
+const MIN_CLEAR_ONE = 10;
 /** People wait this far in from the kerb, m; on a median, this far in from its edge. */
 export const KERB_IN = 0.6;
 const REFUGE_IN = 0.7;
@@ -27,6 +28,8 @@ const ON_CROSSING = 3.2;
 const NEAR_JUNCTION = 2;
 /** Look for traffic this far up and down the road from a crossing, m. */
 const LOOK = 40;
+/** A car indicating to turn in over a crossing is coming on above this, m/s (slower: it's giving way). */
+const SIGNAL_MOVING = 1.5;
 
 export interface Crossing {
   node: number;
@@ -53,11 +56,24 @@ export interface Crosswalks {
   atLaneEnd: Int32Array;
 }
 
-/** Is there a crossing over edge `e` where it meets node `n`? (A junction of three or more roads, not a causeway, room for it.) */
+/**
+ * Is there a crossing over edge `e` where it meets node `n`? A junction of
+ * two roads or more (a bend gets one, over its first arm; never a dead
+ * end), not on a causeway, with
+ * room for it: on an arm too short for one at each end, only at the end
+ * with more roads (the a end if they're level).
+ */
 export function hasCrosswalk(g: RoadGraph, e: number, n: number): boolean {
   const E = g.edges[e];
-  if (E.kind === 'causeway' || g.nodes[n].edges.length < 3) return false;
-  return E.length - g.nodes[E.a].radius - g.nodes[E.b].radius >= MIN_CLEAR;
+  const N = g.nodes[n];
+  if (E.kind === 'causeway' || N.edges.length < 2) return false;
+  // A bend: one crossing (over its first arm), not one each side of it.
+  if (N.edges.length === 2 && e !== N.edges[0]) return false;
+  const clear = E.length - g.nodes[E.a].radius - g.nodes[E.b].radius;
+  if (clear >= MIN_CLEAR) return true;
+  if (clear < MIN_CLEAR_ONE) return false;
+  const da = g.nodes[E.a].edges.length, db = g.nodes[E.b].edges.length;
+  return n === (db > da ? E.b : E.a);
 }
 
 /** Distance along edge `e` (a→b) of the crossing's middle line at node `n`'s end, or -1 for none. */
@@ -137,14 +153,26 @@ export const hasRefuge = (c: Crossing): boolean => c.median > 1.5;
 /**
  * Is the road clear to step out over? `half` ±1: only that side of the
  * median (a refuge's leg), 0: the whole road. Clear when nothing is on the
- * crossing and nothing is coming that would be on it within `need` s.
+ * crossing and nothing is coming that would be on it within `need` s
+ * (a car indicating to turn in over it counts, from wherever it is).
  */
-export function crossingClear(c: Crossing, vehicles: ArrayLike<{ x: number; z: number; vx: number; vz: number }>, half: number, need: number): boolean {
+export function crossingClear(
+  c: Crossing,
+  vehicles: ArrayLike<{ x: number; z: number; vx: number; vz: number; signalEdge?: number; signalNode?: number }>,
+  half: number,
+  need: number,
+): boolean {
   const reach = c.half + 1.5;
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
     const rx = v.x - c.x;
     const rz = v.z - c.z;
+    // Indicating to turn in over this crossing, and coming on (not stopped to give way): read it as on its way.
+    if (v.signalEdge === c.edge && v.signalNode === c.node) {
+      const sp = Math.sqrt(v.vx * v.vx + v.vz * v.vz);
+      const d = Math.sqrt(rx * rx + rz * rz);
+      if (sp > SIGNAL_MOVING && d < LOOK && d - ON_CROSSING < sp * need) return false;
+    }
     const lat = rx * c.ax + rz * c.az;
     const along = rx * c.ox + rz * c.oz;
     if (along > LOOK || along < -LOOK) continue;

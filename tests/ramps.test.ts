@@ -201,3 +201,46 @@ describe('ramps match their models', () => {
     expect(hop.landing).toBeLessThan(big.landing);
   });
 });
+
+describe('a ramp at an angle (Low Key: roads off the axes)', () => {
+  const h = 0.6;
+  const ramp = { kind: 'ramp' as const, x: 0, z: 0, dir: 0 as const, heading: h, ...RAMP_SIZES.ramp };
+  const fx = Math.sin(h), fz = Math.cos(h);
+
+  it('climbs and launches a car lined up on it', () => {
+    const s = createVehicleState(-fx * 30, -fz * 30, h);
+    s.vx = fx * 26;
+    s.vz = fz * 26;
+    const solid = new StaticGrid(rampSolids([ramp]));
+    let launched = false;
+    let maxY = 0;
+    for (let i = 0; i < 60 * 3; i++) {
+      stepVehicle(s, full, SEDAN, DT);
+      if (!s.airborne && s.y <= 0 && !enteringRamp(s, [ramp])) expect(collideVehicleStatic(s, solid)).toBe(0);
+      if (rideRamps(s, [ramp]) === 'launch') launched = true;
+      maxY = Math.max(maxY, s.y);
+    }
+    expect(launched).toBe(true);
+    expect(maxY).toBeGreaterThan(RAMP_HEIGHT + 1.5);
+  });
+
+  it('is solid from the side', () => {
+    const grid = new StaticGrid(rampSolids([ramp]));
+    expect(rampSolids([ramp])[0].obb).toBeDefined();
+    // Across it, from its right, into the middle of the slope.
+    const rx = Math.cos(h), rz = -Math.sin(h);
+    const s = createVehicleState(-rx * 8 + fx, -rz * 8 + fz, Math.atan2(rx, rz));
+    s.vx = rx * 12;
+    s.vz = rz * 12;
+    let hit = 0;
+    for (let i = 0; i < 60; i++) {
+      stepVehicle(s, full, SEDAN, DT);
+      expect(rideRamps(s, [ramp])).toBe('none');
+      hit = Math.max(hit, collideVehicleStatic(s, grid));
+    }
+    expect(hit).toBeGreaterThan(5);
+    // Stopped short of its middle line.
+    expect((s.x - fx) * rx + (s.z - fz) * rz).toBeLessThan(0);
+  });
+});
+

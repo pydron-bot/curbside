@@ -8,12 +8,17 @@
  *   first time, smalltalk after (rain instead when it's raining).
  * - The player's car past within SPEED_RANGE at SPEEDING m/s: speeding; a
  *   flash car rolling up slowly: admire.
- * - They leapt clear of the player's car (crowd.ts `dodged`): nearMiss.
+ * - They leapt clear of the player's car: nearMiss (`nearMiss`, called by
+ *   Reactions, which reads crowd.ts `dodged` for both).
  * - The player walked into them: bumped.
  * - Wanted and walking past: wanted.
  * - Shots or a carjack nearby: the nearest few say gunfire / carjack.
  * - Fleeing: fleeing, now and then. Up again after being knocked down
  *   with the player close: hurt.
+ * - Just out of hospital (`justOut`), seeing the player: discharged, once a
+ *   stay (hospitalBy if the player put them there).
+ * - Someone who remembers the player calls out (fond, grudge, robbedBy,
+ *   hospitalBy). (A grudge that phones the police: scenes/townsfolkActs.ts.)
  */
 import type { BarkCue } from './barkTypes';
 import type { Islander } from './islanders';
@@ -67,6 +72,8 @@ export interface IslandBarksDeps {
   quiet?: () => number;
   /** The roster's people (tempers, for who backs away from a grudge). */
   people?: readonly Islander[];
+  /** When `id` was last discharged from hospital (game hours) if that was within the last few hours, else 0. */
+  justOut?: (id: number) => number;
   /** Cars people stop to look at (passersBy.flashCar). */
   flash(v: Vehicle): boolean;
   rand: () => number;
@@ -78,6 +85,8 @@ export class IslandBarks {
   private readonly wasDown = new Set<number>();
   /** Per islander: has said hello (so the next stop is smalltalk). */
   private readonly greeted = new Set<number>();
+  /** Per islander: the discharge they've already remarked on. */
+  private readonly outSaid = new Map<number, number>();
   /** Scratch for the nearest witnesses. */
   private readonly near: CrowdPed[] = [];
 
@@ -118,26 +127,26 @@ export class IslandBarks {
         continue;
       }
       if (d2 > RANGE * RANGE) continue;
-      // Leapt clear of the player's car (Reactions has its own copy, `dodged`, for the shaken fist).
-      if (a.dodgedBark) {
-        const mine = car !== null && a.dodgedBark === car.sim;
-        a.dodgedBark = null;
-        if (mine) {
-          this.say(c, 'nearMiss', true);
-          continue;
-        }
-      }
       if (a.mode === 'flee') {
         if (rand() < FLEE_CHANCE) this.say(c, 'fleeing', true);
         continue;
       }
       if (a.mode !== 'walk') continue;
+      // Just out of hospital: they say so once, the first time they see the player.
+      const out = d2 < (RECOGNISE * 1.5) ** 2 ? (this.d.justOut?.(id) ?? 0) : 0;
+      if (out > 0 && this.outSaid.get(id) !== out) {
+        const m = this.d.memory;
+        const theirDoing = m !== undefined && m.has(id, F_HOSPITAL) && m.mood(id, this.d.hour()) !== 'warm' && m.mood(id, this.d.hour()) !== 'fan';
+        if (this.say(c, theirDoing ? 'hospitalBy' : 'discharged')) this.outSaid.set(id, out);
+        continue;
+      }
       // Someone who remembers the player says so when they come close (not every time).
       if (d2 < RECOGNISE * RECOGNISE && this.d.barks.since(id) > RECOGNISE_GAP) {
         const cue = this.memoryCue(id);
         if (cue) {
           // The nervous back off from someone they've a grudge against.
-          if (this.say(c, cue) && cue !== 'fond' && !car && this.d.people?.[id]?.temper === 'nervous') scare(a, pl.x, pl.z, 3);
+          const said = this.say(c, cue);
+          if (said && cue !== 'fond' && !car && this.d.people?.[id]?.temper === 'nervous') scare(a, pl.x, pl.z, 3);
           continue;
         }
       }
@@ -174,6 +183,13 @@ export class IslandBarks {
     if (m.has(id, F_HOSPITAL)) return 'hospitalBy';
     if (m.has(id, F_ROBBED)) return 'robbedBy';
     return 'grudge';
+  }
+
+  /** `c` leapt clear of the player's car (Reactions' `onDodge`). */
+  nearMiss(c: CrowdPed): void {
+    if (c.islander === undefined || c.islander === (this.d.quiet?.() ?? -1)) return;
+    const pl = this.d.player();
+    if ((c.agent.s.x - pl.x) ** 2 + (c.agent.s.z - pl.z) ** 2 < RANGE * RANGE) this.say(c, 'nearMiss', true);
   }
 
   /** The nearest islanders to (x, z) remark on it. */

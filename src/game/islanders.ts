@@ -351,7 +351,38 @@ export function buildIslanders(island: LowKeyIsland, seed = island.seed): Island
   }
   // The rest of the locals who don't work.
   town.idleTitles(['Retired', 'Retired', 'Retired', 'Between jobs', 'Works from home', 'Fishing guide']);
+  islandLooks(town.people, seed);
   return town.people;
+}
+
+/**
+ * The island's own touches on everyone's look, from a stream of their own
+ * (so the roster and its names don't move): sunglasses, visors, bucket hats
+ * and bandanas, loud florals on the tourists, and bucket hats on the people
+ * who work the water.
+ */
+function islandLooks(people: Islander[], seed: number): void {
+  const rand = mulberry32((seed ^ 0x2c71b9) >>> 0);
+  for (const p of people) {
+    const look = p.outfit.look;
+    if (!look) continue;
+    const tourist = p.role === 'tourist';
+    // The stocky body's own hair is its ball cap: no second hat over it.
+    const capped = p.body === 'ped_stocky' && look.hair === 0;
+    if (rand() < (tourist ? 0.45 : 0.2)) look.face = 1;
+    if (rand() < (tourist ? 0.3 : 0.06)) look.pattern = 5;
+    const water = /fish|marina|boat|dive|bait|charter|dock/i.test(p.title);
+    if (capped) continue;
+    const r = rand();
+    if (water && r < 0.55) look.hat = 5;
+    else if (look.hat === 0 || look.hat === 1) {
+      // Beanies are rare in the Keys: most become a visor, a bucket hat or a bandana.
+      if (r < (tourist ? 0.12 : 0.08)) look.hat = 4;
+      else if (r < (tourist ? 0.2 : 0.14)) look.hat = 5;
+      else if (r < (tourist ? 0.22 : 0.19)) look.hat = 6;
+      else if (look.hat === 1) look.hat = 0;
+    }
+  }
 }
 
 /** Is `hour` (0..24) inside [from, to), where `to` may run past 24? */
@@ -403,6 +434,9 @@ export function outfitAt(p: Islander, hour: number, day = 0): Outfit {
   return onShift ? { ...p.outfit, shirt: p.uniform, look: p.outfit.look && { ...p.outfit.look, pattern: 0 } } : p.outfit;
 }
 
+/** Discharged this recently (game hours): just out of hospital. */
+export const JUST_OUT = 6;
+
 /** "Rosa Delgado". */
 export const fullName = (p: Islander): string => `${p.first} ${p.last}`;
 
@@ -420,6 +454,7 @@ export class IslanderRoster {
   readonly dischargeAt: Float64Array;
   /** Taken in so far. */
   admissions = 0;
+
   /** Game days gone by (counted from the hour wrapping past midnight, `clock`). */
   day = 0;
   private lastHour = -1;
@@ -427,10 +462,20 @@ export class IslanderRoster {
   constructor(
     readonly people: readonly Islander[],
     readonly places: readonly Place[],
+    /** The hospital's doors, if there is one: the just-discharged come out near it. */
+    private readonly hospital: { x: number; z: number } | null = null,
   ) {
     this.onStreet = new Uint8Array(people.length);
     this.gone = new Uint8Array(people.length);
     this.dischargeAt = new Float64Array(people.length);
+  }
+
+  /** Discharged within the last JUST_OUT game hours (they come out near the hospital, and say so)? */
+  justOut(id: number, hour: number): boolean {
+    const at = this.dischargeAt[id];
+    if (at <= 0) return false;
+    const since = this.hoursNow(hour) - at;
+    return since >= 0 && since < JUST_OUT;
   }
 
   /** The game clock in hours since day 0 (`clock` keeps the day). */
@@ -484,6 +529,11 @@ export class IslanderRoster {
       if (p.job >= 0) {
         const job = this.places[p.job];
         d = Math.min(d, (job.x - x) ** 2 + (job.z - z) ** 2);
+      }
+      // Just out of hospital: they come out by its doors.
+      const h = this.hospital;
+      if (h && this.dischargeAt[i] > 0 && now - this.dischargeAt[i] < JUST_OUT) {
+        d = Math.min(d, (h.x - x) ** 2 + (h.z - z) ** 2);
       }
       // Near their haunts most, but anyone can be anywhere on a 1 km island.
       const weight = 1 / (1 + d / 120 ** 2);

@@ -49,6 +49,9 @@ const KNOCKABLE: Record<string, number> = { hydrant: 0.35, trash_bin: 0.45, mail
 const PAINTS = ['#c8342b', '#2f6fc0', '#e8b923', '#f2f2f2', '#2fb5a8', '#7a3fb0', '#e86a2b', '#3d8f4a', '#d9d6cc', '#1d1f26', '#9ad0f5', '#f4a3c0'];
 const ARCHETYPES: VehicleArchetype[] = ['sedan', 'sedan', 'compact', 'compact', 'van', 'sports', 'pickup', 'taxi', 'scooter'];
 
+/** A food cart stands at least this far from any of the island's props (a palm's trunk, a lamp), m. */
+const CART_CLEAR = 3.5;
+
 export function buildIslandWorld(seed = 1337): IslandWorld {
   const island = generateLowKey(seed);
   const field = bakeIslandField(island.coast, island.beach, island.bounds);
@@ -63,7 +66,15 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   const dressed = dressIsland(island, water);
   island.props.push(...dressed.props);
   // A few food carts behind the sidewalks, by the beach and on the boulevard (game/scenes/vendors.ts staffs them).
-  const carts = islandCarts(island, (x, z) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 1.5)) && !dressed.solids.some((o) => inRect(o, x, z, 1.5)));
+  // Out from under the palms and trees (their crowns would swallow a cart), off the poles and lamps.
+  const carts = islandCarts(
+    island,
+    (x, z) =>
+      !water.wet(x, z) &&
+      !island.obstacles.some((o) => inRect(o, x, z, 1.5)) &&
+      !dressed.solids.some((o) => inRect(o, x, z, 1.5)) &&
+      island.props.every((p) => Math.hypot(p.x - x, p.z - z) > CART_CLEAR),
+  );
   island.props.push(...carts.props);
   const knockables: KnockableItem[] = [];
   const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...carts.solids];

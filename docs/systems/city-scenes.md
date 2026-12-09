@@ -130,8 +130,10 @@ people in).
   drives over, then lines up 3 m to the side of the car and just beyond
   it, tail to it, facing the way it came (`pullIn`), so the car goes on
   the hook by its nose or its back; winches it up over 2.5 s (`tow`
-  event) and drives off as calm traffic with the car trailing like a
-  trailer (no speed of its own, so no skids). The amber beacon on the cab
+  event) and drives off as calm traffic with the car riding along the
+  truck's own path (`TowTrail`: breadcrumbs of the truck's middle, the car
+  that far back along them; pushed straight back off the hook while the
+  truck reverses), with no speed of its own, so no skids. The amber beacon on the cab
   turns throughout (towLook). Both are retired once far and unseen (or
   40 s towing unseen). Take the truck, knock its driver out or get into
   the towed car and the tow's off: the car stays, an ordinary abandoned
@@ -195,9 +197,8 @@ and caps the player's throttle through `tools.limit()`; the pay is
   one someone's driving or a scene's using, a police car, a bike, anything
   burning or longer than a pickup, or one already delivered (`hookable`).
   It's winched on over 1.6 s (the truck held to a crawl) and trails on the
-  hook as the city's tows do (`towPose` as a trailer: it follows the
-  truck's own path through a turn, < 1 m inside it on a 9 m radius, so it
-  doesn't swing out over the kerb; `towedPose`), carried with no speed of
+  hook as the city's tows do (`towedPose` while it comes up, then
+  `TowTrail` along the truck's own path), carried with no speed of
   its own; the truck is held to 15 m/s with no nitro (`capThrottle`). A
   press away from the yard drops it where it is; stopped in the docks
   yard, it's delivered (`tool` `deliver` with its condition). Get out and

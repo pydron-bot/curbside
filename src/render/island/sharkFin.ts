@@ -21,6 +21,15 @@ const PARKED_Y = -3;
 const WAG = 0.26;
 const WAG_RATE = 4;
 const WAG_CHARGE = 10;
+/**
+ * The lunge: over the last LUNGE_FROM m of a charge it rears up out of the
+ * water (LUNGE_RISE m, the nose up LUNGE_PITCH rad), jaws opening to
+ * JAW_OPEN rad; at the bite they snap shut as it sinks back (Shark.chomp).
+ */
+const LUNGE_FROM = 6;
+const LUNGE_RISE = 0.7;
+const LUNGE_PITCH = 0.42;
+const JAW_OPEN = 0.75;
 
 /** A swept-back fin: two triangles back to back, thin at the base (+z is the way it swims). */
 function finGeometry(): BufferGeometry {
@@ -42,6 +51,7 @@ function finGeometry(): BufferGeometry {
 export class SharkFin {
   readonly mesh: Mesh;
   private tail: Mesh | null = null;
+  private jaw: Mesh | null = null;
   private wag = 0;
 
   constructor(
@@ -52,6 +62,8 @@ export class SharkFin {
     this.mesh = new Mesh(finGeometry(), material);
     this.mesh.name = 'shark';
     this.mesh.position.y = PARKED_Y;
+    // Heading, then the lunge's pitch about its own side.
+    this.mesh.rotation.order = 'YXZ';
     // Its bounds move with it; small enough never to matter.
     this.mesh.frustumCulled = false;
     if (url)
@@ -67,14 +79,27 @@ export class SharkFin {
   /** The model in: the body (everything on `spine`) replaces the fin, the tail's parts swing from the `tail` bone. */
   private useModel(root: Object3D, material: MeshLambertMaterial): void {
     const tailBone = root.getObjectByName('tail');
-    const onTail = (o: Object3D) => {
-      for (let p: Object3D | null = o; p; p = p.parent) if (p === tailBone) return true;
+    const jawBone = root.getObjectByName('jaw');
+    const under = (bone: Object3D | undefined) => (o: Object3D) => {
+      for (let p: Object3D | null = o; p; p = p.parent) if (p === bone) return true;
       return false;
     };
+    const onTail = under(tailBone);
+    const onJaw = under(jawBone);
     const models = new PropModels();
-    const body = models.add(root, 'body', onTail);
+    const body = models.add(root, 'body', (o) => onTail(o) || onJaw(o));
     const tail = tailBone ? models.add(root, 'tail', (o) => !onTail(o)) : null;
     const pivot = models.node('tail');
+    const jaw = jawBone ? models.add(root, 'jaw', (o) => !onJaw(o)) : null;
+    const hinge = models.node('jaw');
+    if (jaw && hinge) {
+      jaw.setAttribute('color', jaw.getAttribute('aColor'));
+      jaw.translate(-hinge.x, -hinge.y, -hinge.z);
+      this.jaw = new Mesh(jaw, material);
+      this.jaw.position.copy(hinge);
+      this.jaw.frustumCulled = false;
+      this.mesh.add(this.jaw);
+    }
     if (!body) return;
     body.setAttribute('color', body.getAttribute('aColor'));
     this.mesh.geometry.dispose();
@@ -96,9 +121,14 @@ export class SharkFin {
       p.y = PARKED_Y;
       return;
     }
-    // A bob as it cuts through the swell.
-    p.set(s.x, FIN_HEIGHT * (s.show - 1) - 0.05 + Math.sin(s.x * 0.7 + s.z * 0.5) * 0.04, s.z);
+    // A bob as it cuts through the swell; rearing up for the bite.
+    const near = s.gap < LUNGE_FROM ? 1 - s.gap / LUNGE_FROM : 0;
+    const lunge = Math.max(near * near * (3 - 2 * near), s.chomp);
+    p.set(s.x, FIN_HEIGHT * (s.show - 1) - 0.05 + Math.sin(s.x * 0.7 + s.z * 0.5) * 0.04 + LUNGE_RISE * lunge, s.z);
     this.mesh.rotation.y = s.heading;
+    this.mesh.rotation.x = -LUNGE_PITCH * lunge;
+    // Wide open coming in, slammed shut at the bite.
+    if (this.jaw) this.jaw.rotation.x = JAW_OPEN * (s.chomp > 0 ? Math.max(0, s.chomp - 0.6) / 0.4 : near);
     this.wag += dt * (s.state === 'charging' ? WAG_CHARGE : WAG_RATE);
     if (this.tail) this.tail.rotation.y = Math.sin(this.wag) * WAG;
   }

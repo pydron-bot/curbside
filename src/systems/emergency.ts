@@ -242,6 +242,106 @@ export function towPose(truck: Pose, truckReach: number, carReach: number, car: 
   return out;
 }
 
+/** Breadcrumbs of a tow truck's path this far apart, m; this many kept. */
+const TRAIL_STEP = 0.5;
+const TRAIL_MAX = 48;
+
+/**
+ * Where a tow truck has been (its middle, a breadcrumb every TRAIL_STEP m),
+ * so the car on its hook can ride along the same path (`pose`) instead of
+ * cutting the corners as a trailer pulled straight at the hook would.
+ * No allocation per step.
+ */
+export class TowTrail {
+  private readonly pts = new Float32Array(TRAIL_MAX * 2);
+  /** Crumbs held, and where the newest is. */
+  private n = 0;
+  private head = 0;
+
+  /** Forget the path (the next ride() starts it from the car where it hangs). */
+  clear(): void {
+    this.n = 0;
+    this.head = 0;
+  }
+
+  /** Start afresh along the line from the car on the hook (x0, z0) to the hook (hx, hz), then on to the truck (x1, z1). */
+  seed(x0: number, z0: number, hx: number, hz: number, x1: number, z1: number): void {
+    this.n = 0;
+    this.head = 0;
+    this.line(x0, z0, hx, hz);
+    this.line(hx, hz, x1, z1);
+  }
+
+  private line(x0: number, z0: number, x1: number, z1: number): void {
+    const steps = Math.max(1, Math.ceil(len2(x1 - x0, z1 - z0) / TRAIL_STEP));
+    for (let i = 0; i <= steps; i++) this.add(x0 + ((x1 - x0) * i) / steps, z0 + ((z1 - z0) * i) / steps);
+  }
+
+  /**
+   * One step of the car on the hook (`car`, updated in place) behind
+   * `truck` (`forward` its speed along its heading, m/s): along the trail
+   * going forward; backing up, pushed straight back off the hook (towPose) and the
+   * trail started afresh from there.
+   */
+  ride(truck: Pose, forward: number, truckReach: number, carReach: number, car: Pose, rear = false): Pose {
+    if (forward < -0.2 || this.n === 0) {
+      towPose(truck, truckReach, carReach, car, car, rear);
+      const hook = truckReach + TOW_GAP;
+      this.seed(car.x, car.z, truck.x - Math.sin(truck.heading) * hook, truck.z - Math.cos(truck.heading) * hook, truck.x, truck.z);
+      return car;
+    }
+    this.add(truck.x, truck.z);
+    if (!this.pose(truck, truckReach, carReach, car, rear)) towPose(truck, truckReach, carReach, car, car, rear);
+    return car;
+  }
+
+  /** The truck's middle now: a crumb if it's moved on far enough. */
+  add(x: number, z: number): void {
+    if (this.n > 0) {
+      const k = this.head * 2;
+      if (len2(x - this.pts[k], z - this.pts[k + 1]) < TRAIL_STEP) return;
+      this.head = (this.head + 1) % TRAIL_MAX;
+    }
+    this.pts[this.head * 2] = x;
+    this.pts[this.head * 2 + 1] = z;
+    this.n = Math.min(TRAIL_MAX, this.n + 1);
+  }
+
+  /**
+   * The towed car on the truck's path: its middle `truckReach + TOW_GAP +
+   * carReach` back along the trail from the truck, facing the hook (`rear`:
+   * away from it). False (`out` untouched) if the trail's too short yet.
+   */
+  pose(truck: Pose, truckReach: number, carReach: number, out: Pose, rear = false): boolean {
+    let back = truckReach + TOW_GAP + carReach;
+    let px = truck.x, pz = truck.z;
+    for (let i = 0; i < this.n; i++) {
+      const k = ((this.head - i + TRAIL_MAX) % TRAIL_MAX) * 2;
+      const qx = this.pts[k], qz = this.pts[k + 1];
+      const d = len2(qx - px, qz - pz);
+      if (d >= back) {
+        const t = back / d;
+        return this.at(truck, truckReach, px + (qx - px) * t, pz + (qz - pz) * t, out, rear);
+      }
+      back -= d;
+      // Past the oldest crumb: on along its last stretch, if it's nearly there.
+      if (i === this.n - 1 && back < TRAIL_STEP && d > 1e-3) return this.at(truck, truckReach, qx + ((qx - px) / d) * back, qz + ((qz - pz) / d) * back, out, rear);
+      px = qx;
+      pz = qz;
+    }
+    return false;
+  }
+
+  private at(truck: Pose, truckReach: number, cx: number, cz: number, out: Pose, rear: boolean): true {
+    const hx = truck.x - Math.sin(truck.heading) * (truckReach + TOW_GAP);
+    const hz = truck.z - Math.cos(truck.heading) * (truckReach + TOW_GAP);
+    out.x = cx;
+    out.z = cz;
+    out.heading = Math.atan2(hx - cx, hz - cz) + (rear ? Math.PI : 0);
+    return true;
+  }
+}
+
 /** Smoothstep 0..1: the winch taking up the slack, then easing the car home. */
 export function winch(k: number): number {
   const t = Math.max(0, Math.min(1, k));

@@ -185,6 +185,7 @@ const BARK_INDEX: Record<BarkCue, number> = {
   liftThanks: 30,
   pointOut: 31,
   wrongWay: 32,
+  discharged: 33,
 };
 /** A line's key: its cue (6 bits: room for 64) and index, packed. */
 const key = (cue: BarkCue, i: number): number => (i << 6) | BARK_INDEX[cue];

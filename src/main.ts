@@ -52,6 +52,7 @@ import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
 import { buildWalks, linkCorners, walkSpot } from './systems/sidewalks';
+import { perchNear } from './world/islandSpots';
 import { buildCrosswalks } from './world/crosswalks';
 import { IslanderRoster, buildIslanders, islandPlaces } from './game/islanders';
 import { Barks } from './game/barks';
@@ -182,6 +183,7 @@ import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audi
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
 import { Medics } from './game/scenes/medics';
+import { Reactions } from './game/scenes/reactions';
 import { Seaside } from './game/scenes/seaside';
 import { Boats } from './systems/boats';
 import { SeasideLook } from './render/island/seasideLook';
@@ -263,17 +265,21 @@ if (lowKey) {
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4)));
   const crosswalks = buildCrosswalks(g);
   useWalks(walks, { crosswalks, links: linkCorners(walks, g, crosswalks), signals: graphSignals });
-  // Pigeons land on the sidewalks too (the grid city's blocks would put them anywhere, the sea included).
-  usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
-  // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
+  // Pigeons land on the sidewalks, the car parks and the wide piers (the grid city's blocks would put them anywhere, the sea included).
+  usePigeonSpots((x, z) => {
+    const walk = walkSpot(walks, x, z, 40);
+    const perch = perchNear(lowKey.island, x, z, 40);
+    return perch && (!walk || perch.d < Math.hypot(walk.x - x, walk.z - z)) ? perch : walk;
+  });
+  // Shop doors, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
   useIslandScenes(lowKey, walks);
-  // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock.
+  // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock, kebab taxis wait.
   useKerbs({ graph: g, doors: lotDoors(lowKey.island.lots) });
 }
-/** Low Key's share of the city's traffic (a small town). */
-const ISLAND_TRAFFIC = 0.6;
-/** A small town's crowd: fewer about than downtown. */
-const ISLAND_CROWD = 0.8;
+/** Low Key's share of the city's traffic (a small town, but a busy one). */
+const ISLAND_TRAFFIC = 0.75;
+/** A small resort town in season: about as busy as the old town (the owner wanted it busier than 0.8). */
+const ISLAND_CROWD = 1.05;
 const SPAWN_POINT = lowKey ? { x: lowKey.island.spawn.x, z: lowKey.island.spawn.z } : { x: 9.5, z: 9.5 };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;
@@ -420,10 +426,10 @@ const population = new Population(
 );
 expose('population', population);
 /** The townsfolk: Low Key's islanders (game/islanders.ts) or the city's people (game/citizens.ts); the crowd is them. */
-const islanders = lowKey ? new IslanderRoster(buildIslanders(lowKey.island), islandPlaces(lowKey.island)) : cityRoster();
+const islanders = lowKey ? new IslanderRoster(buildIslanders(lowKey.island), islandPlaces(lowKey.island), lowKey.island.hospital) : cityRoster();
 function cityRoster(): IslanderRoster {
   const town = buildCitizens(city, look.plans);
-  return new IslanderRoster(town.people, town.places);
+  return new IslanderRoster(town.people, town.places, city.hospital ?? null);
 }
 population.useRoster(islanders);
 expose('islanders', islanders);
@@ -716,16 +722,20 @@ const cityLife = new CityLife({
 expose('cityLife', cityLife);
 /** How much of the city the player has seen (systems/inViewMeter.ts): per-kind seconds in view, starts, seen, unseen. */
 expose('inView', () => cityLife.inViewMeter.report());
-// Kerbside parking upkeep is the grid city's (Low Key parks its PARKED list); both maps stock the stations' bays.
+// Kerbside parking upkeep is the grid city's; Low Key tops up its own PARKED spots out of view; both maps stock the stations' bays.
 maintainCity = (seed) => {
   if (!lowKey) cityLife.maintain(seed);
+  else if (!seed) cityLife.maintainSpots(PARKED);
   cityLife.maintainBays();
 };
 // Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).
+let boats: Boats | null = null;
+/** Seconds before a boat can knock the swimmer again. */
+let hullKnockIn = 0;
 if (lowKey) {
   const seaside = cityLife.add(new Seaside(cityLife, lowKey.seaside), 'seaside');
-  const boats = new Boats(lowKey.seaside.loops, cityLife.d.rand);
-  const seasideLook = new SeasideLook(scene, boats, seaside.anglers, look.props);
+  const boats_ = (boats = new Boats(lowKey.seaside.loops, cityLife.d.rand));
+  const seasideLook = new SeasideLook(scene, boats_, seaside.anglers, look.props);
   const inWater = (i: number, out: { x: number; z: number }): boolean => {
     if (i === 0 && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) {
       out.x = player.ped.x;
@@ -735,17 +745,27 @@ if (lowKey) {
     return false;
   };
   frameSystems.add('seaside', 'sim', (dt) => {
-    boats.step(dt, inWater);
+    boats_.step(dt, inWater);
     seasideLook.update(dt);
+    // The nearest boat under way's outboard (one at a time; moored ones are off).
+    const at = attract.active ? attract : player.position;
+    let near: (typeof boats_.list)[number] | null = null;
+    let nd = 130;
+    for (const b of boats_.list) {
+      const d = Math.hypot(b.x - at.x, b.z - at.z);
+      if (b.mode !== 'moored' && d < nd) (near = b), (nd = d);
+    }
+    if (near) audio.outboard(near.x, near.z, near.speed / 6.5);
   });
   look.addGlowSource((g, view) => seasideLook.glows(g, view));
-  expose('boats', boats);
+  expose('boats', boats_);
 }
 /** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
   lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
 // An islander or citizen the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
+// Fans never phone the police on the player: they film it instead.
 if (islanders)
   Medics.of(cityLife)!.admitted = (ped) => {
     if (ped.islander === undefined) return;
@@ -1117,6 +1137,9 @@ function swimRipple(x: number, z: number, size: number): Ripple {
   r.size = size;
   return r;
 }
+/** A boat going faster than this knocks a swimmer it hits, for this much health per m/s. */
+const HULL_KNOCK_SPEED = 2.5;
+const HULL_KNOCK_HURT = 3;
 /** Swim too far out and the shark comes (systems/shark.ts): island.glb's shark, its fin cutting the water. */
 const shark = lowKey ? new Shark() : null;
 expose('shark', shark);
@@ -1234,6 +1257,19 @@ function simulate(dt: number) {
   if (shark) {
     const swimmer = swimming && player.alive && !attract.active ? player.ped : null;
     shark.step(swimmer, swimmer ? lowKey!.water.offshore(swimmer.x, swimmer.z) : 0, dt, rand, sharkHooks);
+  }
+  // A swimmer can't go through a boat's hull: shoved off it, and knocked about by one going at a lick.
+  hullKnockIn = Math.max(0, hullKnockIn - dt);
+  if (boats && swimming && !attract.active) {
+    for (const b of boats.list) {
+      if (!Boats.shove(b, player.ped, 0.4)) continue;
+      if (b.speed > HULL_KNOCK_SPEED && hullKnockIn <= 0 && player.alive) {
+        hullKnockIn = 1.5;
+        player.hurt(b.speed * HULL_KNOCK_HURT);
+        audio.hullKnock(player.ped.x, player.ped.z);
+        events.emit({ type: 'splash', x: player.ped.x, z: player.ped.z, car: false, byPlayer: false });
+      }
+    }
   }
 
   // Cars flying over people don't touch them.
@@ -1650,7 +1686,7 @@ function frame(now: number) {
   // DETONATE (G, D-pad down, BOOM): drained every frame, acted on only in play (systems/charges.ts canDetonate).
   if (
     input.consumeDetonate() &&
-    canDetonate({ paused, title: attract.active || frontDoor.inTitle, observing: observe?.active ?? false, menu: frontDoor.menuUp, blocked: progress.blocksInput, alive: player.alive && !player.arrested })
+    canDetonate({ paused, title: attract.active || frontDoor.inTitle, observing: observe?.active ?? false, menu: frontDoor.menuUp, blocked: progress.blocksInput || (islandTalk?.open ?? false), alive: player.alive && !player.arrested })
   )
     combat.detonate();
   // A borrowed service vehicle's tool takes the fire slot (hose, chime, winch).
@@ -1682,7 +1718,10 @@ function frame(now: number) {
         const v = nearestEnterable();
         // Low Key: an islander closer than any car to get into gets talked to instead.
         const who = islandTalk?.nearest() ?? null;
+        // At the hospital's doors: visit a patient.
+        const patient = who ? -1 : (islandTalk?.visitable() ?? -1);
         if (who && (!v || islandTalk!.distanceTo(who) < len2(v.sim.x - player.ped.x, v.sim.z - player.ped.z))) islandTalk!.start(who);
+        else if (patient >= 0) islandTalk!.visit(patient);
         else if (v) boardVehicle(v);
       }
     }
@@ -1838,6 +1877,9 @@ function updateHud(frameSeconds: number) {
   hudFrame.nearBike = nearCar !== null && isBike(nearCar.archetype);
   const talkTo = v || !islandTalk || progress.blocksInput ? null : islandTalk.open ? null : islandTalk.nearest();
   hudFrame.nearTalk = talkTo && (!nearCar || islandTalk!.distanceTo(talkTo) < len2(nearCar.sim.x - player.ped.x, nearCar.sim.z - player.ped.z)) ? islanders!.people[talkTo.islander!].first : null;
+  const visitNow = !hudFrame.nearTalk && islandTalk && !islandTalk.open && !v && !progress.blocksInput ? islandTalk.visitable() : -1;
+  if (visitNow >= 0) hudFrame.nearTalk = islanders!.people[visitNow].first;
+  hudFrame.talkVerb = visitNow >= 0 ? 'VISIT' : 'TALK TO';
   hudFrame.mouseAim = !v && !attract.active && input.mouseAimLive();
   const tool = v ? toolFor(v.archetype) : null;
   hudFrame.driveBy = v !== null && tool === null && gun !== null && WEAPONS[gun].driveBy;
@@ -1849,7 +1891,7 @@ function updateHud(frameSeconds: number) {
   carButtons.update(v ? (gun && WEAPONS[gun].driveBy ? gun : player.arsenal.driveByGun()) : null, nitro.charge, nitro.charge >= NITRO_MIN || nitro.boosting, tool);
   touch.setWeapon(gun, gun !== null || ownsGun());
   touch.setDetonate(combat.charges.live && !attract.active);
-  touch.setMode(v ? 'car' : 'foot', nearCar !== null || hudFrame.nearTalk !== null || (islandTalk?.open ?? false), hudFrame.nearTalk ? 'TALK' : islandTalk?.open ? 'BYE' : undefined);
+  touch.setMode(v ? 'car' : 'foot', nearCar !== null || hudFrame.nearTalk !== null || (islandTalk?.open ?? false), hudFrame.nearTalk ? (visitNow >= 0 ? 'VISIT' : 'TALK') : islandTalk?.open ? 'BYE' : undefined);
 }
 requestAnimationFrame(frame);
 
@@ -1969,11 +2011,15 @@ const islandBarks = barks
       people: islanders?.people,
       // The one being talked to answers on the talk panel, not in a bubble.
       quiet: () => islandTalk?.target?.islander ?? -1,
+      // A hostile islander the player wronged phones it in (scenes/witnesses.ts).
+      justOut: (id) => (islanders!.justOut(id, look.time.hour) ? islanders!.dischargeAt[id] : 0),
       rand,
     })
   : null;
 const speech = barks && islanders ? new SpeechOverlay(app, { camera: () => rig.camera, barks, people: islanders.people, crowd: population.crowd }) : null;
 if (islandBarks) frameSystems.add('islandBarks', 'sim', (dt) => !attract.active && islandBarks.update(dt));
+// Near misses: Reactions reads crowd.ts `dodged` (a fist shaken) and hands islanders on to their barks.
+if (islandBarks) Reactions.of(cityLife)!.onDodge = (c) => islandBarks.nearMiss(c);
 expose('barks', barks);
 // Talking to the townsfolk (game/islandTalk.ts) on the talk panel (ui/talkPanel.ts).
 const talkPanel = islanders ? new TalkPanel(document.body) : null;
@@ -1992,7 +2038,10 @@ const islandTalk =
         hour: () => look.time.hour,
         cash: () => progress.progress.cash,
         spend: (amount) => progress.progress.spend(amount, 'tip'),
-        earn: (amount) => void progress.pay(amount, 'mugging', 'MUGGED'),
+        earn: (amount, why) => void (why === 'gift' ? progress.pay(amount, 'gift', 'A GIFT') : progress.pay(amount, 'mugging', 'MUGGED')),
+        hospital: cityLife.hospitalDoor,
+        patients: () => islanders.patients(look.time.hour),
+        stayOf: (id) => islanders.dischargeAt[id],
         rand,
       })
     : null;
@@ -2016,6 +2065,8 @@ const frontDoor = new FrontDoor(document.body, document.getElementById('paused')
   applyUpdate: () => updates.atSafePoint(),
 });
 expose('frontDoor', frontDoor);
+// The pad picks talk choices with the D-pad and A (menu commands, otherwise dropped in play).
+if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
 // The other map: a reload into it (each map builds its world at boot, and saves apart).
 frontDoor.title.addEntry(
   lowKey ? 'THE CITY' : 'LOW KEY',

@@ -64,7 +64,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   shops, offices, yards, the stations, the hospital), barks and talk-to in
   the city's own voice, memory in the city's save
   ([city-people.md](systems/city-people.md)); a dodge now reaches both
-  Reactions (`dodged`) and the barks (`dodgedBark`), and barks avoid a
+  Reactions (`dodged`) and the barks (`onDodge`), and barks avoid a
   line someone just said. **Ask the owner** how the city's pavements read
   with names and bubbles on the phone. **0.48.0** (branch
   `claude/pull-out`, on top of 0.47.0): the owner's NPC actions, both maps

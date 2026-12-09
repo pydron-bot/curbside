@@ -74,11 +74,19 @@ const KICKER_SPACING = 120;
 
 /** Where the ramp starts (the low edge's centre). */
 function start(r: Ramp, out: { x: number; z: number }): { x: number; z: number } {
-  const v = DIR_VEC[r.dir];
+  const v = up(r);
   out.x = r.x - v.x * (r.length / 2);
   out.z = r.z - v.z * (r.length / 2);
   return out;
 }
+
+/** The way up the slope, unit (any heading: Low Key's roads aren't all on the axes). */
+function up(r: Ramp): { x: number; z: number } {
+  UP.x = Math.sin(r.heading);
+  UP.z = Math.cos(r.heading);
+  return UP;
+}
+const UP = { x: 0, z: 1 };
 
 /** The low stretch of a ramp's slope that can be driven onto from the front, m. */
 function entryOf(r: Ramp): number {
@@ -183,24 +191,33 @@ export function placeCityRamps(seed: number, edits: MapEdits = ACTIVE_MAP): Ramp
 
 /**
  * The parts of each ramp a car can't drive through (all but the low entry
- * at the front), as rects for a StaticGrid. Ramps are axis-aligned.
+ * at the front), as rects for a StaticGrid: a plain box for one on an
+ * axis, a rotated one (`obb`) inside its bounds for one at an angle.
  */
 export function rampSolids(ramps: readonly Ramp[]): Rect[] {
   const s = { x: 0, z: 0 };
   return ramps.map((r) => {
     start(r, s);
-    const v = DIR_VEC[r.dir];
+    const v = up(r);
     const ax = s.x + v.x * entryOf(r);
     const az = s.z + v.z * entryOf(r);
     const bx = s.x + v.x * r.length;
     const bz = s.z + v.z * r.length;
     const hw = r.width / 2;
-    return {
-      minX: Math.min(ax, bx) - (v.x === 0 ? hw : 0),
-      maxX: Math.max(ax, bx) + (v.x === 0 ? hw : 0),
-      minZ: Math.min(az, bz) - (v.z === 0 ? hw : 0),
-      maxZ: Math.max(az, bz) + (v.z === 0 ? hw : 0),
-    };
+    if (Math.abs(v.x) < 1e-6 || Math.abs(v.z) < 1e-6) {
+      return {
+        minX: Math.min(ax, bx) - (Math.abs(v.x) < 1e-6 ? hw : 0),
+        maxX: Math.max(ax, bx) + (Math.abs(v.x) < 1e-6 ? hw : 0),
+        minZ: Math.min(az, bz) - (Math.abs(v.z) < 1e-6 ? hw : 0),
+        maxZ: Math.max(az, bz) + (Math.abs(v.z) < 1e-6 ? hw : 0),
+      };
+    }
+    // At an angle: the box from the entry to the lip, its bounds round all four corners.
+    const hz = (r.length - entryOf(r)) / 2;
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+    const ex = Math.abs(v.x) * hz + Math.abs(v.z) * hw;
+    const ez = Math.abs(v.z) * hz + Math.abs(v.x) * hw;
+    return { minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, obb: { cx, cz, hx: hw, hz, rot: r.heading } };
   });
 }
 
@@ -213,7 +230,7 @@ export function rampSolids(ramps: readonly Ramp[]): Rect[] {
 export function enteringRamp(s: VehicleState, ramps: readonly Ramp[]): boolean {
   for (const r of ramps) {
     if (Math.abs(s.x - r.x) > r.length + 6 || Math.abs(s.z - r.z) > r.length + 6) continue;
-    const v = DIR_VEC[r.dir];
+    const v = up(r);
     start(r, scratch);
     const along = (s.x - scratch.x) * v.x + (s.z - scratch.z) * v.z;
     const across = Math.abs((s.x - r.x) * -v.z + (s.z - r.z) * v.x);
@@ -244,7 +261,7 @@ export function rideRamps(s: VehicleState, ramps: readonly Ramp[]): RampEvent {
   const riding = s.y > 0;
   for (const r of ramps) {
     if (Math.abs(s.x - r.x) > r.length + 2 || Math.abs(s.z - r.z) > r.length + 2) continue;
-    const v = DIR_VEC[r.dir];
+    const v = up(r);
     start(r, scratch);
     const along = (s.x - scratch.x) * v.x + (s.z - scratch.z) * v.z;
     const across = Math.abs((s.x - r.x) * -v.z + (s.z - r.z) * v.x);

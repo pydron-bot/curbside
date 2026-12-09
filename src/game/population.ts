@@ -326,6 +326,13 @@ export class Population {
     return v;
   }
 
+  /** Park a car in one of the map's own spots (Low Key's), flagged `parked`; null when something's on it. */
+  parkSpot(spot: ParkingSpot): Vehicle | null {
+    const scratch = this.idle;
+    scratch.length = 0;
+    return this.park(spot, scratch);
+  }
+
   /**
    * Park a car at the kerb (spot from world/streetSpots.ts), flagged
    * `parked`: a spare of any model restyled, else a new one. Null when the
@@ -543,6 +550,8 @@ export class Population {
     v.emergency = false;
     v.mesh.siren = false;
     v.mesh.root.visible = true;
+    // Flagged parked: alarms, tows and onlookers treat it as a parked car.
+    v.parked = true;
     this.vehicles.push(v);
     idle.push(v);
     return v;

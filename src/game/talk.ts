@@ -34,7 +34,7 @@ export const TIP = 20;
 export type ThreatOutcome = 'comply' | 'refuse' | 'flee';
 
 /** What the conversation did beyond words: paid them, got paid, a fight, they ran, it's over. */
-export type TalkEffect = 'none' | 'tipped' | 'robbed' | 'fight' | 'flee' | 'end';
+export type TalkEffect = 'none' | 'tipped' | 'robbed' | 'fight' | 'flee' | 'end' | 'gift';
 
 export interface TalkTurn {
   text: string;
@@ -69,6 +69,13 @@ export function openingCue(r: Remembered): TalkCue {
   return r.flags & F_TALKED || r.flags & BAD ? 'greetAgain' : 'greet';
 }
 
+/** A patient's opening when the player visits: won't see them, cold (the player put them there), or glad of it. */
+export function visitCue(r: Remembered): TalkCue {
+  if (r.mood === 'hostile') return 'refuseTalk';
+  if (r.mood === 'warm' || r.mood === 'fan') return 'visit';
+  return r.flags & F_HOSPITAL || r.mood === 'cold' ? 'visitGrudge' : 'visit';
+}
+
 /** Robbed before: much less inclined to hand it over again. */
 const ROBBED_AGAIN = 0.45;
 
@@ -80,6 +87,12 @@ export function threatOutcome(p: Islander, rand: () => number, robbedBefore = fa
 }
 
 /** What they have on them: tourists carry more, $. */
+/** What a fan presses on the player, $: tourists are freer with it. */
+export function giftOf(p: Islander, rand: () => number): number {
+  const [lo, hi] = p.role === 'tourist' ? [20, 60] : [10, 40];
+  return Math.round((lo + rand() * (hi - lo)) / 5) * 5;
+}
+
 export function walletOf(p: Islander, rand: () => number): number {
   const [lo, hi] = p.role === 'tourist' ? [25, 90] : [5, 45];
   return Math.round(lo + rand() * (hi - lo));
@@ -138,9 +151,20 @@ export class Conversation {
     readonly remembered: Remembered = NOBODY,
   ) {}
 
-  /** Their opening line (someone who won't talk says so, and it's over). */
-  open(hour: number): TalkTurn {
+  /** A visit in hospital: their opening (someone who won't see the player says so, and it's over). */
+  openVisit(hour: number): TalkTurn {
+    const cue = visitCue(this.remembered);
+    if (cue === 'refuseTalk') this.ended = true;
+    return this.turn(cue, hour, cue === 'refuseTalk' ? 'end' : 'none', 0);
+  }
+
+  /**
+   * Their opening line (someone who won't talk says so, and it's over). A
+   * fan, if `canGift` (once a game day, IslandTalk's call), opens with a gift.
+   */
+  open(hour: number, canGift = false): TalkTurn {
     const cue = openingCue(this.remembered);
+    if (canGift && this.remembered.mood === 'fan') return this.turn('gift', hour, 'gift', giftOf(this.who, this.rand));
     if (cue === 'refuseTalk') {
       this.ended = true;
       return this.turn(cue, hour, 'end', 0);
