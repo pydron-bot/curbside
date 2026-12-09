@@ -65,6 +65,8 @@ interface Chat {
 }
 
 export class Chats implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'chats';
   readonly chats: Chat[] = [];
   private readonly pool: Chat[] = [];
@@ -239,6 +241,8 @@ interface Argument {
 }
 
 export class Arguments implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'arguments';
   readonly args: Argument[] = [];
   private readonly pool: Argument[] = [];

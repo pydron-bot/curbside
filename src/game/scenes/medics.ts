@@ -72,6 +72,8 @@ interface Crew {
 }
 
 export class Medics implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly patients: Patient[] = [];
   readonly crews: Crew[] = [];
   private scan = 0;

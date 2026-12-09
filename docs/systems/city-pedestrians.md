@@ -47,7 +47,9 @@ a timed race, a quiet mission and the cold open; reactions to the player
   an `OI!`; one that stamped on its brakes (from over 6 m/s to under 1.5
   within 8 m, `hardStop`) gets a step to the bonnet and a flat hand on it
   (`slap`: a thud, no damage). Over the road, they walk on round that block
-  the way they were going. About 4 a minute (the clock), 25 s at most.
+  the way they were going. About 4 a minute (the clock), 25 s at most. On
+  Low Key: over a street (not the boulevard) to the sidewalk opposite,
+  then on along it (`useCrossings`) ([low-key.md](low-key.md) *The pavement scenes*).
 - **Phone zombies** (`phone`): 12% of new walkers (rolled once, out of
   view) are on their phone: the one-handed phone pose at 0.34 pace (~0.75
   m/s against 1.0–1.5), screens lit after dark (`peopleLook`, 6 screens at

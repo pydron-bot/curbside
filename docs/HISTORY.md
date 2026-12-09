@@ -963,4 +963,22 @@ most this.
   island (68 s), fixed by routing to the point's road (`stepTowardPoint`,
   28 s). The core-city pins moved for the station's bays and the
   firehouse's driveway only (props diffed).
+- **0.45.0 (2026-12-08), Low Key comes alive.** The owner's "make Low Key
+  feel more alive" (they picked all four: the city's pavement scenes, its
+  road scenes, walkers at junctions, island-only life) and a bug from their
+  screenshot: the marker ring vanished in junctions (the paving's junction
+  layer sat 6 cm up, over the ring at 5 cm and over every tyre mark and
+  contact shadow on the roads; now the paving stacks by draw order with no
+  depth written). An audit with every scene switched on
+  (`?islandscenes=all`) showed 17 started untouched and placed people and
+  cars sensibly; those got `Scene.island`. The rest went as three streams
+  in worktrees (pavement scenes, road scenes, crossings) while the seaside
+  was built on the branch. On merging, both scene streams had written a
+  "kerb ahead" query and both had rewritten the ice cream van's island
+  stop; the road stream's (world/kerbside.ts) was kept for vans pulling
+  in, the pavement stream's `kerbOf` for doors, and the queue moved onto
+  the sidewalk (the integrated audit had it in the road). Crossings: the
+  first browser run had 1,031 walker samples inside junction discs, after
+  0; the soak runs struck nobody once dodging stepped back from the road
+  rather than sideways into it.
 

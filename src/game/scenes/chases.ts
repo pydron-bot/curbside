@@ -189,6 +189,8 @@ export interface StagedGetaway {
 }
 
 export class Chases implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly chases: Chase[] = [];
   /** How each chase ended (tests, __ub): counts by outcome. */
   readonly ended: Record<ChaseEnd, number> = { arrested: 0, down: 0, escaped: 0 };

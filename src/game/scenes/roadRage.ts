@@ -23,11 +23,10 @@
  */
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import { CHASE_FOR, chaseOver, rageOutcome, rageScore, tailWant, type RageOutcome } from '../../systems/roadRage';
-import { laneGapAhead } from '../../systems/trafficScenes';
+import { laneGapAhead, sameLane, toJunction } from '../../systems/trafficScenes';
 import { driveAi, driverFor, scareDriver, type Obstacle } from '../../systems/traffic';
 import { createPursuit, drivePursuit, type PursuitDriver, type PursuitTarget } from '../../systems/pursuit';
 import { forwardSpeed, isBike, isPoliceArchetype, type VehicleControls } from '../../entities/vehicle';
-import { entryPoint } from '../../world/roads';
 import { COP_OUTFIT } from '../../systems/police';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
@@ -109,13 +108,14 @@ export interface Rage {
 }
 
 export class RoadRage implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   /** Its people-scene id (the TEST menu's force()). */
   readonly kind = 'roadRage';
   readonly list: Rage[] = [];
   /** How each ended (tests, __ub). */
   readonly ended = { argued: 0, fought: 0, chased: 0, called: 0 };
   private scan = 0;
-  private readonly wp = { x: 0, z: 0 };
   private readonly target: PursuitTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, inCar: true, seen: true, known: true };
 
   constructor(private readonly life: SceneCtx) {
@@ -254,7 +254,7 @@ export class RoadRage implements Scene {
         const gap = laneGapAhead(a.sim, b.sim, PAIR_GAP[1]);
         if (gap < PAIR_GAP[0]) continue;
         const ai = b.ai!;
-        if (ai.ix !== a.ai!.ix || ai.iz !== a.ai!.iz || ai.dir !== a.ai!.dir) continue;
+        if (!sameLane(ai, a.ai!)) continue;
         best = [a, b];
         bestScore = score;
         break;
@@ -309,7 +309,10 @@ export class RoadRage implements Scene {
       // Its turns are the other's: it follows it through the junction.
       const ai = v.ai;
       const bi = r.b.ai;
-      if (bi && ai.ix === bi.ix && ai.iz === bi.iz && ai.dir === bi.dir) ai.next = bi.next;
+      if (bi && sameLane(ai, bi)) {
+        if (ai.lanes && bi.lanes) ai.lanes.next = bi.lanes.next;
+        else ai.next = bi.next;
+      }
       const out = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
       const gap = laneGapAhead(v.sim, r.b.sim, 40, 2.5);
       const vF = forwardSpeed(v.sim);
@@ -385,8 +388,7 @@ export class RoadRage implements Scene {
     this.honk(r, dt);
     if (r.timer < r.tail) return true;
     const b = r.b.ai!;
-    const e = entryPoint(b.ix, b.iz, b.dir, this.wp);
-    const room = len2(e.x - r.b.sim.x, e.z - r.b.sim.z);
+    const room = toJunction(b, r.b.sim.x, r.b.sim.z);
     const close = laneGapAhead(r.a.sim, r.b.sim, 12, 2.5) >= 0;
     if (r.outcome === 'chase') {
       if (!close) return true;

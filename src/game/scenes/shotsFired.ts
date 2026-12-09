@@ -46,6 +46,8 @@ interface Call {
 }
 
 export class ShotsFired implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'shotsFired';
   call: Call | null = null;
   /** Chains started, calls through, patrols arrived (tests, __ub). */

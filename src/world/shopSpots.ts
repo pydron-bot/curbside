@@ -23,6 +23,10 @@ export interface ShopSpot {
   half: number;
   /** A neon tube along the awning (lit at night). */
   neon: boolean;
+  /** A bar or takeaway open late, wherever it is (Low Key's: the grid city's late places are its nightlife districts'). */
+  late?: boolean;
+  /** Open ground in front reaches this far out (Low Key's car parks), m; 4 if not set. */
+  apron?: number;
   district: District;
 }
 
@@ -36,11 +40,19 @@ const OUT: readonly (readonly [number, number])[] = [
 /** How far out from the wall people stand under an awning (at its drip line, so they still show from above), m. */
 export const SHELTER_OUT = AWNING_DEPTH * 0.85;
 
+/** Low Key's shop doors (world/islandSpots.ts), in place of the grid's awnings; null on the grid. */
+let island: readonly ShopSpot[] | null = null;
+export function useShopSpots(spots: readonly ShopSpot[] | null): void {
+  island = spots;
+}
+
 /** Every awning's spot in the city (`plans` from planBuildings: pass the look's to save working them out again). */
-export function shopSpots(city: City, plans: readonly BuildingPlan[] = planBuildings(city)): ShopSpot[] {
+export function shopSpots(city: City, plans?: readonly BuildingPlan[]): ShopSpot[] {
+  if (island) return [...island];
+  const all = plans ?? planBuildings(city);
   const out: ShopSpot[] = [];
   city.buildings.forEach((b, i) => {
-    for (const s of plans[i].shopfronts) {
+    for (const s of all[i].shopfronts) {
       if (!s.awning) continue;
       const side: Side = s.side;
       const [ox, oz] = OUT[side];
@@ -117,10 +129,10 @@ export class SpotGrid {
 
 /**
  * Is (x, z) on the pavement in front of `s` (within `along` m of it along
- * the shop front and no more than `out` m out from it)? A walker there can
+ * the shop front and no more than `out` m out from it: its apron)? A walker there can
  * walk straight in under the awning without cutting a corner of the block.
  */
-export function inFrontOf(s: ShopSpot, x: number, z: number, along: number, out = 4): boolean {
+export function inFrontOf(s: ShopSpot, x: number, z: number, along: number, out = s.apron ?? 4): boolean {
   const dx = x - s.x;
   const dz = z - s.z;
   const o = dx * s.outX + dz * s.outZ;

@@ -25,6 +25,7 @@ import { forwardSpeed, isBike, isPoliceArchetype, type VehicleControls } from '.
 import { BLOCK_SIZE } from '../../world/city';
 import { DIR_VEC, dirHeading, entryPoint } from '../../world/roads';
 import { roadPoint } from '../../world/streetSpots';
+import { KERB_CAR, kerbAhead, kerbGraph, newKerb } from '../../world/kerbside';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { LaneBlock } from './laneBlock';
@@ -88,6 +89,8 @@ export interface Breakdown {
 }
 
 export class Breakdowns implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   /** Its people-scene id (the TEST menu's force()). */
   readonly kind = 'breakdown';
   readonly list: Breakdown[] = [];
@@ -96,6 +99,7 @@ export class Breakdowns implements Scene {
   private scan = 0;
   private readonly wp = { x: 0, z: 0 };
   private readonly p = { x: 0, z: 0 };
+  private readonly kerb = newKerb();
 
   constructor(private readonly life: SceneCtx) {
     life.clock.define('breakdown', { every: [100, 180], cap: 1, first: 50, range: RANGE[1], hold: BUSY, pace: WANTED_PACE });
@@ -163,6 +167,7 @@ export class Breakdowns implements Scene {
   /** Pick a car and break it down: false if none will do. */
   private begin(): boolean {
     const life = this.life;
+    const g = kerbGraph();
     let best: Vehicle | null = null;
     let bestScore = 0;
     for (const v of life.d.vehicles) {
@@ -171,8 +176,14 @@ export class Breakdowns implements Scene {
       const d = life.distance(s.x, s.z);
       if (d < RANGE[0] || d > RANGE[1] || !life.onRoute(s.x, s.z)) continue;
       const ai = v.ai!;
-      const e = entryPoint(ai.ix, ai.iz, ai.dir, this.wp);
-      if (len2(e.x - s.x, e.z - s.z) < MID_BLOCK + LIMP_AHEAD || this.sitesNear(s.x, s.z)) continue;
+      if (g) {
+        // On the graph: its lane, mid-block where it would stop.
+        if (!kerbAhead(g, ai.lanes, LIMP_AHEAD, MID_BLOCK, KERB_CAR, this.kerb)) continue;
+      } else {
+        const e = entryPoint(ai.ix, ai.iz, ai.dir, this.wp);
+        if (len2(e.x - s.x, e.z - s.z) < MID_BLOCK + LIMP_AHEAD) continue;
+      }
+      if (this.sitesNear(s.x, s.z)) continue;
       // On screen (or just off it) first, so it's seen.
       const score = (life.inView(s.x, s.z, 20) ? 3 : 1) * (0.5 + life.d.rand());
       if (score > bestScore) {
@@ -185,11 +196,20 @@ export class Breakdowns implements Scene {
     const v = best;
     const ai = v.ai!;
     let style = breakdownStyle(rand());
-    // Limping in: against the parked cars LIMP_AHEAD on, if that's a fit place to stop.
-    const dv = DIR_VEC[ai.dir];
-    const before = (ai.ix * BLOCK_SIZE - v.sim.x) * dv.x + (ai.iz * BLOCK_SIZE - v.sim.z) * dv.z;
-    const p = roadPoint(ai.ix, ai.iz, ai.dir, before - LIMP_AHEAD, DOUBLE_PARK_OFFSET, this.p);
-    if (style === 'kerb' && (life.d.signals.kerbWorks?.(ai.ix, ai.iz, ai.dir) || !clearOf(p.x, p.z, life.d.avoid))) style = 'dead';
+    // Limping in: against the parked cars LIMP_AHEAD on (on the graph, the kerb), if that's a fit place to stop.
+    let p: { x: number; z: number };
+    let heading: number;
+    if (g) {
+      p = kerbAhead(g, ai.lanes, LIMP_AHEAD, MID_BLOCK, KERB_CAR, this.kerb)!;
+      heading = this.kerb.heading;
+      if (style === 'kerb' && !clearOf(p.x, p.z, life.d.avoid)) style = 'dead';
+    } else {
+      const dv = DIR_VEC[ai.dir];
+      const before = (ai.ix * BLOCK_SIZE - v.sim.x) * dv.x + (ai.iz * BLOCK_SIZE - v.sim.z) * dv.z;
+      p = roadPoint(ai.ix, ai.iz, ai.dir, before - LIMP_AHEAD, DOUBLE_PARK_OFFSET, this.p);
+      heading = dirHeading(ai.dir);
+      if (style === 'kerb' && (life.d.signals.kerbWorks?.(ai.ix, ai.iz, ai.dir) || !clearOf(p.x, p.z, life.d.avoid))) style = 'dead';
+    }
     v.scene = this.driverOf;
     this.counts.started++;
     this.list.push({
@@ -200,7 +220,7 @@ export class Breakdowns implements Scene {
       stoppedFor: -1,
       x: p.x,
       z: p.z,
-      heading: dirHeading(ai.dir),
+      heading,
       left: { m: 99 },
       driver: null,
       kicks: rand() < KICKERS,

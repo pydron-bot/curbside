@@ -90,6 +90,8 @@ export interface CrowdPed {
   lod?: SimClock;
   /** Low Key: which islander this is (game/islanders.ts), if one. */
   islander?: number;
+  /** Where their feet are drawn, eased (render/peoplePose.ts: up on a pier, down in the sea), m. */
+  standY?: number;
 }
 
 // --- Tunables -------------------------------------------------------------

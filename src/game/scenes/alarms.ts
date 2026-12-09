@@ -28,6 +28,8 @@ const HIT_MARGIN = 0.6;
 const BLAST_RANGE = 14;
 
 export class CarAlarms implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly board = new AlarmBoard<Vehicle>();
 
   /** The director's alarms (for the look). */

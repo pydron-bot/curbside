@@ -51,7 +51,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `islandGround.ts` (grass, sand, the sea shallow to deep; a 6 km plane so
   the sea meets the sky; see *Beach water* below), `islandPaving.ts` (every
   road, junction, sidewalk, car park and driveway in one mesh: markings
-  painted from road coordinates), `islandBuildings.ts` (instanced boxes with
+  painted from road coordinates: lanes, stop lines and the crossings'
+  zebras), `islandBuildings.ts` (instanced boxes with
   facades painted per kind, gable roofs, neon signs from a canvas atlas,
   piers, the lighthouse's beam), `sky.ts` (a dome following
   the camera: sunset band, sun and moon, stars, clouds; its horizon is the
@@ -116,8 +117,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   doors are on the pavement in front (`island.police`, `island.fire`), the
   kerbside parked cars kept out of their bays. Units and fire trucks leave
   from them as in the city ([heat.md](heat.md),
-  [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs just
-  FireCrews and Medics here (`main.ts` `islandScenes`). The **hospital**
+  [city-scenes.md](city-scenes.md)); `CityLife.step(dt, only)` runs only the
+  scenes marked `Scene.island` here (`main.ts` `islandScenes`;
+  `?islandscenes=all` tries every one). The **hospital**
   is the shop nearest 300 m east of the spawn (`hospital` lot: white walls,
   a red band, the HOSPITAL sign, `island.hospital`): its doors on the
   pavement, the bay a call ends at on the road at the kerb before them
@@ -163,6 +165,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   the junction nearest it (inside a junction disc, or off the roads, it
   makes for a node with `stepToward`). The police follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
   heat.ts): 2 m toward the kerb (kept on the road) at 3 m/s.
+  **People**: a driver stops at the line while anyone on foot (the player
+  too) is on its own arm's crossing or the one it'll leave the junction by,
+  whatever the light (`crossingBusy`); already turning, it stops short of
+  the exit's crossing. After a real stop it moves off after a beat of its
+  own (the city's `goBeat`), so a queue pulls away from a green in a ripple.
 - **Police roadblocks** (`systems/graphRoadblock.ts` through
   `useRoadblocks` in police.ts): the road ahead of the player followed
   straight on through junctions, 120-170 m out of view, clear of the
@@ -187,13 +194,39 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **People** (`systems/sidewalks.ts`, tested in `tests/sidewalks.test.ts`):
   `buildWalks` lays a polyline down each side of every road but the
   causeways, points every 6 m in the sidewalk's middle, junction to
-  junction. `useWalks` in crowd.ts: a walker with `p.walk` heads for its
-  walk's next point; at a walk's end it steps over to another walk ending
-  at the same junction (a crossing, at a brisk pace); pauses stop where
-  they are; `resumeWalking` (after fleeing, fighting) snaps to the nearest
-  walk point, facing on. Population's `spawnWalkers` puts a group on the
-  sidewalk nearest a point in the spawn ring. The crowd is 0.8× the
-  quality tier's. No kerb waits or lights for walkers yet.
+  junction. `useWalks(walks, crossings)` in crowd.ts: a walker with `p.walk`
+  heads for its walk's next point; pauses stop where they are;
+  `resumeWalking` (after fleeing, fighting) snaps to the nearest walk point,
+  facing on. Population's `spawnWalkers` puts a group on the sidewalk
+  nearest a point in the spawn ring. The crowd is 0.8× the quality tier's.
+- **People crossing** (`world/crosswalks.ts`, sidewalks.ts `linkCorners` /
+  `chooseAtEnd`, crowd.ts `atCrossing`; tested in
+  `tests/islandCrossings.test.ts`): a zebra over each arm of every junction
+  of three or more roads (not causeways, not an arm too short for one at
+  each end), 2 m out from the disc, 3.2 m wide, the arm's stop line moved
+  back behind it (`stopLineBack`): one table for the walkers, the drivers
+  and the paving, so they agree. A junction's corners are the pavement
+  between neighbouring arms (by angle); at a walk's end a walker goes on
+  round the corner, or over its own arm or the corner's other one on that
+  arm's crossing, never through the middle (where the straight line round a
+  corner would cut over the road, the open side of a T on a bend, both walks
+  are carried round it first). They wait at the kerb, each on their own line
+  over: at lights on the green of the traffic alongside them
+  (`GraphSignals.walkLeft`: the other group's) with more than 4 s of it left
+  and nothing on or within 1.5 s of the crossing (a turner already swinging
+  out of the junction counts at its full speed); elsewhere for a 4.5 s gap.
+  Then the city's reaction ripple, brisk pace, 1.9 m wide to drivers, and
+  the bold fifth going against a red once fed up (crowd.ts's traits and
+  rules, [world.md](world.md) *People crossing*). Over the boulevard's
+  median it's two goes: a walker reaching the median with their green still
+  on carries straight over, the rest wait on it (paved through there) for
+  the other half's turn. A car bearing down: someone waiting steps back off
+  the kerb, someone out on the crossing makes for the nearer kerb, someone on
+  the sidewalk backs away from the road (not the city's leap sideways, which
+  put them in the road); on a median they stand still. Over a 90 s soak at a
+  busy signalled crossroads, a boulevard one and a plain one, nobody is
+  struck, nobody stands in the junction, only the bold cross against the
+  light; at the spawn's signalled junction the mean wait is about 12 s.
 - **Islanders** (`game/islanders.ts`, tested in `tests/islanders.test.ts`;
   design in [../LOW_KEY.md](../LOW_KEY.md) *The people of Low Key*):
   `buildIslanders(island)` makes the town from the lots and the seed, the
@@ -306,25 +339,116 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   flocks off the piers' ends, longest first, 70 m apart; their cries and the
   surf are in [audio.md](audio.md) *The seaside*. The buoys get a ring on the
   water (ripples.ts) so they read as floating, not as cones.
+- **City scenes on the island**: a scene that finds its places on the
+  island's roads and sidewalks says so (`Scene.island`, cityLife.ts);
+  main.ts steps only those there (`?islandscenes=all` tries every one, for
+  testing).
+- **The seaside** (`world/seaside.ts` plans it at boot, tested in
+  `tests/seaside.test.ts`): anglers along the fishing piers' rails and at
+  pier ends, people by the beach umbrellas (and where each wades out to,
+  short of the deep), and up to five racetrack loops 22–30 m offshore,
+  clear of the coast, piers, causeways and moored boats.
+  `game/scenes/seaside.ts` (island only) peoples the nearest spots out of
+  view within 110 m and takes them off past 130 m unseen: anglers from dawn
+  to 8 pm (after that only under a pier lamp, till 1 am), a bite every
+  25–70 s (a cheer as they reel in, the float under); one or two by an
+  umbrella from 8 am to 7:30 pm, not in the rain, one now and then wading
+  out for 12–30 s. Scared off, they go as anyone does, and the spot rests
+  90 s. `systems/boats.ts` (tested there too) runs a skiff round each loop
+  at its own pace, easing off for the turns and stopping for the player
+  swimming ahead; scenery, nothing hits them. `render/island/seasideLook.ts`
+  draws them (island.glb's `boat_skiff`, instanced: one draw), the rods and
+  lines (line segments: one draw), and as glows the wakes, the floats'
+  rings and the boats' red, green and white lights at night.
+- **Standing height**: the crowd stands up on pier decks and down in the
+  sea as the player does (`PeoplePose`'s `groundY`, `standHeight` in
+  systems/water.ts: deeper the further out, to `SWIM_DEPTH`).
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
   `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
+- **The pavement scenes** (`Scene.island`; places from
+  `world/islandSpots.ts`, tested in `tests/islandSpots.test.ts`, handed over
+  by `useIslandScenes` in `game/islandScenes.ts`, one line in main.ts):
+  - *Shop doors* (`useShopSpots` in shopSpots.ts): one per boulevard shop
+    (not USED CARS or the respray), a metre out from its front between the
+    car park's bays, a clear way out to the sidewalk; `apron` (the car park
+    and sidewalk, 16 m) is how far out `inFrontOf` reaches, so walkers on
+    the sidewalk duck in out of the rain. All have neon; the bars and
+    takeaways are `late`: kebab chucking-out time spills out of them
+    whatever the district (it keys on the hour where any spot is late), and
+    a loitering group always takes one. StreetMood, Shoplifters, Kebabs,
+    Hydrants and Deliveries find them through `life.streetMood`.
+  - *Kerbs by a door* (`useKerbs` in incidents.ts): `kerbOf` is the road
+    straight out from a door (`graphKerb`, short of a corner's junction),
+    the lane pulled in 2 m from its edge (kebab taxis, hydrants,
+    deliveries). The vans and trucks that pull in somewhere along a road
+    use world/kerbside.ts below; the two were built side by side and could
+    become one.
+  - *Runners* (`fleeWalk`, `walkOnward` in sidewalks.ts): the mugger and
+    the shoplifter run along the sidewalks away from the player, over the
+    roads at the junctions; the conga's leader walks them; stray dogs trot
+    them (`Dog.walk` in systems/dogs.ts, put down on `walkSpot`), crossing
+    at the ends and finding one again after a scare.
+  - *Jaywalks* (`useCrossings` in passersBy.ts, `graphCrossing`): straight
+    over a street mid-block (12 m from the junctions) to a walk opposite;
+    not the boulevard (its median is planted). Back on the far side they
+    walk on the way they were going (`rejoin` faces their walk along it).
+  - *Buskers* (`useBuskSpots`, `islandVerges`): open ground 2.2 m behind the
+    sidewalk every 15 m along the boulevard and on the sand side of the
+    beach roads, off the car parks and lawns' buildings and furniture;
+    the watchers stand on the sidewalk.
+  - *Food carts* (`islandCarts`, in `dressing.street.vendors`): six just
+    behind the sidewalk, serving it, three on the beach roads, three in the
+    gaps between the boulevard's shops (90 m apart; none on THE STRIP,
+    whose shops leave no gap), solid boxes.
+  - Reactions (photos, shoves) needed nothing.
+- **Kerbside scenes** (`world/kerbside.ts` through `useKerbs`, tested in
+  `tests/kerbside.test.ts`; null on the grid, so the city's paths are
+  untouched): `kerbPose`/`inLane` put a car at the kerb or in a lane,
+  `kerbAhead` finds a mid-block kerb ahead of a lane driver (not turning,
+  clear of both junctions, never on a causeway), `pickKerb` the best kerb
+  within a ring of a point, `nearestDoor` the nearest lot door (`lotDoors`:
+  shops and motels are shop doors). Breakdowns, double parking (the courier
+  to the nearest door, else the back of the pavement), cash runs, the ice
+  cream van (a "nice" stop is SUNSET BEACH), film shoots (THE STRIP, the
+  `downtown` slot), funerals and buses stop by these. Accidents and road
+  rage use `sameLane`/`toJunction` (trafficScenes.ts) for the lane graph;
+  races run to a finish junction 280–520 m off (`finishLine`), no RACE
+  CRASHER. Turf borders are where the crew changes along a pavement
+  (`graphTurfBorders`). Tows take only cars on the carriageway and line up
+  on the side with more room (the median counts).
+- **Bus stops** (`world/islandStops.ts`, from islandWorld.ts): up to ten
+  shelters (nine on seed 1337) at the middle of the longest boulevard and
+  street lanes, 140 m apart, 28 m from junctions, clear of the stations,
+  pickups and props; `BusStop.lane`/`laneS` give the bay on the graph.
 
 ## Budget
 
 Scenery is about six draws for the whole island (ground, paving, walls,
 roofs, signs, sky), well inside the iPhone's 150; the models ride the
-props families' draws (none added), the shark two. The lamp
+props families' draws (none added), the shark two, the seaside two (the
+boats under way, the anglers' lines). The lamp
 field is one RGBA32F texture (cells × 8 slots); the land/sand field a
 half-float RG texture on a 2 m grid. Nothing in the per-step water or
 road queries allocates.
 
 ## Gaps
 
-- Traffic doesn't overtake or change lanes; the scenes that put cars in
-  particular places (cityLife) are off.
-- Of the city scenes (cityLife) only the fires, fire trucks and ambulances run; no
-  pigeons' perches or packages. Walkers don't
-  wait for the lights or gaps at the junctions.
+- Traffic doesn't overtake or change lanes: on a one-lane-each-way street
+  a queue waits behind a stopped truck or wreck (LaneBlock passes on the
+  inner lane only where there are two).
+- Tows don't take cars from car parks or driveways (every parked car is
+  in one), so the island's tows are wrecks and abandoned cars; a towed car
+  trails wide round corners.
+- Races have no RACE CRASHER and end at a junction, not a line.
+- No pigeons' perches or packages. Nobody jaywalks over the boulevard;
+  there are no carts on THE STRIP; an argument's or a fight's ring of
+  onlookers can stand out in the road (a 3 m sidewalk).
+- No marked crossing at a junction of two roads (a bend), over a causeway
+  or an arm too short for one at each end; walkers there go round.
+  Mid-block only jaywalkers cross. A walker reads a turner from where it's
+  heading, not its indicator, so the odd one steps off just before a car
+  turns in (the driver waits).
 - Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Buoys don't bob; the shark
-  doesn't open its mouth.
+  doesn't open its mouth. The boats under way are scenery (no collision,
+  no engine sound) and don't put in at the marina.

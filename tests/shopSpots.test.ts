@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateCity } from '../src/world/city';
 import { AWNING_DEPTH, planBuildings } from '../src/world/buildingPlans';
-import { SpotGrid, inFrontOf, shopSpots } from '../src/world/shopSpots';
+import { SpotGrid, inFrontOf, shopSpots, useShopSpots, type ShopSpot } from '../src/world/shopSpots';
 
 describe('shop spots', () => {
   const city = generateCity(1337);
@@ -61,5 +61,19 @@ describe('shop spots', () => {
     expect(inFrontOf(s, s.x + s.alongX * 14, s.z + s.alongZ * 14, 12)).toBe(false);
     expect(inFrontOf(s, s.x - s.outX * 3, s.z - s.outZ * 3, 12)).toBe(false);
     expect(inFrontOf(s, s.x + s.outX * 9, s.z + s.outZ * 9, 12)).toBe(false);
+  });
+
+  it("hand back Low Key's doors in place of the grid's awnings while they're in use, with their car parks in front", () => {
+    const door: ShopSpot = { x: 0, z: 0, outX: 0, outZ: 1, alongX: 1, alongZ: 0, half: 1.6, neon: true, late: true, apron: 16, district: 'downtown' };
+    useShopSpots([door]);
+    try {
+      expect(shopSpots(city)).toEqual([door]);
+      // Across the car park to the sidewalk is in front of it; past the road isn't.
+      expect(inFrontOf(door, 1, 14, 12)).toBe(true);
+      expect(inFrontOf(door, 1, 17, 12)).toBe(false);
+    } finally {
+      useShopSpots(null);
+    }
+    expect(shopSpots(city, plans)).toEqual(spots);
   });
 });

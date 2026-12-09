@@ -81,6 +81,8 @@ const WALL_FIRE_SIZE = 1.8;
 const NO_FIRES: readonly { x: number; z: number; alive: boolean }[] = [];
 
 export class ServiceTools implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'tools';
   /** The player's borrowed service vehicle: the one they're in, or left standing as their last. */
   truck: Vehicle | null = null;

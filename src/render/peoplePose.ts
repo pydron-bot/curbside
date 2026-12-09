@@ -58,6 +58,8 @@ export interface PeoplePoseDeps {
   view?(out: Rect): Rect;
   /** Where the player's feet are, m: below 0 swimming, up on a pier's deck (Low Key); 0 on the ground. */
   standY?(): number;
+  /** Where anyone else's feet are at (x, z), m (Low Key's piers and sea); 0 everywhere without it. */
+  groundY?(x: number, z: number): number;
 }
 
 export class PeoplePose {
@@ -96,7 +98,7 @@ export class PeoplePose {
    */
   update(dt: number, alpha: number, aimHeading: number | null): void {
     const view = this.d.view ? this.d.view(this.view) : null;
-    for (const c of this.d.crowd) poseCrowdPed(c, dt, alpha, view);
+    for (const c of this.d.crowd) poseCrowdPed(c, dt, alpha, view, this.d.groundY);
     this.posePlayer(dt, alpha, aimHeading);
   }
 
@@ -176,11 +178,18 @@ export class PeoplePose {
 }
 
 /** One crowd member (officers too): where they are, what they hold, what they're doing. */
-function poseCrowdPed(c: CrowdPed, dt: number, alpha: number, view: Rect | null): void {
+function poseCrowdPed(c: CrowdPed, dt: number, alpha: number, view: Rect | null, groundY?: (x: number, z: number) => number): void {
   const a = c.agent;
   const s = a.s;
   const m = c.model;
-  m.root.position.set(lerp(c.prev.x, s.x, alpha), 0, lerp(c.prev.z, s.z, alpha));
+  let y = 0;
+  if (groundY) {
+    // Up onto a deck quicker than down into the sea, as the player.
+    const to = groundY(s.x, s.z);
+    const was = c.standY ?? to;
+    y = c.standY = was + (to - was) * Math.min(1, dt * (to > was ? 12 : 4));
+  }
+  m.root.position.set(lerp(c.prev.x, s.x, alpha), y, lerp(c.prev.z, s.z, alpha));
   m.root.rotation.y = lerpAngle(c.prev.heading, s.heading, alpha);
   // Shooters draw (SWAT an SMG, everyone else a pistol), not while coughing in smoke; a hit makes them reel.
   const shooting = a.mode === 'shoot' && a.cough <= 0;

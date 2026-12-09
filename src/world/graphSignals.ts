@@ -4,7 +4,8 @@
  * roughly opposite it go together); the groups take turns: green, amber,
  * then red with an all-red gap before the other goes. Each junction runs
  * its own offset so the town's lights don't change in step. Pure: the sim
- * advances `time`; drivers and the lamps read `light(lane)`.
+ * advances `time`; drivers and the lamps read `light(lane)`, people on
+ * foot `walkLeft(lane)`.
  */
 import type { Pose, RoadGraph } from './roadGraph';
 
@@ -68,6 +69,20 @@ export class GraphSignals {
     if (t < GREEN_SECONDS) return 'green';
     if (t < GREEN_SECONDS + AMBER_SECONDS) return 'amber';
     return 'red';
+  }
+
+  /**
+   * For people crossing over `lane`'s arm: seconds of green left for the
+   * traffic alongside them (the other group; its lanes are stopped then), 0
+   * when it isn't green, -1 where there are no lights.
+   */
+  walkLeft(lane: number): number {
+    const g = this.group[lane];
+    if (g < 0) return -1;
+    const node = this.graph.laneTo(lane);
+    let t = (this.time + this.offset[node] + (g === 1 ? 0 : HALF)) % CYCLE;
+    if (t < 0) t += CYCLE;
+    return t < GREEN_SECONDS ? GREEN_SECONDS - t : 0;
   }
 
   /** Seconds until the light at the end of `lane` changes (for an amber: whether there's time to clear). */

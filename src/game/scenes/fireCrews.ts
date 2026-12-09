@@ -86,6 +86,8 @@ export interface FireCrew {
 }
 
 export class FireCrews implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly board = new FireBoard();
   readonly crews: FireCrew[] = [];
   /** The wreck each fire slot burns on (null: a wall). */

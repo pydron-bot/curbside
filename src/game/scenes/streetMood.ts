@@ -63,6 +63,8 @@ interface LoiterGroup {
 }
 
 export class StreetMood implements Scene {
+  /** Runs on Low Key too: its shop doors are the boulevard shops' (world/islandSpots.ts). */
+  readonly island = true;
   spots: readonly ShopSpot[];
   grid: SpotGrid;
   readonly shelterers: Shelterer[] = [];
@@ -243,8 +245,8 @@ export class StreetMood implements Scene {
     const a = rand() * Math.PI * 2;
     const r = LOITER_RING[0] + rand() * (LOITER_RING[1] - LOITER_RING[0]);
     const k = this.grid.nearest(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, 30, this.freeNeon);
-    // The busier the district's nightlife, the likelier a group there.
-    if (k < 0 || rand() > Math.max(0.3, NIGHTLIFE[this.spots[k].district])) {
+    // The busier the district's nightlife, the likelier a group there (a late bar's always busy).
+    if (k < 0 || rand() > (this.spots[k].late ? 1 : Math.max(0.3, NIGHTLIFE[this.spots[k].district]))) {
       life.clock.defer('loiter', now, 1);
       return;
     }

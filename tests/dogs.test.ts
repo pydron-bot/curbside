@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHASE_LEASH, CHASE_TIME, DogPack, FLEE_TIME, type Dog, type DogCar, type DogRunner, type DogWorld } from '../src/systems/dogs';
-import { cornerPoint } from '../src/systems/crowd';
+import { cornerPoint, useWalks } from '../src/systems/crowd';
+import { buildWalks } from '../src/systems/sidewalks';
+import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
 import { generateCity } from '../src/world/city';
 import { random } from './helpers';
 
@@ -169,5 +171,37 @@ describe('stray dogs', () => {
     expect(e).toBe(d);
     pack.clear();
     expect(pack.dogs.length).toBe(0);
+  });
+
+  it("on Low Key trot the sidewalks, over the roads at the junctions, and find one again after a scare", () => {
+    const island = generateLowKey(1337);
+    const g = island.graph;
+    const walks = buildWalks(g, SIDEWALK_W / 2);
+    useWalks(walks);
+    try {
+      const { pack } = setup(7);
+      const k = walks.walks[6];
+      const d = pack.add(k.xs[1], k.zs[1], 0, 0, 0, 1);
+      expect(d.walk).toBeDefined();
+      const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+      let moved = 0;
+      let midRoad = 0;
+      let steps = 0;
+      for (let i = 0; i < 60 * 120; i++) {
+        if (i === 60 * 60) pack.startle(d.x + 2, d.z, 10);
+        const px = d.x, pz = d.z;
+        pack.step(DT, world());
+        moved += Math.hypot(d.x - px, d.z - pz);
+        if (d.mode !== 'trot' && d.mode !== 'sniff') continue;
+        steps++;
+        // Out on a road only at a junction (over at the crossings).
+        const h = g.nearest(d.x, d.z, 30, hit);
+        if (h && h.node < 0 && h.dist < g.edges[h.edge].width / 2 - 1) midRoad++;
+      }
+      expect(moved).toBeGreaterThan(80);
+      expect(midRoad / steps).toBeLessThan(0.02);
+    } finally {
+      useWalks(null);
+    }
   });
 });

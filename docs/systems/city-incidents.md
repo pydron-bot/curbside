@@ -118,14 +118,18 @@ of the three runs at a time (`incident(life)` in `scenes/chases.ts`).
   (`trash_bin`) to the truck and back. Not on a lane with road works
   (`kerbWorks`), within 18 m of a bus stop, or near a landmark or spray
   bay (`CityLifeDeps.avoid`). With no truck about one is brought into
-  traffic off-screen and stops once it finds a spot.
+  traffic off-screen and stops once it finds a spot. On Low Key it stops at
+  a mid-block kerb (`kerbAhead`) and the courier goes to the nearest lot
+  door ([low-key.md](low-key.md) *Kerbside scenes*).
 - **The queue behind** (`scenes/laneBlock.ts`, for the trucks and the
   crashed cars): traffic queues as it does behind anything; anyone stopped
   2.5 s honks (`horn` events, every 3–7 s); the front of the queue decides
   once whether to go round (60%) and does when the oncoming lane is empty
   for 60 m (`canPassAround`), traffic's own overtaking held on until it's
   3 m past the front (`tests/trafficScenes.test.ts` drives a sedan round a
-  garbage truck: no contact).
+  garbage truck: no contact). On Low Key the front goes round in the
+  inner lane where the road has two each way; on a one-lane street it
+  waits.
 
 ```ts
 life.chases.begin(kind?) · .pursue(v) · .chases · .ended   // 'car' | 'bike' | 'foot'; counts by outcome
@@ -261,7 +265,9 @@ you're wanted; `IN_PLAY` for the hydrant and the film shoot).
   (`Fights.start`: the shove, the fists, a ring watching). Then they drift
   home. **Join in:** they're drunk, half of them `fighter`s: shove one and
   it's on (provoked, they're let go swinging: `people.ts` letGo). The
-  shop's strip light spills warm onto the pavement at night.
+  shop's strip light spills warm onto the pavement at night. On Low Key
+  it's Low Key's late bars and takeaways (`ShopSpot.late`), anywhere on the
+  island, at the same hours ([low-key.md](low-key.md) *The pavement scenes*).
 - **Funeral procession** (`scenes/funeral.ts`, 09:00–16:00, every
   240–400 s): a black `limo` for the hearse and two or three black sedans
   at 5.5 m/s, 8.5 m apart; the hearse drives as calm traffic (lights,
@@ -293,7 +299,8 @@ you're wanted; `IN_PLAY` for the hydrant and the film shoot).
   and a third of the line piles in (`setOn` the fighters), rejoining the
   tail after; a blast, a hard crash or a knockout of yours within 45 m and
   the whole line stops and cheers. Drive through them and those flattened
-  drop out. 70–110 s, then they go on their way.
+  drop out. 70–110 s, then they go on their way. On Low Key the leader
+  walks the sidewalks (over at the junctions) from a point on one.
 - **Film shoot** (`scenes/filmShoot.ts`, 08:00–23:00 in Glass Heights,
   every 240–400 s): a set roped off at a kerb out of view 30–110 m off
   (the parking strip and the pavement, `SET_HALF` 18 × 5.2 m, so the lane

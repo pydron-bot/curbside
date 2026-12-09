@@ -108,6 +108,8 @@ const PULL_LATERAL = 6;
 const RUN_REDS = 0.3;
 
 export class Deliveries implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'delivery';
   readonly riders: Rider[] = [];
   /** The order the player took (null: none). */

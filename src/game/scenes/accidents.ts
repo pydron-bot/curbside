@@ -28,10 +28,9 @@
  * ×3); the city's own accidents chain the same way, rooted in the city.
  */
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
-import { FIGHT_SHARE, crumple, laneGapAhead } from '../../systems/trafficScenes';
+import { FIGHT_SHARE, crumple, laneGapAhead, sameLane, toJunction } from '../../systems/trafficScenes';
 import { driveAi, type Obstacle } from '../../systems/traffic';
 import { forwardSpeed, isBike, isPoliceArchetype, type VehicleControls } from '../../entities/vehicle';
-import { entryPoint } from '../../world/roads';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { COP_OUTFIT } from '../../systems/police';
@@ -151,6 +150,8 @@ const TOWABLE_REACH = 3.3;
 const SERVICE: ReadonlySet<string> = new Set(['ambulance', 'firetruck', 'tow_truck', 'garbage_truck', 'ice_cream_van', 'bus']);
 
 export class Accidents implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly list: Accident[] = [];
   /** The player's crashes the city took over (at most one). */
   readonly mine: Mess[] = [];
@@ -159,7 +160,6 @@ export class Accidents implements Scene {
   /** Patrols from a mess that ended while they were still about: stepped until gone. */
   private readonly leaving: Patrol[] = [];
   private scan = 0;
-  private readonly wp = { x: 0, z: 0 };
 
   constructor(private readonly life: SceneCtx) {
     life.clock.define('accident', { every: [80, 160], cap: 1, first: 45, range: RANGE[1], hold: BUSY, pace: WANTED_PACE });
@@ -606,9 +606,8 @@ export class Accidents implements Scene {
         const gap = laneGapAhead(a.sim, b.sim, PAIR_GAP[1]);
         if (gap < PAIR_GAP[0]) continue;
         const ai = b.ai!;
-        if (ai.phase !== 'approach' || ai.ix !== a.ai!.ix || ai.iz !== a.ai!.iz || ai.dir !== a.ai!.dir) continue;
-        const e = entryPoint(ai.ix, ai.iz, ai.dir, this.wp);
-        if (len2(e.x - b.sim.x, e.z - b.sim.z) < MID_BLOCK) continue;
+        if (ai.phase !== 'approach' || !sameLane(ai, a.ai!)) continue;
+        if (toJunction(ai, b.sim.x, b.sim.z) < MID_BLOCK) continue;
         return [a, b];
       }
     }

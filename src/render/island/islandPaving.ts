@@ -1,7 +1,8 @@
 /**
  * Low Key's paving in one mesh, one draw call: the roads as ribbons along
  * their curved centrelines (asphalt, edge lines, the double yellow, lane
- * dashes, the boulevard's planted median, stop lines at the junctions),
+ * dashes, the boulevard's planted median, stop lines and people's
+ * crossings at the junctions (world/crosswalks.ts),
  * junction discs, sidewalks along both kerbs with rounded corners round the
  * junctions, and the car parks and driveways. Each vertex carries what it
  * is and its road coordinates; the fragment shader paints from those.
@@ -11,6 +12,7 @@ import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '..
 import type { LowKeyIsland } from '../../world/lowKey';
 import { SIDEWALK_W } from '../../world/lowKey';
 import type { Pose } from '../../world/roadGraph';
+import { CROSSWALK_HALF, crosswalkS, stopLineBack } from '../../world/crosswalks';
 
 /** Surface kinds (aKind). */
 const K_ROAD = 0;
@@ -19,11 +21,22 @@ const K_WALK = 2;
 const K_PARK = 3;
 const K_DRIVE = 4;
 
-/** Heights over the ground, m: coplanar layers drawn in order. */
-const Y_WALK = 0.03;
-const Y_PAD = 0.035;
-const Y_ROAD = 0.05;
-const Y_JUNCTION = 0.06;
+/**
+ * Height over the ground, m. The layers are stacked by draw order, not
+ * height (the mesh writes no depth): kept under the tyre marks (1.8 cm),
+ * contact shadows and ground glows (the player's ring), which draw over it.
+ */
+const Y_PAVE = 0.008;
+const Y_WALK = Y_PAVE;
+const Y_PAD = Y_PAVE;
+const Y_ROAD = Y_PAVE;
+const Y_JUNCTION = Y_PAVE;
+
+/** Draw order, bottom up: sidewalks, car parks and driveways, roads, junctions. */
+const L_WALK = 0;
+const L_PAD = 1;
+const L_ROAD = 2;
+const L_JUNCTION = 3;
 
 class Builder {
   pos: number[] = [];
@@ -31,9 +44,16 @@ class Builder {
   a0: number[] = [];
   /** half width, median, lanes, causeway */
   a1: number[] = [];
-  /** distance to a stop line at the start and at the end (m; negative: none), junction flags */
+  /** where the stop lines are at the start and the end, and the crossings' middle lines (v, m; negative: none) */
   a2: number[] = [];
-  idx: number[] = [];
+  /** Triangles per layer (L_*), joined bottom up. */
+  layers: number[][] = [[], [], [], []];
+  idx: number[] = this.layers[L_WALK];
+
+  /** Add triangles to `layer` from now on. */
+  on(layer: number): void {
+    this.idx = this.layers[layer];
+  }
 
   vert(x: number, y: number, z: number, kind: number, u: number, v: number, p1: number[], p2: number[]): number {
     this.pos.push(x, y, z);
@@ -56,7 +76,7 @@ class Builder {
     g.setAttribute('aSurf', new BufferAttribute(new Float32Array(this.a0), 4));
     g.setAttribute('aRoad', new BufferAttribute(new Float32Array(this.a1), 4));
     g.setAttribute('aStops', new BufferAttribute(new Float32Array(this.a2), 4));
-    g.setIndex(this.idx);
+    g.setIndex(this.layers.flat());
     g.computeBoundingSphere();
     return g;
   }
@@ -76,10 +96,10 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
     const s1 = E.length - Math.max(0, rb - 1);
     const hw = E.width / 2;
     const p1 = [hw, E.median, E.lanes, E.kind === 'causeway' ? 1 : 0];
-    // Stop lines just short of each junction, on the side arriving there.
-    const stopA = ra > 0 ? ra + 0.6 : -1;
-    const stopB = rb > 0 ? E.length - rb - 0.6 : -1;
-    const p2 = [stopA, stopB, 0, 0];
+    // Stop lines short of each junction, on the side arriving there, behind its crossing if it has one.
+    const stopA = ra > 0 ? ra + stopLineBack(g, e * 2 + 1) : -1;
+    const stopB = rb > 0 ? E.length - rb - stopLineBack(g, e * 2) : -1;
+    const p2 = [stopA, stopB, crosswalkS(g, e, E.a), crosswalkS(g, e, E.b)];
     const n = Math.max(2, Math.ceil((s1 - s0) / 2) + 1);
     let prevL = -1, prevR = -1;
     let prevWL: number[] = [], prevWR: number[] = [];
@@ -90,6 +110,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       const rx = -P.tz, rz = P.tx;
       const L = b.vert(P.x - rx * hw, Y_ROAD, P.z - rz * hw, K_ROAD, -hw, s, p1, p2);
       const R = b.vert(P.x + rx * hw, Y_ROAD, P.z + rz * hw, K_ROAD, hw, s, p1, p2);
+      b.on(L_ROAD);
       if (i > 0) b.quad(prevL, prevR, R, L);
       prevL = L;
       prevR = R;
@@ -103,6 +124,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
         b.vert(P.x + rx * hw, Y_WALK, P.z + rz * hw, K_WALK, 0, s, none, none),
         b.vert(P.x + rx * (hw + SIDEWALK_W), Y_WALK, P.z + rz * (hw + SIDEWALK_W), K_WALK, SIDEWALK_W, s, none, none),
       ];
+      b.on(L_WALK);
       if (i > 0) {
         b.quad(prevWL[0], wl[0], wl[1], prevWL[1]);
         b.quad(prevWR[0], prevWR[1], wr[1], wr[0]);
@@ -138,11 +160,14 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
       // The hull runs anticlockwise in (x, z); from above (+y) that's clockwise: wind c, k+1, k.
       for (let k = 0; k < ring.length; k++) b.idx.push(c, ring[(k + 1) % ring.length], ring[k]);
     };
-    if (!causeway) fan(walk, K_WALK, Y_WALK - 0.005, SIDEWALK_W);
+    b.on(L_WALK);
+    if (!causeway) fan(walk, K_WALK, Y_WALK, SIDEWALK_W);
+    b.on(L_JUNCTION);
     fan(road, K_JUNCTION, Y_JUNCTION, 0);
   }
 
   // Car parks and driveways.
+  b.on(L_PAD);
   for (const p of island.pads) {
     const s = Math.sin(p.rot), c = Math.cos(p.rot);
     const kind = p.bays ? K_PARK : K_DRIVE;
@@ -156,7 +181,9 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
   }
 
   const geo = b.build();
-  const mat = new MeshLambertMaterial({ color: '#ffffff' });
+  // Drawn after the ground (renderOrder), its layers in index order; no depth
+  // written, so marks on the road a centimetre up still draw over it.
+  const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite: false });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     shader.vertexShader = after(
@@ -204,6 +231,7 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
 }
 
 const PAVING_GLSL = /* glsl */ `
+#define CW_HALF ${CROSSWALK_HALF.toFixed(2)}
 vec3 srgbP(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }
 
 vec3 asphaltAt(vec2 w) {
@@ -230,6 +258,11 @@ vec3 paving() {
     float lanes = vRoad.z;
     float au = abs(u);
     float aa = max(fwidth(u), 0.01);
+    float av = max(fwidth(v), 0.01);
+    // Inside a people's crossing (the band either side of its middle line)?
+    float zebra = 0.0;
+    if (vStops.z > 0.0) zebra = max(zebra, 1.0 - smoothstep(CW_HALF - av, CW_HALF + av, abs(v - vStops.z)));
+    if (vStops.w > 0.0) zebra = max(zebra, 1.0 - smoothstep(CW_HALF - av, CW_HALF + av, abs(v - vStops.w)));
     vec3 c = asphaltAt(w);
     // Worn darker strips where the wheels run.
     float laneW = (hw - med * 0.5) / lanes;
@@ -243,6 +276,8 @@ vec3 paving() {
       // The median: a kerbed strip of grass, a yellow line along each side of it.
       if (au < med * 0.5) {
         float kerb = smoothstep(med * 0.5 - 0.35, med * 0.5 - 0.25, au);
+        // Paved through where people cross, to wait on halfway.
+        if (zebra > 0.0) return mix(srgbP(0.74, 0.73, 0.69) * (0.92 + 0.1 * ubNoise(w * 0.9)), srgbP(0.86, 0.85, 0.8), kerb);
         vec3 grass = mix(srgbP(0.3, 0.56, 0.2), srgbP(0.4, 0.64, 0.24), ubNoise(w * 0.8)) * (0.9 + 0.15 * ubNoise(w * 3.1));
         return mix(grass, srgbP(0.78, 0.77, 0.72), kerb);
       }
@@ -267,9 +302,13 @@ vec3 paving() {
     // Stop lines across the arriving side just short of a junction.
     float stopA = vStops.x;
     float stopB = vStops.y;
-    float av = max(fwidth(v), 0.01);
     if (stopA > 0.0 && u < -med * 0.5) paint = max(paint, ubLine(v - stopA, 0.22, av));
     if (stopB > 0.0 && u > med * 0.5) paint = max(paint, ubLine(v - stopB, 0.22, av));
+    // A zebra over it: bars along the road, 0.6 m on, 0.6 m off, kerb to median (no lane lines through it).
+    if (zebra > 0.0) {
+      float bar = ubLine(fract(u / 1.2) - 0.5, 0.25, max(fwidth(u / 1.2), 0.01)) * step(med * 0.5 + 0.3, au) * step(au, hw - 0.3);
+      paint = mix(paint, bar, zebra);
+    }
     // Paint wears through in places.
     paint *= 0.75 + 0.25 * ubNoise(w * 1.3);
     return mix(c, ink, paint * 0.9);

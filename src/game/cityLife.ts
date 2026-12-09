@@ -241,6 +241,8 @@ export function watch(out: Subject, x: number, z: number, vx = 0, vz = 0): true 
  */
 export interface Scene {
   step(dt: number): void;
+  /** Runs on Low Key too (main.ts steps only these there): it finds its places on the island's roads and sidewalks. */
+  readonly island?: boolean;
   /** How many are running (the clock's cap). */
   readonly running: number;
   /** Stop everything now (a fresh run, the title): hand back what it holds. */
@@ -277,6 +279,7 @@ export class CityLife {
   readonly races: StreetRaces;
   readonly accidents: Accidents;
   readonly doubleParking: DoubleParking;
+  readonly tows: Tows;
   /** City drivers (docs/systems/city-drivers.md): a row on the road; a car broken down in the lane. */
   readonly roadRage: RoadRage;
   readonly breakdowns: Breakdowns;
@@ -352,7 +355,7 @@ export class CityLife {
     this.add(new Buskers(this));
     this.witnesses = this.add(new Witnesses(this, this.add(new Muggings(this))), 'witness');
     this.add(new FireCrews(this));
-    this.add(new Tows(this));
+    this.tows = this.add(new Tows(this));
     this.add(new CarAlarms(this));
     this.chases = this.add(new Chases(this));
     this.races = this.add(new StreetRaces(this, this.chases));
@@ -720,11 +723,12 @@ export class CityLife {
 
   /**
    * Cars no scene may take: an activity's (d.keep), the guard's (the
-   * player's borrowed service vehicle and the car on its hook), and a race
-   * car won off the racers waiting for the player (RACE CRASHER).
+   * player's borrowed service vehicle and the car on its hook), a race
+   * car won off the racers waiting for the player (RACE CRASHER), and a tow
+   * truck driving off with a car on its hook (it's traffic again by then).
    */
   keeps(v: Vehicle): boolean {
-    return this.d.keep(v) || this.tools.guards(v) || this.races.prized(v);
+    return this.d.keep(v) || this.tools.guards(v) || this.races.prized(v) || this.tows.hauling(v);
   }
 
   /** Has a scene lost `v` (taken by the player, its driver out, wrecked, burning, recycled)? */

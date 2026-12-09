@@ -14,7 +14,8 @@
  */
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import { BLOCKS_PER_SIDE } from '../../world/city';
-import { blockAt, cornerPoint, hurtPed } from '../../systems/crowd';
+import { activeWalks, blockAt, cornerPoint, hurtPed } from '../../systems/crowd';
+import { fleeWalk, walkOnward, type WalkPlace } from '../../systems/sidewalks';
 import { nextCorner } from '../../systems/streetPeople';
 import type { CrowdPed } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
@@ -57,6 +58,8 @@ export interface Mugging {
   bz: number;
   corner: number;
   cw: boolean;
+  /** On Low Key: running along the sidewalks (systems/sidewalks.ts), over the roads at the junctions. */
+  walk: WalkPlace | null;
 }
 
 export interface Bag {
@@ -69,6 +72,8 @@ export interface Bag {
 }
 
 export class Muggings implements Scene {
+  /** Runs on Low Key too: the mugger runs off along the sidewalks. */
+  readonly island = true;
   readonly kind = 'muggings';
   readonly muggings: Mugging[] = [];
   readonly bags: Bag[] = [];
@@ -180,7 +185,7 @@ export class Muggings implements Scene {
     life.borrow(mugger);
     // In no mood to stop for anyone (a punch scares them on, rather than turning them on the player).
     mugger.agent.temper = 'calm';
-    this.muggings.push({ mugger, victim, phase: 'approach', timer: 0, shout: 0, bx: 0, bz: 0, corner: 0, cw: true });
+    this.muggings.push({ mugger, victim, phase: 'approach', timer: 0, shout: 0, bx: 0, bz: 0, corner: 0, cw: true, walk: null });
   }
 
   /** One step; false when it's over. */
@@ -215,6 +220,12 @@ export class Muggings implements Scene {
     // Clear away (or long gone): they've got away with it.
     if (m.timer > RUN_SECONDS || (m.timer > 6 && life.distance(ma.s.x, ma.s.z) > ESCAPE)) return false;
     if (ma.mode !== 'arrest') return true;
+    const walks = activeWalks();
+    if (walks && m.walk) {
+      walkOnward(walks, m.walk, ma.s.x, ma.s.z, 1.2, life.d.rand, this.corner);
+      life.walkTo(m.mugger, this.corner.x, this.corner.z);
+      return true;
+    }
     // Corner to corner round the blocks, crossing now and then.
     const c = cornerPoint(m.bx, m.bz, m.corner, this.corner);
     if (len2(c.x - ma.s.x, c.z - ma.s.z) < 1.2) {
@@ -240,6 +251,13 @@ export class Muggings implements Scene {
     m.mugger.model.punch(1);
     hurtPed(va, 5, ma.s.x, ma.s.z);
     life.emit('mugging', va.s.x, va.s.z);
+    // On the island: along the sidewalk, away from the player.
+    const walks = activeWalks();
+    if (walks) {
+      const at = life.d.focus();
+      m.walk = fleeWalk(walks, ma.s.x, ma.s.z, at.x, at.z, 60, { walk: 0, i: 0, dir: 1 });
+      if (m.walk) return;
+    }
     // The corner of this block furthest from the player first.
     const b = blockAt(ma.s.x, ma.s.z);
     m.bx = b.bx;

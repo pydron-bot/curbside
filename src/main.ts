@@ -12,7 +12,7 @@ import { FrameSystems, type FrameContext } from './core/frameSystems';
 import { expose, exposeGetter, installDebugHandle } from './core/debugHandle';
 import { UpdateGate } from './core/updateGate';
 import { PLAYER_ON_FOOT, copyPedState, stepPedestrian } from './entities/pedestrian';
-import { SWIM, SWIM_DEPTH, Sinking, type SinkHooks } from './systems/water';
+import { SWIM, SWIM_DEPTH, Sinking, standHeight, type SinkHooks } from './systems/water';
 import { DECK_TOP } from './world/islandWater';
 import { Shark, type SharkHooks } from './systems/shark';
 import { SharkFin } from './render/island/sharkFin';
@@ -51,7 +51,8 @@ import { FxDirector } from './render/fxDirector';
 import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
-import { buildWalks, walkSpot } from './systems/sidewalks';
+import { buildWalks, linkCorners, walkSpot } from './systems/sidewalks';
+import { buildCrosswalks } from './world/crosswalks';
 import { IslanderRoster, buildIslanders } from './game/islanders';
 import { Barks } from './game/barks';
 import { BARK_LINES } from './game/barkLines';
@@ -164,6 +165,8 @@ import { KnockFx } from './render/knockFx';
 import { dressCity } from './world/dressing';
 import { ISLAND, switchWorld } from './world/mapChoice';
 import { buildIslandWorld } from './world/islandWorld';
+import { useIslandScenes } from './game/islandScenes';
+import { lotDoors, useKerbs } from './world/kerbside';
 import { useMapPainter } from './ui/cityMap';
 import { islandMapPainter } from './ui/islandMap';
 import { GraphSignals } from './world/graphSignals';
@@ -173,8 +176,10 @@ import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
-import { FireCrews } from './game/scenes/fireCrews';
 import { Medics } from './game/scenes/medics';
+import { Seaside } from './game/scenes/seaside';
+import { Boats } from './systems/boats';
+import { SeasideLook } from './render/island/seasideLook';
 import { CrasherBlips } from './game/crasherBlips';
 import { activityHolds } from './systems/cityScenes';
 import { openingStage } from './game/modes/openingMode';
@@ -250,9 +255,14 @@ if (lowKey) {
   // People walk the sidewalks (systems/sidewalks.ts), not round blocks.
   const obstacles = lowKey.island.obstacles;
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4)));
-  useWalks(walks);
+  const crosswalks = buildCrosswalks(g);
+  useWalks(walks, { crosswalks, links: linkCorners(walks, g, crosswalks), signals: graphSignals });
   // Pigeons land on the sidewalks too (the grid city's blocks would put them anywhere, the sea included).
   usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
+  // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
+  useIslandScenes(lowKey, walks);
+  // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock.
+  useKerbs({ graph: g, doors: lotDoors(lowKey.island.lots) });
 }
 /** Low Key's share of the city's traffic (a small town). */
 const ISLAND_TRAFFIC = 0.6;
@@ -693,8 +703,29 @@ maintainCity = (seed) => {
   if (!lowKey) cityLife.maintain(seed);
   cityLife.maintainBays();
 };
-/** Low Key runs only these of the city's scenes so far: fires and the trucks from its fire station; ambulances for the knocked out. */
-const islandScenes: ReadonlySet<CityScene> | null = lowKey ? new Set<CityScene>([FireCrews.of(cityLife)!, Medics.of(cityLife)!]) : null;
+// Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).
+if (lowKey) {
+  const seaside = cityLife.add(new Seaside(cityLife, lowKey.seaside), 'seaside');
+  const boats = new Boats(lowKey.seaside.loops, cityLife.d.rand);
+  const seasideLook = new SeasideLook(scene, boats, seaside.anglers, look.props);
+  const inWater = (i: number, out: { x: number; z: number }): boolean => {
+    if (i === 0 && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z)) {
+      out.x = player.ped.x;
+      out.z = player.ped.z;
+      return true;
+    }
+    return false;
+  };
+  frameSystems.add('seaside', 'sim', (dt) => {
+    boats.step(dt, inWater);
+    seasideLook.update(dt);
+  });
+  look.addGlowSource((g, view) => seasideLook.glows(g, view));
+  expose('boats', boats);
+}
+/** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
+const islandScenes: ReadonlySet<CityScene> | null =
+  lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
 // Low Key: an islander the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
 if (islanders)
@@ -735,6 +766,7 @@ const people = new PeoplePose({
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
   standY: () => (playerSwimming() ? -SWIM_DEPTH : playerOnDeck() ? DECK_TOP : 0),
+  groundY: lowKey ? (x, z) => standHeight(lowKey.water, DECK_TOP, x, z) : undefined,
 });
 expose('people', people);
 

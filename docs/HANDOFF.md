@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.36.2** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.45.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -41,10 +41,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   ([HISTORY.md](HISTORY.md) *Since 0.29.0*); props cast full shadows,
   rain dims the sun. **Ask the owner** whether the slower response (units
   from the station, not round the corner) feels right; roadblocks, the
-  helicopter and the scenes' police still appear near the player. Next:
-  walkers waiting at the junctions, the rest of the city's scenes on the
-  island. **Ask the owner**
-  how it looks on the phone and whether the island's size feels right.
+  helicopter and the scenes' police still appear near the player.
+  **0.45.0** ([HISTORY.md](HISTORY.md)): the city's scenes on the island
+  (`Scene.island`), zebra crossings with kerb waits, the seaside (anglers,
+  beachgoers, boats under way), and the paving no longer hiding the ring
+  and tyre marks. **Ask the owner** how busy the island feels on the phone
+  (pavements, beach, water), whether the crossings hold traffic up too
+  much, and whether the island's size feels right. Two kerb queries now
+  sit side by side (`kerbOf` in incidents.ts for doors, world/kerbside.ts
+  for pulling in): fold them into one when next in there.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

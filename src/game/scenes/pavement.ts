@@ -21,6 +21,8 @@ const STEP_SPEED = 2.4;
 const STANDING = 0.4;
 
 export class Pavement implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'pavement';
   readonly running = 0;
   private readonly out = { x: 0, z: 0 };

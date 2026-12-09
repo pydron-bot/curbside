@@ -15,6 +15,31 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.46.0',
+    date: '2026-12-08',
+    title: 'The People of Low Key',
+    notes: [
+      'Everyone on Low Key is someone: 438 islanders, each with a name, a home, a job and shifts, a temper and their own look. Tourists dress louder, shop staff wear their shop\'s colours, and the same people are out at the same times every game.',
+      'Islanders talk: hellos and small talk when you stop by, and shouts when you speed past, nearly run them over, bump into them, start shooting or steal a car.',
+      'Walk up to someone and press TALK: ask how they\'re doing, what\'s good on the island, who they know (their real neighbours, coworkers and family), or what they do. Tip them $20, or demand their cash and see if they pay, fight or run.',
+      'Low Key has a hospital. Ambulances take the knocked-out there, and islanders stay in for a while before they\'re back on the street. Two ambulances wait in its car park.',
+      'Islanders remember you: who you helped, who you robbed, who you put in hospital. Word spreads to their family and coworkers, they greet you (or don\'t) accordingly, and grudges fade over a few days. It\'s saved.',
+    ],
+  },
+  {
+    version: '0.45.0',
+    date: '2026-12-08',
+    title: 'Low Key comes alive',
+    notes: [
+      'Low Key\'s streets come alive: chats, arguments, joggers, buskers, food carts, shoplifters, muggers, kebab nights, congas, stray dogs, jaywalkers and people sheltering in shop doorways from the rain.',
+      'On its roads too: breakdowns, accidents, road rage, tow trucks, delivery vans, a cash van, the ice cream van, film shoots, funerals, street races, turf wars and buses running between new bus shelters.',
+      'People wait at the kerb and cross on zebra crossings at Low Key\'s junctions, on their green or in a gap, and drivers stop for them.',
+      'The seaside: people fishing off the piers, beachgoers by the umbrellas wading into the shallows, and boats cruising offshore with their lights on at night.',
+      'People stand up on the pier decks and wade into the sea, instead of walking at ground level.',
+      'Fixed: on Low Key your marker ring, tyre marks and shadows disappeared on junctions and roads.',
+    ],
+  },
+  {
     version: '0.44.0',
     date: '2026-12-08',
     title: 'Street Detail',

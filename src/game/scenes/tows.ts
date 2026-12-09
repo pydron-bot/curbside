@@ -24,6 +24,8 @@ import { SCENE_RANGE, watch, type Scene, type SceneCtx, type Subject } from '../
 import { FireCrews } from './fireCrews';
 import { ServiceRun, holdStill, pullIn, stopped, type ServiceSpec } from './service';
 import type { LabelSink } from '../debugLabels';
+import { kerbGraph } from '../../world/kerbside';
+import type { RoadGraph, RoadHit } from '../../world/roadGraph';
 
 /** Cars this close to the player may be towed, m. */
 export const TOW_RANGE = 110;
@@ -72,6 +74,8 @@ export interface Tow {
 }
 
 export class Tows implements Scene, SceneDriver {
+  /** Runs on Low Key too (world/kerbside.ts finds its places there). */
+  readonly island = true;
   readonly tows: Tow[] = [];
   private scan = 0;
   private readonly pose: Pose = { x: 0, z: 0, heading: 0 };
@@ -103,6 +107,12 @@ export class Tows implements Scene, SceneDriver {
   towing(v: Vehicle): Tow | null {
     for (const t of this.tows) if (t.truck === v || (t.car === v && t.stage !== 'drive')) return t;
     return null;
+  }
+
+  /** Is `v` a truck driving off with a car on its hook? (It's traffic again by then: no other call-out may claim it.) */
+  hauling(v: Vehicle): boolean {
+    for (const t of this.tows) if (t.truck === v && t.stage === 'tow') return true;
+    return false;
   }
 
   step(dt: number): void {
@@ -185,6 +195,7 @@ export class Tows implements Scene, SceneDriver {
     const p = life.d.player;
     const fires = FireCrews.of(life)?.board;
     const parkedOk = life.d.rand() < PARKED_CHANCE;
+    const g = kerbGraph();
     const look = this.look;
     let best: Vehicle | null = null;
     let bestScore = 0;
@@ -193,6 +204,9 @@ export class Tows implements Scene, SceneDriver {
       if (isBike(v.archetype) || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) continue;
       // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
       if (life.accidents.waiting(v)) continue;
+      // On a road graph, only cars on the carriageway (or its kerb): the truck would wedge itself on the pavement
+      // getting into a car park or a driveway, and couldn't back out with a car on the hook.
+      if (g && !onCarriageway(g, v.sim.x, v.sim.z)) continue;
       // The car the player just left stays put for them, unless it's a wreck.
       if (v === p.lastDriven && !v.damage.wrecked) continue;
       // A crash left in the lane (scenes/accidents.ts, a dumped getaway car) goes first, like a wreck.
@@ -311,7 +325,11 @@ export class Tows implements Scene, SceneDriver {
     const d = (cs.body?.reach ?? 2.4) + (truck.sim.body?.reach ?? 3.2) + 0.9;
     const fx = Math.sin(h);
     const fz = Math.cos(h);
-    const side = (truck.sim.x - cs.x) * fz - (truck.sim.z - cs.z) * fx >= 0 ? LINE_SIDE : -LINE_SIDE;
+    let side = (truck.sim.x - cs.x) * fz - (truck.sim.z - cs.z) * fx >= 0 ? LINE_SIDE : -LINE_SIDE;
+    // A road graph's roads are narrower than the grid's: the side that keeps the truck clearest of the kerb (the
+    // pavement's lamps) and the median (its palms).
+    const g = kerbGraph();
+    if (g && laneRoom(g, cs.x + fx * d - fz * side, cs.z + fz * d + fx * side) > laneRoom(g, cs.x + fx * d + fz * side, cs.z + fz * d - fx * side)) side = -side;
     t.spot.heading = h;
     t.spot.x = cs.x + fx * d + fz * side;
     t.spot.z = cs.z + fz * d - fx * side;
@@ -349,6 +367,24 @@ export class Tows implements Scene, SceneDriver {
       if (i >= 0) life.owned.splice(i, 1);
     }
   }
+}
+
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+
+/** On the road or its kerb (a metre and a half over), junctions included? */
+function onCarriageway(g: RoadGraph, x: number, z: number): boolean {
+  const h = g.nearest(x, z, 30, HIT);
+  return h !== null && (h.node >= 0 || h.dist < g.edges[h.edge].width / 2 + 1.5);
+}
+
+/** How far (x, z) is from the nearer of its road's kerb and median, m (negative: over one; in a junction, plenty). */
+function laneRoom(g: RoadGraph, x: number, z: number): number {
+  const h = g.nearest(x, z, 30, HIT);
+  if (!h) return -99;
+  if (h.node >= 0) return 9;
+  const E = g.edges[h.edge];
+  const a = Math.abs(h.lateral);
+  return Math.min(E.width / 2 - a, E.median > 0 ? a - E.median / 2 : 9);
 }
 
 function wrap(a: number): number {

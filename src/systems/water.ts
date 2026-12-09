@@ -11,6 +11,21 @@ import type { PedSpec } from '../entities/pedestrian';
 export const SWIM: PedSpec = { walkSpeed: 2, runSpeed: 3.2, accel: 5, turnRate: 6 };
 /** A swimmer's body sits this far down: the sea's surface (y = 0) hides the rest, m. */
 export const SWIM_DEPTH = 1.2;
+/** Wading in, the body goes down this much per metre past the waterline, to SWIM_DEPTH, m/m. */
+const WADE_SLOPE = 0.5;
+
+/**
+ * Where someone's feet are drawn at (x, z) on Low Key, m: up on a pier's
+ * deck, down in the sea (deeper the further out, to SWIM_DEPTH), else 0.
+ * `wet` and `deck` are the world's (world/islandWater.ts), `shore` its
+ * signed distance to the coast (negative at sea).
+ */
+export function standHeight(w: { wet(x: number, z: number): boolean; deck(x: number, z: number): boolean; shore(x: number, z: number): number }, deckTop: number, x: number, z: number): number {
+  if (w.deck(x, z)) return deckTop;
+  if (!w.wet(x, z)) return 0;
+  return -Math.min(SWIM_DEPTH, Math.max(0.15, -w.shore(x, z) * WADE_SLOPE));
+}
+
 /** A car's time from hitting the water to gone, s. */
 export const SINK_SECONDS = 5;
 /** How deep it's drawn by then, m (well under the surface). */

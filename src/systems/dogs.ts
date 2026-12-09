@@ -8,7 +8,8 @@
  * dogs down out of view and draws them (render/atmosphereLook.ts).
  */
 import { BLOCKS_PER_SIDE } from '../world/city';
-import { blockAt, cornerPoint } from './crowd';
+import { activeWalks, blockAt, cornerPoint } from './crowd';
+import { advanceWalk, faceAlong, nearestWalk, walkTarget, type WalkPlace } from './sidewalks';
 import type { SimClock } from './simLod';
 import { len2 } from '../core/len';
 
@@ -30,6 +31,8 @@ export interface Dog {
   bz: number;
   corner: number;
   clockwise: boolean;
+  /** On Low Key: its place on the sidewalks (systems/sidewalks.ts) in place of the block loop. */
+  walk?: WalkPlace;
   /** Off the walkers' line toward the kerb or the wall, m. */
   lane: number;
   /** Who it's after (a runner's `ref`), and where the chase began. */
@@ -120,6 +123,8 @@ export const DOWN_TIME = [2.5, 4] as const;
 const CAR_KNOCK = 3.5;
 /** Dog body radius, m. */
 export const DOG_RADIUS = 0.35;
+/** A dog finds the nearest sidewalk within this, m (the island). */
+const WALK_REACH = 240;
 /** One stride, m (the look's gait). */
 const STRIDE = 0.6;
 
@@ -166,6 +171,7 @@ export class DogPack {
     } satisfies Dog);
     // A pooled dog's clock owes its last life nothing.
     if (d.lod) d.lod.owed = d.lod.dt = 0;
+    this.onWalks(d);
     this.dogs.push(d);
     return d;
   }
@@ -315,7 +321,8 @@ export class DogPack {
 
   /** Round the block's pavement at a trot, now and then over the road to the next, or a sniff. */
   private trot(d: Dog, dt: number, w: DogWorld): void {
-    const c = cornerPoint(d.bx, d.bz, d.corner, this.corner);
+    const walks = activeWalks();
+    const c = walks && d.walk ? walkTarget(walks, d.walk, this.corner) : cornerPoint(d.bx, d.bz, d.corner, this.corner);
     // Off the walkers' line: shift toward the kerb or the wall (perpendicular to the way it's going).
     let dx = c.x - d.x;
     let dz = c.z - d.z;
@@ -342,6 +349,12 @@ export class DogPack {
   /** At a corner: maybe over to the next block, else on round. */
   private arrive(d: Dog): void {
     const r = this.rand;
+    const walks = activeWalks();
+    if (walks && d.walk) {
+      // On along the sidewalk, over the road at its end.
+      advanceWalk(walks, d.walk, r);
+      return;
+    }
     if (r() < 0.25) {
       const horizontal = r() < 0.5;
       const c = d.corner;
@@ -430,6 +443,8 @@ export class DogPack {
 
   /** Back to the pavement loop: the nearest corner of whatever block it's beside. */
   private resume(d: Dog): void {
+    d.mode = 'trot';
+    if (this.onWalks(d)) return;
     const { bx, bz } = blockAt(d.x, d.z);
     d.bx = bx;
     d.bz = bz;
@@ -444,7 +459,19 @@ export class DogPack {
       }
     }
     d.corner = best;
-    d.mode = 'trot';
+  }
+
+  /** On the island: onto the nearest sidewalk point, on the way it faces. False on the grid (or nowhere near a sidewalk). */
+  private onWalks(d: Dog): boolean {
+    const walks = activeWalks();
+    if (!walks) return false;
+    const p = (d.walk ??= { walk: 0, i: 0, dir: 1 });
+    if (!nearestWalk(walks, d.x, d.z, WALK_REACH, this.rand, p)) {
+      d.walk = undefined;
+      return false;
+    }
+    faceAlong(walks, p, d.heading);
+    return true;
   }
 }
 

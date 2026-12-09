@@ -104,7 +104,8 @@ in-view harness and a 5-star soak ([HISTORY.md](../HISTORY.md), *V2 in-view numb
   them, a blast or a punch knocks them over ('yelp') and they get up and
   run. They keep out of walls. They share 6 dogs with the dog walkers'
   (`straysWanted`; the walkers' dogs are `walked`, led by their scene:
-  [city-scenes.md](city-scenes.md) *Street events*).
+  [city-scenes.md](city-scenes.md) *Street events*). On Low Key they're
+  put down on the sidewalks and trot along them (`Dog.walk`).
 - **Pigeons land again** (`systems/pigeons.ts`): most spooked flocks (60%)
   wheel round and glide down 14–26 m on, away from the scare, and peck
   about there until spooked again; the rest fly off as before.

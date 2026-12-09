@@ -21,13 +21,16 @@ people in).
   the middle door and walk on, the riders walk to the front door and
   vanish into it, and it pulls out once they're aboard (4–14 s). It stops
   at an empty shelter 30% of the time.
+  On Low Key the shelters are islandStops.ts's and a bus decides to pull
+  in only within 36 m of the stop ([low-key.md](low-key.md)).
 - **The ice cream van**: one in traffic within 150 m (or one brought in
   every 90–180 s) pulls in mid-block at the kerb (`BUS_PULL_IN`), beside a
   park or open plaza (anywhere else 25% of the time), every 30–60 s;
   `iceCream` plays the jingle; passers-by queue at the hatch on the
   pavement side (Gathering queue, 6, one served every 3.2 s: a cheer and
   `iceCreamServed`); it shuts after 16–40 s and drives on. Take it while
-  it's open and the queue comes after you: *VAN NICKED*, below.
+  it's open and the queue comes after you: *VAN NICKED*, below. On Low
+  Key it pulls in 20 m ahead on its road (`kerbAhead`), by the beach ([low-key.md](low-key.md) *The pavement scenes*).
 - **Food carts** (`dressing.street.vendors`): the five nearest within 90 m
   get a vendor at `vendorX/Z` (put there out of view) and a queue at the
   serving side, served every 4.5 s. How readily people join follows the
@@ -37,13 +40,15 @@ people in).
   customer stands on the walking line; the rest step off it toward the
   shopfronts (`cartSpot`), and **walkers step round** anyone a scene holds
   standing (`Pavement`: eased across their way, `sidestep`, before the
-  static collision), so nobody walks through a queue or jams on it.
+  static collision), so nobody walks through a queue or jams on it. Low
+  Key's six carts stand behind the sidewalk, serving it ([low-key.md](low-key.md) *The pavement scenes*).
 - **Buskers**: every 50–120 s (not while wanted) a busker sets up at the
   edge of an open plaza or a park 25–90 m off, out of view, facing the
   pavement, and dances (the Cheer clip, a wave every few beats) for
   70–110 s; up to 7 passers-by watch in an arc in front (Gathering crowd)
   for 12–28 s each, and now and then one tips: a coin glints in an arc
-  into the hat (`peopleLook`).
+  into the hat (`peopleLook`). On Low Key: open ground behind the
+  sidewalk on the boulevard and by the beach (`useBuskSpots`).
 - **Scuffles** (at most two, `BUSY`): someone running (a ped fleeing,
   or the player sprinting) barges a walker (`barges`): the player knocks
   them into whoever's beside them and those two square up; a fleeing ped
@@ -67,7 +72,8 @@ people in).
   too). Knocking the mugger
   down isn't an assault (`PedAgent.suspect` while they run) nor called in
   by passers-by. Ignored,
-  they get away (65 m clear, or 35 s).
+  they get away (65 m clear, or 35 s). On Low Key the mugger runs along
+  the sidewalks, away from the player (`fleeWalk`), over at the junctions.
 - **Witnesses** (`heat.ts` hook `witnesses`, `scenes/witnesses.ts`): a
   **lesser crime** (`DELAYED_CRIMES`: knocking a civilian down, a
   carjacking) that only passers-by saw (on screen, no police within 60 m)
@@ -127,7 +133,10 @@ people in).
   40 s towing unseen). Take the truck, knock its driver out or get into
   the towed car and the tow's off: the car stays, an ordinary abandoned
   car. One at a time (a crash's own follow-on tow, V2-10, may come while
-  another's out: two at most).
+  another's out: two at most). A truck stays claimed until its tow is done
+  (`hauling`), so no other errand takes it mid-tow. On Low Key only cars on
+  the carriageway are taken, and the truck lines up on the side with more
+  room.
 - **Car alarms** (`scenes/alarms.ts`, `AlarmBoard`): a crash against a
   parked car (any car's: the contact point on its body, ±0.6 m), a bullet
   into one, or a blast within 14 m sets its alarm off: the four
@@ -279,7 +288,8 @@ on the TEST menu's scenes tab and a title highlight.
 s, BUSY and WANTED_PACE; `shopliftChance`: 9–19 h always, 7–21 h half,
 else 5%). A thief bursts out of a shopfront 10–50 m off in view with a
 bag of goods (the `package` model held in front, a red ring at their
-feet) and runs the pavements corner to corner; `street` `shoplift` (the
+feet) and runs the pavements corner to corner (on Low Key out of a
+boulevard shop's door and along the sidewalks, `fleeWalk`); `street` `shoplift` (the
 shop door, the scanner). A security guard in black follows 0.8 s later
 in bursts (2.4 s sprint in every 4: `guardSprints`), shouting, and gives
 up after 9–14 s (a shaken fist, back inside). The thief is `suspect`

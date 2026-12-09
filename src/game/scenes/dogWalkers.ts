@@ -79,6 +79,8 @@ export interface Runaway extends RunawayState {
 }
 
 export class DogWalkers implements Scene {
+  /** Runs on Low Key too. */
+  readonly island = true;
   readonly kind = 'dogWalk';
   readonly walkers: Walker[] = [];
   runaway: Runaway | null = null;
