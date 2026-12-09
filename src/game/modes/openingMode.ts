@@ -91,8 +91,9 @@ export class OpeningMode implements Mode {
     this.job = missions.missions.find((m) => m.id === OPENING_JOB) ?? null;
     const bus = ctx.deps.bus;
     // PLAY, RESTART, the respawn after WASTED: the opening goes (again) if it hasn't run.
+    // Not on a map without the story (it never steps there, and armed it would hold the busy scenes off).
     bus.on('respawn', () => {
-      if (openingDue(ctx.progress.data) && this.phase !== 'done') this.arm();
+      if (ctx.deps.placedContent !== false && openingDue(ctx.progress.data) && this.phase !== 'done') this.arm();
     });
     // Down before getting in: the respawn starts it over.
     bus.on('playerDied', () => {

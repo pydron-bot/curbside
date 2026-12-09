@@ -71,6 +71,13 @@ export interface ProgressDeps {
   nitro: Nitro;
   /** Haptic ticks for the cards (a refused purchase). */
   haptics?: Haptics;
+  /**
+   * The map has the story, payphones, safehouse, races, frenzies, packages,
+   * gang hangouts, exports, taxi fares and the Chaos Run (default). They're
+   * placed for the City only, so Low Key passes false until map files carry
+   * their own content (docs/HANDOFF.md, the map format).
+   */
+  placedContent?: boolean;
   /** The borrowed service vehicles' tools (cityLife.tools): what serviceMode pays for. */
   tools?: ServiceTools;
   /** The delivery rush (cityLife.deliveries): the player's order, shown by deliveryMode. */

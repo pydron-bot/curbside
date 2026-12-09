@@ -46,6 +46,8 @@ export class AreaMode implements Mode {
     private readonly ctx: ModeCtx,
     private readonly card: AreaCard,
     private readonly gangs: GangMode,
+    /** Say whose turf it is (the map has the gangs). */
+    private readonly turf = true,
   ) {}
 
   step(dt: number): void {
@@ -57,7 +59,7 @@ export class AreaMode implements Mode {
   }
 
   private show(d: District): void {
-    const g = gangOn(d);
+    const g = this.turf ? gangOn(d) : undefined;
     let sub = '';
     let tone: AreaTone = 'plain';
     if (g) {

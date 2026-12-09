@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.57.1',
+    date: '2026-12-09',
+    title: 'Island Time',
+    notes: [
+      'Low Key no longer runs the City\'s story, payphones, safehouse, races, frenzies, packages, gang turf, exports, taxi fares or Chaos Run: they were placed for the City\'s streets and turned up in the sea. The island gets its own with the new map files.',
+      'On Low Key, OBSERVE and the title\'s extras are open from the start (there\'s no getaway to get through first), and PROGRESS shows only what the island has.',
+    ],
+  },
+  {
     version: '0.57.0',
     date: '2026-12-09',
     title: 'Search Area',

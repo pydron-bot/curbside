@@ -100,6 +100,8 @@ export class ProgressDirector implements ModeCtx {
   /** CRED, LEVEL UP and the perks' effects. */
   readonly cred: CredKeeper;
   private readonly modes: Mode[];
+  /** The map has its placed content (ProgressDeps.placedContent): off, only the modes that work anywhere run. */
+  private readonly placed: boolean;
   private readonly props: ProgressProps;
   private readonly bank = new ChainBank();
   private readonly results: ResultsCard;
@@ -125,6 +127,7 @@ export class ProgressDirector implements ModeCtx {
     this.deps = d;
     this.pinned = d.pinned;
     this.progress = new Progress();
+    this.placed = d.placedContent ?? true;
     // Ids this build doesn't have can't count (missions' ids once the jobs are built, below).
     pruneSave(this.progress.data, {
       packages: knownPackageIndices(),
@@ -159,12 +162,15 @@ export class ProgressDirector implements ModeCtx {
     this.sideOpen = sideModesOpen(this.progress.data);
     this.observeTold = pastOpening(this.progress.data) || settings.testTools;
     this.gangs = new GangMode(this);
-    this.area = new AreaMode(this, new AreaCard(document.body), this.gangs);
+    this.area = new AreaMode(this, new AreaCard(document.body), this.gangs, this.placed);
     // Perks are off while a score or a time is being set.
     this.cred = new CredKeeper(this, () => this.chaos.active || this.races.running);
     // Card owners first: a running mode claims the activity card before a passive one.
     // The opening before the missions: it starts its job, and sees the player get in before the job does.
-    this.modes = [this.chaos, this.frenzies, this.races, this.opening, this.missions, this.taxi, this.lift, this.service, this.delivery, this.exports, this.packages, this.gangs, this.area];
+    // Without the map's content the rest are built (other code holds them) but never run.
+    this.modes = this.placed
+      ? [this.chaos, this.frenzies, this.races, this.opening, this.missions, this.taxi, this.lift, this.service, this.delivery, this.exports, this.packages, this.gangs, this.area]
+      : [this.lift, this.service, this.delivery, this.area];
 
     // --- Title, pause and settings ---
     this.titleCash = document.createElement('div');
@@ -215,11 +221,12 @@ export class ProgressDirector implements ModeCtx {
   }
 
   get sideModes(): boolean {
-    return this.freeRoam && sideModesOpen(this.progress.data);
+    return this.placed && this.freeRoam && sideModesOpen(this.progress.data);
   }
 
-  /** What the title (and the pause menu's OBSERVE) offers this save. */
+  /** What the title (and the pause menu's OBSERVE) offers this save: with no story to pass, the extras are open. */
   get offer(): TitleOffer {
+    if (!this.placed) return { extras: true, observe: true, sideModes: false };
     return titleOffer(this.progress.data, settings.testTools);
   }
 
@@ -325,7 +332,7 @@ export class ProgressDirector implements ModeCtx {
     for (const m of this.modes) m.step(dt);
     // Bank the chain once the combo runs out.
     if (this.bank.open && !chainLive(this.deps.score)) this.bankChain();
-    this.stepShop(dt);
+    if (this.placed) this.stepShop(dt);
     const open = sideModesOpen(this.progress.data);
     if (open !== this.sideOpen) {
       this.sideOpen = open;
@@ -490,7 +497,7 @@ export class ProgressDirector implements ModeCtx {
   /** The pause menu's SHOP: free roam, nothing on, near the safehouse. */
   private shopOffered(): boolean {
     const at = this.deps.player.position;
-    return this.live && this.freeRoam && !this.busy && len2(at.x - SAFEHOUSE.x, at.z - SAFEHOUSE.z) < SHOP_NEAR;
+    return this.placed && this.live && this.freeRoam && !this.busy && len2(at.x - SAFEHOUSE.x, at.z - SAFEHOUSE.z) < SHOP_NEAR;
   }
 
   private openShop(fromStreet = false): void {
@@ -558,46 +565,25 @@ export class ProgressDirector implements ModeCtx {
     const s = p.data;
     const st = s.stats;
     const n = (v: number) => fmt(Math.round(v));
-    const done = completion(s, {
-      missions: this.missions.jobsIn('main').map((m) => m.id),
-      frenzies: ACTIVE_FRENZIES.length,
-      packages: PACKAGE_COUNT,
-      races: RACES.map((r) => r.id),
-      exportOrders: ORDERS_PER_LIST,
-    });
-    const medalRaces = RACES.filter((r) => p.medal(r.id)).length;
+    const done = this.placed
+      ? completion(s, {
+          missions: this.missions.jobsIn('main').map((m) => m.id),
+          frenzies: ACTIVE_FRENZIES.length,
+          packages: PACKAGE_COUNT,
+          races: RACES.map((r) => r.id),
+          exportOrders: ORDERS_PER_LIST,
+        })
+      : null;
     // Locked side modes aren't listed as things to do yet: STILL TO COME says when they open.
-    const side = sideModesOpen(s);
+    const side = this.placed && sideModesOpen(s);
     const sideOnly = <T>(rows: T[]): T[] => (side ? rows : []);
-    const toCome = stillToCome(s);
+    const toCome = this.placed ? stillToCome(s) : null;
     return {
       completion: done,
       cash: p.cash,
       sections: [
         ...(toCome ? [{ title: 'STILL TO COME', ...toCome }] : []),
-        {
-          title: 'STORY & ACTIVITIES',
-          rows: [
-            ...(['main', 'night'] as const).map((arc) => {
-              const passed = this.missions.passedIn(arc);
-              const of = this.missions.jobsIn(arc).length;
-              return { label: arc === 'main' ? 'Main story: Keep It Loud' : 'Night Shift', value: `${passed}/${of}`, bar: of > 0 ? passed / of : 0 };
-            }),
-            ...(st.jobsReplayed > 0 ? [{ label: 'Repeat jobs', value: n(st.jobsReplayed) }] : []),
-            ...GANGS.map((g) => {
-              const r = this.gangs.respect(g.id);
-              return { label: `${g.name[0]}${g.name.slice(1).toLowerCase()} respect`, value: `${r > 0 ? '+' : ''}${r}`, bar: (r + RESPECT_MAX) / (2 * RESPECT_MAX) };
-            }),
-            ...sideOnly([{ label: 'Frenzies beaten', value: `${s.frenzies.length}/${ACTIVE_FRENZIES.length}`, bar: s.frenzies.length / ACTIVE_FRENZIES.length }]),
-            { label: 'Hidden packages', value: `${s.packages.length}/${PACKAGE_COUNT}`, bar: s.packages.length / PACKAGE_COUNT },
-            ...sideOnly([
-              { label: 'Races with a medal', value: `${medalRaces}/${RACES.length}`, bar: medalRaces / RACES.length },
-              { label: 'Taxi fares', value: `${st.fares}`, bar: st.fares / TAXI_GOAL },
-              { label: 'Cars exported', value: `${st.exportsDelivered}`, bar: s.exports.lists > 0 ? 1 : s.exports.done.length / ORDERS_PER_LIST },
-            ]),
-          ],
-          chips: side ? { label: 'EXPORT ORDERS', items: this.exports.orders.map((o) => ({ text: o.label, done: o.done })) } : undefined,
-        },
+        ...(this.placed ? [this.storySection(side)] : []),
         this.credSection(),
         {
           title: 'BEST',
@@ -630,6 +616,39 @@ export class ProgressDirector implements ModeCtx {
           rows: RADAR_LEGEND.map(([icon, meaning]) => ({ label: meaning, value: icon })),
         },
       ],
+    };
+  }
+
+  /** PROGRESS's story and activities (a map with its placed content). */
+  private storySection(side: boolean): StatsModel['sections'][number] {
+    const p = this.progress;
+    const s = p.data;
+    const st = s.stats;
+    const n = (v: number) => fmt(Math.round(v));
+    const sideOnly = <T>(rows: T[]): T[] => (side ? rows : []);
+    const medalRaces = RACES.filter((r) => p.medal(r.id)).length;
+    return {
+      title: 'STORY & ACTIVITIES',
+      rows: [
+        ...(['main', 'night'] as const).map((arc) => {
+          const passed = this.missions.passedIn(arc);
+          const of = this.missions.jobsIn(arc).length;
+          return { label: arc === 'main' ? 'Main story: Keep It Loud' : 'Night Shift', value: `${passed}/${of}`, bar: of > 0 ? passed / of : 0 };
+        }),
+        ...(st.jobsReplayed > 0 ? [{ label: 'Repeat jobs', value: n(st.jobsReplayed) }] : []),
+        ...GANGS.map((g) => {
+          const r = this.gangs.respect(g.id);
+          return { label: `${g.name[0]}${g.name.slice(1).toLowerCase()} respect`, value: `${r > 0 ? '+' : ''}${r}`, bar: (r + RESPECT_MAX) / (2 * RESPECT_MAX) };
+        }),
+        ...sideOnly([{ label: 'Frenzies beaten', value: `${s.frenzies.length}/${ACTIVE_FRENZIES.length}`, bar: s.frenzies.length / ACTIVE_FRENZIES.length }]),
+        { label: 'Hidden packages', value: `${s.packages.length}/${PACKAGE_COUNT}`, bar: s.packages.length / PACKAGE_COUNT },
+        ...sideOnly([
+          { label: 'Races with a medal', value: `${medalRaces}/${RACES.length}`, bar: medalRaces / RACES.length },
+          { label: 'Taxi fares', value: `${st.fares}`, bar: st.fares / TAXI_GOAL },
+          { label: 'Cars exported', value: `${st.exportsDelivered}`, bar: s.exports.lists > 0 ? 1 : s.exports.done.length / ORDERS_PER_LIST },
+        ]),
+      ],
+      chips: side ? { label: 'EXPORT ORDERS', items: this.exports.orders.map((o) => ({ text: o.label, done: o.done })) } : undefined,
     };
   }
 
@@ -685,7 +704,7 @@ export class ProgressDirector implements ModeCtx {
       const t = worldUniforms.uTime.value;
       const night = worldUniforms.uNight.value;
       for (const m of this.modes) m.glow(g, props, view, t, night);
-      if (this.freeRoam && nearView(SAFEHOUSE.x, SAFEHOUSE.z, view)) {
+      if (this.placed && this.freeRoam && nearView(SAFEHOUSE.x, SAFEHOUSE.z, view)) {
         const k = 0.65 + 0.3 * Math.sin(t * 2.4);
         groundRing(g, SAFEHOUSE.x, SAFEHOUSE.z, 2.6, MARK.safehouse, k, t * 0.4);
         beacon(g, SAFEHOUSE.x, SAFEHOUSE.z, 0.9, 4.5, MARK.safehouse, 0.4 * k);

@@ -348,7 +348,8 @@ export class ShopSheet implements Panel {
 
 /** The PROGRESS page's content, built by the caller. */
 export interface StatsModel {
-  completion: number;
+  /** 0..1, or null on a map with nothing to complete (no ring). */
+  completion: number | null;
   cash: number;
   /** Groups of rows: [label, value, optional 0..1 bar, optional medal]. */
   sections: ReadonlyArray<{
@@ -388,7 +389,7 @@ export class StatsSheet implements Panel {
 
   open(m: StatsModel, onClose: () => void, showFocus: boolean): void {
     this.onClose = onClose;
-    const pct = Math.round(m.completion * 100);
+    const pct = m.completion === null ? null : Math.round(m.completion * 100);
     const sections = m.sections
       .map((s) => {
         const rows = s.rows
@@ -407,7 +408,7 @@ export class StatsSheet implements Panel {
       .join('');
     this.body.innerHTML = `
       <div class="stats-top">
-        <div class="stats-done"><div class="stats-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="stats-grad"><stop offset="0" stop-color="#2ee6ff"/><stop offset="1" stop-color="#ff2e88"/></linearGradient></defs><circle class="track" cx="40" cy="40" r="32" pathLength="100"/><circle class="fill" cx="40" cy="40" r="32" pathLength="100" style="stroke-dasharray:${pct} 200"/></svg><b>${pct}%</b></div><span>COMPLETION</span></div>
+        ${pct === null ? '' : `<div class="stats-done"><div class="stats-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="stats-grad"><stop offset="0" stop-color="#2ee6ff"/><stop offset="1" stop-color="#ff2e88"/></linearGradient></defs><circle class="track" cx="40" cy="40" r="32" pathLength="100"/><circle class="fill" cx="40" cy="40" r="32" pathLength="100" style="stroke-dasharray:${pct} 200"/></svg><b>${pct}%</b></div><span>COMPLETION</span></div>`}
         <div class="stats-headline"><span>CASH</span><b>$${fmt(m.cash)}</b></div>
       </div>
       <div class="stats-grid">${sections}</div>`;

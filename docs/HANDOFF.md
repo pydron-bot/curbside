@@ -162,6 +162,20 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   whether the search circle feels the right size (70–170 m by stars),
   whether tows are now too frequent, and how the grass and trees look on
   the phone.
+  **0.57.1** (branch `claude/lowkey-no-city-content`): Low Key ran the
+  City's placed content at the City's coordinates (story jobs and their
+  payphones, safehouse and shop, races, frenzies, packages, gang turf,
+  exports, taxi fares, Chaos Run), much of it in the sea. Now
+  `ProgressDeps.placedContent` is false there: only lifts, Borrowed Blues
+  and deliveries run, and the area card shows no turf. The title's extras
+  and OBSERVE are open from the start, and PROGRESS has no completion ring.
+  Still wrong on Low Key: the tow side job's yard is the City's docks
+  fallback. This is the stopgap before the **map format overhaul** (the
+  owner's whole-map files: Low Key from a file, one map engine with
+  bridges and overpasses, content as map data with a starter set for Low
+  Key, a graph map editor, The City converted, player maps; plan agreed
+  with the owner 2026-12-09, written up in `docs/MAP_FORMAT.md` from
+  stage 1).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro
