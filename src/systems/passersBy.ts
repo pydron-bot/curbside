@@ -124,6 +124,10 @@ export interface Crossing {
   /** Unit, out from the block into the road. */
   nx: number;
   nz: number;
+  /** A median to stop on halfway (Low Key's boulevard): its middle on the way over. */
+  refuge?: boolean;
+  mx?: number;
+  mz?: number;
 }
 
 /** Mid-block: at least this far from either corner of the edge, m. */

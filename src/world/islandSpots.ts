@@ -135,7 +135,8 @@ export function graphCrossing(g: RoadGraph, x: number, z: number, inset: number,
   const hit = g.nearest(x, z, 24, HIT);
   if (!hit || hit.node >= 0) return false;
   const E = g.edges[hit.edge];
-  if (E.kind === 'boulevard' || E.kind === 'causeway') return false;
+  // Over the boulevard only by way of its median (a stop on it); never a causeway.
+  if (E.kind === 'causeway' || (E.kind === 'boulevard' && !(E.median > 0))) return false;
   const line = E.width / 2 + inset;
   if (Math.abs(Math.abs(hit.lateral) - line) > 1.5) return false;
   if (hit.s < g.nodes[E.a].radius + corner || hit.s > E.length - g.nodes[E.b].radius - corner) return false;
@@ -146,6 +147,9 @@ export function graphCrossing(g: RoadGraph, x: number, z: number, inset: number,
   out.nz = -P.tx * side;
   out.x = P.x + out.nx * line;
   out.z = P.z + out.nz * line;
+  out.refuge = E.median > 0;
+  out.mx = P.x;
+  out.mz = P.z;
   return true;
 }
 

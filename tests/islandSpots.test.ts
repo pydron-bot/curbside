@@ -52,9 +52,10 @@ describe("Low Key's places for the pavement scenes", () => {
     }
   });
 
-  it('take a jaywalker straight over a street to the walking line opposite, never the boulevard', () => {
+  it('take a jaywalker straight over a street to the walking line opposite, over the boulevard by its median', () => {
     const walks = buildWalks(g, SIDEWALK_W / 2);
     const out: Crossing = { x: 0, z: 0, nx: 0, nz: 0 };
+    const width0 = (e: number) => g.edges[e].width;
     let streets = 0;
     let boulevard = 0;
     for (const k of walks.walks) {
@@ -63,7 +64,12 @@ describe("Low Key's places for the pavement scenes", () => {
         const h = g.nearest(x, z, 30, hit)!;
         const kind = g.edges[h.edge].kind;
         if (!graphCrossing(g, x, z, SIDEWALK_W / 2, 12, out)) continue;
-        if (kind === 'boulevard') boulevard++;
+        if (kind === 'boulevard') {
+          boulevard++;
+          // A stop on the median, halfway over.
+          expect(out.refuge).toBe(true);
+          expect(Math.hypot(out.mx! - x, out.mz! - z)).toBeCloseTo((width0(h.edge) + SIDEWALK_W) / 2, 0);
+        } else expect(out.refuge).toBe(false);
         streets++;
         const width = g.edges[h.edge].width;
         expect(Math.hypot(out.x - x, out.z - z)).toBeCloseTo(width + SIDEWALK_W, 0);
@@ -74,7 +80,7 @@ describe("Low Key's places for the pavement scenes", () => {
       }
     }
     expect(streets).toBeGreaterThan(100);
-    expect(boulevard).toBe(0);
+    expect(boulevard).toBeGreaterThan(10);
   });
 
   it('pitch buskers on open ground behind the sidewalk, facing it', () => {

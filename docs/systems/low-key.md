@@ -455,7 +455,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
     at the ends and finding one again after a scare.
   - *Jaywalks* (`useCrossings` in passersBy.ts, `graphCrossing`): straight
     over a street mid-block (12 m from the junctions) to a walk opposite;
-    not the boulevard (its median is planted). Back on the far side they
+    over the boulevard by way of its median (`Crossing.refuge`: a stop on
+    its middle clear of the palms and lamps, a beat and a look for a gap
+    there, then the far carriageway). Back on the far side they
     walk on the way they were going (`rejoin` faces their walk along it).
   - *Buskers* (`useBuskSpots`, `islandVerges`): open ground 2.2 m behind the
     sidewalk every 15 m along the boulevard and on the sand side of the
@@ -512,8 +514,7 @@ road queries allocates.
 ## Gaps
 
 - A race's finish line isn't drawn (nor is the grid's junction).
-- No hidden packages (Stage 5). Nobody jaywalks over the boulevard;
-  there are no carts on THE STRIP; an argument's or a fight's ring of
+- No hidden packages (Stage 5). There are no carts on THE STRIP; an argument's or a fight's ring of
   onlookers can stand out in the road (a 3 m sidewalk).
 - No marked crossing at a junction of two roads (a bend), over a causeway
   or an arm too short for one at each end; walkers there go round.
