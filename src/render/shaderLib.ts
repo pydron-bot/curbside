@@ -16,7 +16,7 @@ import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type City } from '../world/ci
 import { SHADER_LOOK_FLOATS, shaderLookGlsl } from './lookTuning';
 import { SEE_THROUGH_STUB } from './seeThrough';
 import { DARK_LAMP_SLOTS, LAMP_ARM, LAMP_HEIGHT, LAMP_OFFSET, LAMP_REACH2, LAMP_SPACING, lampsNear } from '../world/streetLamps';
-import { ISLAND } from '../world/mapChoice';
+import { GRAPH_WORLD } from '../world/mapChoice';
 import { LAMP_FIELD_CELL, LAMP_FIELD_SLOTS, setLampField, type LampField } from '../world/lampField';
 
 export const worldUniforms = {
@@ -410,7 +410,7 @@ vec3 ubBlastFlash(vec3 wp, vec3 n) {
   return vec3(1.0, 0.62, 0.3) * sum;
 }
 
-${ISLAND ? ISLAND_STREET_LIGHT : CITY_STREET_LIGHT}
+${GRAPH_WORLD ? ISLAND_STREET_LIGHT : CITY_STREET_LIGHT}
 `;
 
 /** aLamps.x for a thing no lamp reaches (an empty slot is the same: far away, it adds nothing). */

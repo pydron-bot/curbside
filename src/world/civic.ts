@@ -45,7 +45,7 @@ export function buildCity(seed: number, edits?: MapEdits): City {
 }
 
 export function carveCivic(city: City): void {
-  if (city.blocks.length === 0) return;
+  if (city.graph) return;
   const st = placeStation(city);
   const police = carve(city, st.x, st.z, st.heading, 'police');
   if (police) city.station = police;

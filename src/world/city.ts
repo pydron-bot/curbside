@@ -151,13 +151,15 @@ export interface City {
   obstacles: Rect[];
   /** The map edits it was built with (W3-D): the dressing, the radar and the checks read their roads, spots and props. */
   edits?: MapEdits;
-  /** Low Key (no grid blocks): its police station, which placeStation takes. */
+  /** A map file on the road graph (Low Key): no grid blocks; its stations and shops are stored here, not found on the grid. */
+  graph?: true;
+  /** A graph map's police station, which placeStation takes. */
   station?: Station;
-  /** Low Key: its fire station, which placeFireStation takes. */
+  /** A graph map's fire station, which placeFireStation takes. */
   fireStation?: FireStation;
-  /** Low Key: its hospital (doors, ambulances' parked bays, the kerbside bay), which placeHospital takes. */
+  /** A graph map's hospital (doors, ambulances' parked bays, the kerbside bay), which placeHospital takes. */
   hospital?: Station & { bayX: number; bayZ: number };
-  /** Low Key: its respray bays, which placeSprayShops takes. */
+  /** A graph map's respray bays, which placeSprayShops takes. */
   sprayShops?: SprayShop[];
 }
 

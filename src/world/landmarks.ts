@@ -101,7 +101,7 @@ export const SPRAY_SLOTS: readonly LandmarkId[] = ['spray-nw', 'spray-ne', 'spra
 
 export function placeSprayShops(city: City): SprayShop[] {
   // Low Key (no grid blocks) places its own (world/islandExtras.ts).
-  if (city.blocks.length === 0) return city.sprayShops ?? [];
+  if (city.graph) return city.sprayShops ?? [];
   return sprayShopSlots(city).map((s) => s.shop);
 }
 
@@ -216,7 +216,7 @@ export function shopRect(shop: SprayShop, margin = 0): Rect {
 export function placeStation(city: City): Station {
   // Low Key places its own (world/islandWorld.ts); the City's has its building (world/civic.ts).
   if (city.station) return city.station;
-  if (city.blocks.length === 0) return { x: 0, z: 0, heading: 0 };
+  if (city.graph) return { x: 0, z: 0, heading: 0 };
   const tx = core(STATION_TARGET[0]);
   const tz = core(STATION_TARGET[1]);
   let best = city.blocks[0];
@@ -253,7 +253,7 @@ export function placeStation(city: City): Station {
  */
 export function placeFireStation(city: City): FireStation | null {
   // Low Key places its own (world/lowKey.ts).
-  if (city.blocks.length === 0) return city.fireStation ?? null;
+  if (city.graph) return city.fireStation ?? null;
   const tx = core(FIRE_TARGET[0]);
   const tz = core(FIRE_TARGET[1]);
   const taken = [...placeSprayShops(city), placeStation(city)];

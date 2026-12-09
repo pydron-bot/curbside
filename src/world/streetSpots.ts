@@ -98,7 +98,7 @@ export function placeHospital(city: City): Hospital {
   // Low Key's own (world/lowKey.ts takeStations), or the City's building (world/civic.ts); with no blocks and neither, at the station.
   const h = city.hospital;
   if (h) return { x: h.x, z: h.z, bayX: h.bayX, bayZ: h.bayZ, heading: h.heading };
-  if (city.blocks.length === 0) {
+  if (city.graph) {
     const st = city.station ?? { x: 0, z: 0, heading: 0 };
     return { x: st.x, z: st.z, bayX: st.x, bayZ: st.z, heading: st.heading };
   }

@@ -37,8 +37,8 @@ export class WelcomeSign {
   private hideTimer = 0;
   private goneTimer = 0;
 
-  /** `people`: the island's head count, for the POP. plate. */
-  constructor(parent: HTMLElement, people: number) {
+  /** `name`: the map's (LOW KEY); `people`: its head count, for the POP. plate. */
+  constructor(parent: HTMLElement, name: string, people: number) {
     const el = document.createElement('div');
     el.id = 'welcome-sign';
     el.hidden = true;
@@ -47,7 +47,7 @@ export class WelcomeSign {
       `<div class="ws-board"><div class="ws-sky">${SUN}<i class="ws-sea"></i></div>` +
       `<span class="ws-palm l">${PALM}</span><span class="ws-palm r">${PALM}</span>` +
       '<small class="ws-welcome">WELCOME TO</small>' +
-      '<b class="ws-name" data-text="LOW KEY">LOW KEY</b>' +
+      `<b class="ws-name" data-text="${name}">${name}</b>` +
       `<i class="ws-wave">${WAVE}</i>` +
       '<span class="ws-tag">SUN <i></i> SAND <i></i> NO QUESTIONS ASKED</span>' +
       `<span class="ws-pop">POP. ${people.toLocaleString('en-US')}</span></div>`;

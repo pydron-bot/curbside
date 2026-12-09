@@ -1,25 +1,41 @@
 /**
- * Which world this page plays: the grid city or Low Key, the island
- * (docs/LOW_KEY.md). Fixed at boot, like the city size: shaders, the save
- * key and the whole world are built from it, so the title screen's MAP
- * choice stores it and reloads the page.
+ * Which map this page plays: the grid city, or a road-graph map read from a
+ * map file (Low Key, the island, is one: docs/systems/map-files.md). Fixed
+ * at boot, like the city size: shaders, the save key and the whole world
+ * are built from it, so the title screen's choice stores it and reloads
+ * the page.
  *
- * `?world=lowkey` / `?world=city` in the URL wins (then is remembered);
- * otherwise the stored choice; CURBSIDE_WORLD under Node (tests, tools).
+ * `?world=<id>` in the URL wins (then is remembered); otherwise the stored
+ * choice; CURBSIDE_WORLD under Node (tests, tools).
  */
-export type WorldId = 'city' | 'lowkey';
-export const WORLDS: readonly WorldId[] = ['city', 'lowkey'];
-export const WORLD_NAMES: Record<WorldId, string> = { city: 'THE CITY', lowkey: 'LOW KEY' };
+export type WorldId = string;
+
+export interface WorldEntry {
+  id: WorldId;
+  name: string;
+  /** The grid city or a map file on the road graph. */
+  kind: 'grid' | 'graph';
+  /** Reachable by `?world=` only, not offered on the title screen (test maps). */
+  hidden?: boolean;
+}
+
+/** The shipped worlds; a graph world's id is its map file's id (world/shippedMaps.ts). */
+export const WORLDS: readonly WorldEntry[] = [
+  { id: 'city', name: 'THE CITY', kind: 'grid' },
+  { id: 'lowkey', name: 'LOW KEY', kind: 'graph' },
+  { id: 'testlake', name: 'TEST LAKE', kind: 'graph', hidden: true },
+];
 
 /** Where the title screen's choice is kept. */
 export const WORLD_KEY = 'curbside.world';
 
 export const WORLD: WorldId = chosenWorld();
-/** Playing Low Key: the island's roads, scenery and lamps instead of the grid city's. */
-export const ISLAND = WORLD === 'lowkey';
+export const WORLD_ENTRY: WorldEntry = WORLDS.find((w) => w.id === WORLD)!;
+/** Playing a map file on the road graph (Low Key or another) rather than the grid city. */
+export const GRAPH_WORLD = WORLD_ENTRY.kind === 'graph';
 
 function valid(v: unknown): v is WorldId {
-  return typeof v === 'string' && (WORLDS as readonly string[]).includes(v);
+  return typeof v === 'string' && WORLDS.some((w) => w.id === v);
 }
 
 function chosenWorld(): WorldId {
@@ -57,4 +73,9 @@ export function switchWorld(w: WorldId): void {
   const url = new URL(location.href);
   url.searchParams.delete('world');
   location.replace(url.toString());
+}
+
+/** The save key for a world: the city's is the original, each map file's its own. */
+export function worldSaveKey(w: WorldId): string {
+  return w === 'city' ? 'curbside.save' : `curbside.save.${w}`;
 }
