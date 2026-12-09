@@ -311,7 +311,13 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   greetAgain, greet); a threat to someone robbed before pays up at 45% of
   the odds (`complyAgain` lines); within 7 m (at most every 40 s) people who
   aren't neutral call out: fond, grudge, robbedBy, hospitalBy; the nervous
-  back away from a grudge. Saved in `SaveData.town` (sanitised on load):
+  back away from a grudge. A hostile islander the player robbed, threatened
+  or hurt in person who sees them (not wanted already) phones the police
+  about it, once a game day (`callPolice` → `Witnesses.grudgeCall`: an
+  assault called in like any witness's call, stopped by knocking them down
+  or getting away). Fans never call the police on the player (they film
+  instead, `Witnesses.wontCall`) and open a conversation with a gift of
+  $10–60 once a game day (`gift` lines, `giftOf`). Saved in `SaveData.town` (sanitised on load):
   the remembered people, the day count and hospital discharges, under a
   roster signature so a changed roster drops them.
 - **Power lines** (`world/islandPower.ts`, `render/island/powerLines.ts`):

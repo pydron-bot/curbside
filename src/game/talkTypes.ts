@@ -23,10 +23,11 @@ import type { BarkLine } from './barkTypes';
  * - greetGrudge: they don't (mugged, threatened, hurt by them, or heard about it from family or coworkers) but will still talk.
  * - refuseTalk: they really don't: one line and they walk off (the conversation ends).
  * - complyAgain: threatened by the player who robbed them before, they hand over {cash} again, bitterly.
+ * - gift: a fan's opening, once a game day: they press {cash} on the player (a drink, a tip, "for luck").
  */
-export type TalkCue = 'greet' | 'chat' | 'island' | 'about' | 'work' | 'idle' | 'tipped' | 'comply' | 'refuse' | 'flee' | 'bye' | 'greetAgain' | 'greetFond' | 'greetGrudge' | 'refuseTalk' | 'complyAgain';
+export type TalkCue = 'greet' | 'chat' | 'island' | 'about' | 'work' | 'idle' | 'tipped' | 'comply' | 'refuse' | 'flee' | 'bye' | 'greetAgain' | 'greetFond' | 'greetGrudge' | 'refuseTalk' | 'complyAgain' | 'gift';
 
-export const TALK_CUES: readonly TalkCue[] = ['greet', 'chat', 'island', 'about', 'work', 'idle', 'tipped', 'comply', 'refuse', 'flee', 'bye', 'greetAgain', 'greetFond', 'greetGrudge', 'refuseTalk', 'complyAgain'];
+export const TALK_CUES: readonly TalkCue[] = ['greet', 'chat', 'island', 'about', 'work', 'idle', 'tipped', 'comply', 'refuse', 'flee', 'bye', 'greetAgain', 'greetFond', 'greetGrudge', 'refuseTalk', 'complyAgain', 'gift'];
 
 /** How the speaker knows the person they talk about. */
 export type TalkRel = 'family' | 'coworker' | 'neighbor';

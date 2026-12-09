@@ -14,13 +14,18 @@
  * - Shots or a carjack nearby: the nearest few say gunfire / carjack.
  * - Fleeing: fleeing, now and then. Up again after being knocked down
  *   with the player close: hurt.
+ * - Someone who remembers the player calls out (fond, grudge, robbedBy,
+ *   hospitalBy); a hostile one the player robbed, threatened or hurt
+ *   phones the police about it too (`callPolice`), once a game day, if the
+ *   player isn't wanted already.
  */
 import type { BarkCue } from './barkTypes';
 import type { Islander } from './islanders';
 import { Barks } from './barks';
 import type { CrowdPed, Vehicle } from './population';
 import type { EventBus } from '../core/events';
-import { F_HOSPITAL, F_ROBBED, type IslanderMemory } from './islanderMemory';
+import { F_HOSPITAL, F_HURT, F_ROBBED, F_THREATENED, type IslanderMemory } from './islanderMemory';
+import type { Crime } from '../systems/wanted';
 import { scare } from '../systems/crowd';
 
 /** Polled this often, s. */
@@ -67,6 +72,10 @@ export interface IslandBarksDeps {
   quiet?: () => number;
   /** The roster's people (tempers, for who backs away from a grudge). */
   people?: readonly Islander[];
+  /** A hostile islander phones the police about what the player did to them; false if they can't now. */
+  callPolice?: (c: CrowdPed, crime: Crime) => boolean;
+  /** The game day (for once-a-day calls). */
+  day?: () => number;
   /** Cars people stop to look at (passersBy.flashCar). */
   flash(v: Vehicle): boolean;
   rand: () => number;
@@ -78,6 +87,8 @@ export class IslandBarks {
   private readonly wasDown = new Set<number>();
   /** Per islander: has said hello (so the next stop is smalltalk). */
   private readonly greeted = new Set<number>();
+  /** The game day each islander last phoned the police on the player. */
+  private readonly called = new Map<number, number>();
   /** Scratch for the nearest witnesses. */
   private readonly near: CrowdPed[] = [];
 
@@ -137,7 +148,9 @@ export class IslandBarks {
         const cue = this.memoryCue(id);
         if (cue) {
           // The nervous back off from someone they've a grudge against.
-          if (this.say(c, cue) && cue !== 'fond' && !car && this.d.people?.[id]?.temper === 'nervous') scare(a, pl.x, pl.z, 3);
+          const said = this.say(c, cue);
+          if (said && cue !== 'fond' && this.grudgeCall(c, id, pl.wanted)) continue;
+          if (said && cue !== 'fond' && !car && this.d.people?.[id]?.temper === 'nervous') scare(a, pl.x, pl.z, 3);
           continue;
         }
       }
@@ -174,6 +187,18 @@ export class IslandBarks {
     if (m.has(id, F_HOSPITAL)) return 'hospitalBy';
     if (m.has(id, F_ROBBED)) return 'robbedBy';
     return 'grudge';
+  }
+
+  /** Hostile, and wronged by the player in person: they call the police (once a game day). */
+  private grudgeCall(c: CrowdPed, id: number, wanted: number): boolean {
+    const m = this.d.memory;
+    if (!m || !this.d.callPolice || wanted > 0 || m.mood(id, this.d.hour()) !== 'hostile') return false;
+    if (!m.has(id, F_ROBBED | F_THREATENED | F_HURT | F_HOSPITAL)) return false;
+    const day = this.d.day?.() ?? 0;
+    if (this.called.get(id) === day) return false;
+    if (!this.d.callPolice(c, 'assault')) return false;
+    this.called.set(id, day);
+    return true;
   }
 
   /** The nearest islanders to (x, z) remark on it. */

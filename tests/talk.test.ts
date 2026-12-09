@@ -94,4 +94,15 @@ describe('talk', () => {
     expect(c.choose('bye', 12, 0).effect).toBe('end');
     expect(c.ended).toBe(true);
   });
+
+  it('a fan opens with a gift when allowed, fond otherwise', () => {
+    const fan = { mood: 'fan' as const, flags: 1 };
+    const p = people[3];
+    const gift = new Conversation(TALK_LINES, people, island.lots, p, rand, fan).open(14, true);
+    expect(gift.effect).toBe('gift');
+    expect(gift.cash).toBeGreaterThanOrEqual(10);
+    expect(gift.text).toContain(`$${gift.cash}`);
+    expect(new Conversation(TALK_LINES, people, island.lots, p, rand, fan).open(14, false).effect).toBe('none');
+    expect(new Conversation(TALK_LINES, people, island.lots, p, rand, { mood: 'warm', flags: 1 }).open(14, true).effect).toBe('none');
+  });
 });

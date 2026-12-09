@@ -68,6 +68,8 @@ export class Witnesses implements Scene {
   readonly island = true;
   readonly kind = 'witnesses';
   readonly phones: Phone[] = [];
+  /** Low Key: someone who'd never call the police on the player (a fan); they film it instead. */
+  wontCall: ((c: CrowdPed) => boolean) | null = null;
   /** The nearest who saw it (reused for each crime). */
   private readonly seen: CrowdPed[] = [];
   private readonly seenD: number[] = [];
@@ -255,7 +257,8 @@ export class Witnesses implements Scene {
     for (let i = 0; i < seen.length; i++) {
       const c = seen[i];
       const room = this.phones.length < MAX_PHONES;
-      const what = react(rand, i === 0, room && report !== null && report.calling < CALLERS_EACH);
+      let what = react(rand, i === 0, room && report !== null && report.calling < CALLERS_EACH);
+      if (what === 'call' && this.wontCall?.(c)) what = 'film';
       if (what === 'flee' || !room) {
         scare(c.agent, x, z, 4);
         continue;
@@ -273,6 +276,29 @@ export class Witnesses implements Scene {
         until: life.now + film,
       });
     }
+  }
+
+  /**
+   * Low Key: `c` recognises the player who wronged them and phones the
+   * police about it (`crime`), like any witness's call: 3-5 s, dropped if
+   * they're knocked down or scared off or the player gets away. False if
+   * they can't (already on a scene, or every phone's busy).
+   */
+  grudgeCall(c: CrowdPed, crime: Crime): boolean {
+    const life = this.life;
+    if (!life.d.playing() || this.phones.length >= MAX_PHONES || c.agent.scene || c.agent.mode !== 'walk') return false;
+    const rand = life.d.rand;
+    const report: Report = { x: c.agent.s.x, z: c.agent.s.z, crimes: [crime], calling: 1, through: false };
+    life.borrow(c);
+    c.phone = true;
+    this.phones.push({
+      ped: c,
+      role: 'call',
+      call: { phase: 'calling', time: 0, needs: CALL_SECONDS[0] + rand() * (CALL_SECONDS[1] - CALL_SECONDS[0]) },
+      report,
+      until: life.now,
+    });
+    return true;
   }
 
   /** The call got through: the crimes count now. */

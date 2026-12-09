@@ -79,6 +79,11 @@ export class IslanderMemory {
     this.circle = people.map((p) => people.filter((q) => q.id !== p.id && ((q.home === p.home && q.last === p.last) || (p.job >= 0 && q.job === p.job))).map((q) => q.id));
   }
 
+  /** The game day (the roster keeps it). */
+  get day(): number {
+    return this.roster.day;
+  }
+
   /** Game hours from day 0 at `hour` (the roster keeps the day). */
   private now(hour: number): number {
     return this.roster.day * 24 + hour;

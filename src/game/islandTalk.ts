@@ -6,7 +6,8 @@
  * closes when either walks off, they're knocked down or start running, or
  * the player gets in a car. A tip costs the player TIP; a threat is a
  * mugging to the police (`mugging` event) whatever comes of it: cash
- * handed over (then they hurry off), a fight, or they run.
+ * handed over (then they hurry off), a fight, or they run. A fan opens with
+ * a gift of cash, once a game day each.
  */
 import { Conversation, TIP, type TalkChoice, type TalkTurn } from './talk';
 import type { Islander } from './islanders';
@@ -64,6 +65,8 @@ export class IslandTalk {
   private after: 'none' | 'flee' | 'fight' = 'none';
   /** Conversations had, for tuning. */
   count = 0;
+  /** The game day each fan last gave the player something (once a day each). */
+  private readonly gifted = new Map<number, number>();
 
   constructor(private readonly d: IslandTalkDeps) {}
 
@@ -106,7 +109,12 @@ export class IslandTalk {
     this.count++;
     this.d.barks.hush(who.id);
     this.hold();
-    const opening = this.conversation.open(hour);
+    const canGift = this.gifted.get(who.id) !== m.day;
+    const opening = this.conversation.open(hour, canGift);
+    if (opening.effect === 'gift') {
+      this.gifted.set(who.id, m.day);
+      this.d.earn(opening.cash);
+    }
     // Talking counts for something, unless they won't.
     if (!this.conversation.ended) m.talked(who.id, hour);
     else this.closing = LAST_WORD;

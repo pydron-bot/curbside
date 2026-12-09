@@ -728,6 +728,8 @@ const islandScenes: ReadonlySet<CityScene> | null =
   lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
 // Low Key: an islander the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
+// Fans never phone the police on the player: they film it instead.
+if (townMemory) cityLife.witnesses.wontCall = (c) => c.islander !== undefined && townMemory.mood(c.islander, look.time.hour) === 'fan';
 if (islanders)
   Medics.of(cityLife)!.admitted = (ped) => {
     if (ped.islander === undefined) return;
@@ -1948,6 +1950,9 @@ const islandBarks = barks
       people: islanders?.people,
       // The one being talked to answers on the talk panel, not in a bubble.
       quiet: () => islandTalk?.target?.islander ?? -1,
+      // A hostile islander the player wronged phones it in (scenes/witnesses.ts).
+      callPolice: (c, crime) => cityLife.witnesses.grudgeCall(c, crime),
+      day: () => islanders?.day ?? 0,
       rand,
     })
   : null;
