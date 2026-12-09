@@ -208,8 +208,9 @@ and every new program is compiled behind the current frame.
   within 12 m of a spray bay or the station, its 13 × 11 m firehouse and
   9 m apron clear of obstacles; the door on the pavement, `fire_station`
   model, bollards kept off the apron; on the shipped map the car park
-  south-west of the spawn), the station's cruiser bays at the kerb either
-  side of its door (furniture kept out of them), race-start gantries with barriers and cones, ramp
+  south-west of the spawn), the station's cruiser bays (in its forecourt
+  since 0.49.0, [city-stations.md](city-stations.md); at the kerb either
+  side of its door where no building fits; furniture kept out of them), race-start gantries with barriers and cones, ramp
   and kicker models. Against the shopfronts (`world/frontages.ts`, from
   the building plans): café tables with umbrellas outside shops with no
   awning (an awning would hide them; most in the old town and the arts

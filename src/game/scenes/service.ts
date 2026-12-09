@@ -15,7 +15,7 @@
  * call() claims a vehicle of that model already in traffic within
  * `claimRange` of the point (if any), else brings one in off-screen on a
  * lane 75–140 m from the player; with a `depot` (the fire trucks), it
- * always pulls out of that station instead. In its livery (`paint`: the batch's
+ * pulls out of that station instead (within `depotRange` of it, if set). In its livery (`paint`: the batch's
  * per-instance tint; a model the scene lacks can borrow the nearest one
  * in a distinct tint). On the way it drives the police's pursuit logic
  * toward the point standing still (systems/pursuit.ts via Errand: lanes
@@ -36,7 +36,7 @@ import { CRUISE_SPEED, TURN_SPEED, clearDistance, driveAi, driverFor, rerouteAi,
 import type { SceneDriver, Vehicle } from '../population';
 import { SCENE_RANGE, type SceneCtx } from '../cityLife';
 import { len2 } from '../../core/len';
-import type { Station } from '../../world/landmarks';
+import type { StationDoor } from '../../systems/police';
 
 export interface ServiceSpec {
   archetype: VehicleArchetype;
@@ -59,8 +59,10 @@ export interface ServiceSpec {
   dwell?: number;
   /** Share of spawns placed ahead of a moving player (police: 0.65). */
   aheadShare?: number;
-  /** Its station: it always pulls out of there (never claimed from traffic); null or unset, brought in off-screen. */
-  depot?: (life: SceneCtx) => Station | null;
+  /** Its station: it pulls out of there (never claimed from traffic); null or unset, claimed or brought in off-screen. */
+  depot?: (life: SceneCtx) => StationDoor | null;
+  /** Use the depot only for a call this close to it, m (further: claimed or brought in as without one); unset, any distance. */
+  depotRange?: number;
 }
 
 /** Driving off: done when this close to where it's going, m. */
@@ -93,7 +95,8 @@ export class ServiceRun implements SceneDriver {
   /** Send one to (x, z): claimed from traffic or brought in. Null when there's none to send (try again later). */
   static call(life: SceneCtx, spec: ServiceSpec, x: number, z: number): ServiceRun | null {
     let v: Vehicle | null = null;
-    const depot = spec.depot?.(life) ?? null;
+    let depot = spec.depot?.(life) ?? null;
+    if (depot && spec.depotRange !== undefined && len2(depot.x - x, depot.z - z) > spec.depotRange) depot = null;
     const range = depot ? 0 : (spec.claimRange ?? 0);
     if (range > 0) {
       const p = life.d.player;

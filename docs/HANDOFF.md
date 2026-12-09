@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.46.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.48.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -73,7 +73,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   tip you off about police and won't call you in, foes grass and kick
   your parked car in, family wade into fights, pickpockets. **Ask the
   owner** whether drags come too often at the lights, and how the
-  pickpocket reads on the phone.
+  pickpocket reads on the phone. **0.49.0** (branch
+  `claude/city-stations`): the City's police station and hospital are
+  buildings as on Low Key (white walls, blue or red band, lettered canopy,
+  cruisers and ambulances nose-in in a forecourt, roof marks), and
+  ambulances pull out of the hospital and drive back in on both maps
+  ([city-stations.md](systems/city-stations.md)). The City's buildings
+  changing resets City memory once. **Ask the owner** whether the
+  ambulance should come from the hospital even for far calls (now only
+  within 260 m).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

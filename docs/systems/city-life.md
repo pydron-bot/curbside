@@ -41,14 +41,17 @@ in-view harness and a 5-star soak ([HISTORY.md](../HISTORY.md), *V2 in-view numb
   upkeep's people and drivers thrown out of their cars: `PedAgent.street`)
   knocked out cold within 120 m is held down (`injured`: the down timer
   never runs out, so the get-up clip never starts) instead of getting up
-  after 8 s. 3 s later an ambulance is called: one in traffic within 140 m
-  takes it, else one comes from off-screen with lights and siren (traffic
+  after 8 s. 3 s later an ambulance is called: within 260 m of the hospital one
+  pulls out of its doors ([city-stations.md](city-stations.md)); further,
+  one in traffic within 140 m takes it, else one comes from off-screen,
+  lights and siren on (traffic
   pulls over, StreetLife wails). It pulls up, a paramedic (white shirt)
   steps out of the door nearest them, kneels 2.2 s, and brings them back
   on a stretcher (the body slides a pace behind); anyone else lying within
-  35 m goes on the same trip, then it drives off to the **hospital**
-  (`placeHospital`: a built-up block near (10, 7), a red cross on the
-  pavement, `+` on the radar), lights still on. At most 6 held down (more
+  35 m goes on the same trip, then it drives back to the **hospital**
+  (`placeHospital`: a built-up block near (10, 7), its building since
+  0.49.0, a red cross on the pavement, `+` on the radar), lights still on,
+  and goes in out of sight. At most 6 held down (more
   get up as before), 2 ambulances out; nobody comes in 100 s and they come
   round. Officers, gang members and story characters are other systems'
   and get up as before.

@@ -75,6 +75,17 @@ function clear(x: number, z: number, avoid: readonly Avoid[]): boolean {
   return true;
 }
 
+/**
+ * The hospital as a door its ambulances pull out of (systems/police.ts
+ * stationSpawnPoint): facing from the doors out to the kerb bay
+ * (`heading` is the kerb's in the City and the door's on Low Key).
+ */
+export function hospitalDoor(h: Hospital): { x: number; z: number; heading: number } {
+  const dx = h.bayX - h.x;
+  const dz = h.bayZ - h.z;
+  return { x: h.x, z: h.z, heading: dx * dx + dz * dz > 0.01 ? Math.atan2(dx, dz) : h.heading };
+}
+
 /** The hospital goes on a built-up block near here (east of the spawn, away from the police station). */
 const HOSPITAL_TARGET = [10, 7] as const;
 const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
@@ -84,10 +95,10 @@ const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
  * HOSPITAL_TARGET, on its north side; ambulances pull up at the kerb there.
  */
 export function placeHospital(city: City): Hospital {
-  // Low Key has no blocks: its own hospital (world/lowKey.ts takeStations), else parked at the station.
+  // Low Key's own (world/lowKey.ts takeStations), or the City's building (world/civic.ts); with no blocks and neither, at the station.
+  const h = city.hospital;
+  if (h) return { x: h.x, z: h.z, bayX: h.bayX, bayZ: h.bayZ, heading: h.heading };
   if (city.blocks.length === 0) {
-    const h = city.hospital;
-    if (h) return { x: h.x, z: h.z, bayX: h.bayX, bayZ: h.bayZ, heading: h.heading };
     const st = city.station ?? { x: 0, z: 0, heading: 0 };
     return { x: st.x, z: st.z, bayX: st.x, bayZ: st.z, heading: st.heading };
   }

@@ -12,6 +12,7 @@
 import { checkMapEdits, collectAnchors, blockAt, newSpotId, roadAt, routeNodes, spotRules, type Anchor, type AnchorGroup, type MapPick, type Node } from './mapAnchors';
 import { GANGS } from './gangs';
 import { BLOCK_SIZE, CORE_OFFSET, HALF_EXTENT, generateCity, isCarPark, lotBytes, type City } from '../world/city';
+import { buildCity } from '../world/civic';
 import type { District } from '../world/districts';
 import { dressCity, type Dressing } from '../world/dressing';
 import {
@@ -141,7 +142,7 @@ const editKind = (city: City, bytes: Uint8Array, i: number): BlockEditKind =>
 export function buildPreview(edits: MapEdits, inputs: PreviewInputs, gameMap: MapEdits): Preview {
   const t0 = performance.now();
   try {
-    const city = generateCity(edits.seed, edits);
+    const city = buildCity(edits.seed, edits);
     const bytes = lotBytes(city);
     const kinds = city.blocks.map((_, i) => editKind(city, bytes, i));
     // The edited ramps (the dressing keeps clear of them) and the generated ones (where a moved ramp came from, and a turn's base).

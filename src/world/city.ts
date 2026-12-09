@@ -79,6 +79,9 @@ export interface Building extends Rect {
   district: District;
   /** Optional rooftop box (AC unit / stairwell), in world coords. */
   roofBox?: Rect & { height: number };
+  /** The police station or the hospital (world/civic.ts), and the side its doors face (0 -z, 1 +x, 2 +z, 3 -x). */
+  civic?: 'police' | 'hospital';
+  front?: number;
 }
 
 export interface Tree {

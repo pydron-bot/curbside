@@ -42,8 +42,8 @@ import { SceneClock, busyCap, type SceneWorld } from '../systems/cityScenes';
 import { RouteAhead, onRoute, routeAheadSpot, type RouteSpot } from '../systems/routeAhead';
 import type { QualityTierName } from '../render/quality';
 import { PUNCH_REACH, dropWalkPlans, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
-import { policeSpawnPoint, stationSpawnPoint } from '../systems/police';
-import { placeFireStation, placeStation, stationBays, type FireStation, type Station, type StationBay } from '../world/landmarks';
+import { policeSpawnPoint, stationSpawnPoint, type StationDoor } from '../systems/police';
+import { placeFireStation, placeStation, stationBays, type FireStation, type StationBay } from '../world/landmarks';
 import { driverFor } from '../systems/traffic';
 import type { Crime } from '../systems/wanted';
 import type { WeaponKind } from '../systems/weapons';
@@ -55,6 +55,7 @@ import {
   carParkBays,
   pickBay,
   pickParkingSpot,
+  hospitalDoor,
   placeHospital,
   type Avoid,
   type Bay,
@@ -268,6 +269,8 @@ export class CityLife {
   readonly d: CityLifeDeps;
   readonly clock: SceneClock;
   hospital: Hospital;
+  /** Where the ambulances pull out from (scenes/medics.ts). */
+  hospitalDoor: StationDoor;
   /** Where the fire trucks pull out from (world/landmarks.ts; null: none, they come in off-screen). */
   fireStation: FireStation | null;
   /** The police station's and firehouse's bays, each with the car it keeps. */
@@ -352,6 +355,7 @@ export class CityLife {
     this.d = d;
     this.clock = new SceneClock(d.rand);
     this.hospital = placeHospital(d.city);
+    this.hospitalDoor = hospitalDoor(this.hospital);
     this.fireStation = placeFireStation(d.city);
     this.stationBays = stationBays(placeStation(d.city), this.fireStation, d.city.hospital ?? null);
     this.stops = d.busStops;
@@ -547,6 +551,7 @@ export class CityLife {
     d.busStops = next.busStops;
     d.vendors = next.vendors;
     this.hospital = placeHospital(d.city);
+    this.hospitalDoor = hospitalDoor(this.hospital);
     this.fireStation = placeFireStation(d.city);
     this.stationBays = stationBays(placeStation(d.city), this.fireStation, d.city.hospital ?? null);
     this.stops = d.busStops;
@@ -691,7 +696,7 @@ export class CityLife {
    * door (systems/police.ts stationSpawnPoint), `ambient`; null while
    * something's in the way there (try again later).
    */
-  spawnCarAt(station: Station, archetype: VehicleArchetype, paint: string): Vehicle | null {
+  spawnCarAt(station: StationDoor, archetype: VehicleArchetype, paint: string): Vehicle | null {
     const spot = stationSpawnPoint(station, this.d.rand, (x, z) => this.crowded(x, z, 6));
     if (!spot) return null;
     const v = this.d.population.takeVehicle(archetype, paint);

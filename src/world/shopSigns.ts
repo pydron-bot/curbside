@@ -17,6 +17,8 @@ export const SHOP_WORDS = [
   'TACOS', 'NOODLES', 'GYM', 'BARBER', 'FLOWERS', 'BAKERY', 'LAUNDRY', 'VIDEO', 'SUSHI', 'GROCERY',
   'RECORDS', 'TATTOO', 'DONUTS', 'PHONES', 'CASH', 'SHOES', 'PETS', 'TOOLS', 'TIRES', 'ARCADE',
   'COFFEE', 'BURGERS', 'THRIFT', 'GALLERY', 'WINE', 'BAGELS', 'PHARMACY', 'DRY CLEAN', 'LOANS', 'PARTS',
+  // The station's and the hospital's signs over their doors (world/civic.ts), never a shop's.
+  'POLICE', 'HOSPITAL',
 ] as const;
 export type ShopWord = (typeof SHOP_WORDS)[number];
 /** Longest word the shader's table holds. */

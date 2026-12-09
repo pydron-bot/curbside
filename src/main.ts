@@ -160,7 +160,8 @@ import { ThreatIndicators } from './ui/threats';
 import { enterGameMode } from './ui/titleScreen';
 import { WantedHud } from './ui/wantedHud';
 import { ScreenAwake } from './ui/wakeLock';
-import { generateCity, type Rect } from './world/city';
+import { type Rect } from './world/city';
+import { buildCity } from './world/civic';
 import { ACTIVE_MAP, SHIPPED_MAP } from './world/shippedMap';
 import { StaticGrid } from './world/collision';
 import { mulberry32 } from './world/random';
@@ -297,7 +298,7 @@ const frameSystems = new FrameSystems();
 
 // --- Scene ---
 const scene = new Scene();
-const city = lowKey ? lowKey.city : generateCity(1337, ACTIVE_MAP);
+const city = lowKey ? lowKey.city : buildCity(1337, ACTIVE_MAP);
 expose('city', city);
 expose('lowKey', lowKey);
 const pickups = lowKey ? lowKey.extras.pickups : placePickups(1337, ACTIVE_MAP);

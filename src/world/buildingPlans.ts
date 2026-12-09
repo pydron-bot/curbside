@@ -195,15 +195,22 @@ export function planBuilding(b: Building, citySeed: number): BuildingPlan {
   if (b.roofBox && !helipad && !pitched) props.push({ ...b.roofBox, kind: 'housing', y0: b.height, yaw: 0 });
   if (!helipad) placeProps(b, roof, rand, props);
 
-  const { shopSides, shopfronts } = planShops(b, rand);
-  const roofNeon = planRoofNeon(b, citySeed, props);
+  const shops = planShops(b, rand);
+  // The station and the hospital (world/civic.ts): no shops, neon or pool; the hospital's roof white, its cross on it.
+  const civic = b.civic !== undefined;
+  if (b.civic === 'hospital') roof = 'membrane';
+  const shopSides = civic ? 0 : shops.shopSides;
+  const shopfronts = civic ? [] : shops.shopfronts;
+  const roofNeon = civic ? null : planRoofNeon(b, citySeed, props);
   const pitched2 = roof === 'terracotta' || helipad || roof === 'garden';
-  const roofPool = pitched2 ? null : planRoofPool(b, citySeed, props, roofNeon);
+  const roofPool = pitched2 || civic ? null : planRoofPool(b, citySeed, props, roofNeon);
   const keepClear: Rect[] = [];
   if (roofPool) keepClear.push({ minX: roofPool.minX - 1, minZ: roofPool.minZ - 1, maxX: roofPool.maxX + 1, maxZ: roofPool.maxZ + 1 });
   const sign = signFootprint(b, roofNeon);
   if (sign) keepClear.push(sign);
-  const roofKit = planRoofKit({ ...b, roof, props, keepClear }, citySeed);
+  // The civic roofs stay clear for their marks (the hospital's cross, the station's band); the station keeps its plant.
+  if (b.civic === 'hospital') props.length = 0;
+  const roofKit = civic ? [] : planRoofKit({ ...b, roof, props, keepClear }, citySeed);
   return { roof, seed, props, shopSides, shopfronts, roofNeon, roofPool, roofKit };
 }
 

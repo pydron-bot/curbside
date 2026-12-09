@@ -14,7 +14,8 @@
  */
 import type { Look } from '../render/look';
 import type { Knockables } from '../systems/knockables';
-import { generateCity, type City } from '../world/city';
+import { type City } from '../world/city';
+import { buildCity } from '../world/civic';
 import type { StaticGrid } from '../world/collision';
 import { dressCity, type Dressing } from '../world/dressing';
 import type { MapEdits } from '../world/mapEdits';
@@ -63,12 +64,15 @@ export class LiveMap {
     const city = d.city;
     setActiveMap(edits);
     // Installs the edits' districts and road rules for the whole game, as at boot.
-    const next = generateCity(city.seed, edits);
+    const next = buildCity(city.seed, edits);
     replace(city.blocks, next.blocks);
     replace(city.buildings, next.buildings);
     replace(city.trees, next.trees);
     replace(city.obstacles, next.obstacles);
     city.edits = edits;
+    // The station and hospital buildings where the edits put them (world/civic.ts).
+    city.station = next.station;
+    city.hospital = next.hospital;
     replace(d.ramps, placeCityRamps(city.seed, edits));
     replace(d.pickups, placePickups(city.seed, edits));
     d.look.pickups.refresh();

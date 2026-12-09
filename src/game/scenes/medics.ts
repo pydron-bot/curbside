@@ -2,12 +2,13 @@
  * Ambulances for the knocked out. Anyone off the street (a passer-by, a
  * driver out of their car) knocked out cold stays down instead of getting
  * up a few seconds later (`injured`), and an ambulance is called
- * (ServiceRun: one in traffic close by takes it, else one comes from
- * off-screen with its lights and siren). It pulls up, a paramedic walks
+ * (ServiceRun: within HOSPITAL_RANGE of the hospital one pulls out of
+ * it; further, one in traffic close by takes it, else one comes from
+ * off-screen; lights and siren on). It pulls up, a paramedic walks
  * out to them, kneels a moment, and brings them back to the doors on a
  * stretcher (the body slides along a pace behind). Anyone else lying
- * close by is collected on the same trip; then it drives off to the
- * hospital (world/streetSpots.ts placeHospital), lights still on.
+ * close by is collected on the same trip; then it drives back to the
+ * hospital (world/streetSpots.ts placeHospital), lights still on, and in.
  *
  * Bounded: at most MAX_PATIENTS held down at once (anyone over that gets
  * up as before), two ambulances out; a patient no ambulance has reached
@@ -40,6 +41,8 @@ const TREAT = 2.2;
 const WALK_GIVE_UP = 10;
 /** No paramedic (knocked over themselves): loaded anyway after this, s. */
 const NO_MEDIC_LOAD = 4;
+/** A call this close to the hospital gets an ambulance out of it, m (further, one in traffic or off-screen). */
+const HOSPITAL_RANGE = 260;
 const PARAMEDIC = { shirt: '#eef2f4', pants: '#1f3a6b', hair: '#2a2a2a' };
 
 export const AMBULANCE: ServiceSpec = {
@@ -52,6 +55,9 @@ export const AMBULANCE: ServiceSpec = {
   arrive: 13,
   timeout: 75,
   aheadShare: 0.4,
+  // Out of the hospital for a call near it, and back in there after.
+  depot: (life) => life.hospitalDoor,
+  depotRange: HOSPITAL_RANGE,
 };
 
 interface Patient {
@@ -314,8 +320,8 @@ export class Medics implements Scene {
       c.run.redirect(best.ped.agent.s.x, best.ped.agent.s.z);
       return;
     }
-    const h = this.life.hospital;
-    c.run.leave(h.bayX, h.bayZ);
+    // To the hospital: it pulls up at the doors and, unseen, goes in (or far off out of sight, back to traffic).
+    c.run.goHome();
     c.run.rush();
   }
 

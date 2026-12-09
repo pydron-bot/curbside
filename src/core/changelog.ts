@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.49.0',
+    date: '2026-12-09',
+    title: 'Blues and Twos',
+    notes: [
+      'The city\'s police station and hospital are proper buildings now, like Low Key\'s: white walls with a blue or red band, a lit sign over the doors, and a forecourt where the cruisers and ambulances park. Look for the red cross on the hospital roof.',
+      'Ambulances come out of the hospital for anyone knocked down nearby, and drive back in with them, on both maps.',
+      'The city\'s people have been re-registered: what they remembered about you starts fresh.',
+    ],
+  },
+  {
     version: '0.48.0',
     date: '2026-12-09',
     title: 'Hands Off',

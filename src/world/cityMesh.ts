@@ -224,24 +224,31 @@ function fillChunks(city: City, plans: readonly BuildingPlan[]): Map<number, Chu
   city.buildings.forEach((b, i) => {
     const plan = plans[i];
     const c = chunkFor((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
-    wallColour(b.district, b.tint, color);
+    // The station and the hospital (world/civic.ts) are white, their band and doors drawn by the shader (aInfo.z's bits 4-7).
+    if (b.civic) color.set(CIVIC_WALL);
+    else wallColour(b.district, b.tint, color);
     roofColour(plan, roof);
+    const civic = b.civic ? (CIVIC_CODE[b.civic] << 4) | ((b.front ?? 0) << 6) : 0;
     c.add('buildings', boxMatrix(b, 0, b.height, m), color, [
       roof.r,
       roof.g,
       roof.b,
       ROOF_TYPES.indexOf(plan.roof),
       plan.seed,
-      plan.shopSides,
-      DISTRICTS.indexOf(b.district),
+      plan.shopSides | civic,
+      // Civic walls are plain, not downtown's curtain glass (the white shows, as on Low Key).
+      DISTRICTS.indexOf(b.civic ? 'residential' : b.district),
     ]);
     addRoofProps(c, plan, color, m);
     for (const k of plan.roofKit) c.add(k.shape === 'cyl' ? 'cylinders' : 'boxes', boxMatrix(k, k.y0, k.height, m), color.set(k.colour), [k.glow]);
     addShopfronts(c, b, plan, m, city.seed);
+    if (b.civic) addCivicSign(c, b, m);
     if (plan.roofNeon) addRoofNeon(c, b, plan.roofNeon, m);
     if (plan.roofPool) addRoofPool(c, b, plan.roofPool, m);
   });
 
+  // Lines between the station's and the hospital's forecourt bays.
+  for (const bay of [...(city.station?.bays ?? []), ...(city.hospital?.bays ?? [])]) addBayLines(chunkFor(bay.x, bay.z), bay, m);
   for (const lamp of generateStreetLamps()) addLamp(chunkFor(lamp.x, lamp.z), lamp, m);
   for (const s of planStringLights(city.seed)) addStringLights(chunkFor((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2), s, m);
   // Steam vent grates in the roads (the steam is particles at night, render/steamLook.ts).
@@ -329,6 +336,46 @@ const OUTWARD = [
   [0, 1],
   [-1, 0],
 ] as const;
+
+/** The station's and the hospital's walls, their code in the building shader, and their signs' canvas. */
+const CIVIC_WALL = '#e8e8e3';
+const CIVIC_CODE: Record<NonNullable<Building['civic']>, number> = { police: 1, hospital: 2 };
+const CIVIC_SIGN: Record<NonNullable<Building['civic']>, { word: string; colour: string }> = {
+  police: { word: 'POLICE', colour: '#1f3f8c' },
+  hospital: { word: 'HOSPITAL', colour: '#b5161c' },
+};
+/** The sign over the doors, m across. */
+const CIVIC_SIGN_W = 6.5;
+
+/** A lettered canopy over the station's or the hospital's doors (an awning's slab and lettering: propMaterial). */
+function addCivicSign(c: ChunkBuilder, b: Building, m: Matrix4): void {
+  const side = (b.front ?? 0) as Side;
+  const [ox, oz] = OUTWARD[side];
+  const alongX = side === 0 || side === 2;
+  const face = side === 0 ? b.minZ : side === 1 ? b.maxX : side === 2 ? b.maxZ : b.minX;
+  const mid = alongX ? (b.minX + b.maxX) / 2 : (b.minZ + b.maxZ) / 2;
+  const cx = alongX ? mid : face + (ox * AWNING_DEPTH) / 2;
+  const cz = alongX ? face + (oz * AWNING_DEPTH) / 2 : mid;
+  const yaw = new Quaternion().setFromAxisAngle(UP, Math.atan2(ox, oz));
+  const pitch = new Quaternion().setFromAxisAngle(X_AXIS, 0.28);
+  m.compose(new Vector3(cx, AWNING_HEIGHT - 0.1, cz), yaw.multiply(pitch), new Vector3(CIVIC_SIGN_W, 0.1, AWNING_DEPTH));
+  const sign = CIVIC_SIGN[b.civic!];
+  c.add('boxes', m, new Color(sign.colour), [SHOP_SIGN + SHOP_WORDS.indexOf(sign.word as (typeof SHOP_WORDS)[number]) + 1]);
+}
+
+/** A parking bay's two side lines, painted on the forecourt. */
+function addBayLines(c: ChunkBuilder, bay: { x: number; z: number; heading: number }, m: Matrix4): void {
+  const fx = Math.sin(bay.heading);
+  const fz = Math.cos(bay.heading);
+  const colour = new Color('#d9d9d2');
+  for (const s of [-1, 1]) {
+    // Across the bay (right of its heading is (fz, -fx)), 1.6 m to each side, 4.8 m long.
+    const x = bay.x + fz * 1.6 * s;
+    const z = bay.z - fx * 1.6 * s;
+    m.makeRotationY(bay.heading).scale(new Vector3(0.12, 0.02, 4.8)).setPosition(x, 0.03, z);
+    c.add('boxes', m, colour, [0]);
+  }
+}
 
 /** Awnings over the sidewalk (lettered and striped: shopSigns.ts), a neon tube along their edge, and the neon's glow on the pavement. */
 function addShopfronts(c: ChunkBuilder, b: Building, plan: BuildingPlan, m: Matrix4, citySeed: number): void {
@@ -1118,6 +1165,18 @@ void wallSurface(inout vec3 col, inout vec3 glow, vec3 l, float px) {
       col = mix(col, doorC, doorM);
     }
   }
+  // The police station / the hospital (world/civic.ts), as Low Key's: a band round it (blue / red), glass double doors in the middle of the front.
+  int civ = (int(vInfo.z + 0.5) >> 4) & 3;
+  if (civ > 0) {
+    col = mix(col, civ == 2 ? vec3(0.72, 0.08, 0.1) : vec3(0.1, 0.22, 0.55), ubBand(y, 3.13, 3.57, px));
+    if (side == ((int(vInfo.z + 0.5) >> 6) & 3)) {
+      float doors = ubLine(u - W * 0.5, 1.25, px) * ubBand(y, 0.0, 2.5, px);
+      float split = ubLine(u - W * 0.5, 0.05, px);
+      vec3 dg = mix(bSrgb(0.09, 0.12, 0.14), uSkyTint * 0.25, smoothstep(0.3, 2.4, y) * 0.6);
+      col = mix(col, mix(dg, wallC * 0.6, split), doors);
+      glow += doors * (1.0 - split) * vec3(0.85, 0.95, 1.0) * uNight * 0.7;
+    }
+  }
   // Parapet cap.
   col = mix(col, wallC * 1.2, smoothstep(H - 0.4 - px, H - 0.4 + px, y));
 }
@@ -1250,7 +1309,17 @@ void roofSurface(inout vec3 col, inout vec3 glow, inout vec3 nW, vec3 l, float p
 
   // Arts quarter: one flat roof in nine carries a faded mural, seen from above.
   bool flatRoof = type < ${ROOF.gravel} + 0.5 || abs(type - ${ROOF.membrane}) < 0.5;
-  if (flatRoof && abs(vInfo.w - ${DISTRICTS.indexOf('arts')}.0) < 0.5 && fract(seed * 13.7) < 0.11 && e > 1.0) {
+  int civ = (int(vInfo.z + 0.5) >> 4) & 3;
+  if (civ == 2) {
+    // The hospital: a red cross on its white roof.
+    float s = min(hs.x, hs.y) * 0.6;
+    float bar = s * 0.32;
+    float cross = max(ubBand(rp.x, -bar, bar, px) * ubBand(rp.y, -s, s, px), ubBand(rp.y, -bar, bar, px) * ubBand(rp.x, -s, s, px));
+    c = mix(c, vec3(0.72, 0.08, 0.1), cross);
+  } else if (civ == 1) {
+    // The police station: a blue band round the roof.
+    c = mix(c, vec3(0.1, 0.22, 0.55), ubBand(e, 0.6, 1.4, px));
+  } else if (flatRoof && abs(vInfo.w - ${DISTRICTS.indexOf('arts')}.0) < 0.5 && fract(seed * 13.7) < 0.11 && e > 1.0) {
     float pick = fract(seed * 5.3);
     vec3 pinkM = bSrgb(1.0, 0.31, 0.63);
     vec3 cyanM = bSrgb(0.18, 0.83, 0.9);

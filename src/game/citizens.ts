@@ -71,8 +71,8 @@ const EARLY: ReadonlyArray<readonly [number, number]> = [[6, 14], [10, 18]];
 const FOOD: ReadonlyArray<readonly [number, number]> = [[11, 19], [16, 24]];
 const LATE: ReadonlyArray<readonly [number, number]> = [[16, 26], [12, 20]];
 const t = (noun: string, staff: readonly [number, number], titles: readonly string[], shifts: Trade['shifts'], names: readonly string[]): Trade => ({ noun, staff, titles, shifts, names });
-/** Every awning trade but HOTEL (the hotels are their own places). */
-const TRADES: Record<Exclude<ShopWord, 'HOTEL'>, Trade> = {
+/** Every awning trade but HOTEL (the hotels are their own places), and the station's and hospital's signs (never a shop's). */
+const TRADES: Record<Exclude<ShopWord, 'HOTEL' | 'POLICE' | 'HOSPITAL'>, Trade> = {
   CAFE: t('Cafe', [2, 4], ['Owner', 'Barista', 'Barista', 'Waiter'], EARLY, ['the Copper Kettle', 'the Daily Grind', 'Bean There', 'the Steam Room', 'the Teapot']),
   PIZZA: t('Pizza', [2, 4], ['Owner', 'Pizza chef', 'Delivery rider', 'Server'], FOOD, ["Mama Rosa's", 'Slice of Life', 'Dough Bros', 'Pizza Palace']),
   BAR: t('Bar', [3, 6], ['Landlord', 'Bartender', 'Bartender', 'Bouncer', 'Glass collector'], LATE, ['the Rusty Nail', 'the Last Orders', 'the Crooked Spoke', 'the Fox and Fiddle', 'the Velvet Room', 'the Anchor', 'the Lamplighter', 'the Broken Clock']),
@@ -180,7 +180,7 @@ export function buildCitizens(city: City, plans: readonly BuildingPlan[], seed =
       if (word < 0) continue;
       const w = SHOP_WORDS[word];
       if (w === 'HOTEL') hotel = true;
-      else shops.push({ b, s, trade: TRADES[w] });
+      else if (w !== 'POLICE' && w !== 'HOSPITAL') shops.push({ b, s, trade: TRADES[w] });
     }
     // Ground floors with shops aren't homes; a hotel's floors are its rooms.
     const up = floors(b) - (plan.shopfronts.length > 0 ? 1 : 0);

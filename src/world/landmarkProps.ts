@@ -96,7 +96,9 @@ export function placeLandmarkProps(input: LandmarkInput): Landmarks {
 
   // The station's sign and the safehouse's door hang on the wall behind the pavement spot.
   const st = input.station;
-  const signWall = wallBehind(input.city, st.x, st.z, st.heading);
+  // The City's station is set back behind its forecourt (world/civic.ts): the sign goes on its own front.
+  const civic = input.city.buildings.find((b) => b.civic === 'police');
+  const signWall = civic ? { z: Math.cos(st.heading) > 0 ? civic.maxZ : civic.minZ } : wallBehind(input.city, st.x, st.z, st.heading);
   put('police_sign', st.x, signWall.z, st.heading, 1, 1, 1, 0);
   // The firehouse on its lot, its walls solid (the apron's open).
   const fire = input.fireStation;
