@@ -20,7 +20,7 @@ import { createPursuit, drivePursuit, type PursuitTarget } from '../systems/purs
 import { evadeBonus, type Award, type Score } from '../systems/score';
 import type { SmokeView } from '../systems/smoke';
 import { driveAi, reactToHit, rerouteAi, scareDriver, shouldYield, YIELD_RANGE, type Obstacle } from '../systems/traffic';
-import { CRIME_FLOOR, Wanted, WITNESS_RANGE, type Crime } from '../systems/wanted';
+import { CRIME_FLOOR, Wanted, WITNESS_RANGE, searchRadius, type Crime } from '../systems/wanted';
 import { DELAYED_CRIMES } from '../systems/witnesses';
 import type { City, Rect } from '../world/city';
 import type { StaticGrid } from '../world/collision';
@@ -223,7 +223,7 @@ export class Heat {
    */
   pointedOut(): boolean {
     if (!this.live || this.wanted.level === 0) return false;
-    this.wanted.unseen = 0;
+    this.wanted.unseen = this.wanted.evading = 0;
     this.police.report(this.updateSuspect());
     return true;
   }
@@ -236,6 +236,8 @@ export class Heat {
   misdirect(x: number, z: number): boolean {
     if (!this.live || this.wanted.level === 0 || this.police.seen || this.wanted.responding) return false;
     this.wanted.unseen = Math.max(this.wanted.unseen, TRACK_AFTER_SIGHTING) + MISLEAD;
+    // The search moves to the decoy: the player's likely out of it, with a head start.
+    this.wanted.evading += MISLEAD;
     const d = Object.assign(this.decoy, this.updateSuspect());
     d.x = x;
     d.z = z;
@@ -243,6 +245,22 @@ export class Heat {
     this.police.report(d);
     return true;
   }
+
+  /**
+   * The area the police are combing (round where the player was last known), once they've lost sight of
+   * them; null while seen or not wanted. Out of it, the stars can start to drop.
+   */
+  get searchArea(): { x: number; z: number; r: number } | null {
+    const level = this.wanted.level;
+    if (!this.live || level === 0 || !this.wanted.searching) return null;
+    const a = this.area;
+    a.x = this.police.target.x;
+    a.z = this.police.target.z;
+    a.r = searchRadius(level);
+    return a;
+  }
+
+  private readonly area = { x: 0, z: 0, r: 0 };
 
   /** In play: not behind the title, alive and free. */
   private get live(): boolean {
@@ -262,7 +280,9 @@ export class Heat {
     this.ctx.tracked = this.wanted.responding || (level > 0 && this.wanted.unseen < TRACK_AFTER_SIGHTING);
     this.ctx.view = this.deps.view();
     this.police.step(dt, this.ctx);
-    this.wanted.step(dt, this.police.seen);
+    const t = this.police.target;
+    const outside = len2(this.suspect.x - t.x, this.suspect.z - t.z) > searchRadius(level);
+    this.wanted.step(dt, this.police.seen, outside);
     this.stepArrest(dt);
     this.stepRespray(dt);
     if ((this.yieldIn -= dt) <= 0) {

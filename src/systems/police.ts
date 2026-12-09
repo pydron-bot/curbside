@@ -32,6 +32,7 @@ import { knockDown, resumeWalking, spawnPed, type PedRole } from './crowd';
 import { createPursuit, drivePursuit, isPursuitHopeless, type PursuitDriver, type PursuitTarget } from './pursuit';
 import { CRUISE_SPEED, TURN_SPEED, createDriver, rerouteAi, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
+import { searchRadius } from './wanted';
 
 // --- Tunables -------------------------------------------------------------
 /** Units chasing at each wanted level (index = stars). */
@@ -80,6 +81,9 @@ const STALL_SECONDS = 2.5;
 const FOOT_CHASE_RANGE = 140;
 /** Slower than this counts as stopped for that, m/s. */
 const STALL_SPEED = 1.5;
+/** Combing the search area: a car this close to its spot (m) or this long on it (s) picks another. */
+const SEARCH_REACHED = 15;
+const SEARCH_LEG = 20;
 /** Officers run back to their car when the player drives off this far, m... */
 const RECALL_RANGE = 14;
 /** ...unless they're further than this from it: then they stay on foot. */
@@ -149,6 +153,10 @@ export interface PoliceUnit {
   daze: Daze;
   /** Seconds stopped short of someone on foot (STALL_SECONDS). */
   stalled: number;
+  /** Combing the search area (the player lost): where this car's looking now, and for how much longer, s. */
+  searchX: number;
+  searchZ: number;
+  searchIn: number;
 }
 
 /** Population's lending desk, as the police use it. */
@@ -279,12 +287,39 @@ export class PoliceForce {
     // The shared picture comes over the radio, but only a clear view lets a car
     // drive straight at them: otherwise it follows the roads there.
     const t = this.target;
+    // Lost them: each car combs the search area round the last sighting, a spot at a time.
+    if (!t.known && this.stars > 0) return drivePursuit(u.driver, v.sim, this.searchSpot(u, v, rand, dt), obstacles, rand, dt);
     const radio = t.seen;
     t.seen = radio && u.direct;
     const c = drivePursuit(u.driver, v.sim, t, obstacles, rand, dt);
     t.seen = radio;
     return c;
   }
+
+  /** Where unit `u` searches next: somewhere in the area, a new spot once there (or after a while). */
+  private searchSpot(u: PoliceUnit, v: Vehicle, rand: () => number, dt: number): PursuitTarget {
+    const t = this.target;
+    const r = searchRadius(this.stars);
+    u.searchIn -= dt;
+    const off = len2(u.searchX - t.x, u.searchZ - t.z) > r;
+    if (u.searchIn <= 0 || off || len2(v.sim.x - u.searchX, v.sim.z - u.searchZ) < SEARCH_REACHED) {
+      const a = rand() * Math.PI * 2;
+      const d = Math.sqrt(rand()) * r * 0.85;
+      u.searchX = t.x + Math.cos(a) * d;
+      u.searchZ = t.z + Math.sin(a) * d;
+      u.searchIn = SEARCH_LEG;
+    }
+    const q = this.searching;
+    q.x = u.searchX;
+    q.z = u.searchZ;
+    q.vx = q.vz = 0;
+    q.heading = t.heading;
+    q.inCar = t.inCar;
+    q.seen = q.known = false;
+    return q;
+  }
+
+  private readonly searching: PursuitTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, inCar: false, seen: false, known: false };
 
   /**
    * Take on a police car another system was driving (a city chase's: TAKE
@@ -518,6 +553,9 @@ export class PoliceForce {
       age: 0,
       daze: createDaze(),
       stalled: 0,
+      searchX: 0,
+      searchZ: 0,
+      searchIn: 0,
     };
     v.pursuit = driver;
     v.ai = null;
@@ -612,8 +650,8 @@ export class PoliceForce {
       this.removeUnit(u, true);
       return;
     }
-    // Stopped short of someone on foot, nowhere nearer to drive: give it a moment, then the crew goes on foot.
-    u.stalled = u.aboard > 0 && s.active && !s.inCar && d < FOOT_CHASE_RANGE && speed(v.sim) < STALL_SPEED ? u.stalled + dt : 0;
+    // Stopped short of someone on foot they know about, nowhere nearer to drive: give it a moment, then the crew goes on foot.
+    u.stalled = u.aboard > 0 && s.active && this.target.known && !s.inCar && d < FOOT_CHASE_RANGE && speed(v.sim) < STALL_SPEED ? u.stalled + dt : 0;
     // Stopped near the player (or stuck short of them): the crew gets out.
     const near = d < DEPLOY_RANGE && speed(v.sim) < 2.5 && (!s.inCar || len2(s.vx, s.vz) < 3);
     if (u.aboard > 0 && s.active && (near || u.stalled > STALL_SECONDS)) {

@@ -1817,6 +1817,7 @@ function frame(now: number) {
   audio.update(frameSeconds, audioFrame);
 
   const at = player.position;
+  radar.searchArea = heat.searchArea;
   radar.update(frameSeconds, at.x, at.z, player.driving ? player.driving.sim.heading : ped.heading, len2(at.vx, at.vz), player.driving);
   threats.update(rig.camera, population.crowd, at.x, at.z, viewW, viewH, playing && player.alive);
 

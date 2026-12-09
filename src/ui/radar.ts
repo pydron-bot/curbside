@@ -77,6 +77,8 @@ export class Radar {
   /** The same blips as an array: drawing iterates it without allocating. */
   private readonly blipList: Blip[] = [];
   private waypoint: { x: number; z: number } | null = null;
+  /** The police's search area while they've lost the player (game/heat.ts `searchArea`), set each frame; null for none. */
+  searchArea: { x: number; z: number; r: number } | null = null;
   private readonly route: number[] = [];
   private range = RANGE_FOOT;
   private acc = 1;
@@ -183,6 +185,7 @@ export class Radar {
     ctx.fillStyle = '#090b10';
     ctx.fillRect(0, 0, S, S);
     this.drawMap(ctx, px, pz, k);
+    if (this.searchArea) this.drawSearch(ctx, this.searchArea, px, pz, k, R);
 
     // World → radar: north-up, +Z is down the screen like the camera:
     // (x, z) → (R + (x - px)·k, R + (z - pz)·k). Written out inline, so a
@@ -267,6 +270,21 @@ export class Radar {
       const wy = (this.waypoint.z - pz) * k;
       if (len2(wx, wy) > R - 6 * d) edgeArrow(ctx, R, wx, wy, WAYPOINT, d);
     }
+  }
+
+  /** The police's search area: a slowly pulsing red and blue disc. Out of it, the stars can drop. */
+  private drawSearch(ctx: CanvasRenderingContext2D, a: { x: number; z: number; r: number }, px: number, pz: number, k: number, R: number): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 3);
+    ctx.beginPath();
+    ctx.arc(R + (a.x - px) * k, R + (a.z - pz) * k, a.r * k, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.14 + 0.08 * pulse;
+    ctx.fillStyle = pulse > 0.5 ? '#ff3b4f' : '#4f8bff';
+    ctx.fill();
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 1.5 * this.dpr;
+    ctx.strokeStyle = '#ff3b4f';
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   /** Copy the part of the pre-rendered city under the radar (clamped to the map's edges). */

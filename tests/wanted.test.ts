@@ -13,6 +13,7 @@ import {
   SEARCH_AFTER,
   Wanted,
   evadeSeconds,
+  searchRadius,
   starsFor,
 } from '../src/systems/wanted';
 
@@ -183,5 +184,34 @@ describe('wanted: evasion', () => {
     expect(log).toEqual([{ type: 'wanted', level: 0, prev: 4, reason: 'busted' }]);
     w.clear('reset');
     expect(log).toHaveLength(1); // nothing to clear the second time
+  });
+});
+
+describe('wanted: the search area', () => {
+  it('holds the stars while the player is in it, however long unseen', () => {
+    const { w, log } = setup();
+    w.force(2);
+    for (let t = 0; t < RESPONSE_GRACE + evadeSeconds(2) * 4; t += DT) w.step(DT, false, false);
+    expect(w.level).toBe(2);
+    expect(w.searching).toBe(true);
+    expect(w.evadeProgress).toBe(0);
+    expect(log.filter((e) => e.reason === 'lost' || e.reason === 'evaded')).toEqual([]);
+  });
+
+  it('loses a star only once out of it and unseen; back in, the clock starts over', () => {
+    const { w } = setup();
+    w.force(2);
+    for (let t = 0; t < RESPONSE_GRACE; t += DT) w.step(DT, false, false);
+    for (let t = 0; t < evadeSeconds(2) * 0.8; t += DT) w.step(DT, false, true);
+    expect(w.evadeProgress).toBeGreaterThan(0.7);
+    w.step(DT, false, false);
+    expect(w.evadeProgress).toBe(0);
+    for (let t = 0; t < evadeSeconds(2) + 0.1; t += DT) w.step(DT, false, true);
+    expect(w.level).toBe(1);
+  });
+
+  it('is wider the more stars', () => {
+    expect(searchRadius(0)).toBe(0);
+    for (let s = 1; s < MAX_HEAT; s++) expect(searchRadius(s + 1)).toBeGreaterThan(searchRadius(s));
   });
 });

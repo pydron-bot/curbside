@@ -2,8 +2,10 @@
  * The wanted level: a heat value 0..5 whose whole part is the star count.
  * Witnessed crimes add heat; civilians alone can only push it to 3 stars,
  * 4 and 5 need attacks on the police. Once no cop has seen the player for a
- * while the stars blink, then drop one level at a time; a sighting (or a new
- * crime) restarts the clock. Pure rules (no three.js): the caller decides
+ * while the stars blink (the search is on); the police search a circle round
+ * where they were last known (`searchRadius`), and only out of it, unseen, do
+ * the stars drop, one level at a time; a sighting (or a new crime) recentres
+ * the search and restarts the clock. Pure rules (no three.js): the caller decides
  * what counts as witnessed and seen, this decides what it costs.
  */
 import type { EventBus } from '../core/events';
@@ -82,6 +84,13 @@ export const COOL_RATE = 0.03;
 /** ...once this long has passed since the last crime, s. */
 export const COOL_AFTER = 10;
 
+/** The police's search area round where the player was last known, by stars, m. */
+const SEARCH_RADIUS = [0, 70, 90, 110, 140, 170] as const;
+
+export function searchRadius(stars: number): number {
+  return SEARCH_RADIUS[Math.max(0, Math.min(MAX_HEAT, stars))];
+}
+
 /** Seconds out of sight it takes to lose one star while holding `stars`. */
 export function evadeSeconds(stars: number): number {
   return EVADE_BASE + EVADE_PER_STAR * stars;
@@ -96,6 +105,8 @@ export class Wanted {
   heat = 0;
   /** Seconds since any cop last saw the player (only counts while wanted). */
   unseen = 0;
+  /** Seconds unseen and out of the search area: the clock that loses a star (back in the area, it starts over). */
+  evading = 0;
   /** Highest level reached in the current chase (for the EVADED bonus); 0 when clean. */
   peak = 0;
   /** Time out of sight to lose a star is multiplied by this (the GHOST perk). */
@@ -131,7 +142,7 @@ export class Wanted {
   /** 0..1 progress toward losing the current star. */
   get evadeProgress(): number {
     const lvl = this.level;
-    return lvl > 0 ? Math.min(1, this.unseen / (evadeSeconds(lvl) * this.evadeScale)) : 0;
+    return lvl > 0 ? Math.min(1, this.evading / (evadeSeconds(lvl) * this.evadeScale)) : 0;
   }
 
   /**
@@ -145,7 +156,7 @@ export class Wanted {
     const prev = this.level;
     this.lastCrime = this.time;
     // Seen doing it: the evasion clock starts over.
-    if (witnessed) this.unseen = 0;
+    if (witnessed) this.unseen = this.evading = 0;
     if (floor !== undefined) {
       this.heat = Math.max(this.heat, floor);
     } else {
@@ -164,18 +175,19 @@ export class Wanted {
 
   /**
    * Advance one step. `seen`: some cop (car, officer, helicopter) can see
-   * the player right now. Out of sight long enough, the level drops a star.
+   * the player right now; `outside`: they're out of the search area. Out of
+   * sight and out of the area long enough, the level drops a star.
    */
-  step(dt: number, seen: boolean): void {
+  step(dt: number, seen: boolean, outside = true): void {
     this.time += dt;
     const lvl = this.level;
     if (lvl === 0) {
-      this.unseen = 0;
+      this.unseen = this.evading = 0;
       if (this.heat > 0 && this.time - this.lastCrime > COOL_AFTER) this.heat = Math.max(0, this.heat - COOL_RATE * dt);
       return;
     }
     if (seen) {
-      this.unseen = 0;
+      this.unseen = this.evading = 0;
       this.grace = 0;
       return;
     }
@@ -185,9 +197,15 @@ export class Wanted {
       return;
     }
     this.unseen += dt;
-    if (this.unseen < evadeSeconds(lvl) * this.evadeScale) return;
+    // Still in the area they're combing: they haven't lost you.
+    if (!outside) {
+      this.evading = 0;
+      return;
+    }
+    this.evading += dt;
+    if (this.evading < evadeSeconds(lvl) * this.evadeScale) return;
     // Lost them for now: one star down, and the clock starts on the next.
-    this.unseen = 0;
+    this.unseen = this.evading = 0;
     this.heat = lvl - 1;
     if (lvl - 1 === 0) {
       this.bus.emit({ type: 'wanted', level: 0, prev: lvl, reason: 'evaded' });
@@ -202,7 +220,7 @@ export class Wanted {
   clear(reason: WantedReason): void {
     const prev = this.level;
     this.heat = 0;
-    this.unseen = 0;
+    this.unseen = this.evading = 0;
     this.grace = 0;
     this.lastCrime = -Infinity;
     this.gunfire.reset();
@@ -217,7 +235,7 @@ export class Wanted {
   force(stars: number): void {
     const prev = this.level;
     this.heat = Math.max(0, Math.min(MAX_HEAT, stars));
-    this.unseen = 0;
+    this.unseen = this.evading = 0;
     this.lastCrime = this.time;
     if (this.level > prev) this.raised(prev);
     else if (this.level < prev) this.bus.emit({ type: 'wanted', level: this.level, prev, reason: this.level === 0 ? 'reset' : 'lost' });
@@ -230,7 +248,7 @@ export class Wanted {
     if (lvl <= prev) return;
     this.peak = Math.max(this.peak, lvl);
     this.grace = RESPONSE_GRACE;
-    this.unseen = 0;
+    this.unseen = this.evading = 0;
     this.bus.emit({ type: 'wanted', level: lvl, prev, reason: 'crime' });
   }
 }
