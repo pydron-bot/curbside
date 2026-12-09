@@ -290,7 +290,12 @@ and every new program is compiled behind the current frame.
   site, straight on, turning in from either side and pulling over for a
   siren: nothing knocked, nothing hit. `dressing.street.roadworks`:
   `{ ix, iz, dir, from, to, area }` (the lane, as `roads.ts` names it, how
-  far along it the site runs, the closed strip as a world rect).
+  far along it the site runs, the closed strip as a world rect). On a
+  map's roads (`placeGraphRoadworks`, `tests/graphRoadworks.test.ts`) the
+  same sites (`planSite`, `laySite`) go on two-way streets with a lane
+  each way and room at the kerb (16 m: the City's), 0.75 a km, `lane`
+  set and `ix`/`iz` NaN; `GraphSignals.kerbWorks` keeps a driver pulling
+  over for a siren in its lane there.
 - **Food carts and bus stops** (`world/streetStops.ts`): hot dog carts,
   coffee carts and fruit stands on the kerb line serving the pavement
   (about a third of downtown's block sides; a few in the arts quarter and

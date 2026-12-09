@@ -205,7 +205,18 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   PLACE, races, CHECKS, PLAY ON (`?world=custom:<id>`, kept in
   `curbside.mapfile.<id>`). Low Key's file is the source now. Open: jobs,
   gangs and arcs edit as file text; no adding a station; VIEW IN 3D
-  reloads. Next is stage 5 (the City on the graph).
+  reloads. **Stage 5** (the City on the graph), on `claude/city-graph`:
+  The City plays from `maps/city-graph.json` (written by
+  `tools/maps/cityExport.mjs`) on the map engine, drawn with the City's
+  buildings and lot shaders ([map-files.md](systems/map-files.md) *The
+  City's file*); the grid-only features run on any map's roads; same save
+  key. Left: remove the grid (generator, `world/roads.ts` paths, the grid
+  ground and lamp lattice, `UB_HALF`/`UB_BLOCK`, the dual branches) and
+  the grid editor, then rename the file `maps/city.json`. Looks: no lane
+  arrows or skid marks, the roof boxes and road works are reseeded, cafe
+  umbrellas untinted, car parks without parked cars in their bays. **Ask
+  the owner** whether taxi fares and the Chaos Run should count toward
+  Low Key's 100% (they run there now; they count on the City only).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

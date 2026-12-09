@@ -109,6 +109,45 @@ checks Low Key's file reads cleanly and is canonical, and that a freshly
 generated island written out reads back as the generator made it. Rounding to the centimetre moves some seeded scatter (a kerbside
 mattress or two); tests that count rare scatter look over a few seeds.
 
+## The City's file and map cities
+
+`maps/city-graph.json` (map id `city`) is the grid City written out once by
+`tools/maps/cityExport.mjs` (stage 5): every junction a node (signals where
+the grid had them, stop signs elsewhere), every road an edge 16 m wide with
+a lane each way (the ring road `major`), every building a lot with a
+`style` (its district; civic lots `police` and `hospital` turned to face
+their street), the open blocks as `park`, `plaza`, `carpark` and `waste`
+surfaces over one `paved` square, the districts as areas, the street
+furniture as props, the spray shops as `places.sprays`, the six parked cars
+and the City's content (`cityContent.json`, snapped). Change it in the map
+editor now; the exporter needs the grid generator and goes with it.
+
+What makes a map a city (any map can have them):
+
+- **Styled lots** (`world/cityLots.ts`): a lot with a `style` (kind
+  `building`, or a civic kind) is one of the City's buildings, its
+  footprint a quarter-turned rectangle; `cityBuildings` gives them their
+  street fronts (from the road graph) and roof boxes, and they go through
+  `cityMesh.ts` (chunked over their extent: `graphLayout`) and the
+  building plans: roof kit, shopfronts, awnings, neon, the breaches.
+- **Urban grounds** (`paved`, `park`, `plaza`, `carpark`, `waste`): the
+  island ground's `URBAN` variant draws them with the City's lot shaders
+  (`render/island/cityLotGlsl.ts`, shared with the grid ground) and the
+  buildings' contact shadows; the field keeps the zone per cell, with the
+  area's paving, so the sidewalks take their district's paving.
+- **Living as the City** (main.ts `cityWays`): a map with styled lots gets
+  the City's people (citizens, not islanders) and their lines, the
+  district crowd density, kerbside parking (`streetSpots.ts`
+  `graphParking`), and no island welcome sign.
+- **On any map's roads**: road works on streets with room at the kerb
+  (`roadworks.ts` `placeGraphRoadworks`), bus stops at the content's
+  shelters first (`islandStops.ts`), the content's landmarks
+  (`landmarkProps.ts` `placeMapLandmarks`: export bay, safehouse door,
+  payphones, race gantries), and the features the grid had alone: smoke's
+  wrong turns (`RoadGraph.stepAway`), delivery and job-car routing on the
+  lanes, stingers across the road, fleeing suspects along it, the TEST
+  teleports (`testSpots.ts`), taxi fares and the Chaos Run.
+
 ## Content (`world/mapContent.ts`, `game/content.ts`)
 
 What the activities and the story use, as data. Optional: a map without

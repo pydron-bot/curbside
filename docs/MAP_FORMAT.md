@@ -70,7 +70,11 @@ Each stage is its own branch and release, smoke-tested.
    buildings and ground on the graph renderer; the grid-only features
    ported (wrong-way smoke, delivery routing, RACE CRASHER, stinger
    placement, road works, breaches, fleeing suspects); the grid code and
-   the grid editor removed.
+   the grid editor removed. *(On `claude/city-graph`: the exporter, the
+   City's file and the urban renderer, the features ported and The City
+   playing from its file are done ([map-files.md](systems/map-files.md)
+   *The City's file*); removing the grid code and the grid editor is
+   left.)*
 6. **Player maps on the title screen.** MY MAPS, IMPORT, delete, rename.
 
 ## The inventory (0.57.0)
@@ -92,7 +96,9 @@ What depends on the map, found before stage 1:
   roadblocks, crowds, dogs, pigeons, gulls, incidents, most scenes, bus
   stops, ramps, routing. Grid only: wrong-way smoke, delivery routing,
   RACE CRASHER and the modes' races, stinger placement, road works,
-  breaches, `fleeAxis`, test teleports, the editor. Island only: water,
+  breaches, `fleeAxis`, test teleports, the editor. *(Stage 5: all but
+  the editor run on the graph now; the grid's paths stay until the grid
+  goes.)* Island only: water,
   sinking and swimming, the shark, boats, the seaside. Traffic, police and
   route-ahead spawns sample a 64 m lattice even on the island.
 - **Rendering.** The island path (ground, paving, buildings, sky, lamp

@@ -206,6 +206,8 @@ export class Congas implements Scene {
     let seen = 0;
     for (let j = 0; j < w.walks.length; j++) {
       const k = w.walks[j];
+      // A stub of a walk (a single point) has no way along it to lead off.
+      if (k.xs.length < 2) continue;
       for (let i = 0; i < k.xs.length; i++) {
         const x = k.xs[i];
         const z = k.zs[i];

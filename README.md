@@ -74,7 +74,7 @@ How each system works, its API and its budget: one file per system in
 | [low-key.md](docs/systems/low-key.md) | Low Key, the island map: the road graph (curved roads), the island's generator, land and lamp fields, its drawing, areas, radar, water (sinking cars, swimming), map choice and its save |
 | [map-editor.md](docs/systems/map-editor.md) | The map files' editor: opening it, NEW MAP, the tools (roads, curves, shapes, areas, PLACE, races), CHECKS, CHANGES, IMPORT/EXPORT, PLAY ON and maps kept on this device (`custom:<id>`) |
 | [decks.md](docs/systems/decks.md) | Bridges and overpasses: raised edges, levels (floors) in the sim, deck solids, traffic over and under, water, drawing the decks and their shadows |
-| [map-files.md](docs/systems/map-files.md) | Map files: the format (`mapFile.ts`), reading and canonical writing, limits, loading an island from one (`mapIsland.ts`), Low Key's file and the generator |
+| [map-files.md](docs/systems/map-files.md) | Map files: the format (`mapFile.ts`), reading and canonical writing, limits, loading an island from one (`mapIsland.ts`), Low Key's file and the generator, the City's file and what makes a map a city (`cityLots.ts`, urban grounds) |
 | [effects-and-camera.md](docs/systems/effects-and-camera.md) | Particles, marks, debris, fake lights, camera, hit-stop, weather, budgets, low-res smoke; named mayhem (stamps); the best-moment picture |
 | [destruction-test.md](docs/systems/destruction-test.md) | Breachable walls and Rapier rubble (off by default) and its device numbers |
 | [ui.md](docs/systems/ui.md) | Title highlights, observe mode |
