@@ -7,7 +7,8 @@
  * along it, and offsets across are measured from that lane's right kerb
  * (+ onto the pavement, − into the road), so the same numbers fit a 12 m
  * street and the 24 m boulevard. Never on a causeway (no kerb, no
- * pavement: the sea).
+ * pavement: the sea), nor on a road traffic doesn't drive (closed, on
+ * foot, the wrong way up a one-way street).
  *
  * `useKerbs` (main.ts, at boot) hands the scenes the island's graph and
  * its doors; on the grid it's null and they keep to their own ways. Pure;
@@ -105,9 +106,9 @@ export function inLane(g: RoadGraph, lane: number, s: number, k: number, out: Ke
   return kerbPose(g, lane, s, g.laneOffset(e, Math.min(k, g.edges[e].lanes - 1)) - kerbOffset(g, lane), out);
 }
 
-/** Is `s` m along `lane` at least `clear` m from both its junctions (and not on a causeway)? */
+/** Is `s` m along `lane` at least `clear` m from both its junctions (and not on a causeway, or a lane nobody drives)? */
 export function midBlock(g: RoadGraph, lane: number, s: number, clear: number): boolean {
-  if (g.edges[laneEdge(lane)].kind === 'causeway') return false;
+  if (g.edges[laneEdge(lane)].kind === 'causeway' || !g.drivable(lane)) return false;
   return s >= g.laneStart(lane) + clear && s <= g.laneEnd(lane) - clear;
 }
 
@@ -158,6 +159,8 @@ export function pickKerb(
     if (len2(E.xs[0] - x, E.zs[0] - z) > hi + E.length + E.width) continue;
     for (const back of [0, 1] as const) {
       const lane = laneOf(e, back);
+      // Only where traffic drives: not the wrong way up a one-way road, a closed road or a pedestrian street.
+      if (!g.drivable(lane)) continue;
       const end = g.laneEnd(lane) - clear;
       for (let s = g.laneStart(lane) + clear; s <= end; s += step) {
         kerbPose(g, lane, s, fromKerb, K);
@@ -220,8 +223,9 @@ function kerbAt(g: RoadGraph, e: number, side: number, out: Kerb): Kerb {
   out.z = P.z + nz * (half + KERB_OUT);
   out.laneX = P.x + nx * (half - PULL_IN);
   out.laneZ = P.z + nz * (half - PULL_IN);
-  // Traffic keeps right: on the right of a→b it runs a→b.
-  out.heading = side > 0 ? Math.atan2(P.tx, P.tz) : Math.atan2(-P.tx, -P.tz);
+  // Traffic keeps right: on the right of a→b it runs a→b (on a one-way road, the way it goes, either kerb).
+  const ab = g.edges[e].oneway !== 0 ? g.edges[e].oneway > 0 : side > 0;
+  out.heading = ab ? Math.atan2(P.tx, P.tz) : Math.atan2(-P.tx, -P.tz);
   return out;
 }
 
@@ -234,6 +238,8 @@ export function graphKerb(g: RoadGraph, x: number, z: number, outX: number, outZ
   for (let k = 0; k <= 40; k += 1.5) {
     const hit = g.nearest(x + outX * k, z + outZ * k, 24, HIT);
     if (!hit || (hit.node < 0 && hit.dist > g.edges[hit.edge].width / 2)) continue;
+    // No stopping on a closed road or a pedestrian street: look on past it.
+    if (g.edges[hit.edge].access !== 'open') continue;
     // The road's point level with the door, on the door's side.
     const e = hit.edge;
     const at = g.nearest(x, z, k + 30, HIT);

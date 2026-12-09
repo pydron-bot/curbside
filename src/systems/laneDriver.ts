@@ -57,6 +57,8 @@ export interface LaneRoute {
   passUntil: number;
   /** Seconds before it'll change lanes again (two-lane roads). */
   changeIn: number;
+  /** The lane it last came to a full stop at a stop sign on (−1: none), so it then goes. */
+  stopped: number;
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
@@ -97,6 +99,9 @@ const GIVE_WAY_RANGE = 26;
 const GIVE_WAY_MOVING = 1.5;
 /** Waiting at a give-way this long, they nose out anyway, s. */
 const GIVE_WAY_PATIENCE = 5;
+/** At a stop sign: this slow (m/s) within this far of the line (m) is a full stop. */
+const STOPPED = 0.4;
+const STOP_SIGN_NEAR = 2.5;
 /** Further than this off the route line: pick up the nearest lane instead, m. */
 const LOST_DISTANCE = 14;
 const STUCK_SECONDS = 1.5;
@@ -145,7 +150,7 @@ const AIM_SLACK = 4;
 const NO_RAND = (): number => 0.5;
 
 export function newRoute(): LaneRoute {
-  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0, pass: 0, passWant: 0, passUntil: 0, changeIn: 0 };
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0, pass: 0, passWant: 0, passUntil: 0, changeIn: 0, stopped: -1 };
 }
 
 /** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has; `shift` more toward the kerb, staying on the road. */
@@ -189,6 +194,7 @@ export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, r
   if (hit.node >= 0) {
     // In a junction: the lane out of it that points most our way.
     const outs = g.lanesFrom(hit.node);
+    if (outs.length === 0) return false;
     let best = outs[0];
     let bd = -Infinity;
     for (const lane of outs) {
@@ -200,7 +206,10 @@ export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, r
     r.s = g.laneStart(best);
   } else {
     g.centre(hit.edge, hit.s, P);
-    const back = P.tx * hx + P.tz * hz >= 0 ? 0 : 1;
+    let back = P.tx * hx + P.tz * hz >= 0 ? 0 : 1;
+    // The way the road goes, if it's one-way; none on a closed or pedestrian road.
+    if (!g.drivable(hit.edge * 2 + back)) back ^= 1;
+    if (!g.drivable(hit.edge * 2 + back)) return false;
     r.lane = hit.edge * 2 + back;
     const s = back === 0 ? hit.s : g.edges[hit.edge].length - hit.s;
     r.s = Math.min(Math.max(s, g.laneStart(r.lane)), g.laneEnd(r.lane));
@@ -209,6 +218,7 @@ export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, r
   r.u = 0;
   r.about = 0;
   r.pass = r.passWant = 0;
+  r.stopped = -1;
   r.k = rand() < 0.5 ? 0 : 1;
   chooseNext(g, r, rand);
   return true;
@@ -311,7 +321,7 @@ function mustGiveWay(g: RoadGraph, r: LaneRoute, car: VehicleState, obstacles: O
   const N = g.nodes[node];
   if (N.edges.length < 3) return false;
   const mine = g.edges[laneEdge(r.lane)];
-  const major = mine.kind === 'boulevard';
+  const major = mine.major;
   for (const o of obstacles) {
     const other = o.owner;
     if (!other || other === car) continue;
@@ -435,7 +445,7 @@ export function driveLanes(
   r.changeIn = Math.max(0, r.changeIn - dt);
   if (r.pass !== r.passWant) r.pass = r.passWant > r.pass ? Math.min(1, r.pass + dt / PASS_EASE) : Math.max(0, r.pass - dt / PASS_EASE);
   // Overtaking is only ever on a lane (a turn or a changed road ends it).
-  if (r.turning || g.edges[laneEdge(r.lane)].lanes !== 1) r.pass = r.passWant = 0;
+  if (r.turning || g.edges[laneEdge(r.lane)].lanes !== 1 || g.edges[laneEdge(r.lane)].oneway !== 0) r.pass = r.passWant = 0;
   const passShift = r.pass > 0 ? -2 * offsetOf(g, r.lane, 0) * r.pass : 0;
   routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q, yielding ? YIELD_SHIFT : 0);
   if (passShift !== 0) {
@@ -491,8 +501,13 @@ export function driveLanes(
         // Stop at the line (on an amber only if there's room to).
         if (stopIn > -1.5) want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
       } else if (light === null && !panic && !ai.urgent && stopIn < 10 && stopIn > -1.5) {
-        // A plain junction: wait at the line while it's busy (not forever).
-        if (mustGiveWay(g, r, car, obstacles) && ai.waited < GIVE_WAY_PATIENCE) {
+        if (g.nodes[g.laneTo(r.lane)].stop && !g.edges[laneEdge(r.lane)].major && r.stopped !== r.lane) {
+          // Stop signs off a minor road: up to the line and a full stop, then give way as at any junction.
+          want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
+          if (vF < STOPPED && stopIn < STOP_SIGN_NEAR) r.stopped = r.lane;
+          givingWay = true;
+        } else if (mustGiveWay(g, r, car, obstacles) && ai.waited < GIVE_WAY_PATIENCE) {
+          // A plain junction: wait at the line while it's busy (not forever).
           want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
           if (vF < 0.5) ai.waited += dt;
           givingWay = true;
@@ -527,7 +542,7 @@ export function driveLanes(
   const lightHeld = want;
   let gap = clearDistance(car, obstacles, 0);
   const blocker = lastBlocker();
-  const single = !r.turning && g.edges[laneEdge(r.lane)].lanes === 1;
+  const single = !r.turning && g.edges[laneEdge(r.lane)].lanes === 1 && g.edges[laneEdge(r.lane)].oneway === 0;
   // Behind something standing still mid-block: further back, room to pull out round it.
   const roomy = single && blocker !== null && len2(blocker.vx, blocker.vz) < 0.5 && g.laneEnd(r.lane) - r.s - gap > PASS_ROOM + PASS_PAST;
   const safe = FOLLOW_STOP * (panic ? 0.5 : 1) + (roomy && r.pass === 0 ? PASS_BACKOFF : 0);
@@ -605,7 +620,8 @@ function overtake(g: RoadGraph, r: LaneRoute, ai: AiDriver, car: VehicleState, o
     r.changeIn = CHANGE_EVERY;
     return clearDistance(car, obstacles, shift);
   }
-  if (E.median > 0.1) return gap;
+  // No oncoming lane to pull out into: a median, or a one-way road.
+  if (E.median > 0.1 || E.oneway !== 0) return gap;
   const across = -2 * offsetOf(g, r.lane, 0);
   if (r.passWant === 1) {
     // Out there: back in once past it, or at once if something's coming.

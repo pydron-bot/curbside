@@ -1,7 +1,8 @@
 /**
  * Low Key's paving in one mesh, one draw call: the roads as ribbons along
  * their curved centrelines (asphalt, edge lines, the double yellow, lane
- * dashes, the boulevard's planted median, stop lines and people's
+ * dashes, the boulevard's planted median, one-way roads' lanes kerb to
+ * kerb, pedestrian streets' paving slabs, stop lines and people's
  * crossings at the junctions (world/crosswalks.ts),
  * junction discs, sidewalks along both kerbs with rounded corners round the
  * junctions, and the car parks and driveways. Each vertex carries what it
@@ -14,6 +15,11 @@ import type { LowKeyIsland } from '../../world/lowKey';
 import { SIDEWALK_W } from '../../world/lowKey';
 import type { Pose } from '../../world/roadGraph';
 import { CROSSWALK_HALF, crosswalkS, stopLineBack } from '../../world/crosswalks';
+
+/** Road flags (aRoad.w, a bit field). */
+const ROAD_CAUSEWAY = 1;
+const ROAD_ONE_WAY = 2;
+const ROAD_PEDESTRIAN = 4;
 
 /** Surface kinds (aKind). */
 const K_ROAD = 0;
@@ -43,7 +49,7 @@ class Builder {
   pos: number[] = [];
   /** kind, u (across, m), v (along, m), unused */
   a0: number[] = [];
-  /** half width, median, lanes, causeway */
+  /** half width, median, lanes, flags (ROAD_* bits) */
   a1: number[] = [];
   /** where the stop lines are at the start and the end, and the crossings' middle lines (v, m; negative: none) */
   a2: number[] = [];
@@ -96,10 +102,11 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
     const s0 = Math.max(0, ra - 1);
     const s1 = E.length - Math.max(0, rb - 1);
     const hw = E.width / 2;
-    const p1 = [hw, E.median, E.lanes, E.kind === 'causeway' ? 1 : 0];
-    // Stop lines short of each junction, on the side arriving there, behind its crossing if it has one.
-    const stopA = ra > 0 ? ra + stopLineBack(g, e * 2 + 1) : -1;
-    const stopB = rb > 0 ? E.length - rb - stopLineBack(g, e * 2) : -1;
+    const flags = (E.kind === 'causeway' ? ROAD_CAUSEWAY : 0) | (E.oneway !== 0 ? ROAD_ONE_WAY : 0) | (E.access === 'pedestrian' ? ROAD_PEDESTRIAN : 0);
+    const p1 = [hw, E.median, E.lanes, flags];
+    // Stop lines short of each junction, on the side arriving there (if traffic does), behind its crossing if it has one.
+    const stopA = ra > 0 && g.drivable(e * 2 + 1) ? ra + stopLineBack(g, e * 2 + 1) : -1;
+    const stopB = rb > 0 && g.drivable(e * 2) ? E.length - rb - stopLineBack(g, e * 2) : -1;
     const p2 = [stopA, stopB, crosswalkS(g, e, E.a), crosswalkS(g, e, E.b)];
     const n = Math.max(2, Math.ceil((s1 - s0) / 2) + 1);
     let prevL = -1, prevR = -1;
@@ -259,17 +266,31 @@ vec3 paving() {
     float hw = vRoad.x;
     float med = vRoad.y;
     float lanes = vRoad.z;
+    float flags = floor(vRoad.w + 0.5);
+    float causeway = mod(flags, 2.0);
+    float oneWay = mod(floor(flags * 0.5), 2.0);
     float au = abs(u);
     float aa = max(fwidth(u), 0.01);
     float av = max(fwidth(v), 0.01);
+    if (flags > 3.5) {
+      // A pedestrian street: paving slabs kerb to kerb, no markings.
+      vec3 c = srgbP(0.76, 0.75, 0.71) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
+      float jv = ubLine(fract(v / 1.5) - 0.5, 0.47, max(fwidth(v / 1.5), 0.01));
+      float ju = ubLine(fract(u / 1.5) - 0.5, 0.47, max(fwidth(u / 1.5), 0.01));
+      return c * (1.0 - 0.12 * (1.0 - jv * ju));
+    }
+    // One way: its lanes spread over the whole width (no median, no middle line).
+    if (oneWay > 0.5) med = 0.0;
     // Inside a people's crossing (the band either side of its middle line)?
     float zebra = 0.0;
     if (vStops.z > 0.0) zebra = max(zebra, 1.0 - smoothstep(CW_HALF - av, CW_HALF + av, abs(v - vStops.z)));
     if (vStops.w > 0.0) zebra = max(zebra, 1.0 - smoothstep(CW_HALF - av, CW_HALF + av, abs(v - vStops.w)));
     vec3 c = asphaltAt(w);
     // Worn darker strips where the wheels run.
-    float laneW = (hw - med * 0.5) / lanes;
-    float inLane = fract((au - med * 0.5) / laneW);
+    float laneW = (hw - med * 0.5) / lanes * (1.0 + oneWay);
+    // Lanes counted from the median (both ways), or from the left kerb (one way).
+    float acrossL = oneWay > 0.5 ? (u + hw) / laneW : (au - med * 0.5) / laneW;
+    float inLane = fract(acrossL);
     c *= 1.0 - 0.06 * (1.0 - smoothstep(0.08, 0.16, abs(inLane - 0.27))) - 0.06 * (1.0 - smoothstep(0.08, 0.16, abs(inLane - 0.73)));
     float paint = 0.0;
     vec3 ink = white;
@@ -287,7 +308,12 @@ vec3 paving() {
       float y = ubLine(au - (med * 0.5 + 0.35), 0.07, aa);
       ink = mix(ink, yellow, y);
       paint = max(paint, y);
-    } else if (vRoad.w < 0.5) {
+    } else if (oneWay > 0.5) {
+      // No middle line: white dashes between every lane, kerb to kerb.
+      float k = (fract(acrossL + 0.5) - 0.5) * laneW;
+      float dash = ubLine(k, 0.07, aa) * step(0.5, acrossL) * step(acrossL, lanes - 0.5) * step(0.55, fract(v / 7.0));
+      paint = max(paint, dash);
+    } else if (causeway < 0.5) {
       // Double yellow down the middle.
       float y = max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa));
       ink = mix(ink, yellow, y);
@@ -298,15 +324,16 @@ vec3 paving() {
       paint = max(paint, y);
     }
     // Lane dashes between lanes going the same way.
-    if (lanes > 1.5) {
+    if (lanes > 1.5 && oneWay < 0.5) {
       float dash = ubLine(au - (med * 0.5 + laneW), 0.07, aa) * step(0.55, fract(v / 7.0));
       paint = max(paint, dash);
     }
     // Stop lines across the arriving side just short of a junction.
     float stopA = vStops.x;
     float stopB = vStops.y;
-    if (stopA > 0.0 && u < -med * 0.5) paint = max(paint, ubLine(v - stopA, 0.22, av));
-    if (stopB > 0.0 && u > med * 0.5) paint = max(paint, ubLine(v - stopB, 0.22, av));
+    // (All the way across on a one-way road.)
+    if (stopA > 0.0 && (u < -med * 0.5 || oneWay > 0.5)) paint = max(paint, ubLine(v - stopA, 0.22, av));
+    if (stopB > 0.0 && (u > med * 0.5 || oneWay > 0.5)) paint = max(paint, ubLine(v - stopB, 0.22, av));
     // A zebra over it: bars along the road, 0.6 m on, 0.6 m off, kerb to median (no lane lines through it).
     if (zebra > 0.0) {
       float bar = ubLine(fract(u / 1.2) - 0.5, 0.25, max(fwidth(u / 1.2), 0.01)) * step(med * 0.5 + 0.3, au) * step(au, hw - 0.3);

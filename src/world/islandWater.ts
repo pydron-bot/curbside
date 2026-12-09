@@ -1,6 +1,7 @@
 /**
  * Where Low Key's sea is deep enough to sink a car or set someone swimming:
- * past the shore's edge, but not on a causeway's road or a pier's deck.
+ * past the shore's edge, but not on a road over the water (a causeway) or a
+ * pier's deck.
  * Pure (no three.js); the field is the coast's baked distance (islandField.ts).
  */
 import { coastDistance, type IslandField } from './islandField';
@@ -28,8 +29,18 @@ export interface IslandWater {
 
 export function islandWater(island: LowKeyIsland, field: IslandField): IslandWater {
   const g = island.graph;
-  const causeways: number[] = [];
-  for (let e = 0; e < g.edges.length; e++) if (g.edges[e].kind === 'causeway') causeways.push(e);
+  // Roads that run out over the water (any centreline sample off the land): dry where their road is.
+  const overWater = new Uint8Array(g.edges.length);
+  let anyOver = false;
+  for (let e = 0; e < g.edges.length; e++) {
+    const E = g.edges[e];
+    for (let i = 0; i < E.xs.length; i++) {
+      if (coastDistance(field, E.xs[i], E.zs[i]) >= 0) continue;
+      overWater[e] = 1;
+      anyOver = true;
+      break;
+    }
+  }
   // Pier decks as boxes: centre, half sizes, facing (local +z out to sea).
   const decks = island.piers.map((p) => {
     const mid = (p.length - 1) / 2;
@@ -56,12 +67,12 @@ export function islandWater(island: LowKeyIsland, field: IslandField): IslandWat
     return best;
   };
   const onCauseway = (x: number, z: number): boolean => {
-    if (causeways.length === 0) return false;
+    if (!anyOver) return false;
     const h = g.nearest(x, z, 20, hit);
     if (!h) return false;
     if (h.node >= 0) return true;
     // A little over the edge still holds (the barrier's lip).
-    return g.edges[h.edge].kind === 'causeway' && h.dist <= g.edges[h.edge].width / 2 + 0.6;
+    return overWater[h.edge] === 1 && h.dist <= g.edges[h.edge].width / 2 + 0.6;
   };
   return {
     wet(x, z) {
@@ -77,7 +88,7 @@ export function islandWater(island: LowKeyIsland, field: IslandField): IslandWat
     offshore(x, z) {
       let d = Math.min(-coastDistance(field, x, z), toDeck(x, z));
       // A causeway's road is somewhere to climb out too (land roads are never nearer than the coast).
-      if (d > 0 && causeways.length > 0) {
+      if (d > 0 && anyOver) {
         // Capped: past the shark's waters, nearer or further makes no odds.
         const h = g.nearest(x, z, Math.min(d, 70) + 10, hit);
         if (h) d = Math.min(d, h.dist - (h.node >= 0 ? 0 : g.edges[h.edge].width / 2));

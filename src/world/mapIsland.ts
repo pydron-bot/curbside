@@ -1,7 +1,7 @@
 /**
  * A map file as the island the game plays (world/lowKey.ts's shapes), and
  * back: `islandFromMap` builds the road graph and finishes the island
- * (lamp heads, collision, the causeways' ends, bounds: lowKey.ts
+ * (lamp heads, collision, the barriers, bounds: lowKey.ts
  * finishIsland); `mapFromIsland` writes a generated island out as a map
  * file (how `maps/lowkey.json` was made, tests/mapFiles.test.ts).
  *
@@ -32,7 +32,7 @@ const spot = (s: MapSpot) => ({ x: s.x, z: s.z, heading: s.heading });
 /** The island a map file describes. Its first land outline is the coast, its first sand the beach. */
 export function islandFromMap(map: MapFile): LowKeyIsland {
   const nodeIndex = new Map(map.roads.nodes.map((n, i) => [n.id, i]));
-  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal' }));
+  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal', stop: n.control === 'stop', barrier: !!n.barrier }));
   const edges: EdgeSpec[] = map.roads.edges.map((e) => ({
     a: nodeIndex.get(e.a)!,
     b: nodeIndex.get(e.b)!,
@@ -40,7 +40,11 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
     kind: e.style,
     width: e.width,
     median: e.median ?? 0,
-    lanes: e.lanes[0],
+    // One-way: [n, 0] a→b, [0, n] b→a.
+    lanes: Math.max(e.lanes[0], e.lanes[1]),
+    oneway: e.lanes[1] === 0 ? 1 : e.lanes[0] === 0 ? -1 : undefined,
+    access: e.access,
+    major: e.major,
     speed: e.speed,
   }));
   const signIndex = new Map(SIGNS.map((s, i) => [s.name, i]));
@@ -91,7 +95,13 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
     surfaces: island.shapes.map((s, i) => ({ id: SHAPE_IDS[i] ?? `${s.kind}${i}`, kind: s.kind, poly: pairs(s.poly) })),
     areas: island.areas.map((a, i) => ({ id: `area${i}`, name: a.name, style: a.style, poly: pairs(a.poly) })),
     roads: {
-      nodes: g.nodes.map((n, i) => (n.signal ? { id: `n${i}`, x: n.x, z: n.z, control: 'signal' as const } : { id: `n${i}`, x: n.x, z: n.z })),
+      nodes: g.nodes.map((n, i) => ({
+        id: `n${i}`,
+        x: n.x,
+        z: n.z,
+        ...(n.signal ? { control: 'signal' as const } : n.stop ? { control: 'stop' as const } : {}),
+        ...(n.barrier ? { barrier: true as const } : {}),
+      })),
       edges: g.edges.map((e, i) => {
         const via = g.specs[i]?.via;
         return {
@@ -101,7 +111,9 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
           style: e.kind,
           width: e.width,
           ...(e.median ? { median: e.median } : {}),
-          lanes: [e.lanes, e.lanes] as [number, number],
+          lanes: [e.oneway < 0 ? 0 : e.lanes, e.oneway > 0 ? 0 : e.lanes] as [number, number],
+          ...(e.access !== 'open' ? { access: e.access } : {}),
+          ...(e.major ? { major: true as const } : {}),
           speed: e.speed,
           ...(via?.length ? { via: via.map((p): Pt => [p.x, p.z]) } : {}),
         };

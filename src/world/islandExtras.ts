@@ -85,7 +85,8 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
   const spots: Array<{ x: number; z: number; heading: number }> = [];
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.kind === 'causeway') continue;
+    // Not where no car gets (a closed road behind its barriers, a pedestrian street).
+    if (E.kind === 'causeway' || E.access !== 'open') continue;
     for (let s = g.nodes[E.a].radius + RAMP_CLEAR; s < E.length - g.nodes[E.b].radius - RAMP_CLEAR; s += 8) {
       g.centre(e, Math.max(0, s - STRAIGHT_BACK), P);
       const back = Math.atan2(P.tx, P.tz);

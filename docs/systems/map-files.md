@@ -13,7 +13,7 @@ works out from it is derived at load. Plan and stages:
   "id": "lowkey", "name": "Low Key", "author": "", "seed": 1337,
   "places": { "spawn": {"x":0,"z":0,"heading":1.43}, "police": {…, "bays": […]}, "fire": {…, "frontX", "frontZ"}, "hospital": {…, "bayX", "bayZ"} },
   "surfaces": [ {"id":"island","kind":"land","ground":"grass","poly":[[x,z],…]}, {"id":"beach","kind":"land","ground":"sand","poly":[…]} ],
-  "roads": { "nodes": [{"id":"n0","x":…,"z":…,"control":"signal"}], "edges": [{"id":"e0","a":"n0","b":"n1","style":"boulevard","width":24,"median":4,"lanes":[2,2],"speed":14,"via":[[x,z]]}] },
+  "roads": { "nodes": [{"id":"n0","x":…,"z":…,"control":"signal"}, {"id":"n9",…,"barrier":true}], "edges": [{"id":"e0","a":"n0","b":"n1","style":"boulevard","width":24,"median":4,"lanes":[2,2],"major":true,"speed":14,"via":[[x,z]]}] },
   "lots": [{"id":"L0","kind":"shop","x","z","rot","w","d","h","wall","roof","sign":"LOW TIDE BAR","seed"}],
   "pads": [{"x","z","rot","w","d","bays"}],
   "piers": [{"id":"pier0","x","z","rot","length","width","lamp"}],
@@ -30,9 +30,20 @@ works out from it is derived at load. Plan and stages:
   edges), piers (by slips), lots and surfaces (by content later). Entries
   keep file order: the lots' order is the islanders' roster order.
 - **Edges**: `via` are the points the curve was built through (the graph
-  keeps them as `RoadGraph.specs`), not the 2 m samples. `lanes` is
-  `[a→b, b→a]` and must match until one-way roads (stage 2). Styles:
-  `boulevard`, `street`, `lane`, `causeway`.
+  keeps them as `RoadGraph.specs`), not the 2 m samples. Styles (the look):
+  `boulevard`, `street`, `lane`, `causeway`; behaviour is in the flags.
+  `lanes` is `[a→b, b→a]`: `[n, n]` both ways, or one way `[n, 0]` (a→b)
+  / `[0, n]` (b→a), n 1–4 (`GraphEdge.oneway` 1 / −1; a one-way road's
+  lanes spread kerb to kerb, k = 0 the left one). `access`: `closed`
+  (barriers across both ends, nobody drives it) or `pedestrian` (drawn as
+  paving slabs, no markings; barriers too); omitted, open. `major: true`: a
+  main road (Low Key's boulevard); traffic off the others gives way to it
+  at plain junctions. Routing (`lanesFrom`, `distancesTo`, `drivable`)
+  keeps to the ways traffic may drive.
+- **Nodes**: `control` `signal` (lights: no arm for a lane nobody drives
+  in on) or `stop` (drivers off a minor road stop at the line, then give
+  way); `barrier: true` on a dead end puts a barrier across the road 1 m
+  short of it (Low Key's causeways' far ends).
 - **Surfaces**: the first grass outline is the coast, the first sand the
   beach (one each until stage 2).
 - **Signs** are names from lowKey.ts `SIGNS` (an unknown name draws none).
@@ -42,8 +53,10 @@ works out from it is derived at load. Plan and stages:
 ## Reading and writing
 
 - `parseMapFile(textOrJson) → { map, problems }` never throws. Bad entries
-  are dropped with a reason (unknown kind or style, an edge to a missing
-  node, a repeated id, lanes that differ). It refuses the whole map (null)
+  are dropped with a reason (unknown kind, style or access, an edge to a
+  missing node, a repeated id, lanes that are neither the same both ways
+  nor one way). An unknown `control` is reported and left off; a one-way
+  road to a dead end is reported but kept. It refuses the whole map (null)
   when it isn't JSON, isn't `curbside-map`, has another version, has no
   usable id or no spawn, or covers more than `MAP_MAX_EXTENT` (2 km) either
   way. `MAP_LIMITS` caps the entries (nodes 400, edges 600, lots and pads
@@ -63,8 +76,13 @@ works out from it is derived at load. Plan and stages:
   stations; then lowKey.ts `finishIsland`, shared with the generator: lamp
   heads (each street lamp's arm, `LAMP_ARM` the way it faces; pier ends),
   collision (lots' walls as rotated boxes, a 0.8 m trunk under every palm
-  and tree, a 0.6 m post under every lamp, a barrier across each causeway's
-  far end), `roadEnds`, bounds (coast and junctions + 60 m).
+  and tree, a 0.6 m post under every lamp, the barriers), `roadEnds`
+  (across each `barrier` dead end, `ROAD_END_BACK` short of it and 2 m
+  past either edge; across each end at a junction of a closed or
+  pedestrian road, kerb to kerb 1.6 m past the stop line, its barrels on
+  the line; drawn by islandDressing.ts), bounds (coast and junctions + 60 m).
+  islandWater.ts counts a road as dry over the water if any of its
+  centreline runs off the land (the causeways).
 - `buildIslandWorld(map = LOW_KEY_MAP)` (islandWorld.ts) dresses it as
   before: field, lamp table, water, power lines, dressing, carts, extras,
   bus stops, clutter, parked cars, seaside.

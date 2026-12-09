@@ -12,7 +12,8 @@
  */
 import { len2 } from '../core/len';
 import { mulberry32 } from './random';
-import { RoadGraph, sampleCurve, type EdgeSpec, type NodeSpec } from './roadGraph';
+import { RoadGraph, sampleCurve, type EdgeSpec, type NodeSpec, type Pose } from './roadGraph';
+import { stopLineBack } from './crosswalks';
 import type { Obb, Rect } from './city';
 import { FIREHOUSE_APRON, FIREHOUSE_D, FIREHOUSE_DOOR_X, FIREHOUSE_W, type FireStation, type Station } from './landmarks';
 import type { Area } from './areas';
@@ -117,7 +118,7 @@ export interface LowKeyIsland {
   lamps: number[];
   parked: ParkSpot[];
   spawn: ParkSpot;
-  /** Where each causeway's road ends at its barrier: the middle of the line across it, the heading out along the road, the road's width. */
+  /** The barriers across roads (dead ends, closed and pedestrian roads): the middle of the line, the heading of the drivers it stops, and the width it's lined across less ROAD_END_OVER each side. */
   roadEnds: Array<{ x: number; z: number; heading: number; width: number }>;
   /** The police station (its door on the boulevard's sidewalk, its cruisers' bays) and the fire station (the `fire_station` model), or null. */
   police: Station | null;
@@ -363,9 +364,11 @@ export function obbRect(b: Obb): Rect & { obb: Obb } {
 // --- The generator ---
 
 const headingOf = (x: number, z: number): number => Math.atan2(x, z);
-/** A causeway's end barrier: this far back from the road's end, m, and this far past either edge. */
+/** A dead end's barrier (a causeway's far end): this far back from the road's end, m, and this far past either edge. */
 const ROAD_END_BACK = 1;
 const ROAD_END_OVER = 2;
+/** A closed or pedestrian road's barriers: this far out past the stop line, m (its barrels on the line). */
+const ROAD_SHUT_OUT = 1.6;
 
 export function generateLowKey(seed = 1337): LowKeyIsland {
   const rand = mulberry32(seed ^ 0x10e4e1);
@@ -434,7 +437,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   const boulevard = (a: number, b: number, sa: number, sb: number) => {
     const via: Array<{ x: number; z: number }> = [];
     for (let s = sa + 30; s < sb - 15; s += 30) via.push(F.at(s, 0));
-    edges.push({ a, b, kind: 'boulevard', width: BOULEVARD_W, median: BOULEVARD_MEDIAN, lanes: 2, via });
+    edges.push({ a, b, kind: 'boulevard', width: BOULEVARD_W, median: BOULEVARD_MEDIAN, lanes: 2, major: true, via });
   };
   boulevard(westTip, bNode.get(bMerged[0])!, -tNorth(0) * 0.55, bMerged[0]);
   for (let i = 0; i + 1 < bMerged.length; i++) boulevard(bNode.get(bMerged[i])!, bNode.get(bMerged[i + 1])!, bMerged[i], bMerged[i + 1]);
@@ -444,11 +447,14 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   const wDir = F.dir(0);
   const wTip = F.at(-tNorth(0) * 0.55, 0);
   const westFar = node({ x: wTip.x - wDir.x * 300, z: wTip.z - wDir.z * 300 + 40 });
+  // The mainland's bridges are out: a barrier across each causeway's far end.
+  nodes[westFar].barrier = true;
   edges.push({ a: westTip, b: westFar, kind: 'causeway', width: 18, lanes: 1, via: [{ x: wTip.x - wDir.x * 120, z: wTip.z - wDir.z * 120 + 4 }] });
   // East causeway: east off the tip, swinging north-east over the water.
   const eTip = F.at(L + 35, 0);
   const eDir = F.dir(L);
   const eastFar = node({ x: eTip.x + eDir.x * 230 + 140, z: eTip.z + eDir.z * 230 - 260 });
+  nodes[eastFar].barrier = true;
   edges.push({
     a: eastEnd,
     b: eastFar,
@@ -782,8 +788,9 @@ const TREE_KINDS: ReadonlySet<string> = new Set(['palm', 'tree_round', 'tree_tal
 /**
  * The island from its parts, as the generator and a map file (world/mapIsland.ts) both build it:
  * lamp heads off the street lamps' arms and the piers' ends, collision (the
- * lots' walls, trunks, lamp posts, a barrier across each causeway's far
- * end), and the bounds with a margin.
+ * lots' walls, trunks, lamp posts, barriers across the dead ends marked
+ * `barrier` and both ends of closed and pedestrian roads), and the bounds
+ * with a margin.
  */
 export function finishIsland(parts: IslandParts): LowKeyIsland {
   const { graph, shapes, lots, piers, props } = parts;
@@ -799,16 +806,40 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
       obstacles.push({ minX: p.x - POST_HALF, minZ: p.z - POST_HALF, maxX: p.x + POST_HALF, maxZ: p.z + POST_HALF });
     }
   }
-  // Barriers across the causeways' far ends (the mainland's bridges are out): a
-  // line across the road just short of its end, a little past either edge.
+  // Barriers: across the road just short of a dead end marked so (the causeways'
+  // far ends: the mainland's bridges are out), a little past either edge; and
+  // across both ends of a closed or pedestrian road, kerb to kerb (the
+  // sidewalks stay open), out past the stop line so the crossing stays clear.
   const roadEnds: LowKeyIsland['roadEnds'] = [];
+  const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+  /** A barrier `s` m along edge `e`, facing drivers going a→b (`ab`) or b→a, `over` m past either edge. */
+  const bar = (e: number, s: number, ab: boolean, over: number) => {
+    const E = graph.edges[e];
+    graph.centre(e, s, P);
+    const heading = ab ? headingOf(P.tx, P.tz) : headingOf(-P.tx, -P.tz);
+    // The dressing (islandDressing.ts) lines it ROAD_END_OVER past either edge of `width`.
+    roadEnds.push({ x: P.x, z: P.z, heading, width: E.width + 2 * (over - ROAD_END_OVER) });
+    obstacles.push(obbRect({ cx: P.x, cz: P.z, hx: E.width / 2 + over, hz: 0.5, rot: heading }));
+  };
+  for (let n = 0; n < graph.nodes.length; n++) {
+    const N = graph.nodes[n];
+    if (!N.barrier || N.edges.length !== 1) continue;
+    const e = N.edges[0];
+    const E = graph.edges[e];
+    if (E.a === E.b) continue;
+    bar(e, E.b === n ? E.length - ROAD_END_BACK : ROAD_END_BACK, E.b === n, ROAD_END_OVER);
+  }
   for (let e = 0; e < graph.edges.length; e++) {
     const E = graph.edges[e];
-    if (E.kind !== 'causeway') continue;
-    const P = graph.centre(e, E.length - ROAD_END_BACK, { x: 0, z: 0, tx: 0, tz: 1 });
-    const heading = headingOf(P.tx, P.tz);
-    roadEnds.push({ x: P.x, z: P.z, heading, width: E.width });
-    obstacles.push(obbRect({ cx: P.x, cz: P.z, hx: E.width / 2 + ROAD_END_OVER, hz: 0.5, rot: heading }));
+    if (E.access === 'open') continue;
+    // Its ends at junctions (a dead end needs none: nobody gets in that way); on a stub too short for two, one in the middle.
+    const sa = graph.nodes[E.a].edges.length > 1 ? graph.nodes[E.a].radius + stopLineBack(graph, e * 2 + 1) + ROAD_SHUT_OUT : -1;
+    const sb = graph.nodes[E.b].edges.length > 1 ? E.length - graph.nodes[E.b].radius - stopLineBack(graph, e * 2) - ROAD_SHUT_OUT : Infinity;
+    if (sa >= sb) bar(e, E.length / 2, true, 0);
+    else {
+      if (sa >= 0) bar(e, sa, true, 0);
+      if (sb < Infinity) bar(e, sb, false, 0);
+    }
   }
   // Lamps at the piers' ends.
   for (const p of piers) {

@@ -39,10 +39,16 @@ describe('Low Key map file', () => {
     expect(island.graph.nodes.length).toBe(generated.graph.nodes.length);
     island.graph.edges.forEach((e, i) => {
       const g = generated.graph.edges[i];
-      expect([e.a, e.b, e.kind, e.lanes, e.width]).toEqual([g.a, g.b, g.kind, g.lanes, g.width]);
+      expect([e.a, e.b, e.kind, e.lanes, e.width, e.oneway, e.access, e.major]).toEqual([g.a, g.b, g.kind, g.lanes, g.width, g.oneway, g.access, g.major]);
       expect(Math.abs(e.length - g.length)).toBeLessThan(0.05);
     });
-    island.graph.nodes.forEach((n, i) => expect(n.signal).toBe(generated.graph.nodes[i].signal));
+    island.graph.nodes.forEach((n, i) => {
+      const g = generated.graph.nodes[i];
+      expect([n.signal, n.stop, n.barrier]).toEqual([g.signal, g.stop, g.barrier]);
+    });
+    // The boulevard is the main road; the causeways' far ends are barred.
+    expect(island.graph.edges.filter((e) => e.major).length).toBe(island.graph.edges.filter((e) => e.kind === 'boulevard').length);
+    expect(island.graph.nodes.filter((n) => n.barrier).length).toBe(2);
     island.lots.forEach((l, i) => {
       const g = generated.lots[i];
       expect([l.kind, l.sign, l.wall, l.roof]).toEqual([g.kind, g.sign, g.wall, g.roof]);

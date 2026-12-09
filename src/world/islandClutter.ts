@@ -227,7 +227,8 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
     };
     for (let lane = 0; lane < g.edges.length * 2; lane++) {
       const node = g.laneTo(lane);
-      if (g.nodes[node].edges.length < 3) continue;
+      // Not facing a way nobody drives in (one-way out, closed, on foot).
+      if (g.nodes[node].edges.length < 3 || !g.drivable(lane)) continue;
       const width = g.edges[lane >> 1].width;
       if (signals.signalled(lane)) {
         // The names once per junction, on the far kerb of the first road in (the lights' pole is on the near one).

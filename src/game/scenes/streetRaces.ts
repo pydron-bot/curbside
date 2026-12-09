@@ -589,7 +589,8 @@ export function finishLine(g: RoadGraph, x: number, z: number, heading: number):
   let bestAhead = 0;
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
-    if (E.length < FINISH_ROAD) continue;
+    // Not on a road the racers can't drive (closed, or a pedestrian street).
+    if (E.length < FINISH_ROAD || E.access !== 'open') continue;
     g.centre(e, E.length / 2, MID);
     const d = Math.hypot(MID.x - x, MID.z - z);
     if (d < GRAPH_FINISH[0] || d > GRAPH_FINISH[1]) continue;

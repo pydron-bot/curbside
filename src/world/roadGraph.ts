@@ -22,7 +22,14 @@ export interface NodeSpec {
   z: number;
   /** Traffic lights at this junction. */
   signal?: boolean;
+  /** Stop signs: drivers arriving off a minor road stop at the line, then give way. */
+  stop?: boolean;
+  /** A dead end with a barrier across the road just short of it (a causeway whose bridge is out). */
+  barrier?: boolean;
 }
+
+/** Who may use a road: everyone, nobody (closed: barriers across both ends), or people on foot. */
+export type RoadAccess = 'open' | 'closed' | 'pedestrian';
 
 export interface EdgeSpec {
   a: number;
@@ -34,8 +41,13 @@ export interface EdgeSpec {
   width: number;
   /** Planted median down the middle, m (0 for none). */
   median?: number;
-  /** Lanes each way. */
+  /** Lanes each way (the open way, on a one-way road). */
   lanes?: number;
+  /** One way only: 1 a→b, -1 b→a. */
+  oneway?: 1 | -1;
+  access?: RoadAccess;
+  /** A main road: drivers on the others give way to its traffic at plain junctions. */
+  major?: boolean;
   /** Speed limit, m/s. */
   speed?: number;
 }
@@ -44,6 +56,8 @@ export interface GraphNode {
   readonly x: number;
   readonly z: number;
   readonly signal: boolean;
+  readonly stop: boolean;
+  readonly barrier: boolean;
   /** Edges meeting here. */
   readonly edges: number[];
   /** The junction disc: lanes start and stop this far from the node, m. */
@@ -56,7 +70,12 @@ export interface GraphEdge {
   readonly kind: RoadKind;
   readonly width: number;
   readonly median: number;
+  /** Lanes each way (the open way, on a one-way road). */
   readonly lanes: number;
+  /** 0 both ways; 1 a→b only; -1 b→a only. */
+  readonly oneway: 0 | 1 | -1;
+  readonly access: RoadAccess;
+  readonly major: boolean;
   readonly speed: number;
   /** Centreline samples a→b, and the distance along at each. */
   readonly xs: Float32Array;
@@ -113,7 +132,7 @@ export class RoadGraph {
 
   constructor(nodes: readonly NodeSpec[], edges: readonly EdgeSpec[]) {
     this.specs = edges;
-    for (const n of nodes) this.nodes.push({ x: n.x, z: n.z, signal: !!n.signal, edges: [], radius: 0 });
+    for (const n of nodes) this.nodes.push({ x: n.x, z: n.z, signal: !!n.signal, stop: !!n.stop, barrier: !!n.barrier, edges: [], radius: 0 });
     for (const e of edges) this.addEdge(e);
     for (const n of this.nodes) {
       let r = 0;
@@ -146,6 +165,9 @@ export class RoadGraph {
       width: spec.width,
       median: spec.median ?? 0,
       lanes: spec.lanes ?? 1,
+      oneway: spec.oneway ?? 0,
+      access: spec.access ?? 'open',
+      major: !!spec.major,
       speed: spec.speed ?? (spec.kind === 'boulevard' || spec.kind === 'causeway' ? 17 : 12),
       xs,
       zs,
@@ -199,11 +221,25 @@ export class RoadGraph {
     return segPose(E, lo, (s - cum[lo]) / segLen, out);
   }
 
-  /** Lateral offset of lane `k` (0 = nearest the middle) from the centreline, m, to the right of travel. */
+  /**
+   * Lateral offset of lane `k` (0 = nearest the middle; on a one-way road,
+   * the left-hand lane) from the centreline, m, to the right of travel.
+   */
   laneOffset(edge: number, k = 0): number {
     const E = this.edges[edge];
+    if (E.oneway !== 0) {
+      const w = E.width / E.lanes;
+      return -E.width / 2 + w * (k + 0.5);
+    }
     const laneW = (E.width - E.median) / (2 * E.lanes);
     return E.median / 2 + laneW * (k + 0.5);
+  }
+
+  /** Can traffic drive `lane` (its road open, and going that way on a one-way road)? */
+  drivable(lane: number): boolean {
+    const E = this.edges[laneEdge(lane)];
+    if (E.access !== 'open') return false;
+    return E.oneway === 0 || (E.oneway === 1) === (laneBack(lane) === 0);
   }
 
   /**
@@ -249,13 +285,13 @@ export class RoadGraph {
     return this.laneLength(lane) - this.nodes[this.laneTo(lane)].radius;
   }
 
-  /** Lanes leaving node `n` (one per edge end; a loop edge gives both). */
+  /** Lanes traffic can take out of node `n` (one per edge end; a loop edge gives both; none onto a closed road or the wrong way up a one-way one). */
   lanesFrom(n: number, out: number[] = []): number[] {
     out.length = 0;
     for (const e of this.nodes[n].edges) {
       const E = this.edges[e];
-      if (E.a === n) out.push(laneOf(e, 0));
-      if (E.b === n) out.push(laneOf(e, 1));
+      if (E.a === n && this.drivable(laneOf(e, 0))) out.push(laneOf(e, 0));
+      if (E.b === n && this.drivable(laneOf(e, 1))) out.push(laneOf(e, 1));
     }
     return out;
   }
@@ -380,8 +416,8 @@ export class RoadGraph {
 
   /**
    * Road distance from every node to node `goal` (Dijkstra over the
-   * edges' lengths, both ways), cached per goal. Routers step to the
-   * neighbour that's nearest the goal.
+   * edges' lengths, the ways traffic may drive them), cached per goal.
+   * Routers step to the neighbour that's nearest the goal.
    */
   distancesTo(goal: number): Float64Array {
     const hit = this.distCache.get(goal);
@@ -398,9 +434,9 @@ export class RoadGraph {
       done[u] = 1;
       for (const e of this.nodes[u].edges) {
         const E = this.edges[e];
-        const v = E.a === u ? E.b : E.a;
-        const d = du + E.length;
-        if (d < dist[v]) dist[v] = d;
+        // From the far end v to u: the lane a→b arrives at b, b→a at a.
+        if (E.b === u && this.drivable(laneOf(e, 0)) && du + E.length < dist[E.a]) dist[E.a] = du + E.length;
+        if (E.a === u && this.drivable(laneOf(e, 1)) && du + E.length < dist[E.b]) dist[E.b] = du + E.length;
       }
     }
     if (this.distCache.size > 64) this.distCache.clear();
@@ -443,6 +479,9 @@ export class RoadGraph {
     const E = this.edges[edge];
     const da = this.distancesTo(E.a);
     const db = this.distancesTo(E.b);
+    // In at the end traffic may drive it from (either, if it's open both ways or not at all).
+    const fromA = this.drivable(laneOf(edge, 0)) || !this.drivable(laneOf(edge, 1));
+    const fromB = this.drivable(laneOf(edge, 1)) || !fromA;
     let best = -1;
     let bd = Infinity;
     for (const lane of this.lanesFrom(at, LANES)) {
@@ -452,7 +491,7 @@ export class RoadGraph {
       if (e === edge) d = laneBack(lane) === 0 ? s : E.length - s;
       else {
         const n = this.laneTo(lane);
-        d = this.laneLength(lane) + Math.min(da[n] + s, db[n] + E.length - s);
+        d = this.laneLength(lane) + Math.min(fromA ? da[n] + s : Infinity, fromB ? db[n] + E.length - s : Infinity);
       }
       if (d < bd) ((bd = d), (best = lane));
     }

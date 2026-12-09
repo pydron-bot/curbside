@@ -103,7 +103,7 @@ export function dressIsland(island: LowKeyIsland, water: DressingWater): IslandD
     }
   }
 
-  // --- The causeways' ends: a row of jersey barriers across the road (the solid
+  // --- Road barriers (the causeways' ends, closed roads): a row of jersey barriers across the road (the solid
   // is lowKey.ts's), flashing barrels in front of them.
   for (const end of island.roadEnds) {
     const fx = Math.sin(end.heading), fz = Math.cos(end.heading);

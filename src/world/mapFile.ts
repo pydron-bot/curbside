@@ -12,7 +12,7 @@
  *
  * Pure: no three.js, no DOM.
  */
-import type { RoadKind } from './roadGraph';
+import type { RoadAccess, RoadKind } from './roadGraph';
 import { DISTRICTS, type District } from './districts';
 import type { LotKind } from './lowKey';
 import { STREET_PROP_KINDS, type StreetPropKind } from './streetProps';
@@ -30,8 +30,10 @@ export interface MapNode {
   id: string;
   x: number;
   z: number;
-  /** Traffic lights. */
-  control?: 'signal';
+  /** Traffic lights, or stop signs (drivers off a minor road stop, then give way). */
+  control?: 'signal' | 'stop';
+  /** A dead end with a barrier across the road just short of it. */
+  barrier?: true;
 }
 
 export interface MapEdge {
@@ -44,8 +46,12 @@ export interface MapEdge {
   /** Kerb to kerb, m (the median included). */
   width: number;
   median?: number;
-  /** Lanes a→b and b→a (equal until one-way roads: docs/MAP_FORMAT.md stage 2). */
+  /** Lanes a→b and b→a: equal, or one of them 0 (a one-way road). */
   lanes: [number, number];
+  /** Shut to traffic: barriers across both ends (closed), or a street for people on foot. Open if omitted. */
+  access?: Exclude<RoadAccess, 'open'>;
+  /** A main road: traffic off the others gives way to it (and stops first at a `stop` junction). */
+  major?: true;
   /** Speed limit, m/s. */
   speed?: number;
 }
@@ -178,6 +184,8 @@ export interface MapRead {
 
 const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water'];
 const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
+const ROAD_ACCESS: readonly RoadAccess[] = ['open', 'closed', 'pedestrian'];
+const CONTROLS: ReadonlyArray<MapNode['control']> = ['signal', 'stop'];
 const LOT_KINDS: readonly LotKind[] = ['house', 'trailer', 'shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital'];
 const ID = /^[A-Za-z0-9_.-]{1,40}$/;
 
@@ -273,7 +281,11 @@ export function parseMapFile(input: unknown): MapRead {
     const nid = fresh('node', o.id);
     if (!nid) return void problems.push(`roads.nodes[${i}]: missing or repeated id`);
     if (!num(o.x) || !num(o.z)) return void problems.push(`roads.nodes[${i}]: x, z must be numbers`);
-    nodes.push(o.control === 'signal' ? { id: nid, x: o.x, z: o.z, control: 'signal' } : { id: nid, x: o.x, z: o.z });
+    const n: MapNode = { id: nid, x: o.x, z: o.z };
+    if (CONTROLS.includes(o.control as MapNode['control'])) n.control = o.control as MapNode['control'];
+    else if (o.control !== undefined) problems.push(`roads.nodes[${i}]: unknown control ${String(o.control)} (left without)`);
+    if (o.barrier === true) n.barrier = true;
+    nodes.push(n);
   });
   if (nodesIn.length > MAP_LIMITS.nodes) problems.push(`roads.nodes: over the cap of ${MAP_LIMITS.nodes}`);
   const nodeIds = ids.get('node') ?? new Set<string>();
@@ -288,18 +300,30 @@ export function parseMapFile(input: unknown): MapRead {
     if (!ROAD_STYLES.includes(o.style as RoadKind)) return void problems.push(`${where}: unknown style ${String(o.style)}`);
     const bad = nums(o, ['width']);
     if (bad || (o.width as number) <= 0) return void problems.push(`${where}: width must be a positive number`);
-    const lanes = Array.isArray(o.lanes) && o.lanes.length === 2 && o.lanes.every((n) => Number.isInteger(n) && n >= 1 && n <= 4) ? (o.lanes as [number, number]) : null;
-    if (!lanes) return void problems.push(`${where}: lanes must be [a→b, b→a], 1 to 4 each`);
-    if (lanes[0] !== lanes[1]) return void problems.push(`${where}: lanes must match both ways (one-way roads come later)`);
+    const lanes = Array.isArray(o.lanes) && o.lanes.length === 2 && o.lanes.every((n) => Number.isInteger(n) && n >= 0 && n <= 4) ? (o.lanes as [number, number]) : null;
+    // The same both ways, or one way only ([n, 0] a→b, [0, n] b→a).
+    if (!lanes || lanes[0] + lanes[1] === 0 || (lanes[0] !== lanes[1] && lanes[0] !== 0 && lanes[1] !== 0)) {
+      return void problems.push(`${where}: lanes must be [n, n] or one way [n, 0] / [0, n], n 1 to 4`);
+    }
+    if (o.access !== undefined && !ROAD_ACCESS.includes(o.access as RoadAccess)) return void problems.push(`${where}: unknown access ${String(o.access)}`);
     const via = o.via === undefined ? undefined : pts(o.via, 1);
     if (via === null) return void problems.push(`${where}: via must be [x, z] points`);
     const e: MapEdge = { id: eid, a: o.a, b: o.b, style: o.style as RoadKind, width: o.width as number, lanes };
     if (via) e.via = via;
     if (num(o.median) && o.median > 0) e.median = o.median;
     if (num(o.speed) && o.speed > 0) e.speed = o.speed;
+    if (o.access === 'closed' || o.access === 'pedestrian') e.access = o.access;
+    if (o.major === true) e.major = true;
     edges.push(e);
   });
   if (edgesIn.length > MAP_LIMITS.edges) problems.push(`roads.edges: over the cap of ${MAP_LIMITS.edges}`);
+  // Kept, but worth saying: traffic down a one-way road into a dead end has nowhere to go.
+  const degree = new Map<string, number>();
+  for (const e of edges) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+  for (const e of edges) {
+    if (e.lanes[0] === e.lanes[1] || e.access) continue;
+    if (degree.get(e.a) === 1 || degree.get(e.b) === 1) problems.push(`roads.edges ${e.id}: a one-way road to a dead end (traffic can't turn round there)`);
+  }
 
   const lots = list<MapLot>('lots', MAP_LIMITS.lots, (o) => {
     const lid = fresh('lot', o.id);
@@ -414,11 +438,18 @@ const stationOut = (s: MapStation) => ({ ...spotOut(s), bays: s.bays.map(spotOut
 
 /** The map as canonical text. */
 export function serializeMapFile(map: MapFile): string {
-  const nodes = map.roads.nodes.map((n) => line(n.control ? { id: n.id, x: cm(n.x), z: cm(n.z), control: n.control } : { id: n.id, x: cm(n.x), z: cm(n.z) }));
+  const nodes = map.roads.nodes.map((n) => {
+    const o: Obj = { id: n.id, x: cm(n.x), z: cm(n.z) };
+    if (n.control) o.control = n.control;
+    if (n.barrier) o.barrier = true;
+    return line(o);
+  });
   const edges = map.roads.edges.map((e) => {
     const o: Obj = { id: e.id, a: e.a, b: e.b, style: e.style, width: cm(e.width) };
     if (e.median) o.median = cm(e.median);
     o.lanes = e.lanes;
+    if (e.access) o.access = e.access;
+    if (e.major) o.major = true;
     if (e.speed) o.speed = cm(e.speed);
     if (e.via?.length) o.via = e.via.map(pt2);
     return line(o);

@@ -100,6 +100,6 @@ What depends on the map, found before stage 1:
   scenes, lifts and deliveries are derived and work on any map.
 - **Saves** are per world (`curbside.save`, `curbside.save.lowkey`,
   `curbside.save.city<N>`); people memory checks a roster signature.
-- **Graph gaps for a city.** No one-way roads, closed or pedestrian roads,
-  junction controls, roundabouts or levels. Dead ends, widths, medians and
-  lanes each way are there.
+- **Graph gaps for a city.** No roundabouts or levels. One-way, closed and
+  pedestrian roads, stop and signal junctions, main roads, dead ends,
+  widths, medians and lanes each way are there.

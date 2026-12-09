@@ -30,8 +30,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   Roads: the boulevard down the spine (24 m, a 4 m planted median, two
   lanes each way), a street either side, cross streets (some lined up into
   crossroads with lights), loops round both tips, and a causeway off each
-  end over the water (the mainland's bridges are out: `roadEnds`, a solid
-  line across each far end, drawn as jersey barriers with flashing barrels
+  end over the water (the mainland's bridges are out: the far nodes are
+  `barrier` dead ends, so `roadEnds`, a solid line across each far end, drawn as jersey barriers with flashing barrels
   in front, islandDressing.ts). Lots are offered along every road side and kept if they're on
   land, off the sand, clear of every road and every other lot (oriented
   boxes, separating axes): shops behind car parks on the boulevard, a
@@ -96,7 +96,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   buildings and piers, painted once.
 - **Water** (`world/islandWater.ts`, `systems/water.ts`, tested in
   `tests/water.test.ts`): `wet(x, z)` is past the shoreline by 0.8 m, off
-  the causeways' carriageway and the pier decks; `deep(x, z)` the same
+  a road over the water's carriageway (the causeways) and the pier decks; `deep(x, z)` the same
   past 6 m (`CAR_DEPTH`): cars drive through the shallows. A car whose
   middle runs into deep water (not flying over it) splashes (`splash` event: sound), slows
   hard, is out of play (no AI, not enterable), its driver bails out at
@@ -194,7 +194,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   on near cruise, corners at TURN_SPEED, braking at 3.5 m/s²), a red (or an
   amber it can stop for) and the car ahead (`clearDistance`). At a plain
   junction it waits at the line while someone's moving through it or
-  coming along a bigger road (5 s at most); the boulevard doesn't wait.
+  coming along a main road (`major`: the boulevard; 5 s at most); a main
+  road doesn't wait. Off a minor road at a `stop` junction it first comes
+  to a full stop at the line. No overtaking on a one-way road.
   Stuck: backs out; shoved 14 m off: picks up the nearest lane; a
   causeway's barrier: stops with its nose 2.6 m short (by its body's
   reach, so a fire truck doesn't ram it), or queued 1.5 s behind

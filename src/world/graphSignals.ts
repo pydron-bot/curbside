@@ -40,6 +40,8 @@ export class GraphSignals {
         const E = graph.edges[e];
         // The arriving lane on this arm, and its heading into the junction.
         const lane = E.b === n ? e * 2 : e * 2 + 1;
+        // No light for an arm nobody drives in on (one-way out of here, closed, on foot).
+        if (!graph.drivable(lane)) continue;
         graph.lanePose(lane, graph.laneLength(lane), 0, P);
         if (ax === 0 && az === 0) {
           ax = P.tx;
