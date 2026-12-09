@@ -24,7 +24,7 @@
  * `npm test` can't.
  *
  *   npx -y -p playwright@1.63.0 node tools/smoke.mjs [--no-build] [--port 4318] [--out smoke-out]
- *     [--only desktop|852x393|852x340|pwa] [--jobs 2] [--scale 0.35]
+ *     [--only desktop|852x393|852x340|pwa] [--jobs 4] [--scale 0.35]
  *
  * SwiftShader runs at ~1 fps, so it judges draw calls and errors, never
  * frame times. Exit code 1 on any failure; screenshots land in --out.
@@ -32,16 +32,21 @@
  * Speed: the canvas is drawn at --scale of its pixel ratio (`?renderScale=`,
  * render/dynamicResolution.ts): software rendering costs by the pixel, and
  * draw calls, tiers and the HUD are the same at any scale. --scale 1 for
- * sharp screenshots of the 3D view. --jobs N builds once and runs the
- * profiles N at a time as child runs (each with its own port and
- * --out/<profile>); CI runs them as separate jobs instead.
+ * sharp screenshots of the 3D view. --jobs N (default: one per CPU core,
+ * up to the four profiles) builds once and runs the profiles N at a time as
+ * child runs (each with its own port and --out/<profile>): on 4 cores each
+ * profile takes about as long as it does alone, so the whole test is the
+ * build and the slowest profile (~1 min, from ~4 sequentially). --jobs 1
+ * runs them one after another in this process; CI runs them as separate
+ * jobs instead.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { args, launch, playwright } from './tune/lib.mjs';
 
-const opt = args({ build: true, port: 4318, out: 'smoke-out', only: '', jobs: 1, scale: 0.35 });
+const opt = args({ build: true, port: 4318, out: 'smoke-out', only: '', jobs: availableParallelism(), scale: 0.35 });
 /** --only desktop | 852x393 | 852x340 | pwa: one profile (CI runs them as parallel jobs). */
 const ONLY = ['', 'desktop', '852x393', '852x340', 'pwa'];
 if (!ONLY.includes(String(opt.only))) {

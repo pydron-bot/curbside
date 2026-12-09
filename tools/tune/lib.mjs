@@ -89,6 +89,11 @@ export function args(defaults) {
     if (a[i].startsWith('--')) {
       const k = a[i].slice(2);
       const v = a[i + 1];
+      // --no-build turns a declared `build` off (unless `no-build` is itself declared).
+      if (k.startsWith('no-') && !(k in defaults) && k.slice(3) in defaults && (v === undefined || v.startsWith('--'))) {
+        out[k.slice(3)] = false;
+        continue;
+      }
       out[k] = v === undefined || v.startsWith('--') ? true : (i++, isNaN(+v) ? v : +v);
     } else out._.push(isNaN(+a[i]) ? a[i] : +a[i]);
   }
