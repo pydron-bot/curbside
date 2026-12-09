@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.63.1',
+    date: '2026-12-09',
+    title: 'Smooth Cuts',
+    notes: [
+      'Fixed: Low Key froze about a minute into play (and on the title screen) when a gang turf war tried to start on an island with no turf.',
+      'The title screen\'s tour no longer shows scenes popping into view: each one is set up out of sight and already under way when the camera cuts to it.',
+    ],
+  },
+  {
     version: '0.63.0',
     date: '2026-12-09',
     title: 'Map Maker',
