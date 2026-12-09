@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.45.1',
+    date: '2026-12-09',
+    title: 'Fixes',
+    notes: [
+      'Fixed: on Low Key the grass flickered through the roads, and your marker ring still vanished in junctions, on the iPhone.',
+      'Cars that drive out onto a causeway turn round at the barrier and come back, instead of nosing into it (a fire truck rammed it).',
+      'Fire trucks drive back to the fire station when they\'re done, and wait outside until you look away.',
+    ],
+  },
+  {
     version: '0.45.0',
     date: '2026-12-08',
     title: 'Low Key comes alive',

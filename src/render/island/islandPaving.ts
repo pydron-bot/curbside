@@ -182,7 +182,8 @@ export function createIslandPaving(island: LowKeyIsland): Mesh {
 
   const geo = b.build();
   // Drawn after the ground (renderOrder), its layers in index order; no depth
-  // written, so marks on the road a centimetre up still draw over it.
+  // written (nor by the ground, islandGround.ts), so marks on the road a
+  // centimetre up still draw over it.
   const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite: false });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);

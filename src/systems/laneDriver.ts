@@ -15,7 +15,7 @@
  * everything that drives, spawns or reroutes a driver there (Population's
  * traffic, police placement, scenes) uses the graph on this map.
  */
-import { forwardSpeed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
+import { CAR_BODY, forwardSpeed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import { laneBack, laneEdge, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
 import type { GraphSignals } from '../world/graphSignals';
 import { CROSSWALK_HALF, CROSSWALK_OUT, crossingBusy, stopLineBack } from '../world/crosswalks';
@@ -36,8 +36,12 @@ export interface LaneRoute {
   k: number;
   /** Metres made along the route: progress, for spotting a stuck car. */
   odo: number;
-  /** The road ends here (a causeway's barrier): it stops, and gives up once off screen. */
+  /** The road ends here (a causeway's barrier): it stops short and turns round. */
   deadEnd: boolean;
+  /** Turning round at a dead end: 1 pulling forward, −1 backing up, 0 not; the way it's swinging (+1: heading growing); seconds into this leg. */
+  about: number;
+  aboutSide: number;
+  aboutT: number;
   /** The node it's making for (a pursuit), or −1 to wander. */
   goal: number;
   /** Or the point it's making for, on this edge (−1: none) this far along it a→b, m. */
@@ -57,9 +61,22 @@ const PLAN_DECEL = 3.5;
 const BEND_GRIP = 3.2;
 /** Look this far ahead for a bend, m. */
 const BEND_LOOK = 14;
-/** The car's middle stops this far short of the end of the lane at a barrier, m; and this far behind a stop line (world/crosswalks.ts: behind the people's crossing where there is one). */
-const STOP_SHORT = 3.2;
+/** The car's nose stops this far short of the end of the lane at a barrier (it stands 1 m back, 0.5 m thick), m. */
+const END_CLEAR = 2.6;
+/** The car's middle stops this far behind a stop line (world/crosswalks.ts: behind the people's crossing where there is one), m. */
 const STOP_BEHIND_LINE = 2.6;
+/**
+ * Turning round at a dead end, in legs at a crawl on full lock: forward
+ * until the nose nears the road's edge or the barrier, back until the tail
+ * nears the other edge, until it faces back down the road. A leg ends after
+ * ABOUT_LEG s, or once it stops moving (it hit something).
+ */
+const ABOUT_SPEED = 2.2;
+const ABOUT_LEG = 4;
+const ABOUT_EDGE = 1.2;
+const ABOUT_DONE = 0.4;
+/** Queued at a dead end this long behind someone: turn round where it stands, s. */
+const ABOUT_QUEUED = 1.5;
 /** Following: braking kept in hand for the car ahead, and the gap it stops at, m. */
 const FOLLOW_DECEL = 5;
 const FOLLOW_STOP = 2.6;
@@ -88,7 +105,7 @@ const AIM_SLACK = 4;
 const NO_RAND = (): number => 0.5;
 
 export function newRoute(): LaneRoute {
-  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, goal: -1, goalEdge: -1, goalS: 0 };
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0 };
 }
 
 /** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has; `shift` more toward the kerb, staying on the road. */
@@ -138,6 +155,7 @@ export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, r
   }
   r.turning = false;
   r.u = 0;
+  r.about = 0;
   r.k = rand() < 0.5 ? 0 : 1;
   chooseNext(g, r, rand);
   return true;
@@ -273,6 +291,62 @@ function speedTo(want: number, vF: number, steer: number): VehicleControls {
   return controls;
 }
 
+/** How far the car's body reaches ahead of (and behind) its middle, m. */
+const reachOf = (car: VehicleState): number => car.body?.reach ?? CAR_BODY.reach;
+
+/** Start turning round where it stands, swinging toward the middle of the road (the far lane has the room). */
+function startAbout(g: RoadGraph, r: LaneRoute, car: VehicleState): void {
+  const hit = g.nearest(car.x, car.z, LOST_DISTANCE, HIT);
+  if (!hit || hit.node >= 0) return;
+  g.centre(hit.edge, hit.s, P);
+  const toMiddle = wrapAngle(Math.atan2(P.x - car.x, P.z - car.z) - car.heading);
+  r.about = 1;
+  r.aboutSide = toMiddle >= 0 ? 1 : -1;
+  r.aboutT = 0;
+}
+
+/** Is (x, z) near the edge of the road `edge` or past its end at `end` (0: its a end, else its b end)? */
+function tight(g: RoadGraph, edge: number, atB: boolean, x: number, z: number): boolean {
+  const hit = g.nearest(x, z, LOST_DISTANCE, HIT);
+  if (!hit) return true;
+  if (hit.node >= 0 || hit.edge !== edge) return false;
+  const E = g.edges[edge];
+  return Math.abs(hit.lateral) > E.width / 2 - ABOUT_EDGE || (atB ? hit.s > E.length - END_CLEAR : hit.s < END_CLEAR);
+}
+
+/** A step of turning round: the controls, or null once it faces back down the road (back on the lane the other way). */
+function turnAround(g: RoadGraph, r: LaneRoute, car: VehicleState, vF: number, rand: () => number, dt: number): VehicleControls | null {
+  const edge = laneEdge(r.lane);
+  const atB = laneBack(r.lane) === 0;
+  const hit = g.nearest(car.x, car.z, LOST_DISTANCE, HIT);
+  if (!hit) {
+    r.about = 0;
+    return null;
+  }
+  // The way back: along the road away from its dead end.
+  g.centre(hit.edge, hit.s, P);
+  const back = Math.atan2(atB ? -P.tx : P.tx, atB ? -P.tz : P.tz);
+  if (Math.abs(wrapAngle(back - car.heading)) < ABOUT_DONE) {
+    routeFrom(g, car.x, car.z, car.heading, rand, r);
+    return null;
+  }
+  r.aboutT += dt;
+  const fx = Math.sin(car.heading) * reachOf(car);
+  const fz = Math.cos(car.heading) * reachOf(car);
+  const forward = r.about > 0;
+  const lead = forward ? tight(g, edge, atB, car.x + fx, car.z + fz) : tight(g, edge, atB, car.x - fx, car.z - fz);
+  if (r.aboutT > 0.5 && (lead || r.aboutT > ABOUT_LEG || (r.aboutT > 1.2 && Math.abs(vF) < 0.15))) {
+    r.about = -r.about;
+    r.aboutT = 0;
+  }
+  // Full lock the way it's swinging (the other lock backing up), at a crawl.
+  if (r.about > 0) return speedTo(ABOUT_SPEED, vF, -r.aboutSide);
+  controls.throttle = vF > -ABOUT_SPEED ? -0.6 : 0;
+  controls.steer = r.aboutSide;
+  controls.handbrake = false;
+  return controls;
+}
+
 /** One step of a lane driver: the controls (reused: use them before the next call). */
 export function driveLanes(
   g: RoadGraph,
@@ -320,6 +394,20 @@ export function driveLanes(
     return speedTo(0, vF, Math.max(-1, Math.min(1, steer + ai.swerve)));
   }
 
+  // Stopped at a dead end (at the barrier, or queued behind someone there): turn round.
+  if (r.deadEnd && !r.turning && r.about === 0 && Math.abs(vF) < 0.5) {
+    const toEnd = g.laneEnd(r.lane) - r.s;
+    if (toEnd - reachOf(car) < END_CLEAR + 1 || (ai.held > ABOUT_QUEUED && toEnd < 80)) startAbout(g, r, car);
+  }
+  if (r.about !== 0) {
+    const c = turnAround(g, r, car, vF, rand, dt);
+    if (c) {
+      ai.stalled += dt;
+      ai.wantSpeed = ABOUT_SPEED;
+      return c;
+    }
+  }
+
   const panic = ai.mood === 'panic';
   let givingWay = false;
   let want = ai.cruise + (panic ? PANIC_SPEED : 0);
@@ -329,9 +417,8 @@ export function driveLanes(
   if (!r.turning) {
     const toEnd = g.laneEnd(r.lane) - r.s;
     if (r.deadEnd) {
-      // A barrier ahead: stop short of it, and give up (off screen it's recycled).
-      want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, toEnd - STOP_SHORT)));
-      if (toEnd < STOP_SHORT + 2) ai.stalled += dt * 4;
+      // A barrier ahead: stop with the nose short of it, then turn round (below).
+      want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, toEnd - reachOf(car) - END_CLEAR)));
     } else {
       want = Math.min(want, Math.sqrt(turnSpeed(g, r.lane, r.next, ai.cruise) ** 2 + 2 * PLAN_DECEL * toEnd));
       const light = panic || ai.urgent ? null : signals?.light(r.lane) ?? null;

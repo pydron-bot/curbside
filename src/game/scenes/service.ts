@@ -10,6 +10,7 @@
  *     case 'done': case 'failed':   // finished: drop it (the vehicle's already back in traffic)
  *   }
  *   run.leave(hospital.bayX, hospital.bayZ);   // drive off to a point (or leave() straight back into traffic)
+ *   run.goHome();                   // back to its depot (the fire station), or into traffic where there's none
  *
  * call() claims a vehicle of that model already in traffic within
  * `claimRange` of the point (if any), else brings one in off-screen on a
@@ -23,6 +24,8 @@
  * (StreetLife sounds it, traffic gives way). On site it holds still.
  * Leaving, it drives to its point (or as traffic) with the lights off,
  * and once there, or far off out of sight, it's handed back to traffic;
+ * going home, it pulls up outside its station and waits there until
+ * nobody's looking, then it's gone (in);
  * the director retires vehicles it brought in once they're far and unseen.
  * The phases are systems/cityScenes.ts stepService (pure, tested).
  */
@@ -69,6 +72,9 @@ export class ServiceRun implements SceneDriver {
   /** Where it's going when it leaves (null: straight back into traffic). */
   private leaveTo: { x: number; z: number } | null = null;
   private calmed = false;
+  /** Leaving for its depot (goHome), and pulled up outside it. */
+  private homing = false;
+  private home = false;
 
   private constructor(
     private readonly life: SceneCtx,
@@ -139,6 +145,14 @@ export class ServiceRun implements SceneDriver {
     else this.calm();
   }
 
+  /** Done here: back to its depot (the fire station), lights off; with none, straight back into traffic. */
+  goHome(): void {
+    const depot = this.spec.depot?.(this.life) ?? null;
+    if (!depot) return this.leave();
+    this.leave(depot.x, depot.z);
+    this.homing = this.state.phase === 'leave';
+  }
+
   /** Keep the lights (and siren) on while leaving: an ambulance with a patient. */
   rush(): void {
     this.v.emergency = this.spec.emergency === true;
@@ -152,10 +166,15 @@ export class ServiceRun implements SceneDriver {
     const life = this.life;
     const v = this.v;
     const lost = life.lost(v) || v.scene !== this;
-    // Leaving as traffic is done at once (it's traffic); to a point, once there or far off unseen.
+    // Leaving as traffic is done at once (it's traffic); to a point, once there or far off unseen;
+    // home, once outside the station and out of sight (it's gone in).
+    if (this.homing && !this.home && s.phase === 'leave') this.home = this.errand.arrived(v, AWAY_REACH);
+    const unseen = !life.inView(v.sim.x, v.sim.z, 4);
     const away =
       s.phase === 'leave' &&
-      (this.leaveTo === null || this.errand.arrived(v, AWAY_REACH) || (life.distance(v.sim.x, v.sim.z) > SCENE_RANGE && !life.inView(v.sim.x, v.sim.z, 4)));
+      (this.leaveTo === null ||
+        (this.homing ? this.home && unseen : this.errand.arrived(v, AWAY_REACH)) ||
+        (life.distance(v.sim.x, v.sim.z) > SCENE_RANGE && unseen));
     const phase = stepService(
       s,
       { lost, stuck: this.errand.hopeless, arrived: s.phase === 'drive' && this.errand.arrived(v, this.spec.arrive), away },
@@ -173,7 +192,11 @@ export class ServiceRun implements SceneDriver {
     const s = this.state;
     if (s.phase !== 'done' && s.phase !== 'failed') s.phase = 'failed';
     const v = this.v;
-    if (v.scene === this) this.life.release(v);
+    if (v.scene === this) {
+      this.life.release(v);
+      // Home and unseen: in the station (the pool has it back).
+      if (this.home && !this.life.lost(v)) this.life.retire(v);
+    }
     if (this.life.lost(v)) v.emergency = false;
   }
 
@@ -187,6 +210,7 @@ export class ServiceRun implements SceneDriver {
       case 'onSite':
         return holdStill(v.sim);
       case 'leave':
+        if (this.home) return holdStill(v.sim);
         if (this.leaveTo) return this.errand.drive(v, obstacles, life.d.rand, dt);
         if (!v.ai) return null;
         return driveAi(v.ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);

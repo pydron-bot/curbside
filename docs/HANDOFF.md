@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.45.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.45.1** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -49,7 +49,11 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   (pavements, beach, water), whether the crossings hold traffic up too
   much, and whether the island's size feels right. Two kerb queries now
   sit side by side (`kerbOf` in incidents.ts for doors, world/kerbside.ts
-  for pulling in): fold them into one when next in there.
+  for pulling in): fold them into one when next in there. **0.45.1**: the
+  island's ground writes no depth (the iPhone's grass flicker and the
+  ring in junctions; SwiftShader never showed either, so **ask the owner**
+  to confirm on the phone), traffic turns round at the causeway barriers,
+  fire trucks drive home to the station.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

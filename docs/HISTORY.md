@@ -981,4 +981,18 @@ most this.
   first browser run had 1,031 walker samples inside junction discs, after
   0; the soak runs struck nobody once dodging stepped back from the road
   rather than sideways into it.
+- **0.45.1 (2026-12-09), fixes.** The owner's phone screenshots: the ring
+  still vanished in Low Key's junctions, the grass flickered through the
+  roads in ragged patches, and a fire truck they followed drove out onto a
+  causeway and kept ramming the barrier. The ground is one 6 km quad and
+  on the iPhone its depth comes out centimetres off, beating the paving
+  (lowered to 8 mm in 0.45.0) and the ring; headless SwiftShader showed
+  neither. Now the island's ground writes no depth (drawn after the
+  opaque things on it, still depth-tested, so swimmers stay sunk). The
+  truck: a dead end stopped the car's middle 3.2 m short, so a fire
+  truck's nose (4.7 m reach) was in the barrier and the stuck-reverse
+  loop rammed it; now the nose stops short and every lane driver turns
+  round there (three legs for a sedan, four for a fire truck on the 18 m
+  causeway). Fire trucks also went back into traffic after a fire; now
+  they drive home to the station (`ServiceRun.goHome`).
 

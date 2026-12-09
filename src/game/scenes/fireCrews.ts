@@ -240,7 +240,7 @@ export class FireCrews implements Scene {
     if (c.stranded) return this.onFoot(c, burning, dt);
     if (run.phase === 'drive') {
       // Burnt out before it got there: back to the station, lights off.
-      if (!burning) run.leave();
+      if (!burning) run.goHome();
       else run.goTo(f.x, f.z);
     }
     const phase = run.step(dt);
@@ -324,7 +324,7 @@ export class FireCrews implements Scene {
       c.work = 'pack';
       c.timer = 0;
     }
-    if (c.work === 'pack' && home >= CREW) c.run.leave();
+    if (c.work === 'pack' && home >= CREW) c.run.goHome();
     else if (c.work !== 'pack' && c.timer > WALK_GIVE_UP * 3 && hoses === 0) {
       // Nobody could get to it: off they go.
       c.work = 'pack';
