@@ -277,6 +277,9 @@ export class Population {
   private readonly spareVehicles: Vehicle[] = [];
   private readonly spareModels: CharacterModel[] = [];
   private readonly idle: Vehicle[] = [];
+  /** The map's own parking spots and their cars, both ways (parkSpot). */
+  private readonly spotCar = new Map<ParkingSpot, Vehicle>();
+  private readonly carSpot = new Map<Vehicle, ParkingSpot>();
   private created = 0;
 
   constructor(
@@ -326,11 +329,30 @@ export class Population {
     return v;
   }
 
-  /** Park a car in one of the map's own spots (Low Key's), flagged `parked`; null when something's on it. */
+  /**
+   * Park a car in one of the map's own spots (Low Key's), flagged `parked`;
+   * null when something's on it, or the spot's last car is still about,
+   * wherever it's been shoved (else a car pushed off its spot, by a bump or
+   * a wall, has another put there, and another: a pile of the same car).
+   */
   parkSpot(spot: ParkingSpot): Vehicle | null {
+    if (this.spotTaken(spot)) return null;
     const scratch = this.idle;
     scratch.length = 0;
-    return this.park(spot, scratch);
+    const v = this.park(spot, scratch);
+    if (v) this.claimSpot(spot, v);
+    return v;
+  }
+
+  /** Is the car last parked at `spot` still that spot's, and parked (not taken, recycled or reused)? */
+  private spotTaken(spot: ParkingSpot): boolean {
+    const v = this.spotCar.get(spot);
+    return v !== undefined && v.parked === true && this.carSpot.get(v) === spot;
+  }
+
+  private claimSpot(spot: ParkingSpot, v: Vehicle): void {
+    this.spotCar.set(spot, v);
+    this.carSpot.set(v, spot);
   }
 
   /**
@@ -476,7 +498,12 @@ export class Population {
       else idle.push(v);
     }
     // After retiring (so far-off cars are free to reuse), before the idle cap.
-    if (ctx.parked) for (const spot of ctx.parked) this.park(spot, idle);
+    if (ctx.parked)
+      for (const spot of ctx.parked) {
+        if (this.spotTaken(spot)) continue;
+        const v = this.park(spot, idle);
+        if (v) this.claimSpot(spot, v);
+      }
 
     // Too many parked / abandoned / wrecked cars: recycle the furthest unseen ones.
     if (idle.length > MAX_IDLE_VEHICLES) {
@@ -561,6 +588,8 @@ export class Population {
   private retire(index: number): void {
     const v = this.vehicles[index];
     this.vehicles.splice(index, 1);
+    // Its spot (if it had one) may have a car again.
+    this.carSpot.delete(v);
     v.ai = null;
     v.pursuit = null;
     v.police = false;

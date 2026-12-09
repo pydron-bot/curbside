@@ -55,6 +55,13 @@ const DRAG: Readonly<Record<string, number>> = {
   potted_plant: 0.03,
   cooler: 0.02,
   lawn_flamingo: 0.01,
+  stop_sign: 0.03,
+  street_sign: 0.03,
+  mailbox_post: 0.02,
+  yard_sign: 0.01,
+  garden_gnome: 0.01,
+  bird_bath: 0.04,
+  wishing_well: 0.1,
 };
 const CELL = 16;
 

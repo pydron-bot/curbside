@@ -105,7 +105,7 @@ describe('street furniture', () => {
     expect(street.solids.length).toBe(street.props.filter((p) => solidKinds.has(p.kind)).length + 3 * shelters);
     // The knockables are the small things, each a real prop.
     const light = ['hydrant', 'trash_bin', 'newspaper_box', 'mailbox', 'bench', 'parking_meter', 'recycling_bin', 'bike_rack', 'shopping_cart', 'cafe_table'];
-    const clutter = ['potted_plant', 'trash_bags', 'cardboard_boxes', 'pallets'];
+    const clutter = ['potted_plant', 'trash_bags', 'cardboard_boxes', 'pallets', 'stop_sign', 'street_sign'];
     for (const k of street.knockables) expect([...light, ...clutter, 'traffic_cone', 'traffic_barrel', 'work_barrier', 'roadwork_sign']).toContain(street.props[k.prop].kind);
     // Benches block people as their box, long side along the kerb, and stay
     // clear of the line walkers follow down the pavement.

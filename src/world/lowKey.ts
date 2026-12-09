@@ -315,6 +315,9 @@ export function obbCorners(b: Obb): number[] {
   return out;
 }
 
+/** A parked car's half width and half length, m (about a sedan's). */
+const CAR_HALF = [0.95, 2.2] as const;
+
 /** Do two oriented boxes overlap (separating axis test)? */
 export function obbOverlap(a: Obb, b: Obb): boolean {
   const ca = obbCorners(a), cb = obbCorners(b);
@@ -744,7 +747,11 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   // --- The stations: two of the boulevard's shops taken over (no draws, so nothing else moves) ---
   const spawnAt = F.at(L * 0.45, 0);
   const stations = takeStations(lots, boxes, pads, spawnAt);
-  const parkedKept = parked.filter((p) => !stations.cleared.some((c) => len2(p.x - c.x, p.z - c.z) < c.r));
+  // Nor a spot a later building landed on (a house over a shop's car park): a car put back there is shoved out by
+  // the walls, its spot looks empty, and upkeep puts another there, and another (a pile of the same car).
+  const parkedKept = parked.filter(
+    (p) => !stations.cleared.some((c) => len2(p.x - c.x, p.z - c.z) < c.r) && !boxes.some((o) => obbOverlap(o, { cx: p.x, cz: p.z, hx: CAR_HALF[0], hz: CAR_HALF[1], rot: p.heading })),
+  );
   parked.length = 0;
   parked.push(...parkedKept);
 

@@ -24,6 +24,7 @@ import { planBuildings, type BuildingPlan } from './buildingPlans';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, CORE_OFFSET, HALF_EXTENT, blockInterior, blockSpan, inCoreBlock, mergedAway, spanInterior, type Block, type Building, type City, type Rect } from './city';
 import type { District } from './districts';
 import { placeClutter } from './clutter';
+import { placeStreetSigns } from './streetSigns';
 import { placeFrontages } from './frontages';
 import { keyedStream, mulberry32 } from './random';
 import { placeRoadworks, type Roadworks } from './roadworks';
@@ -97,6 +98,14 @@ export const STREET_PROP_KINDS = [
   'lawn_chairs',
   'lobster_traps',
   'bicycle',
+  // Signs and lawn ornaments (world/streetSigns.ts, world/islandClutter.ts).
+  'stop_sign',
+  'street_sign',
+  'mailbox_post',
+  'yard_sign',
+  'garden_gnome',
+  'bird_bath',
+  'wishing_well',
 ] as const;
 export type StreetPropKind = (typeof STREET_PROP_KINDS)[number];
 
@@ -288,6 +297,13 @@ const KNOCK_RADIUS: Partial<Record<StreetPropKind, number>> = {
   cooler: 0.35,
   lawn_chairs: 0.9,
   bicycle: 0.5,
+  stop_sign: 0.25,
+  street_sign: 0.25,
+  mailbox_post: 0.3,
+  yard_sign: 0.4,
+  garden_gnome: 0.25,
+  bird_bath: 0.4,
+  wishing_well: 0.85,
 };
 /** Long furniture people (and cars) meet as a box (half-sizes, m), clear of the walk line or the lane. */
 const KNOCK_BOX: Partial<Record<StreetPropKind, readonly [number, number]>> = {
@@ -334,6 +350,8 @@ const ROOM: Partial<Record<StreetPropKind, number>> = {
   lawn_chairs: 1.0,
   kayak: 1.6,
   lobster_traps: 0.9,
+  stop_sign: 0.35,
+  street_sign: 0.35,
 };
 const NO_ROOM: ReadonlySet<StreetPropKind> = new Set(['tree_round', 'tree_tall', 'palm']);
 /** Bucket size for the taken-room lookup, m. */
@@ -430,7 +448,8 @@ export function placeStreetProps(city: City, opts: StreetPropOptions = {}): Stre
     dressBlocks(city, blocks, clear, put);
     placeDumpsters(city, city.buildings.filter((b) => inCoreBlock(...blockOf(b)) !== ring), clear, put);
   }
-  // The lived-in touches last (shrubs, hedges, pots, bags and boxes), so nothing above moves for them.
+  // The lived-in touches last (junction signs, shrubs, hedges, pots, bags and boxes), so nothing above moves for them.
+  placeStreetSigns(placer);
   placeClutter(city, plans, props, placer);
 
   // Map edits (W3-D), after everything generated: barriers across closed roads, then added props.

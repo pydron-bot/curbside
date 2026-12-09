@@ -113,8 +113,17 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   kayaks, lawn chairs, lobster traps, bikes) placed through both maps'
   parks, plazas, shopfronts, alleys, yards, shops, marina, beach and
   verges, in the street family (no draw added; [world.md](systems/world.md)
-  *Lived-in clutter*). **Ask the owner** whether it's too much or too
-  little anywhere, and what else a street of theirs would have.
+  *Lived-in clutter*). Then, from "mail boxes, street signs, lawn
+  ornaments": stop signs at junctions without lights and street-name posts
+  at those with (both maps), and on Low Key a mailbox at most homes,
+  gnomes, bird baths, wishing wells and FOR SALE signs. Also fixed from an
+  owner's screenshot: a pile of identical parked cars in front of a Low
+  Key shop. Map parking spots inside a lot's building box are dropped
+  (`lowKey.ts`), and `Population` now tracks which car holds which spot,
+  so a refill no longer parks a copy on a spot whose car was shoved off
+  it. **Ask the owner** whether it's too much or too little anywhere, and
+  what else a street of theirs would have. **Next:** the owner asked for
+  polish on Low Key's buildings.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

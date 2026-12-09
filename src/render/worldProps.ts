@@ -109,6 +109,13 @@ export const STREET_FAMILY = [
   'lawn_chairs',
   'lobster_traps',
   'bicycle',
+  'stop_sign',
+  'street_sign',
+  'mailbox_post',
+  'yard_sign',
+  'garden_gnome',
+  'bird_bath',
+  'wishing_well',
 ];
 export const TREE_FAMILY = ['tree_round', 'tree_tall', 'palm', 'flame_tree'];
 

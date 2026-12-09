@@ -62,6 +62,13 @@ const KNOCKABLE: Record<string, number> = {
   cooler: 0.35,
   lawn_chairs: 0.9,
   bicycle: 0.5,
+  stop_sign: 0.25,
+  street_sign: 0.25,
+  mailbox_post: 0.3,
+  yard_sign: 0.4,
+  garden_gnome: 0.25,
+  bird_bath: 0.4,
+  wishing_well: 0.85,
 };
 /** Trees take more room round their trunks. */
 const TREES = new Set(['tree_round', 'tree_tall', 'palm', 'flame_tree']);

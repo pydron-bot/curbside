@@ -1093,3 +1093,9 @@ instance tint (cooler, surfboards, kayak, bicycle). The kayak lies along
 | `trash_bags` | 76 | | `lobster_traps` | 76 |
 | `cardboard_boxes` | 60 | | `bicycle` | 58 |
 
+Seven more for the signs and ornaments (`SIGNS_AND_ORNAMENTS`), facing −Y
+(game +Z, toward the road): `stop_sign` 54 (plate leant back 55°, no
+blades), `street_sign` 36 (two name blades crossed on a 3.1 m pole),
+`mailbox_post` 58 (box and roof are `paint`), `yard_sign` 40 (leant back
+40°), `garden_gnome` 62, `bird_bath` 99, `wishing_well` 76.
+

@@ -172,6 +172,25 @@ describe('population: recycling', () => {
     expect(vehicles.length).toBeLessThanOrEqual(Population.maxVehicles());
   });
 
+  it("never piles copies on a map spot whose car was shoved off it (a wall or a bump), until that car's gone", () => {
+    const { pop, vehicles } = setup(5);
+    const spot: ParkingSpot = { archetype: 'compact', paint: '#e8b923', x: 40, z: 0, heading: 0 };
+    const copies = () => vehicles.filter((v) => v.archetype === 'compact' && v.paint === '#e8b923' && v.parked).length;
+    expect(pop.parkSpot(spot)).not.toBeNull();
+    // Shoved 6 m off it, again and again (as a building's wall did): no second car, by upkeep or a respawn's fill.
+    for (let i = 0; i < 20; i++) {
+      for (const v of vehicles) if (v.parked && v.archetype === 'compact') v.sim.x = spot.x + 6;
+      pop.parkSpot(spot);
+      pop.maintain(ctx(9.5, 9.5, { seed: true, parked: [spot] }));
+    }
+    expect(copies()).toBe(1);
+    // Taken by the player (no longer parked): the spot gets a car again.
+    const first = vehicles.find((v) => v.parked && v.archetype === 'compact')!;
+    first.parked = false;
+    expect(pop.parkSpot(spot)).not.toBeNull();
+    expect(copies()).toBe(1);
+  });
+
   it('recycles a hopelessly stuck AI car once it is off-screen', () => {
     const { pop, vehicles } = setup(4);
     pop.maintain(ctx(0, 0, { seed: true }));

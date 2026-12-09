@@ -393,8 +393,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   (boats, buoy, shark) loads with props.glb on Low Key only
   (`WorldProps`' `extra`). New surfaces: `lamp_glow` / `lantern_glow` glow
   as lamps, `window_glow` lights warm at night (`SURF.window`).
-- **Lived-in clutter** (`world/islandClutter.ts`): the yards, shops,
-  boathouses, beach and verges, last of the dressing; see
+- **Lived-in clutter** (`world/islandClutter.ts`): the yards (mailboxes,
+  gnomes and the rest), shops, boathouses, beach, verges and the
+  junctions' stop signs, last of the dressing; see
   [world.md](world.md) *Lived-in clutter*.
 - **Grass** (`render/island/grassGlsl.ts`, shared by the ground and the
   boulevard's median): lush, bluer and sun-bleached stretches; dry patches,
@@ -528,7 +529,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   35–150 m ring as the player goes round (`cityLife.maintainSpots`), so
   tows and thefts don't empty the car parks. Cars in them are flagged
   `parked` (alarms, reactions and tows treat them as parked; the player's
-  winch, like the grid's, won't take them).
+  winch, like the grid's, won't take them). `Population` keeps which car
+  holds which spot, so a spot is taken only while its own car is still
+  parked on it (a car shoved off frees it, and a refill never stacks a
+  copy on a spot); spots inside a lot's building box are dropped in
+  `lowKey.ts`. Both caused a pile of identical cars at a shop (0.54.0).
 - **Bus stops** (`world/islandStops.ts`, from islandWorld.ts): up to ten
   shelters (nine on seed 1337) at the middle of the longest boulevard and
   street lanes, 140 m apart, 28 m from junctions, clear of the stations,

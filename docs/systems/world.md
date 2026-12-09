@@ -246,6 +246,19 @@ and every new program is compiled behind the current frame.
   knockables; the planting is drawn only. Every street prop kind has to
   be in `STREET_FAMILY` or `TREE_FAMILY` (`render/worldProps.ts`) or it
   never draws; the clutter test checks.
+  Signs and ornaments (seven more kinds, also `CLUTTER_KINDS`): a
+  `stop_sign` on the right kerb of each road into a junction without
+  lights where three or more roads meet, facing the cars (City:
+  `world/streetSigns.ts`, `SIGNAL_BACK` back from the middle, through the
+  placer after the furniture; Low Key: 1 m before each lane's end, off the
+  carriageways), and one `street_sign` name post per junction with
+  lights (a hashed corner in the City; the far kerb of the first lane in
+  on Low Key). The stop sign's plate and the yard sign lean back so the
+  overhead camera sees their faces. Low Key's yards add a `mailbox_post`
+  (in a tint from `MAILBOXES`) beside the driveway's mouth at 90% of
+  houses and 70% of trailers (by the path if there's no driveway), and
+  sometimes gnomes (18%), a bird bath (14%), a wishing well (5%, houses)
+  and a FOR SALE `yard_sign` (7%). All are knockables.
 - **Road works** (`world/roadworks.ts`): 18 sites round the city, each
   closing the strip of road between the kerb and a traffic lane for 20–26
   m of a block: a ROAD WORK A-frame facing the traffic, a taper of four

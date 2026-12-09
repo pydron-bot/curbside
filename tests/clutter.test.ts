@@ -7,6 +7,7 @@ import { dressCity } from '../src/world/dressing';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { generatePickups } from '../src/world/pickups';
 import { placeKickers, placeRamps } from '../src/world/ramps';
+import { hasSignals } from '../src/world/signals';
 import { STREET_PROP_KINDS, type StreetProp } from '../src/world/streetProps';
 
 /** Root names in a GLB (its JSON chunk). */
@@ -43,8 +44,8 @@ describe('the lived-in clutter', () => {
     it('dresses the parks, plazas, shopfronts and alleys', () => {
       const n = count(clutter);
       for (const kind of ['shrub', 'shrub_flower', 'hedge', 'potted_plant', 'trash_bags', 'cardboard_boxes']) expect(n[kind] ?? 0, kind).toBeGreaterThan(20);
-      // Enough to notice, not a carpet: the furniture was some 8,000 props before.
-      expect(clutter.length).toBeLessThan(1600);
+      // Enough to notice, not a carpet: the furniture was some 8,000 props before (the junctions' signs aside).
+      expect(clutter.filter((p) => p.kind !== 'stop_sign' && p.kind !== 'street_sign').length).toBeLessThan(1600);
     });
 
     it("plants shrubs and hedges on a park's grass, off its paths, bed and court", () => {
@@ -68,6 +69,22 @@ describe('the lived-in clutter', () => {
           const byDumpster = dumpsters.some((d) => Math.hypot(d.x - p.x, d.z - p.z) < 2.2);
           expect(byDumpster || city.blocks[k]?.kind === 'lot', `${p.kind} at ${p.x}, ${p.z}`).toBe(true);
         }
+      }
+    });
+
+    it('stands a stop sign facing each approach to a junction without lights, and a name post at one with', () => {
+      const n = count(clutter);
+      expect(n.stop_sign ?? 0).toBeGreaterThan(50);
+      expect(n.street_sign ?? 0).toBeGreaterThan(10);
+      for (const p of clutter.filter((q) => q.kind === 'stop_sign' || q.kind === 'street_sign')) {
+        const ix = Math.round(p.x / BLOCK_SIZE);
+        const iz = Math.round(p.z / BLOCK_SIZE);
+        expect(hasSignals(ix, iz), `${p.kind} at ${p.x}, ${p.z}`).toBe(p.kind === 'street_sign');
+        // On the pavement, not the road.
+        expect(fromCentreline(p.x, p.z)).toBeGreaterThan(ROAD_WIDTH / 2);
+        expect(fromCentreline(p.x, p.z)).toBeLessThan(ROAD_WIDTH / 2 + SIDEWALK);
+        // The plate looks back up the road, away from the junction, at the cars coming.
+        if (p.kind === 'stop_sign') expect(Math.sin(p.heading) * (p.x - ix * BLOCK_SIZE) + Math.cos(p.heading) * (p.z - iz * BLOCK_SIZE)).toBeGreaterThan(5);
       }
     });
   });
@@ -115,6 +132,17 @@ describe('the lived-in clutter', () => {
         }
       }
       expect(bad).toEqual([]);
+    });
+
+    it('signs the junctions, and gives most homes a mailbox by the driveway', () => {
+      const n = count(clutter);
+      expect(n.stop_sign ?? 0).toBeGreaterThan(10);
+      const homes = world.island.lots.filter((l) => l.kind === 'house' || l.kind === 'trailer');
+      expect(n.mailbox_post ?? 0).toBeGreaterThan(homes.length * 0.6);
+      for (const p of clutter.filter((q) => q.kind === 'mailbox_post')) {
+        expect(homes.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < Math.hypot(l.w, l.d) / 2 + 10), `mailbox at ${p.x}, ${p.z}`).toBe(true);
+      }
+      for (const kind of ['garden_gnome', 'bird_bath', 'yard_sign']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
     });
 
     it('lays the kayaks and boards by the water', () => {

@@ -21,7 +21,10 @@ export const CHANGELOG: readonly Release[] = [
     notes: [
       'Both maps look lived in: shrubs, flowering bushes and clipped hedges in the City\'s parks, potted plants on the plazas and outside shops, bin bags and boxes by the dumpsters, junk on the waste lots.',
       'Low Key\'s yards have palmettos, agaves, pink flamingos, lawn chairs and bikes; kayaks and surfboards by the houses near the water; lobster traps round the boathouses; coolers under the beach umbrellas.',
-      'Drive through the pots, bags, boxes, pallets, flamingos, coolers, chairs and bikes and they go flying.',
+      'Stop signs at the junctions without lights and street-name posts at the ones with, on both maps.',
+      'Low Key homes get mailboxes by the driveway, and some yards garden gnomes, bird baths, a wishing well or a FOR SALE sign.',
+      'Drive through the pots, bags, boxes, pallets, flamingos, coolers, chairs, bikes, signs and gnomes and they go flying.',
+      'Fixed a pile of identical parked cars building up in front of a Low Key shop.',
     ],
   },
   {

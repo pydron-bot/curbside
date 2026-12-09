@@ -77,6 +77,14 @@ describe('Low Key', () => {
     expect(island.parked.length).toBeGreaterThan(20);
   });
 
+  it('parks no car in a building (a car put back there is shoved out, and upkeep puts another: a pile)', () => {
+    const boxes = island.lots.map((l) => ({ cx: l.x, cz: l.z, hx: l.w / 2, hz: l.d / 2, rot: l.rot }));
+    for (const p of island.parked) {
+      const car = { cx: p.x, cz: p.z, hx: 0.9, hz: 2.1, rot: p.heading };
+      expect(boxes.some((b) => obbOverlap(b, car)), `a car at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false);
+    }
+  });
+
   it('names its areas: the strip at the spawn, the marina, the point, the beach, the west end', () => {
     const at = lowKeyAreaOf(island);
     const lot = (k: string) => island.lots.find((l) => l.kind === k)!;

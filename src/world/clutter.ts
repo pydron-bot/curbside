@@ -34,6 +34,13 @@ export const CLUTTER_KINDS: ReadonlySet<StreetPropKind> = new Set<StreetPropKind
   'lawn_chairs',
   'lobster_traps',
   'bicycle',
+  'stop_sign',
+  'street_sign',
+  'mailbox_post',
+  'yard_sign',
+  'garden_gnome',
+  'bird_bath',
+  'wishing_well',
 ]);
 
 /** Shrubs per park block (a merged park gets as many per block it covers), and a clump's spread, m. */

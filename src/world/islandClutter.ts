@@ -13,6 +13,8 @@
  */
 import type { Rect } from './city';
 import { StaticGrid } from './collision';
+import { GraphSignals } from './graphSignals';
+import type { Pose } from './roadGraph';
 import { SIDEWALK_W, insidePoly, type Lot, type LowKeyIsland } from './lowKey';
 import { mulberry32 } from './random';
 import type { StreetProp, StreetPropKind } from './streetProps';
@@ -47,6 +49,11 @@ const ROOM: Partial<Record<StreetPropKind, number>> = {
   surfboards: 0.6,
   cooler: 0.35,
   lobster_traps: 0.9,
+  mailbox_post: 0.3,
+  yard_sign: 0.4,
+  garden_gnome: 0.3,
+  bird_bath: 0.4,
+  wishing_well: 0.95,
 };
 /** Houses near the water (the coast within this, m) keep kayaks and surfboards. */
 const WATERSIDE = 45;
@@ -54,6 +61,8 @@ const WATERSIDE = 45;
 const COOLERS = ['#d0342c', '#2f6fc0', '#2fb5a8', '#f2f2f2'];
 const KAYAKS = ['#f2c21b', '#f07a1e', '#d0342c', '#2fb5a8', '#8bd03c'];
 const BOARDS = ['#f2f2f2', '#2fb5a8', '#f4a3c0', '#f2c21b', '#3f7fd8'];
+/** Mailboxes: black, white, silver, the odd painted one. */
+const MAILBOXES = ['#22252a', '#22252a', '#f2f2f2', '#9aa3ab', '#9aa3ab', '#2fb5a8', '#d0342c'];
 const BIKES = ['#2fb5a8', '#f07a5a', '#9ad0b5', '#f2c21b', '#d0342c', '#7a5fd0'];
 
 export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken: readonly Taken[], solids: readonly Rect[]): StreetProp[] {
@@ -103,14 +112,14 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
     }
   }
   /** Off the roads and their sidewalks (junctions too) with `r` to spare (r under the 3 m margin). */
-  const offStreet = (x: number, z: number, r: number) => {
+  const offStreet = (x: number, z: number, r: number, pavement = SIDEWALK_W) => {
     for (const o of cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
       const ax = segs[o];
       const az = segs[o + 1];
       const dx = segs[o + 2] - ax;
       const dz = segs[o + 3] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(ax + dx * t - x, az + dz * t - z) < segs[o + 4] + r) return false;
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) < segs[o + 4] - SIDEWALK_W + pavement + r) return false;
     }
     // A junction's disc is its widest road's half plus 2 m: inside the 3 m sidewalks' reach above.
     return true;
@@ -180,6 +189,7 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
     return r < 0.35 ? 'shrub' : r < 0.7 ? 'shrub_flower' : 'palmetto';
   };
 
+  junctionSigns();
   for (const l of island.lots) {
     if (l.kind === 'house' || l.kind === 'trailer') yard(l);
     else if (l.kind === 'shop' || l.kind === 'motel') shop(l);
@@ -189,9 +199,65 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
   verges();
   return out;
 
+  /**
+   * A stop sign on the right kerb of each road arriving at a junction without lights where three or more
+   * meet, facing the cars; a street-name post at each junction with lights.
+   */
+  function junctionSigns(): void {
+    const signals = new GraphSignals(g);
+    const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+    const named = new Set<number>();
+    // On the pavement, so off the carriageways only (a crossing road can be close where they meet at a slant),
+    // clear of what's there, the buildings and the water.
+    const sign = (kind: StreetPropKind, x: number, z: number, heading: number) => {
+      if (!offStreet(x, z, 0.2, 0) || !free(x, z, 0.35) || inside(x, z, 0.2) || onPad(x, z, 0.2) || onPier(x, z, 0.3) || ground.wet(x, z)) return;
+      out.push({ kind, x, z, heading, scale: 1, phase: 0, eastWest: false });
+      take({ x, z, r: 0.35 });
+    };
+    for (let lane = 0; lane < g.edges.length * 2; lane++) {
+      const node = g.laneTo(lane);
+      if (g.nodes[node].edges.length < 3) continue;
+      const width = g.edges[lane >> 1].width;
+      if (signals.signalled(lane)) {
+        // The names once per junction, on the far kerb of the first road in (the lights' pole is on the near one).
+        if (named.has(node)) continue;
+        named.add(node);
+        g.lanePose(lane, g.laneEnd(lane) - 1, -(width / 2 + 0.6), P);
+        sign('street_sign', P.x, P.z, 0);
+        continue;
+      }
+      g.lanePose(lane, g.laneEnd(lane) - 1, width / 2 + 0.6, P);
+      sign('stop_sign', P.x, P.z, Math.atan2(-P.tx, -P.tz));
+    }
+  }
+
+  /** The lot's driveway (a pad without bays along its side), as (across, front end along) in the lot's frame; null if none. */
+  function driveway(l: Lot): { u: number; v: number; hw: number } | null {
+    const s = Math.sin(l.rot);
+    const c = Math.cos(l.rot);
+    for (const p of island.pads) {
+      if (p.bays || Math.abs(p.rot - l.rot) > 1e-6) continue;
+      const dx = p.x - l.x;
+      const dz = p.z - l.z;
+      const u = dx * c - dz * s;
+      const v = dx * s + dz * c;
+      if (Math.abs(u) > l.w / 2 + p.w + 1 || Math.abs(v) > l.d / 2 + p.d) continue;
+      return { u, v: v + p.d / 2, hw: p.w / 2 };
+    }
+    return null;
+  }
+
   function yard(l: Lot): void {
     const trailer = l.kind === 'trailer';
     const front = l.d / 2;
+    // The mailbox on its post at the sidewalk, beside the driveway's mouth (else by the front path), facing the road.
+    if (rand() < (trailer ? 0.7 : 0.9)) {
+      const d = driveway(l);
+      const h = d ? null : g.nearest(l.x, l.z, 40, hit);
+      const setback = h ? h.dist - g.edges[h.edge].width / 2 - SIDEWALK_W - l.d / 2 : 0;
+      const p = d ? at(l, d.u - Math.sign(d.u) * (d.hw + 0.5), d.v - 0.45) : at(l, 1.1, front + setback - 0.45);
+      if (d || h) put('mailbox_post', p.x, p.z, l.rot + (rand() - 0.5) * 0.1, 1, pick(MAILBOXES));
+    }
     // Planting along the front, a gap at the door.
     if (rand() < (trailer ? 0.45 : 0.7)) {
       for (let u = -l.w / 2 + 0.7; u <= l.w / 2 - 0.7; u += 1.7) {
@@ -232,6 +298,28 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
     for (let k = rand() < 0.3 ? 1 + Math.floor(rand() * 2) : 0; k > 0; k--) {
       const p = yardAt();
       put('agave', p.x, p.z, rand() * 6.28, 0.8 + rand() * 0.4);
+    }
+    // Lawn ornaments: gnomes (big enough to see), a bird bath, now and then a wishing well.
+    for (let k = rand() < 0.18 ? 1 + Math.floor(rand() * 3) : 0; k > 0; k--) {
+      const p = yardAt();
+      put('garden_gnome', p.x, p.z, l.rot + (rand() - 0.5) * 1.2, 1.5 + rand() * 0.2);
+    }
+    if (rand() < 0.14) {
+      const p = yardAt();
+      put('bird_bath', p.x, p.z, rand() * 6.28, 1.1);
+    }
+    if (!trailer && rand() < 0.05) {
+      const p = yardAt();
+      put('wishing_well', p.x, p.z, l.rot + (rand() - 0.5) * 0.6);
+    }
+    // For sale: a board out front by the sidewalk, facing the road.
+    if (rand() < 0.07) {
+      const h = g.nearest(l.x, l.z, 40, hit);
+      if (h) {
+        const setback = h.dist - g.edges[h.edge].width / 2 - SIDEWALK_W - l.d / 2;
+        const p = at(l, (rand() < 0.5 ? -1 : 1) * (1.6 + rand() * Math.max(0, l.w / 2 - 2)), front + setback - 1.3);
+        put('yard_sign', p.x, p.z, l.rot + (rand() - 0.5) * 0.2, 1.2);
+      }
     }
     if (rand() < (trailer ? 0.3 : 0.18)) {
       const p = yardAt();

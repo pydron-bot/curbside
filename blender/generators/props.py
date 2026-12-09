@@ -178,6 +178,14 @@ def mats():
         "agave_blue": material("agave_blue", (112, 152, 130), 0.8),
         "palmetto": material("palmetto", (66, 128, 66), 0.85),
         "trap_mesh": material("trap_mesh", (72, 108, 98), 0.8),
+        # Signs and lawn ornaments (round 4).
+        "stop_red": material("stop_red", (196, 30, 32), 0.5),
+        "street_green": material("street_green", (26, 112, 66), 0.5),
+        "stone": material("stone", (156, 150, 140), 0.95),
+        "water_blue": material("water_blue", (112, 176, 214), 0.2),
+        "gnome_blue": material("gnome_blue", (52, 86, 178), 0.7),
+        "skin": material("skin", (236, 184, 152), 0.8),
+        "shingle": material("shingle", (124, 62, 46), 0.9),
     }
 
 
@@ -1391,6 +1399,89 @@ def bicycle(m):
     ]
 
 
+
+def _name_blades(m, name, z):
+    # Two street-name blades crossed on the pole top: read from above as a green cross.
+    return [
+        open_box(f"{name}_blade_x", (1.0, 0.03, 0.17), (0, 0, z), m["street_green"]),
+        open_box(f"{name}_blade_y", (0.03, 1.0, 0.17), (0, 0, z + 0.19), m["street_green"]),
+    ]
+
+
+def stop_sign(m):
+    # A stop sign facing the traffic (-Y). The plate leans back 55 degrees so the overhead camera sees the
+    # red octagon (upright it is a red line from above); no name blades, which would cross it out from there.
+    plate = cylinder("stop_sign_plate", 0.42, 0.03, (0, -0.06, 2.1), m["stop_red"], verts=8, rotation=(90, 0, 22.5))
+    rotate(plate, (0, 22.5, 0), pivot=(0, -0.06, 2.1))
+    word = open_box("stop_sign_word", (0.5, 0.012, 0.11), (0, -0.082, 2.1), m["white"])
+    for part in (plate, word):
+        rotate(part, (-55, 0, 0), pivot=(0, -0.06, 2.1))
+    return [
+        cylinder("stop_sign_pole", 0.04, 2.1, (0, 0, 1.05), m["metal"], verts=5),
+        plate,
+        word,
+    ]
+
+
+def street_sign(m):
+    # The street names on their own pole, at a corner with lights.
+    return [cylinder("street_sign_pole", 0.04, 3.1, (0, 0, 1.55), m["metal"], verts=5), *_name_blades(m, "street_sign", 2.95)]
+
+
+def mailbox_post(m):
+    # A roadside mailbox on a wooden post: the box in the instance's paint, the red flag up.
+    return [
+        open_box("mailbox_post_post", (0.1, 0.1, 1.04), (0, 0, 0.52), m["wood"]),
+        open_box("mailbox_post_box", (0.26, 0.52, 0.14), (0, -0.04, 1.11), m["paint"]),
+        cylinder("mailbox_post_roof", 0.13, 0.52, (0, -0.04, 1.18), m["paint"], verts=8, rotation=(90, 0, 0)),
+        open_box("mailbox_post_flag", (0.015, 0.06, 0.2), (0.15, 0.08, 1.3), m["flag_red"]),
+    ]
+
+
+def yard_sign(m):
+    # A FOR SALE board on two legs facing the street (-Y): white with a red band, leaning back
+    # (pushed into the lawn) so it shows from overhead.
+    parts = [
+        open_box("yard_sign_legs", (0.66, 0.03, 0.9), (0, 0, 0.45), m["metal"]),
+        open_box("yard_sign_board", (0.62, 0.025, 0.44), (0, -0.02, 0.72), m["white"]),
+        open_box("yard_sign_band", (0.62, 0.012, 0.13), (0, -0.04, 0.87), m["stop_red"]),
+        open_box("yard_sign_rider", (0.5, 0.02, 0.1), (0, -0.02, 1.02), m["street_green"]),
+    ]
+    for part in parts:
+        rotate(part, (-40, 0, 0), pivot=(0, 0, 0))
+    return parts
+
+
+def garden_gnome(m):
+    # A garden gnome, half a metre: blue coat, white beard, red hat.
+    return [
+        cylinder("garden_gnome_coat", 0.13, 0.26, (0, 0, 0.13), m["gnome_blue"], verts=7, radius2=0.09),
+        ico("garden_gnome_face", 0.08, (0, -0.02, 0.32), m["skin"], subdiv=1),
+        hull("garden_gnome_beard", [(-0.07, -0.08, 0.31), (0.07, -0.08, 0.31), (0, -0.12, 0.18), (-0.05, -0.03, 0.24), (0.05, -0.03, 0.24)], m["white"]),
+        cylinder("garden_gnome_hat", 0.09, 0.24, (0, 0.01, 0.48), m["stop_red"], verts=7, radius2=0.0),
+    ]
+
+
+def bird_bath(m):
+    # A stone bird bath: foot, column, a basin of water.
+    return [
+        prism("bird_bath_stand", [(0.0, 0.2), (0.07, 0.16), (0.12, 0.08), (0.62, 0.07), (0.7, 0.16)],
+              [m["stone"], m["stone"], m["stone"], m["stone"]], m["stone"], verts=7),
+        prism("bird_bath_basin", [(0.68, 0.22), (0.8, 0.36), (0.84, 0.36)], [m["stone"], m["stone"]], m["water_blue"], verts=8),
+    ]
+
+
+def wishing_well(m):
+    # A garden wishing well: a stone ring, dark water, two posts and a little shingled roof.
+    return [
+        prism("wishing_well_ring", [(0.0, 0.66), (0.6, 0.62), (0.66, 0.66)], [m["stone"], m["stone"]], m["trench"], verts=10),
+        open_box("wishing_well_posts", (1.36, 0.09, 1.5), (0, 0, 0.75), m["wood"]),
+        open_box("wishing_well_beam", (1.4, 0.07, 0.07), (0, 0, 1.3), m["wood"]),
+        hull("wishing_well_roof", [(-0.82, -0.62, 1.45), (0.82, -0.62, 1.45), (-0.82, 0.62, 1.45), (0.82, 0.62, 1.45),
+                                   (-0.82, 0, 1.9), (0.82, 0, 1.9)], m["shingle"]),
+    ]
+
+
 PROPS = {
     "streetlamp": streetlamp, "traffic_light": traffic_light, "hydrant": hydrant, "bench": bench,
     "trash_bin": trash_bin, "dumpster": dumpster, "bollard": bollard, "newspaper_box": newspaper_box,
@@ -1422,6 +1513,9 @@ PROPS = {
     "potted_plant": potted_plant, "trash_bags": trash_bags, "cardboard_boxes": cardboard_boxes, "pallets": pallets,
     "lawn_flamingo": lawn_flamingo, "cooler": cooler, "surfboards": surfboards, "kayak": kayak,
     "lawn_chairs": lawn_chairs, "lobster_traps": lobster_traps, "bicycle": bicycle,
+    # Signs and lawn ornaments (round 4).
+    "stop_sign": stop_sign, "street_sign": street_sign, "mailbox_post": mailbox_post, "yard_sign": yard_sign,
+    "garden_gnome": garden_gnome, "bird_bath": bird_bath, "wishing_well": wishing_well,
 }
 
 

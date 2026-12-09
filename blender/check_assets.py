@@ -62,6 +62,12 @@ LIVED_IN = {
     "trash_bags": 120, "cardboard_boxes": 60, "pallets": 120, "lawn_flamingo": 80, "cooler": 30,
     "surfboards": 50, "kayak": 50, "lawn_chairs": 90, "lobster_traps": 80, "bicycle": 60,
 }
+# Signs and lawn ornaments (round 4).
+SIGNS_AND_ORNAMENTS = {
+    "stop_sign": 70, "street_sign": 50, "mailbox_post": 60, "yard_sign": 50, "garden_gnome": 70,
+    "bird_bath": 110, "wishing_well": 90,
+}
+LIVED_IN.update(SIGNS_AND_ORNAMENTS)
 PROP_BUDGET_OVERRIDE.update(LIVED_IN)
 REQUIRED_ROOTS["props.glb"] |= set(LIVED_IN)
 # Named child nodes the code reads (wire anchors, the shark's bones).
