@@ -10,9 +10,9 @@
  *
  * Take the truck, knock its driver out or get into the towed car and the
  * tow's off: the car stays where it is, an ordinary abandoned car. Never
- * towed: cars an activity needs, police cars, scene cars, bikes and the big
- * models, anything still burning, and the car the player just left unless
- * it's a wreck. BUSY: held off by a timed race and the cold open, fewer
+ * towed: cars an activity needs, police cars, scene cars, bikes, anything
+ * still burning, and the car the player just left unless it's a wreck (a bus
+ * or a fire truck left in the road goes, on the same hook). BUSY: held off by a timed race and the cold open, fewer
  * while you're wanted (your pursuit's wrecks get towed too).
  */
 import { isBike, type VehicleControls } from '../../entities/vehicle';
@@ -31,8 +31,8 @@ import type { Pose as GraphPose, RoadGraph, RoadHit } from '../../world/roadGrap
 export const TOW_RANGE = 110;
 /** Chance a pick may take a parked car (wrecks and abandoned cars always may). */
 const PARKED_CHANCE = 0.5;
-/** Cars longer than this (half-length, m) are too big for the hook. */
-const MAX_REACH = 3.3;
+/** Vehicles longer than this (half-length, m) are too big for the hook: a bus (6.1) just goes. */
+const MAX_REACH = 6.2;
 /** The winch takes this long, s. */
 export const WINCH_SECONDS = 2.5;
 /** The truck lines up this far to the side of the car's line, m. */
@@ -98,7 +98,7 @@ export class Tows implements Scene, SceneDriver {
   }
 
   constructor(private readonly life: SceneCtx) {
-    life.clock.define('tow', { every: [45, 90], cap: MAX_TOWS, first: 25, range: TOW_RANGE, hold: BUSY, pace: WANTED_PACE });
+    life.clock.define('tow', { every: [30, 60], cap: MAX_TOWS, first: 20, range: TOW_RANGE, hold: BUSY, pace: WANTED_PACE });
   }
 
   get running(): number {
@@ -185,9 +185,9 @@ export class Tows implements Scene, SceneDriver {
     if (isBike(v.archetype) || v.police || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) return false;
     // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
     if (life.accidents.waiting(v)) return false;
-    // On a road graph, a car off the carriageway (a car park, a driveway) only if it's parked and the truck can
-    // winch it out from the kerb: it would wedge itself on the pavement getting in, and couldn't back out.
-    return !g || onCarriageway(g, v.sim.x, v.sim.z) || (v.parked === true && this.kerbFor(v) !== null);
+    // On a road graph, a car off the carriageway (a car park, a driveway, a verge it was dumped on) only if the
+    // truck can winch it out from the kerb: it would wedge itself on the pavement getting in, and couldn't back out.
+    return !g || onCarriageway(g, v.sim.x, v.sim.z) || this.kerbFor(v) !== null;
   }
 
   /** Pick the car to tow and send a truck for it. */
