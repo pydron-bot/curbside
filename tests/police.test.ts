@@ -108,6 +108,46 @@ describe('police spawns', () => {
   });
 });
 
+describe('a car that can\'t get any nearer', () => {
+  const depot = () => ({
+    takeVehicle: (archetype: Vehicle['archetype'], paint: string): Vehicle => {
+      const sim = createVehicleState();
+      return { archetype, paint, sim, prev: { ...sim }, mesh: { siren: false }, ai: null, damage: createDamage(), wreckAge: 0, charred: false } as unknown as Vehicle;
+    },
+    retireVehicle: () => {},
+    addPed: (agent: CrowdPed['agent']) => ({ agent, prev: { ...agent.s } }) as unknown as CrowdPed,
+    removePed: () => {},
+  });
+  // The cars here never move (nothing drives them): stuck wherever they turned up, as on a beach's road end.
+  const run = (inCar: boolean, seconds: number) => {
+    const police = new PoliceForce(depot(), () => {});
+    const suspect = { x: 20, z: 30, vx: 0, vz: 0, heading: 0, inCar, armed: false, down: false, car: null, active: true };
+    const ctx: PoliceContext = { stars: 1, tracked: true, suspect, view: viewAround(20, 30), grid, rand: random(3) };
+    police.report(suspect);
+    for (let i = 0; i < 60 * seconds; i++) {
+      // Spawned at speed: brought to a stop at once, nowhere to go.
+      for (const u of police.units) if (u.vehicle) u.vehicle.sim.vx = u.vehicle.sim.vz = 0;
+      police.step(DT, ctx);
+    }
+    return police;
+  };
+
+  it('lets its crew out to go after someone on foot (a beach, the sea), however far off', () => {
+    const police = run(false, 8);
+    const out = police.units.filter((u) => u.officers.length > 0);
+    expect(out.length).toBeGreaterThan(0);
+    for (const u of out) expect(Math.hypot(u.vehicle!.sim.x - 20, u.vehicle!.sim.z - 30)).toBeGreaterThan(18);
+    // Out after them, not standing by the car.
+    for (const u of out) for (const o of u.officers) expect(o.agent.mode).toBe('arrest');
+  });
+
+  it('but keeps them in after a car', () => {
+    const police = run(true, 8);
+    expect(police.units.length).toBeGreaterThan(0);
+    expect(police.units.every((u) => u.officers.length === 0)).toBe(true);
+  });
+});
+
 describe('roadblocks', () => {
   it('blocks the road ahead of a car speeding along it, out of view, mid-block', () => {
     const spot = roadblockSpot(0, 100, 0, -30, viewAround(0, 100))!;

@@ -12,7 +12,7 @@ import { FrameSystems, type FrameContext } from './core/frameSystems';
 import { expose, exposeGetter, installDebugHandle } from './core/debugHandle';
 import { UpdateGate } from './core/updateGate';
 import { PLAYER_ON_FOOT, copyPedState, stepPedestrian } from './entities/pedestrian';
-import { SWIM, SWIM_DEPTH, Sinking, standHeight, type SinkHooks } from './systems/water';
+import { SWIM, SWIM_DEPTH, Sinking, WADE, standHeight, swimsAt, type SinkHooks } from './systems/water';
 import { DECK_TOP } from './world/islandWater';
 import { Shark, type SharkHooks } from './systems/shark';
 import { SharkFin } from './render/island/sharkFin';
@@ -811,7 +811,8 @@ const people = new PeoplePose({
   locked: () => combat.lock !== null,
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
-  standY: () => (playerSwimming() ? -SWIM_DEPTH : playerOnDeck() ? DECK_TOP : 0),
+  // Wading in deeper by the metre, then swimming low in it.
+  standY: () => (playerSwimming() ? -SWIM_DEPTH : lowKey && !player.driving ? standHeight(lowKey.water, DECK_TOP, player.ped.x, player.ped.z) : 0),
   groundY: lowKey ? (x, z) => standHeight(lowKey.water, DECK_TOP, x, z) : undefined,
 });
 expose('people', people);
@@ -1165,18 +1166,18 @@ const sharkHooks: SharkHooks = {
     player.hurt(1e6);
   },
 };
-/** On foot in Low Key's sea: no aiming, shooting or punching there. */
+/** On foot out of their depth in Low Key's sea: no aiming, shooting or punching there (wading in the shallows is fine). */
 function playerSwimming(): boolean {
-  return lowKey !== null && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z);
+  return lowKey !== null && !player.driving && swimsAt(lowKey.water, player.ped.x, player.ped.z);
+}
+/** In the water but on their feet (the shallows): slowed, still armed. */
+function playerWading(): boolean {
+  return lowKey !== null && !player.driving && lowKey.water.wet(player.ped.x, player.ped.z) && !swimsAt(lowKey.water, player.ped.x, player.ped.z);
 }
 /** The surf is heard this far inland, m; a nearby gull cries every few seconds (s), heard this far off (m). */
 const SURF_REACH = 70;
 const GULL_CRY_EVERY = [3, 9] as const;
 const GULL_CRY_REACH = 60;
-/** On foot on one of Low Key's pier decks (stood on top of it, not in it). */
-function playerOnDeck(): boolean {
-  return lowKey !== null && !player.driving && lowKey.water.deck(player.ped.x, player.ped.z);
-}
 /** Past the shark (god mode): the current carries a swimmer back toward the island, off the map's edge. */
 const OPEN_SEA = -120;
 function keepNearShore(p: { x: number; z: number; vx: number; vz: number }): void {
@@ -1249,11 +1250,11 @@ function simulate(dt: number) {
   if (sinking) sinking.step(vehicles, dt, sinkHooks);
 
   copyPedState(player.prev, player.ped);
-  const swimming = !driving && !hold && lowKey !== null && lowKey.water.wet(player.ped.x, player.ped.z);
+  const swimming = !driving && !hold && playerSwimming();
   if (!driving && !hold) {
     if (swimming && !wasSwimming && !attract.active) events.emit({ type: 'splash', x: player.ped.x, z: player.ped.z, car: false, byPlayer: true });
     wasSwimming = swimming;
-    stepPedestrian(player.ped, player.down || attract.active ? NO_MOVE : input.readMove(), swimming ? SWIM : PLAYER_ON_FOOT, dt);
+    stepPedestrian(player.ped, player.down || attract.active ? NO_MOVE : input.readMove(), swimming ? SWIM : playerWading() ? WADE : PLAYER_ON_FOOT, dt);
     if (swimming) keepNearShore(player.ped);
     // Twin-stick: face the lock-on or the aim while walking (strafe), not the way you walk.
     const face = combat.lockHeading() ?? aimHeadingNow;

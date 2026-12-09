@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAIL_AFTER, SINK_DEPTH, SINK_SECONDS, Sinking, type SinkSim } from '../src/systems/water';
+import { BAIL_AFTER, SINK_DEPTH, SINK_SECONDS, SWIM_DEPTH, Sinking, WADE_OUT, standHeight, swimsAt, type SinkSim } from '../src/systems/water';
 import { CAR_DEPTH, islandWater } from '../src/world/islandWater';
 import { generateLowKey } from '../src/world/lowKey';
 import { bakeIslandField, coastDistance } from '../src/world/islandField';
@@ -132,5 +132,19 @@ describe('Low Key water', () => {
     expect(found).toBe(true);
     // The open sea's corner is a long way from anywhere.
     expect(water.offshore(island.bounds.minX + 5, island.bounds.minZ + 5)).toBeGreaterThan(60);
+  });
+});
+
+describe('wading and swimming', () => {
+  // The coast at x = 0, the sea beyond; wet past the surf.
+  const w = { wet: (x: number) => x > 0.8, deck: () => false, shore: (x: number) => -x };
+  it('stands in the shallows, armed, and swims out of their depth', () => {
+    expect(swimsAt(w, 0.5, 0)).toBe(false);
+    expect(swimsAt(w, 1.5, 0)).toBe(false);
+    expect(swimsAt(w, WADE_OUT + 0.1, 0)).toBe(true);
+    // Deeper by the step while wading, never deeper than a swimmer.
+    expect(standHeight(w, 0.75, 1.5, 0)).toBeLessThan(0);
+    expect(standHeight(w, 0.75, 1.5, 0)).toBeGreaterThan(-SWIM_DEPTH);
+    expect(standHeight(w, 0.75, 30, 0)).toBe(-SWIM_DEPTH);
   });
 });

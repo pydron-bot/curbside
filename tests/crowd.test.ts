@@ -215,3 +215,25 @@ describe('the injured', () => {
     expect(p.mode).not.toBe('down');
   });
 });
+
+describe('an officer running someone down', () => {
+  it('goes round a building in the way rather than into its wall for good', () => {
+    // A long wall square across the way, the goal behind it.
+    const grid = new StaticGrid([{ minX: -15, maxX: 4, minZ: 10, maxZ: 12 }]);
+    const p = spawnPed(0, 0, 0, 0, random(2));
+    p.s.x = -2;
+    p.s.z = 0;
+    p.role = 'cop';
+    p.mode = 'arrest';
+    p.timer = 5;
+    p.goalX = -5;
+    p.goalZ = 30;
+    const target = { x: -5, z: 30, inCar: false, alive: true };
+    for (let i = 0; i < 60 * 20; i++) {
+      p.timer = 5;
+      stepCrowdPed(p, [], random(3), 1 / 60, target);
+      collidePedStatic(p.s, grid);
+    }
+    expect(Math.hypot(p.s.x + 5, p.s.z - 30)).toBeLessThan(2);
+  });
+});

@@ -101,6 +101,15 @@ export interface PedAgent {
   suspect?: boolean;
   /** In 'arrest' mode, walks to the goal rather than running (a warden marching on a busker). */
   march?: boolean;
+  /**
+   * In 'arrest' mode, going round something in the way (a building, a wall): seconds left sidestepping,
+   * the side they go round by (kept, so they don't dither), how long they've been stuck, where they were last step.
+   */
+  around?: number;
+  aroundSide?: number;
+  blocked?: number;
+  lastX?: number;
+  lastZ?: number;
   /** A jogger (scenes/walkers.ts): goes round the loop at a run, `pace` of the run speed. */
   jog?: boolean;
   /** The car they last leapt clear of (dodge): scenes/reactions.ts reads it to shake a fist at the player's. */
@@ -148,6 +157,10 @@ const COP_SHOOT_EVERY = 1.5;
 const COP_SHOOT_RANGE = 24;
 /** An officer (anyone a scene walks somewhere) this close to their goal stops, m. */
 export const ARREST_STOP = 0.6;
+/** An officer running slower than this (m/s) is blocked; this long (s) and they go round, for AROUND_SECONDS. */
+const AROUND_HEADWAY = 1;
+const AROUND_AFTER = 0.5;
+const AROUND_SECONDS = 2;
 export const PUNCH_REACH = 1.3;
 const PUNCH_EVERY = 1.0;
 const SHOOT_EVERY = 1.1;
@@ -818,8 +831,31 @@ function stepArrest(p: PedAgent, target: Target | undefined, dt: number): void {
   const dz = p.goalZ - p.s.z;
   const d = len2(dx, dz);
   const run = d > ARREST_STOP;
-  copMove.x = run ? dx / d : 0;
-  copMove.y = run ? -dz / d : 0;
+  let ux = run ? dx / d : 0;
+  let uz = run ? dz / d : 0;
+  // Running at the goal but going nowhere (into a wall, the side of a building): go round it a while.
+  if (run && !p.march && p.lastX !== undefined && dt > 0) {
+    const moved = len2(p.s.x - p.lastX, p.s.z - (p.lastZ ?? p.s.z)) / dt;
+    p.blocked = moved < AROUND_HEADWAY ? (p.blocked ?? 0) + dt : 0;
+    if (p.blocked > AROUND_AFTER && !p.around) {
+      p.aroundSide ??= p.s.heading > 0 ? 1 : -1;
+      p.around = AROUND_SECONDS;
+      p.blocked = 0;
+    }
+  }
+  p.lastX = p.s.x;
+  p.lastZ = p.s.z;
+  if (p.around) {
+    const side = p.aroundSide ?? 1;
+    // Mostly sideways, a little forward: slides along the wall and round its corner.
+    const sx = -uz * side;
+    const sz = ux * side;
+    ux = sx * 0.8 + ux * 0.6;
+    uz = sz * 0.8 + uz * 0.6;
+    p.around = Math.max(0, p.around - dt);
+  }
+  copMove.x = ux;
+  copMove.y = -uz;
   copMove.sprint = d > 2.5 && !p.march;
   stepPedestrian(p.s, copMove, COP_SPEC, dt);
   if (run) return;

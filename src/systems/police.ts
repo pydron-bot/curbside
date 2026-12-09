@@ -72,6 +72,14 @@ export const OFFICER_SIGHT = 40;
 const SIGHT_HZ = 4;
 /** Officers get out when their stopped car is this close to the player, m. */
 const DEPLOY_RANGE = 18;
+/**
+ * Someone on foot where no car can follow (a beach, the sea, a park): a car stopped this long (s) within
+ * FOOT_CHASE_RANGE (m) lets its crew out to go after them on foot, however far.
+ */
+const STALL_SECONDS = 2.5;
+const FOOT_CHASE_RANGE = 140;
+/** Slower than this counts as stopped for that, m/s. */
+const STALL_SPEED = 1.5;
 /** Officers run back to their car when the player drives off this far, m... */
 const RECALL_RANGE = 14;
 /** ...unless they're further than this from it: then they stay on foot. */
@@ -139,6 +147,8 @@ export interface PoliceUnit {
   age: number;
   /** Lost in a smoke cloud (systems/smoke.ts): crawling, stopped with hazards on, or off on a wrong turn. */
   daze: Daze;
+  /** Seconds stopped short of someone on foot (STALL_SECONDS). */
+  stalled: number;
 }
 
 /** Population's lending desk, as the police use it. */
@@ -507,6 +517,7 @@ export class PoliceForce {
       dismissed: false,
       age: 0,
       daze: createDaze(),
+      stalled: 0,
     };
     v.pursuit = driver;
     v.ai = null;
@@ -596,12 +607,17 @@ export class PoliceForce {
     // Left behind: recycled, unless it all comes from the station and it's still nearer than a fresh one would be.
     const st = ctx.station;
     const farBehind = behind > DESPAWN_RANGE && (!st || behind > len2(st.x - t.x, st.z - t.z) + STATION_SWAP);
-    if (!onScreen && !u.seesPlayer && (farBehind || isPursuitHopeless(u.driver))) {
+    // (Not with its crew out on foot: they're still coming.)
+    if (!onScreen && !u.seesPlayer && u.officers.length === 0 && (farBehind || isPursuitHopeless(u.driver))) {
       this.removeUnit(u, true);
       return;
     }
-    // Stopped near the player: the crew gets out.
-    if (u.aboard > 0 && s.active && d < DEPLOY_RANGE && speed(v.sim) < 2.5 && (!s.inCar || len2(s.vx, s.vz) < 3)) {
+    // Stopped short of someone on foot, nowhere nearer to drive: give it a moment, then the crew goes on foot.
+    u.stalled = u.aboard > 0 && s.active && !s.inCar && d < FOOT_CHASE_RANGE && speed(v.sim) < STALL_SPEED ? u.stalled + dt : 0;
+    // Stopped near the player (or stuck short of them): the crew gets out.
+    const near = d < DEPLOY_RANGE && speed(v.sim) < 2.5 && (!s.inCar || len2(s.vx, s.vz) < 3);
+    if (u.aboard > 0 && s.active && (near || u.stalled > STALL_SECONDS)) {
+      u.stalled = 0;
       this.deploy(u, ctx.rand, this.stars >= 2 || u.kind === 'swat' ? u.aboard : 1);
     }
     // From 4 stars, passengers shoot at the player's car.
