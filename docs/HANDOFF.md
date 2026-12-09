@@ -60,7 +60,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   choices; hostile islanders don't call the police on sight and fans give
   nothing extra. **Ask the owner** how the talk panel feels on the phone
   and whether barks are too chatty. **0.47.0** (branch
-  `claude/city-people` until it merges): The City gets the same: about
+  `claude/city-roster` until it merges): The City gets the same: about
   3,000 named people from its buildings and awnings (flats, hotel guests,
   shops, offices, yards, the stations, the hospital), barks and talk-to in
   the city's own voice, memory in the city's save
