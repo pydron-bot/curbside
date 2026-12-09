@@ -426,7 +426,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   sea as the player does (`PeoplePose`'s `groundY`, `standHeight` in
   systems/water.ts: deeper the further out, to `SWIM_DEPTH`).
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
-  `usePigeonSpots` in pigeons.ts), not the grid city's blocks.
+  `usePigeonSpots` in pigeons.ts), not the grid city's blocks, or perch
+  on the car parks' open ground (spread round, as in a plaza) and the
+  decks of piers 3 m wide or more (strung out, standing at DECK_TOP:
+  `Pigeon.floor`), whichever is nearer (`perchNear` in islandSpots.ts).
 - **The pavement scenes** (`Scene.island`; places from
   `world/islandSpots.ts`, tested in `tests/islandSpots.test.ts`, handed over
   by `useIslandScenes` in `game/islandScenes.ts`, one line in main.ts):
@@ -509,7 +512,7 @@ road queries allocates.
 ## Gaps
 
 - A race's finish line isn't drawn (nor is the grid's junction).
-- No pigeons' perches or packages. Nobody jaywalks over the boulevard;
+- No hidden packages (Stage 5). Nobody jaywalks over the boulevard;
   there are no carts on THE STRIP; an argument's or a fight's ring of
   onlookers can stand out in the road (a 3 m sidewalk).
 - No marked crossing at a junction of two roads (a bend), over a causeway

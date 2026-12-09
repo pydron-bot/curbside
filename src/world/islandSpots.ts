@@ -18,6 +18,7 @@ import type { ShopSpot } from './shopSpots';
 import type { VendorKind, VendorSpot } from './streetStops';
 import type { StreetProp } from './streetProps';
 import { inRect } from './islandExtras';
+import { DECK_TOP } from './islandWater';
 import { len2 } from '../core/len';
 
 /** Late places: chucking-out time spills out of these (ShopSpot.late). Every island shop has a neon sign. */
@@ -267,4 +268,39 @@ export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) 
   take(true, CARTS_BEACH, BEACH_KINDS);
   take(false, CARTS_BOULEVARD, BOULEVARD_KINDS);
   return { vendors, props, solids };
+}
+
+/** Pigeons on a car park stay this far in from its edges; on a pier, this far from either end; only piers at least this wide; m. */
+const PERCH_IN = 2.5;
+const PERCH_PIER_END = 3;
+const PERCH_PIER_WIDTH = 3;
+
+/**
+ * Where a pigeon flock lands near (x, z) besides the sidewalks: the open
+ * ground of a car park (spread round), or along a wide pier's deck (strung
+ * out along whichever axis it runs nearer). The nearer of the two within
+ * `reach`, as (x, z, open, alongX, y: the deck's height) like systems/pigeons.ts's spots; null if
+ * neither. Pure.
+ */
+export function perchNear(island: LowKeyIsland, x: number, z: number, reach: number): { x: number; z: number; open: boolean; alongX: boolean; y: number; d: number } | null {
+  let best: { x: number; z: number; open: boolean; alongX: boolean; y: number; d: number } | null = null;
+  for (const p of island.pads) {
+    // Into the car park's frame, clamped inside it, and back.
+    const c = Math.cos(p.rot), s = Math.sin(p.rot);
+    const dx = x - p.x, dz = z - p.z;
+    const u = Math.max(-(p.w / 2 - PERCH_IN), Math.min(p.w / 2 - PERCH_IN, dx * c - dz * s));
+    const v = Math.max(-(p.d / 2 - PERCH_IN), Math.min(p.d / 2 - PERCH_IN, dx * s + dz * c));
+    const px = p.x + u * c + v * s, pz = p.z - u * s + v * c;
+    const d = len2(px - x, pz - z);
+    if (d < reach && (!best || d < best.d)) best = { x: px, z: pz, open: true, alongX: true, y: 0, d };
+  }
+  for (const p of island.piers) {
+    if (p.width < PERCH_PIER_WIDTH || p.length < PERCH_PIER_END * 2 + 4) continue;
+    const fx = Math.sin(p.rot), fz = Math.cos(p.rot);
+    const along = Math.max(PERCH_PIER_END, Math.min(p.length - PERCH_PIER_END, (x - p.x) * fx + (z - p.z) * fz));
+    const px = p.x + fx * along, pz = p.z + fz * along;
+    const d = len2(px - x, pz - z);
+    if (d < reach && (!best || d < best.d)) best = { x: px, z: pz, open: false, alongX: Math.abs(fx) >= Math.abs(fz), y: DECK_TOP, d };
+  }
+  return best;
 }

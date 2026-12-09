@@ -44,6 +44,8 @@ export interface Pigeon {
   /** Where it's coming down (a flock that lands again). */
   tx: number;
   tz: number;
+  /** The ground it stands on (a pier's deck), m; `y` is above it. */
+  floor: number;
 }
 
 export interface Flock {
@@ -55,6 +57,8 @@ export interface Flock {
   returning: boolean;
   landX: number;
   landZ: number;
+  /** The landing spot's ground, m. */
+  landY: number;
 }
 
 /** Something that can spook a flock this step. */
@@ -91,6 +95,8 @@ export interface PigeonSpot {
   z: number;
   open: boolean;
   alongX: boolean;
+  /** Its ground's height (a pier's deck), m; 0 if left out. */
+  y?: number;
 }
 
 /** Low Key: spots off its sidewalks in place of the grid city's blocks (null: the grid). */
@@ -240,6 +246,7 @@ export class Pigeons {
         f.returning = true;
         f.landX = spot.x;
         f.landZ = spot.z;
+        f.landY = spot.y ?? 0;
         open = spot.open;
         alongX = spot.alongX;
       }
@@ -310,6 +317,9 @@ export class Pigeons {
     b.airborne += dt;
     if (f?.returning && b.airborne >= 0) {
       b.state = 'land';
+      // Coming down onto the landing spot's ground from here on.
+      b.y += b.floor - f.landY;
+      b.floor = f.landY;
       return;
     }
     b.spread = Math.min(1, b.spread + dt * 10);
@@ -368,7 +378,7 @@ export class Pigeons {
       const spot = this.spotNear(tx, tz);
       if (!spot || inRect(spot.x, spot.z, w.view, 4)) continue;
       if (this.flocks.some((f) => len2(f.x - spot.x, f.z - spot.z) < 15)) continue;
-      const flock: Flock = { x: spot.x, z: spot.z, birds: [], spooked: false, returning: false, landX: 0, landZ: 0 };
+      const flock: Flock = { x: spot.x, z: spot.z, birds: [], spooked: false, returning: false, landX: 0, landZ: 0, landY: 0 };
       const n = FLOCK_SIZE[0] + Math.floor(r() * (FLOCK_SIZE[1] - FLOCK_SIZE[0] + 1));
       for (let i = 0; i < n; i++) {
         const b = this.spare.pop() ?? newBird();
@@ -395,6 +405,7 @@ export class Pigeons {
           scale: 1,
           tx: 0,
           tz: 0,
+          floor: spot.y ?? 0,
         } satisfies Pigeon);
         flock.birds.push(b);
       }
@@ -453,7 +464,7 @@ export class Pigeons {
 }
 
 function newBird(): Pigeon {
-  return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: 0, state: 'ground', delay: 0, flap: 0, spread: 0, pitch: 0, peck: 0, idle: 0, airborne: 0, cruise: CRUISE[0], scale: 1, tx: 0, tz: 0 };
+  return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: 0, state: 'ground', delay: 0, flap: 0, spread: 0, pitch: 0, peck: 0, idle: 0, airborne: 0, cruise: CRUISE[0], scale: 1, tx: 0, tz: 0, floor: 0 };
 }
 
 /** Every bird of a returning flock has been up and is down again. */

@@ -52,6 +52,7 @@ import { useRouter } from './ui/radarRoute';
 import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
 import { buildWalks, linkCorners, walkSpot } from './systems/sidewalks';
+import { perchNear } from './world/islandSpots';
 import { buildCrosswalks } from './world/crosswalks';
 import { IslanderRoster, buildIslanders } from './game/islanders';
 import { Barks } from './game/barks';
@@ -258,8 +259,12 @@ if (lowKey) {
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => lowKey.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4)));
   const crosswalks = buildCrosswalks(g);
   useWalks(walks, { crosswalks, links: linkCorners(walks, g, crosswalks), signals: graphSignals });
-  // Pigeons land on the sidewalks too (the grid city's blocks would put them anywhere, the sea included).
-  usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
+  // Pigeons land on the sidewalks, the car parks and the wide piers (the grid city's blocks would put them anywhere, the sea included).
+  usePigeonSpots((x, z) => {
+    const walk = walkSpot(walks, x, z, 40);
+    const perch = perchNear(lowKey.island, x, z, 40);
+    return perch && (!walk || perch.d < Math.hypot(walk.x - x, walk.z - z)) ? perch : walk;
+  });
   // Shop doors, kerbs, jaywalks and buskers' pitches for the city's scenes (game/islandScenes.ts).
   useIslandScenes(lowKey, walks);
   // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock.
