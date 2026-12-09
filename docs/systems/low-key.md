@@ -332,6 +332,14 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   (boats, buoy, shark) loads with props.glb on Low Key only
   (`WorldProps`' `extra`). New surfaces: `lamp_glow` / `lantern_glow` glow
   as lamps, `window_glow` lights warm at night (`SURF.window`).
+- **Grass** (`render/island/grassGlsl.ts`, shared by the ground and the
+  boulevard's median): lush, bluer and sun-bleached stretches; dry patches,
+  more toward the sand, where the turf thins to sandy soil between the
+  tufts; clover in weedy patches with the odd flower (white, yellow,
+  lilac); blades as streaks in three fixed directions, one favoured per
+  patch (a direction that varied with position warped them into wood
+  grain), coarse and fine layers each faded out by the pixel's size so the
+  phone doesn't shimmer; a gust's paler sheen rolling over by day.
 - **Beach water** (`render/island/islandGround.ts`): every 7 s a wave runs
   up the beach (4 m; 0.5 m on the other shores) and slides back, the sets
   staggered along the shore; its edge a lace of foam, foam left behind as
