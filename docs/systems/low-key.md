@@ -179,7 +179,17 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   junction: the shortest way to either end of that road or straight onto
   it, so a fire truck turns into the fire's street rather than passing
   the junction nearest it (inside a junction disc, or off the roads, it
-  makes for a node with `stepToward`). The police follow the roads to you. Pulling over for a siren (`ai.yielding`, set by
+  makes for a node with `stepToward`). The police follow the roads to you.
+  **Getting round** (`overtake`): on two lanes each way, held behind
+  something going under 60% of its pace within 16 m, a driver moves to the
+  other lane if it's clear 9 m behind to 12 m past the gap (every 6 s at
+  most, not within 22 m of either junction, where the crossings are). On a
+  one-lane road, stopped 2.5 s behind something standing still mid-block
+  (it stops 3.5 m further back there, room to pull out), not at a light or
+  crossing, with 23 m of road past it, it pulls into the oncoming lane once
+  that's clear 45 m ahead: eased over in 1.1 s, slow while swinging out,
+  past it by 9 m, then back in; anything coming within 16 m sends it back
+  at once. Not on a causeway (its dead end) or past a queue at the junction. Pulling over for a siren (`ai.yielding`, set by
   heat.ts): 2 m toward the kerb (kept on the road) at 3 m/s.
   **People**: a driver stops at the line while anyone on foot (the player
   too) is on its own arm's crossing or the one it'll leave the junction by,
@@ -239,7 +249,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   the other half's turn. A car bearing down: someone waiting steps back off
   the kerb, someone out on the crossing makes for the nearer kerb, someone on
   the sidewalk backs away from the road (not the city's leap sideways, which
-  put them in the road); on a median they stand still. Over a 90 s soak at a
+  put them in the road); on a median, or just stepped off it, they stand
+  still (they used to run back over the half they'd crossed). Over a 90 s soak at a
   busy signalled crossroads, a boulevard one and a plain one, nobody is
   struck, nobody stands in the junction, only the bold cross against the
   light; at the spawn's signalled junction the mean wait is about 12 s.
@@ -470,9 +481,6 @@ road queries allocates.
 
 ## Gaps
 
-- Traffic doesn't overtake or change lanes: on a one-lane-each-way street
-  a queue waits behind a stopped truck or wreck (LaneBlock passes on the
-  inner lane only where there are two).
 - Tows don't take cars from car parks or driveways (every parked car is
   in one), so the island's tows are wrecks and abandoned cars; a towed car
   trails wide round corners.

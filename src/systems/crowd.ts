@@ -894,6 +894,8 @@ function dodge(p: PedAgent, v: VehicleState, sp: number) {
   if (over) {
     if (p.kerb && p.walk!.leg === 1) return;
     const lat = (p.s.x - over.x) * over.ax + (p.s.z - over.z) * over.az;
+    // Still on (or just off) the median: stay there, rather than run back over the half just crossed.
+    if (hasRefuge(over) && Math.abs(lat) < over.median + 0.6) return;
     const side = p.kerb ? p.walk!.from! : lat >= 0 ? 1 : -1;
     backX = over.ax * side;
     backZ = over.az * side;

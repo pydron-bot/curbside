@@ -904,6 +904,29 @@ export function clearDistance(car: VehicleState, obstacles: Obstacle[], shift = 
   return best;
 }
 
+/** The vehicle the last clearDistance() stopped for (null: someone on foot, or nothing). */
+export function lastBlocker(): VehicleState | null {
+  return blockerOwner;
+}
+
+/**
+ * Is a strip `shift` m to the right of `car` (negative: left) empty from
+ * `back` m behind to `ahead` m ahead? Anything there counts.
+ */
+export function stripClear(car: VehicleState, obstacles: Obstacle[], shift: number, back: number, ahead: number): boolean {
+  const fx = Math.sin(car.heading);
+  const fz = Math.cos(car.heading);
+  for (const o of obstacles) {
+    if (o.owner === car) continue;
+    const rx = o.x - car.x;
+    const rz = o.z - car.z;
+    const along = rx * fx + rz * fz;
+    if (along < -back || along > ahead) continue;
+    if (Math.abs(rz * fx - rx * fz - shift) < 1.1 + o.halfWidth) return false;
+  }
+  return true;
+}
+
 /**
  * Is the oncoming lane beside `car` empty of vehicles for `range` m ahead
  * (and a few metres back)? Moving or not, anything there counts (a
