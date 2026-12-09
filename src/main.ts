@@ -59,6 +59,8 @@ import { Barks } from './game/barks';
 import { BARK_LINES } from './game/barkLines';
 import { CITY_BARK_LINES } from './game/cityBarkLines';
 import { IslandBarks } from './game/islandBarks';
+import { TownNews, watchNews } from './game/townNews';
+import { NEWS_LINES } from './game/newsLines';
 import { WelcomeSign } from './ui/welcomeSign';
 import { SpeechOverlay } from './ui/speechOverlay';
 import { TalkPanel } from './ui/talkPanel';
@@ -225,7 +227,7 @@ import type { LookPanel } from './ui/lookPanel';
 import { lookTuning } from './render/lookLive';
 import { LOOK_SPECS } from './render/lookTuning';
 import { editorLookAt } from './game/editorLook';
-import { districtOf } from './world/districts';
+import { DISTRICT_NAMES, districtAt, districtOf } from './world/districts';
 import { parseMapEdits } from './world/mapEdits';
 
 const app = document.getElementById('app')!;
@@ -2000,6 +2002,14 @@ expose('labels', {
 labels.bindKey(window);
 // The townsfolk's barks (game/islandBarks.ts; the city's or the island's lines) and their speech bubbles (ui/speechOverlay.ts).
 const barks = islanders ? new Barks(lowKey ? BARK_LINES : CITY_BARK_LINES, islanders.people, rand) : null;
+// What the town's talking about (game/townNews.ts): passed on in small talk and conversation.
+const townNews = barks ? new TownNews(NEWS_LINES, (x, z) => DISTRICT_NAMES[districtAt(x, z)]) : null;
+if (townNews && barks) {
+  barks.news = townNews;
+  watchNews(events, townNews, () => player.position, () => !attract.active);
+  frameSystems.add('townNews', 'sim', (dt) => !attract.active && townNews.step(dt));
+  expose('townNews', townNews);
+}
 const islandBarks = barks
   ? new IslandBarks({
       crowd: population.crowd,
@@ -2049,6 +2059,7 @@ const islandTalk =
         stayOf: (id) => islanders.dischargeAt[id],
         afraid: (id) => memoryHooks?.afraid(id) ?? false,
         scare: (id) => memoryHooks?.scare(id, FEAR),
+        news: townNews,
         rand,
       })
     : null;

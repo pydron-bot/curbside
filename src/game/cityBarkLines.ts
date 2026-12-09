@@ -50,6 +50,26 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'Mate, you\'re standing in my bus queue.', role: 'local' },
     { text: 'Tourists. Walking four abreast. Lovely.', role: 'local', temper: 'grumpy' },
     { text: 'Hi! I\'m {first}. My map\'s upside down, isn\'t it?', role: 'tourist', temper: 'chatty' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Hi there. Mind the step.' },
+    { text: 'Oh, hey. Nice day for doing nothing.' },
+    { text: 'Howdy. Don\'t mind me, just people-watching.' },
+    { text: 'Hey! You look like you know where you\'re going.' },
+    { text: 'Well, look who it is. Whoever you are.' },
+    { text: 'Hello! Lovely {time} for a walk, isn\'t it?' },
+    { text: 'Hey. Got the time? Never mind.' },
+    { text: 'Oh, hello. Didn\'t see you there.' },
+    { text: 'Hey. Sorry, I\'m sweating. It\'s not you.', hours: [11, 18] },
+    { text: 'Morning! Sleep well? Me neither.', hours: [5, 11] },
+    { text: 'Evening. Finally cooling off a bit.', hours: [17, 22] },
+    { text: 'Hey. Out late too, huh?', hours: [21, 29] },
+    { text: 'Hi! Sorry, I\'m lost. Is this the way back?', role: 'tourist' },
+    { text: 'Alright, neighbour? Or near enough.', role: 'local' },
+    { text: 'Hello! Gorgeous {time}, isn\'t it?', temper: 'friendly' },
+    { text: 'Mm. Hi.', temper: 'grumpy' },
+    { text: 'H-hello. Just walking. Nothing to see.', temper: 'nervous' },
+    { text: 'Hey hey. No rush, no rush.', temper: 'laidback' },
+    { text: 'Oh, hi! I was just thinking about lunch. Were you?', temper: 'chatty' },
   ],
 
   smalltalk: [
@@ -95,6 +115,22 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: '{place} is hiring, if you fancy suffering too.', worker: true, temper: 'friendly' },
     { text: 'Noise warden came into {place}. Over a kettle.', worker: true },
     { text: 'Early start at {place} tomorrow. Don\'t keep me up.', worker: true, temper: 'nervous' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Traffic on the avenue hasn\'t moved since Tuesday.' },
+    { text: 'They put up new stop signs. Nobody stops.' },
+    { text: 'The pigeons have unionized. I\'m sure of it.' },
+    { text: 'My rent went up again. The roof did not.' },
+    { text: 'Somebody keeps stealing the potted plants outside the cafe.' },
+    { text: 'They\'re digging up the street again. Same hole.' },
+    { text: 'The bus was on time today. I\'m worried.' },
+    { text: 'Saw a guy walking a cat on a leash. City life.' },
+    { text: 'Every coffee shop here has a two-word name.' },
+    { text: 'My building\'s AC is older than me. Sounds it, too.' },
+    { text: 'Moved here for the jobs. Stayed for the noise.', role: 'local' },
+    { text: 'Which way is downtown? Everything looks like downtown.', role: 'tourist' },
+    { text: 'I\'ve walked twenty thousand steps and seen one museum.', role: 'tourist' },
+    { text: 'Twenty years on this block. It used to be quieter.', role: 'local', temper: 'grumpy' },
+    { text: 'Long day at {place}. Long, loud day.', worker: true },
   ],
 
   speeding: [
@@ -114,6 +150,13 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'You\'ll scare the pigeons!', temper: 'chatty' },
     { text: 'Somebody call the police!' },
     { text: 'A warden\'ll ticket that exhaust!', role: 'local' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Slow down! There are kids here!' },
+    { text: 'This isn\'t a racetrack!' },
+    { text: 'Whoa! Easy on the accelerator!' },
+    { text: 'Speed limit\'s a number, not a dare!' },
+    { text: 'Somebody\'s late for something.' },
+    { text: 'You\'ll hurt someone driving like that!' },
   ],
 
   nearMiss: [
@@ -171,6 +214,13 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'I\'ll tell them you went that way.', temper: 'laidback' },
     { text: 'What did you do?! No, don\'t tell me.', temper: 'chatty' },
     { text: 'You\'ll be on the news, you.' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Cops are looking for someone. Was it you?' },
+    { text: 'Sirens all over. Somebody\'s in trouble.' },
+    { text: 'You look like someone the police want to meet.' },
+    { text: 'Whatever you did, I didn\'t see it.' },
+    { text: 'They\'re after you, aren\'t they? Keep moving.' },
+    { text: 'I\'d hide, if I were you. Just saying.' },
   ],
 
   gunfire: [
@@ -266,6 +316,15 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'Get under an awning, mate!', temper: 'friendly' },
     { text: 'Brolly\'s gone inside out. Third one this month.', temper: 'chatty' },
     { text: 'Wardens can\'t hear the alarms over this. Ha!', role: 'local', temper: 'chatty' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Rain! Finally, a free shower.' },
+    { text: 'Don\'t run. You\'ll just get wet faster.' },
+    { text: 'Get under something! It\'ll pass in ten.' },
+    { text: 'My hair will never recover from this.' },
+    { text: 'The gutters are singing again.' },
+    { text: 'Well, there go my plans.' },
+    { text: 'Rain\'s warm, at least. Small mercies.' },
+    { text: 'Puddles everywhere. Watch the cars.' },
   ],
 
   admire: [
@@ -306,6 +365,15 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'I heard what you did to my cousin.', role: 'local' },
     { text: 'Is this the one everyone\'s on about?', role: 'tourist', temper: 'chatty' },
     { text: 'The hotel warned me about you.', role: 'tourist', temper: 'nervous' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'You. Keep walking.' },
+    { text: 'I know what you did. Everyone does.' },
+    { text: 'Don\'t come near me.' },
+    { text: 'Not you again.' },
+    { text: 'You\'ve got some nerve showing your face here.' },
+    { text: 'I\'m watching you.' },
+    { text: 'Keep your distance, troublemaker.' },
+    { text: 'People talk, you know. About you.' },
   ],
 
   fond: [
@@ -326,6 +394,15 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'I\'ve been telling the whole street about you!', temper: 'chatty', role: 'local' },
     { text: 'They still talk about that tip at {place}.', worker: true },
     { text: 'You\'re the best bit of this trip!', role: 'tourist', temper: 'friendly' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Hey, it\'s you! Good to see you.' },
+    { text: 'There\'s my favourite person!' },
+    { text: 'Hey, friend! Stay out of trouble, eh?' },
+    { text: 'Ah, a friendly face. Thank you.' },
+    { text: 'Look who\'s back! Better with you around.' },
+    { text: 'Good to see you. Take care of yourself.' },
+    { text: 'Hey! I was just telling someone about you.' },
+    { text: 'Hi, you! Come say hello sometime.' },
   ],
 
   robbedBy: [
@@ -506,6 +583,13 @@ export const CITY_BARK_LINES: BarkBank = {
     { text: 'Hello! Did you hear about the roadworks?', temper: 'chatty' },
     { text: 'Here they are, the local hero!', role: 'local' },
     { text: 'Hello! We saw you yesterday! Hi!', role: 'tourist' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Hey! Over here! Hi!' },
+    { text: 'Yoo-hoo! Hello!' },
+    { text: 'Looking good out there!' },
+    { text: 'Hi, hi! Drive safe!' },
+    { text: 'Hey, you! Wave back!' },
+    { text: 'There you are! Hi!' },
   ],
 
   cheer: [

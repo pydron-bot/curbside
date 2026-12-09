@@ -55,10 +55,27 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   road, junction, sidewalk, car park and driveway in one mesh: markings
   painted from road coordinates: lanes, stop lines and the crossings'
   zebras), `islandBuildings.ts` (instanced boxes with
-  facades painted per kind, gable roofs, neon signs from a canvas atlas,
-  piers, the lighthouse's beam), `sky.ts` (a dome following
+  facades painted per kind, gable and hip roofs, neon signs from a canvas atlas,
+  piers, the lighthouse's beam; see *Buildings* below), `sky.ts` (a dome following
   the camera: sunset band, sun and moon, stars, clouds; its horizon is the
   fog's colour). About seven draws for the whole island's scenery.
+- **Buildings** (islandBuildings.ts, 0.55.0), all painted in the shaders
+  from each box's local coordinates: houses' pitched roofs are gables or
+  (45%, `aBox.z` the inset) hips, the ridge pulled in by the vertex shader
+  and the ends leaning at the sides' pitch; tin seams or staggered shingle
+  courses, ridge and hip caps, a light drip edge, solar panels on 22% of
+  fronts (`aBox.w`). Flat roofs: a pale membrane with seams and patches,
+  the parapet's coping in the walls' paint and its shadow, the hospital's
+  helipad; AC units (louvred, a turning fan), vent pipes and skylights on
+  the back half (`rooftop()`, KIND unit / skylight, in the walls' batch).
+  Walls: houses in lap siding, board and batten or shingles, with corner
+  boards, a frieze, the eaves' shade and lattice over the crawl space, a
+  door in one of five Keys colours; shops and the motel in stucco with a
+  cornice, the motel's upper walkway railed; trailers corrugated. Windows
+  (`addWindow`): a frame, sill and glazing bars in the trim colour,
+  shutters on half the houses, glass that reflects the sky brighter up the
+  pane with a glint, blinds in a third; lit at night warm or TV blue,
+  curtains drawn to the sides in some.
 - **Junctions** (islandPaving.ts) are the convex hull of where the arriving
   roads end, over a hull of their sidewalks: the corners come out cut
   across, like a kerb's radius, not round like a roundabout.
@@ -307,12 +324,30 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   near, gunfire and carjack for the nearest two witnesses. `Barks` picks
   the line: fits the speaker (temper ×3, local or tourist, a job for
   `{place}` lines, the hour), never the line they said last, fills in
-  `{first}`, `{job}`, `{place}`, `{time}`. Limits: 3 bubbles, 0.7 s between
+  `{first}`, `{job}`, `{place}`, `{time}`; what the street said lately is
+  picked again only once most of the rest has been (`Barks.heard`, a
+  `LineMemory`: next to nothing for the first half of the speaker's pool
+  after it's heard, back to full by the whole pool). Limits: 3 bubbles, 0.7 s between
   any two (urgent cues skip it), 12 s before the same person speaks again;
   a knocked-down speaker is hushed. The overlay is a pool of 3 DOM bubbles
   moved by transform after the render (like the playtest labels), later
   ones stacked over earlier ones they'd overlap; nothing allocated in
-  steady play, no draws. ~240 lines over 12 cues.
+  steady play, no draws. 625 lines; every kind of speaker has at least
+  12 hellos and small talks to choose from at any hour, 10 of the other
+  common cues (tests/townNews.test.ts).
+- **Town news** (`game/townNews.ts`, words in `game/newsLines.ts`, tested
+  in `tests/townNews.test.ts`; 0.55.0): `watchNews` notes explosions,
+  shootings, carjackings, muggings, pickpockets, shark bites, cars into
+  the sea, GREAT jumps, a knocked-out pedestrian hit by the player, an
+  arrest and a chase of 3 stars or more (the last two where the player
+  is), with the area as people say it ("the Strip", `areaName`). The same
+  kind in the same area within 3 min is one story; 8 kept; a story is told
+  for 20 min (`SHELF`) and at most 6 times (`TOLD_OUT`), newer ones
+  likelier. Small talk passes one on 45% of the time (bubble lines of 80
+  characters at most), and asked how it's going or what's good, an
+  islander 40% of the time (one story a conversation): "Shots fired by
+  the Strip a few minutes ago." Its own `LineMemory`. Both maps; nothing
+  is noted during the title screen's demo.
 - **Talk-to** (`game/talk.ts`, `game/islandTalk.ts`, `ui/talkPanel.ts`,
   words in `game/talkLines.ts`, cues in `game/talkTypes.ts`; tested in
   `tests/talk.test.ts`): on foot within 2.4 m of an islander (nearer than any
@@ -324,15 +359,18 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   real islander from the roster: family under the same roof, a coworker,
   or a neighbour, `acquaintance`), what do you do (`work`, or `idle` for
   the jobless), give $20 (`TIP`, greyed out when broke), hand over your
-  cash, see you. While it's open they stand facing the player (`pause`)
+  cash, see you. Answers the player heard in other conversations lately
+  come round again only once most of the rest have (one `LineMemory` for
+  every conversation, IslandTalk's `shared`), and asked how it's going or
+  what's good they may pass on the town's news. While it's open they stand facing the player (`pause`)
   and don't bark; it closes if either walks off (4.5 m), they go down or
   run, or the player gets in a car. A threat ends it by temper
   (`threatOutcome`: the nervous mostly pay, the grumpy mostly fight):
   cash handed over (`walletOf`: tourists carry more) and they run, they
   fight (fight mode whatever their street temper), or they run; any of
   them emits `mugging`, which heat treats as an assault (witnessed or
-  called in like one). No line is said twice in one conversation. ~270
-  lines over 11 cues. On a pad, Y opens and closes it; the D-pad (or stick)
+  called in like one). No line is said twice in one conversation. 448
+  lines over 20 cues. On a pad, Y opens and closes it; the D-pad (or stick)
   moves a highlight over the choices, A picks, B says goodbye (menu commands,
   handed over in play by `FrontDoor.playNav`); D-pad down sets off no charges
   while talking.
@@ -554,5 +592,6 @@ road queries allocates.
 - No hidden packages (Stage 5).
 - No crossing over a causeway (no sidewalks there) or an arm under 10 m;
   mid-block only jaywalkers cross.
-- The buildings are still code-drawn boxes. Boats don't hit cars in the
+- The buildings are still boxes (painted in detail, but no porches,
+  balconies or chimneys). Boats don't hit cars in the
   water (they stop for them) or each other (their loops are apart).

@@ -6,10 +6,13 @@
  *
  * Limits keep it from turning into a chorus: a few bubbles at once, a
  * pause between any two, a longer one before the same person speaks again,
- * and nobody says the same line twice running.
+ * and nobody says the same line twice running. What the street said lately
+ * (game/lineMemory.ts) is picked again only once most of the rest has been.
  */
 import type { BarkBank, BarkCue, BarkLine } from './barkTypes';
 import { within, type Islander } from './islanders';
+import { LineMemory } from './lineMemory';
+import type { TownNews } from './townNews';
 
 /** Bubbles on screen at most. */
 export const MAX_BUBBLES = 3;
@@ -20,10 +23,12 @@ export const PERSON_GAP = 12;
 /** A bubble shows this long, s: a base plus a little per character so longer lines can be read. */
 const SHOW_BASE = 2.2;
 const SHOW_PER_CHAR = 0.045;
-/** Lines anyone said lately that nobody else repeats while another fits. */
-const RECENT = 8;
 /** A line in the speaker's own temper is picked this many times as often as an anyone line. */
 const OWN_TEMPER = 3;
+/** Small talk is the town's news this often, when there's any. */
+const GOSSIP = 0.45;
+/** The longest news line that goes in a bubble, filled in (the bark lines keep to 70). */
+export const NEWS_BUBBLE = 80;
 
 /** Who said what: a bubble while it lasts. */
 export interface Bubble {
@@ -71,16 +76,17 @@ export class Barks {
   private readonly lastLine: Int32Array;
   private time = 0;
   private lastAny = -Infinity;
-  /** The last RECENT lines anyone said (keys, a ring): a busy street doesn't echo one line round the crowd. */
-  private readonly recent = new Int32Array(RECENT).fill(-1);
-  private recentAt = 0;
   /** Lines said so far, for tuning. */
   said = 0;
+  /** The town's news (game/townNews.ts), passed on in small talk; null: none. */
+  news: TownNews | null = null;
 
   constructor(
     private readonly bank: BarkBank,
     private readonly people: readonly Islander[],
     private readonly rand: () => number,
+    /** What the player has heard lately: a busy street doesn't echo one line round the crowd. */
+    readonly heard = new LineMemory(),
   ) {
     this.lastAt = new Float64Array(people.length).fill(-Infinity);
     this.lastLine = new Int32Array(people.length).fill(-1);
@@ -116,31 +122,36 @@ export class Barks {
   say(id: number, cue: BarkCue, hour: number, urgent = false): Bubble | null {
     if (!this.canSpeak(id, urgent)) return null;
     const p = this.people[id];
+    if (cue === 'smalltalk' && this.news && this.rand() < GOSSIP) {
+      const told = this.news.tell(p, hour, this.rand, undefined, NEWS_BUBBLE);
+      if (told) return this.speak(id, cue, told.text, -1);
+    }
     const lines = this.bank[cue];
-    // One weighted pass: own-temper lines count OWN_TEMPER, anyone lines 1; never the line they said
-    // last, nor (while there's anything else) one somebody said a moment ago.
+    // Own-temper lines count OWN_TEMPER, anyone lines 1, each by how long since it was heard
+    // (out of what fits them); never the line they said last.
+    const c = BARK_INDEX[cue];
+    let pool = 0;
+    for (let i = 0; i < lines.length; i++) if (fits(lines[i], p, hour) && this.lastLine[id] !== key(cue, i)) pool++;
     let pick = -1;
-    for (let pass = 0; pass < 2 && pick < 0; pass++) {
-      let total = 0;
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (!fits(line, p, hour)) continue;
-        const k = key(cue, i);
-        if (this.lastLine[id] === k || (pass === 0 && this.recent.includes(k))) continue;
-        const w = line.temper ? OWN_TEMPER : 1;
-        total += w;
-        if (this.rand() * total < w) pick = i;
-      }
+    let total = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!fits(line, p, hour) || this.lastLine[id] === key(cue, i)) continue;
+      const w = (line.temper ? OWN_TEMPER : 1) * this.heard.freshness(c, i, pool);
+      total += w;
+      if (this.rand() * total < w) pick = i;
     }
     if (pick < 0) return null;
-    const text = fillLine(lines[pick].text, p, hour);
+    this.heard.heard(c, pick);
+    return this.speak(id, cue, fillLine(lines[pick].text, p, hour), key(cue, pick));
+  }
+
+  private speak(id: number, cue: BarkCue, text: string, lineKey: number): Bubble {
     const bubble: Bubble = { id, cue, text, age: 0, life: SHOW_BASE + text.length * SHOW_PER_CHAR };
     this.bubbles.push(bubble);
     this.lastAt[id] = this.time;
     this.lastAny = this.time;
-    this.lastLine[id] = key(cue, pick);
-    this.recent[this.recentAt] = key(cue, pick);
-    this.recentAt = (this.recentAt + 1) % RECENT;
+    this.lastLine[id] = lineKey;
     this.said++;
     return bubble;
   }

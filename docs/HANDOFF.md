@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-09)
 
-- **Live:** **0.54.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.55.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -122,8 +122,22 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   (`lowKey.ts`), and `Population` now tracks which car holds which spot,
   so a refill no longer parks a copy on a spot whose car was shoved off
   it. **Ask the owner** whether it's too much or too little anywhere, and
-  what else a street of theirs would have. **Next:** the owner asked for
-  polish on Low Key's buildings.
+  what else a street of theirs would have.
+  **0.55.0** (branch `claude/lowkey-polish`), from "roofs, sidings and
+  windows" and "the dialog system ... seems repetitive": Low Key's
+  buildings get hip roofs, shingle courses and tin seams with ridge caps,
+  solar panels, flat roofs with parapets, AC units and skylights (and the
+  hospital's helipad), lap / board-and-batten / shingle siding with trim
+  and lattice, framed windows with sills, bars, shutters, blinds and
+  curtains (all in the shaders, the units in the walls' batch: no draw
+  added; [low-key.md](systems/low-key.md) *Drawing*). Dialogue: what the
+  player heard lately is remembered across conversations and barks
+  (`game/lineMemory.ts`), about 300 new lines for the most-heard cues,
+  and people pass on the town's news, real things that just happened and
+  where (`game/townNews.ts`, [low-key.md](systems/low-key.md) *Town
+  news*). **Ask the owner** whether the gossip comes up too often (45% of
+  small talk, 40% of chat while there's news) and whether the island
+  still sounds repetitive anywhere in particular.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

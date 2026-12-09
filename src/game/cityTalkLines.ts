@@ -45,6 +45,18 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Ooh, hello! I haven\'t talked to anyone in a whole hour!', temper: 'chatty' },
     { text: 'Hello! You look like you\'ve got stories. I\'ve got more.', temper: 'chatty', role: 'local' },
     { text: 'Hi! Sorry, is this the way to anywhere? Anywhere at all?', role: 'tourist' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Oh, hello. Can I help you with something?' },
+    { text: 'Hi. Sure, I\'ve got a minute.' },
+    { text: 'Well, hi there. What\'s on your mind?' },
+    { text: 'Hey. You look like you\'ve got a question.' },
+    { text: 'Oh! Hello. Sorry, miles away. What is it?' },
+    { text: 'Hi! Nobody ever just stops to talk anymore. Go on.' },
+    { text: 'Hello yourself. What can I do for you?' },
+    { text: 'Hey. Make it quick, I\'m on my way somewhere.' },
+    { text: 'Oh, hi! You\'re new around here, aren\'t you?' },
+    { text: 'Hello! It\'s a good {time} for talking, I suppose.' },
+    { text: 'Hey. {first}. And you are?' },
   ],
 
   chat: [
@@ -77,6 +89,15 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Great! Busy! Tired! Great! Did I say busy? Busy!', temper: 'chatty' },
     { text: 'Me? Where do I start. I\'ll start with my nan\'s hip.', temper: 'chatty' },
     { text: 'Funny you should ask. Got an hour? Make it two.', temper: 'chatty' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Can\'t complain. Well, I can, but nobody listens.' },
+    { text: 'Not bad. Not great. Somewhere in the comfortable middle.' },
+    { text: 'Honestly? Better, now somebody asked.' },
+    { text: 'Busy {time}. They\'re all busy lately.' },
+    { text: 'Oh, you know. Same old, same old.' },
+    { text: 'Good! I found a dollar this morning. Big day.' },
+    { text: 'Tired. Everyone\'s tired. Must be the weather.' },
+    { text: 'Fine, thanks for asking. Really. Nobody asks.' },
   ],
 
   // "What's good round here?": tips, gossip, city lore.
@@ -210,6 +231,16 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Retired! Free to chat all day! Now, where was I?', role: 'local', temper: 'chatty' },
     { text: 'Me? Nothing at the moment. It\'s going great.' },
     { text: 'Nothing, really. Professional pigeon-watcher.' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Do? As little as possible, thank you very much.' },
+    { text: 'This and that. Mostly that.' },
+    { text: 'I\'m between things right now. Long story.' },
+    { text: 'Nothing, and I\'m very good at it.' },
+    { text: 'I keep busy. Puzzles, walks, minding everyone\'s business.' },
+    { text: 'Right now? I\'m doing this. Talking to you.' },
+    { text: 'I\'m figuring it out. Ask me next year.' },
+    { text: 'I used to work. Then I stopped. Highly recommend it.', role: 'local' },
+    { text: 'I\'m on holiday. My job is lying very still.', role: 'tourist' },
   ],
 
   tipped: [
@@ -230,6 +261,13 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Cheers. Chip money. Proper chip money.', temper: 'laidback' },
     { text: 'Oh, thank you! I\'m telling everyone! Everyone!', temper: 'chatty' },
     { text: 'You\'ve made my day! I mean it! Let me tell you why!', temper: 'chatty' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Oh! That\'s kind of you. Thank you.' },
+    { text: 'Twenty dollars? You\'re a saint.' },
+    { text: 'You don\'t have to do that. But I\'m not giving it back.' },
+    { text: 'Well, that\'s dinner sorted. Thanks!' },
+    { text: 'For me? Huh. Thanks, stranger.' },
+    { text: 'Money from a stranger. My mother warned me. Thanks!' },
   ],
 
   comply: [
@@ -319,6 +357,13 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Mm. See you. No hurry on anything.', temper: 'laidback' },
     { text: 'Oh, off already? One more thing. Okay, two. Okay, bye!', temper: 'chatty' },
     { text: 'Bye! Pop by again! I\'ve got loads more!', temper: 'chatty' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Take care now.' },
+    { text: 'See you round.' },
+    { text: 'Bye! Don\'t be a stranger.' },
+    { text: 'Right. Off you go, then.' },
+    { text: 'Later. Stay out of trouble.' },
+    { text: 'Good talking to you. Really.' },
   ],
 
   greetAgain: [
@@ -340,6 +385,14 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Oh, hey, mate. We\'ve met. Still no hurry.', temper: 'laidback' },
     { text: 'You\'re back! I\'ve thought of three more things to tell you!', temper: 'chatty' },
     { text: 'Hello again! Where were we? Doesn\'t matter. Anyway!', temper: 'chatty' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Oh, you again. Hi.' },
+    { text: 'We keep running into each other.' },
+    { text: 'Hey, I remember you. What\'s new?' },
+    { text: 'Hello again. Small world, huh?' },
+    { text: 'Twice in one week? People will talk.' },
+    { text: 'There you are again. What is it this time?' },
+    { text: 'Oh, hey, it\'s you. How\'ve you been?' },
   ],
 
   greetFond: [
@@ -361,6 +414,14 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Mm, there\'s my favourite person. City\'s better with you in it.', temper: 'laidback' },
     { text: 'You came back! Oh, I\'ve got SO much to tell you!', temper: 'chatty' },
     { text: 'Look who it is! Don\'t move, I\'ve got gossip!', temper: 'chatty', role: 'local' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Hey, it\'s you! You made my day.' },
+    { text: 'Oh, I was hoping I\'d see you.' },
+    { text: 'My favourite person on the street! How are you?' },
+    { text: 'Well, if it isn\'t my friend! Talk to me.' },
+    { text: 'Hey you! I told my whole family about you.' },
+    { text: 'There you are! Always good to see you.' },
+    { text: 'Hey! You doing all right? You look tired.' },
   ],
 
   greetGrudge: [
@@ -383,6 +444,13 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Mate. I\'ll listen, but I\'m not forgetting.', temper: 'laidback' },
     { text: 'Oh, I\'ve got a story about YOU! Several!', temper: 'chatty' },
     { text: 'I\'ve told the whole street about you. Want to hear what I said?', temper: 'chatty', role: 'local' },
+    // More (0.55.0), so the same few don't come round.
+    { text: 'Oh. It\'s you. What do you want?' },
+    { text: 'Make it fast. I\'ve got nothing to say to you.' },
+    { text: 'I don\'t forget a face. Especially yours.' },
+    { text: 'You\'ve got a nerve talking to me.' },
+    { text: 'Say what you came to say and go.' },
+    { text: 'Everyone knows about you, you know.' },
   ],
 
   refuseTalk: [

@@ -46,12 +46,14 @@ map.
   work, 120 m), else anonymous. Scenes' people (`life.addPed`: drivers,
   officers, buskers) stay anonymous. At 15:00 about 1,000 are out across
   the city, at 04:00 about 80.
-- **Lines:** `game/cityBarkLines.ts` (`CITY_BARK_LINES`, 302 lines) and
-  `game/cityTalkLines.ts` (`CITY_TALK_LINES`, 357), same cues and fill-ins
+- **Lines:** `game/cityBarkLines.ts` (`CITY_BARK_LINES`, 638 lines) and
+  `game/cityTalkLines.ts` (`CITY_TALK_LINES`, 470), same cues and fill-ins
   as the island's, in the city's voice (British, the Quiet Streets Act and
   its wardens, the five districts, rain, roadworks, pigeons). Barks keep a
-  ring of the last 8 lines anyone said (`Barks.recent`) and pick another
-  while one fits, so a busy pavement doesn't echo.
+  memory of what the street said lately (`Barks.heard`, game/lineMemory.ts) and pick another
+  while one fits, so a busy pavement doesn't echo; the town's news
+  ([low-key.md](low-key.md) *Town news*) goes round the City too, by
+  district ("by Glass Heights").
 - **Reactions and barks** both see a dodge: scenes/reactions.ts reads
   crowd.ts `dodged` (the shaken fist) and hands the person on through
   `onDodge` to `IslandBarks.nearMiss` (the word). A bump gets Reactions' shove or OI! and a `bumped` line.

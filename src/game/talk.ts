@@ -4,14 +4,19 @@
  * Pure: game/islandTalk.ts opens and closes it, ui/talkPanel.ts shows it.
  *
  * Answers come from game/talkLines.ts, picked like barks (temper, local or
- * tourist, a job, the hour; never the same line twice in a conversation)
- * and filled in with the speaker, and for `about` someone they know from
+ * tourist, a job, the hour; never the same line twice in a conversation, and
+ * what the player heard in other conversations lately only once most of the
+ * rest has been: game/lineMemory.ts) and filled in with the speaker; asked
+ * how it's going or what's good, they may pass on the town's news instead
+ * (game/townNews.ts), and for `about` someone they know from
  * the roster: family (same home, same surname), a coworker (same job), a
  * housemate or a neighbour (the nearest other home).
  */
 import { fillLine, fits } from './barks';
 import type { Islander, Place } from './islanders';
-import type { TalkBank, TalkCue, TalkLine, TalkRel } from './talkTypes';
+import { TALK_CUES, type TalkBank, type TalkCue, type TalkLine, type TalkRel } from './talkTypes';
+import { LineMemory } from './lineMemory';
+import type { NewsItem, TownNews } from './townNews';
 import { F_HEARD, F_HOSPITAL, F_HURT, F_ROBBED, F_TALKED, F_THREATENED, F_WITNESS, type Mood } from './islanderMemory';
 
 export type TalkChoice = 'chat' | 'island' | 'about' | 'work' | 'tip' | 'threaten' | 'bye';
@@ -79,6 +84,15 @@ export function visitCue(r: Remembered): TalkCue {
   return r.flags & F_HOSPITAL || r.mood === 'cold' ? 'visitGrudge' : 'visit';
 }
 
+/** Asked how it's going or what's good, they pass on the town's news this often (when there's any they haven't told). */
+const GOSSIP = 0.4;
+
+/** What a conversation shares with the rest: what the player has heard lately, the town's news. */
+export interface TalkShared {
+  heard?: LineMemory;
+  news?: TownNews | null;
+}
+
 /** Robbed before: much less inclined to hand it over again. */
 const ROBBED_AGAIN = 0.45;
 
@@ -143,6 +157,9 @@ function spotName(places: readonly Place[], rand: () => number): string {
 export class Conversation {
   /** Lines said so far (a key per line), so nothing is said twice. */
   private readonly said = new Set<string>();
+  /** The stories told in this conversation. */
+  private readonly told = new Set<NewsItem>();
+  private readonly heard: LineMemory;
   ended = false;
 
   constructor(
@@ -152,7 +169,10 @@ export class Conversation {
     readonly who: Islander,
     private readonly rand: () => number,
     readonly remembered: Remembered = NOBODY,
-  ) {}
+    private readonly shared: TalkShared = {},
+  ) {
+    this.heard = shared.heard ?? new LineMemory();
+  }
 
   /** A visit in hospital: their opening (someone who won't see the player says so, and it's over). */
   openVisit(hour: number): TalkTurn {
@@ -188,9 +208,8 @@ export class Conversation {
     const p = this.who;
     switch (choice) {
       case 'chat':
-        return this.turn('chat', hour, 'none', 0);
       case 'island':
-        return this.turn('island', hour, 'none', 0);
+        return this.gossip(hour) ?? this.turn(choice, hour, 'none', 0);
       case 'about':
         return this.turn('about', hour, 'none', 0);
       case 'work':
@@ -211,6 +230,17 @@ export class Conversation {
     }
   }
 
+  /** Now and then, a story going round instead of their usual answer; null if not this time. */
+  private gossip(hour: number): TalkTurn | null {
+    const news = this.shared.news;
+    // One story a conversation is plenty.
+    if (!news || this.told.size > 0 || this.rand() >= GOSSIP) return null;
+    const told = news.tell(this.who, hour, this.rand, this.told);
+    if (!told) return null;
+    this.told.add(told.item);
+    return { text: told.text, effect: 'none', cash: 0 };
+  }
+
   private turn(cue: TalkCue, hour: number, effect: TalkEffect, cash: number): TalkTurn {
     const p = this.who;
     // `about`: whoever they know first, so the line can fit the relation.
@@ -226,23 +256,30 @@ export class Conversation {
     return { text, effect, cash };
   }
 
-  /** A line for `cue` that fits them (and `rel`), not said yet in this conversation; repeats once they're all used. */
+  /**
+   * A line for `cue` that fits them (and `rel`), not said yet in this conversation (repeats once they're all
+   * used), the ones the player heard lately elsewhere much less likely.
+   */
   private pick(cue: TalkCue, hour: number, rel?: TalkRel): TalkLine | null {
     const lines = this.bank[cue];
+    const c = TALK_CUES.indexOf(cue);
+    const ok = (l: TalkLine) => fits(l, this.who, hour) && !(rel && l.rel && l.rel !== rel) && !(cue === 'about' && rel && !l.rel);
     for (const fresh of [true, false]) {
-      let pick: TalkLine | null = null;
+      let pool = 0;
+      for (let i = 0; i < lines.length; i++) if (ok(lines[i]) && !(fresh && this.said.has(`${cue}${i}`))) pool++;
+      let pick = -1;
       let total = 0;
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
-        if (!fits(l, this.who, hour) || (rel && l.rel && l.rel !== rel) || (cue === 'about' && rel && !l.rel)) continue;
-        if (fresh && this.said.has(`${cue}${i}`)) continue;
-        const w = l.temper ? 3 : 1;
+        if (!ok(l) || (fresh && this.said.has(`${cue}${i}`))) continue;
+        const w = (l.temper ? 3 : 1) * this.heard.freshness(c, i, pool);
         total += w;
-        if (this.rand() * total < w) pick = l;
+        if (this.rand() * total < w) pick = i;
       }
-      if (pick) {
-        this.said.add(`${cue}${lines.indexOf(pick)}`);
-        return pick;
+      if (pick >= 0) {
+        this.said.add(`${cue}${pick}`);
+        this.heard.heard(c, pick);
+        return lines[pick];
       }
     }
     return null;

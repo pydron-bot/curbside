@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.55.0',
+    date: '2026-12-09',
+    title: 'Word Gets Around',
+    notes: [
+      'Low Key\'s buildings get a proper finish: hip and gable roofs in shingles or tin with ridge caps, solar panels, AC units and skylights on the flat roofs, a helipad on the hospital.',
+      'Siding, trim and lattice on the houses, stucco on the shops and motel, and windows with frames, sills, shutters, blinds and curtains, lit warm (or TV blue) at night.',
+      'People don\'t repeat themselves so much: what you\'ve heard lately stays fresh in their minds, and there are hundreds of new lines.',
+      'Word gets around: people gossip about what just happened and where. The explosion on the Strip, the shark at Sunset Beach, that chase through Glass Heights.',
+    ],
+  },
+  {
     version: '0.54.0',
     date: '2026-12-09',
     title: 'Lived In',

@@ -11,7 +11,9 @@
  * button visits a patient instead (`visitable`, `visit`): the same panel,
  * no threats, the first visit of a stay counting for something.
  */
-import { Conversation, TIP, type TalkChoice, type TalkTurn } from './talk';
+import { Conversation, TIP, type TalkChoice, type TalkShared, type TalkTurn } from './talk';
+import { LineMemory } from './lineMemory';
+import type { TownNews } from './townNews';
 import type { Islander, Place } from './islanders';
 import type { TalkBank } from './talkTypes';
 import type { CrowdPed } from './population';
@@ -64,6 +66,8 @@ export interface IslandTalkDeps {
   /** Is `id` afraid of the player just now, and give them a fright (game/islandMemoryHooks.ts)? */
   afraid?: (id: number) => boolean;
   scare?: (id: number) => void;
+  /** The town's news, passed on when asked how it's going or what's good. */
+  news?: TownNews | null;
   rand: () => number;
 }
 
@@ -83,8 +87,12 @@ export class IslandTalk {
   visiting = -1;
   /** Per patient, the stay (its discharge) the player last visited them in: the first visit of a stay counts. */
   private readonly visited = new Map<number, number>();
+  /** What every conversation shares: what the player has heard lately (so answers don't come round again), the news. */
+  private readonly shared: TalkShared;
 
-  constructor(private readonly d: IslandTalkDeps) {}
+  constructor(private readonly d: IslandTalkDeps) {
+    this.shared = { heard: new LineMemory(), news: d.news ?? null };
+  }
 
   /** The islander the action button would talk to now, or null. */
   nearest(): CrowdPed | null {
@@ -119,7 +127,7 @@ export class IslandTalk {
     const hour = this.d.hour();
     const m = this.d.memory;
     const remembered = { mood: m.mood(who.id, hour), flags: m.flags[who.id], afraid: this.d.afraid?.(who.id) ?? false };
-    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, remembered);
+    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, remembered, this.shared);
     this.closing = 0;
     this.after = 'none';
     this.count++;
@@ -169,7 +177,7 @@ export class IslandTalk {
     const who = this.d.people[id];
     const hour = this.d.hour();
     const m = this.d.memory;
-    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, { mood: m.mood(id, hour), flags: m.flags[id] });
+    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, { mood: m.mood(id, hour), flags: m.flags[id] }, this.shared);
     this.visiting = id;
     this.closing = 0;
     this.after = 'none';
