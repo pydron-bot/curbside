@@ -28,6 +28,7 @@ import type { Population, Vehicle } from '../population';
 import type { Progress } from '../progress';
 import type { Deliveries } from '../scenes/deliveries';
 import type { ServiceTools } from '../scenes/serviceTools';
+import type { Townsfolk } from '../townsfolk';
 
 /**
  * HUD text rebuilt only when what it shows changes: the per-frame HUD code
@@ -74,6 +75,8 @@ export interface ProgressDeps {
   tools?: ServiceTools;
   /** The delivery rush (cityLife.deliveries): the player's order, shown by deliveryMode. */
   deliveries?: Deliveries;
+  /** The townsfolk (cityLife.d.folk): who asks for a lift, and where they live (liftMode). */
+  folk?(): Townsfolk | null;
   /** False behind the title (attract mode). */
   playing(): boolean;
   /** Quit to the title screen. */

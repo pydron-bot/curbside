@@ -189,6 +189,10 @@ export interface CityLifeDeps {
   reward?(cash: number, label: string): void;
   /** A witness's call about the player's `crime` got through (heat.called). */
   callIn?(crime: Crime): void;
+  /** A passer-by shouts the player out to the police (heat.ts pointedOut): false when not wanted. */
+  pointedOut?(): boolean;
+  /** A friend sends the police after (x, z) instead (heat.ts misdirect): false while seen or freshly called in. */
+  misdirect?(x: number, z: number): boolean;
   /** Hand a scene's officer to the police (the player turned on them): normal heat rules from there. */
   enlist?(officer: CrowdPed): void;
   /** Hand a scene's police car (with `aboard` officers) to the player's pursuit (heat.adopt); false if the force is full. */

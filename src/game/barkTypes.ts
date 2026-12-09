@@ -36,10 +36,13 @@ import type { IslanderRole, Temper } from './islanders';
  * - gift: pressing a little cash on the player (a fan).
  * - towCall: on the phone to have the player's parked car towed (a grudge, too timid to kick it in).
  * - payback: out of hospital and coming for the player who put them there.
+ * - liftAsk / liftThanks: a fan waving the player's car down for a lift home, and paying for it (modes/liftMode.ts).
+ * - pointOut: the player's wanted and a foe shouts for the police nearby (a sighting).
+ * - wrongWay: the player's wanted and a fan sends the police off the other way.
  */
-export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy' | 'dragOut' | 'joinFight' | 'helpUp' | 'warnCops' | 'snitch' | 'vandal' | 'pickpocketed' | 'wave' | 'cheer' | 'tut' | 'gift' | 'towCall' | 'payback';
+export type BarkCue = 'hello' | 'smalltalk' | 'speeding' | 'nearMiss' | 'bumped' | 'wanted' | 'gunfire' | 'carjack' | 'hurt' | 'fleeing' | 'rain' | 'admire' | 'grudge' | 'fond' | 'robbedBy' | 'hospitalBy' | 'dragOut' | 'joinFight' | 'helpUp' | 'warnCops' | 'snitch' | 'vandal' | 'pickpocketed' | 'wave' | 'cheer' | 'tut' | 'gift' | 'towCall' | 'payback' | 'liftAsk' | 'liftThanks' | 'pointOut' | 'wrongWay';
 
-export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy', 'dragOut', 'joinFight', 'helpUp', 'warnCops', 'snitch', 'vandal', 'pickpocketed', 'wave', 'cheer', 'tut', 'gift', 'towCall', 'payback'];
+export const BARK_CUES: readonly BarkCue[] = ['hello', 'smalltalk', 'speeding', 'nearMiss', 'bumped', 'wanted', 'gunfire', 'carjack', 'hurt', 'fleeing', 'rain', 'admire', 'grudge', 'fond', 'robbedBy', 'hospitalBy', 'dragOut', 'joinFight', 'helpUp', 'warnCops', 'snitch', 'vandal', 'pickpocketed', 'wave', 'cheer', 'tut', 'gift', 'towCall', 'payback', 'liftAsk', 'liftThanks', 'pointOut', 'wrongWay'];
 
 /**
  * One line. Left out, `temper` and `role` mean anyone may say it; `hours`

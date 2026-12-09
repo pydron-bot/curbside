@@ -382,6 +382,35 @@ export class Population {
   }
 
   /**
+   * Someone gets in the player's car (a lift: modes/liftMode.ts): off the
+   * street, but still out (the roster won't put them on another pavement
+   * meanwhile). Their roster id, if they have one: dropOff puts them back.
+   */
+  pickUp(ped: CrowdPed): number | undefined {
+    const id = ped.islander;
+    this.removePed(ped);
+    if (id !== undefined) this.roster?.take(id);
+    return id;
+  }
+
+  /** Someone picked up back on the street where `agent` stands, in their own clothes (a stranger without an id). */
+  dropOff(agent: PedAgent, id: number | undefined, hour: number): CrowdPed {
+    const roster = this.roster;
+    if (!roster || id === undefined) return this.addPed(agent);
+    const p = roster.people[id];
+    const ped = this.addPed(agent, outfitAt(p, hour, roster.day), p.body);
+    ped.islander = id;
+    roster.take(id);
+    ped.model.root.scale?.set(p.build, p.height, p.build);
+    return ped;
+  }
+
+  /** Someone picked up who won't be dropped off (the run was dropped): free for the roster again. */
+  letOut(id: number | undefined): void {
+    if (id !== undefined) this.roster?.release(id);
+  }
+
+  /**
    * A car for another system (a police unit): a retired one restyled if any
    * are waiting, else a new one. It joins `vehicles`, shown, flagged `police`
    * so traffic upkeep leaves it alone; place it before the next render.

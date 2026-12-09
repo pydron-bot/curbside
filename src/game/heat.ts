@@ -53,6 +53,8 @@ const GUNFIRE_SCARE = 30;
 const YIELD_EVERY = 0.2;
 /** After losing sight, the radio keeps units on the player's real position this long, s. */
 const TRACK_AFTER_SIGHTING = 2;
+/** Sent the wrong way by a friend of the player's: this much of a head start on losing them, s. */
+export const MISLEAD = 5;
 /** A second ram on the same police car within this long doesn't count again, s. */
 const RAM_REPEAT = 1.5;
 
@@ -121,6 +123,8 @@ export class Heat {
   /** The police saw the car drive into the bay: a respray won't lose them. */
   sprayWatched = false;
   private readonly suspect: Suspect = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, inCar: false, armed: false, down: false, car: null, active: false };
+  /** Where a friend sent the police instead (misdirect). */
+  private readonly decoy: Suspect = { ...this.suspect };
   private readonly ctx: PoliceContext;
   private readonly situation: ArrestSituation = {
     stars: 0,
@@ -210,6 +214,34 @@ export class Heat {
     bus.on('wanted', (e) => {
       if (e.reason === 'evaded') deps.award(this.evadedAward());
     });
+  }
+
+  /**
+   * Someone on the street shouts the player out to the police
+   * (scenes/townsfolkActs.ts): a sighting, as if a cop had seen them, so
+   * the units know where they are. False when they're not wanted.
+   */
+  pointedOut(): boolean {
+    if (!this.live || this.wanted.level === 0) return false;
+    this.wanted.unseen = 0;
+    this.police.report(this.updateSuspect());
+    return true;
+  }
+
+  /**
+   * A friend of the player's sends the police after (x, z) instead: units
+   * that can't see them head there, and the trail goes cold MISLEAD s
+   * sooner. False while a cop can see them or the call's still fresh.
+   */
+  misdirect(x: number, z: number): boolean {
+    if (!this.live || this.wanted.level === 0 || this.police.seen || this.wanted.responding) return false;
+    this.wanted.unseen = Math.max(this.wanted.unseen, TRACK_AFTER_SIGHTING) + MISLEAD;
+    const d = Object.assign(this.decoy, this.updateSuspect());
+    d.x = x;
+    d.z = z;
+    d.vx = d.vz = 0;
+    this.police.report(d);
+    return true;
   }
 
   /** In play: not behind the title, alive and free. */

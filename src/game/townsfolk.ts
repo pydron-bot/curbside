@@ -8,7 +8,7 @@
  */
 import type { Barks } from './barks';
 import type { BarkCue } from './barkTypes';
-import type { Islander, Temper } from './islanders';
+import type { Islander, Place, Temper } from './islanders';
 import type { IslanderMemory, Mood } from './islanderMemory';
 import type { CrowdPed } from './population';
 
@@ -25,6 +25,8 @@ export interface Townsfolk {
   say(c: CrowdPed, cue: BarkCue, urgent?: boolean): boolean;
   /** Their attitude to the player moves by `delta` (no flag, no word to their circle). */
   feel(c: CrowdPed, delta: number): void;
+  /** Where they live (`home`) or work (`work`, null without a job); null for a stranger. */
+  placeOf(c: CrowdPed, which: 'home' | 'work'): Place | null;
 }
 
 export class TownsfolkView implements Townsfolk {
@@ -33,6 +35,7 @@ export class TownsfolkView implements Townsfolk {
     private readonly memory: IslanderMemory,
     private readonly barks: Barks,
     private readonly hour: () => number,
+    private readonly places: readonly Place[] = [],
   ) {}
 
   mood(c: CrowdPed): Mood | null {
@@ -58,5 +61,12 @@ export class TownsfolkView implements Townsfolk {
 
   feel(c: CrowdPed, delta: number): void {
     if (c.islander !== undefined) this.memory.note(c.islander, delta, 0, this.hour());
+  }
+
+  placeOf(c: CrowdPed, which: 'home' | 'work'): Place | null {
+    if (c.islander === undefined) return null;
+    const p = this.people[c.islander];
+    const i = which === 'home' ? p.home : p.job;
+    return i >= 0 ? (this.places[i] ?? null) : null;
   }
 }

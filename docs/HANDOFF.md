@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-07)
 
-- **Live:** **0.49.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.50.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -83,9 +83,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   ([npc-actions.md](systems/npc-actions.md) *More of the same*): waves,
   cheers and tuts at stunts, a fan's gift of cash, a tow call on your
   parked car, and payback from someone you put in hospital (their family
-  piling in). The bark key has 3 cues left: widen `key`'s 5 bits before
-  adding more. **Ask the owner** whether the gifts and waves come too
-  often. The City's buildings
+  piling in), live. **Ask the owner** whether the gifts and waves come too
+  often. **0.51.0** (branch `claude/npc-acts-3`): a fan asks for a lift
+  home (a progress mode like the taxi, any car, both maps), and while
+  you're wanted a foe points you out to the police and a fan sends them
+  the wrong way ([npc-actions.md](systems/npc-actions.md)); the bark key
+  widened to 6 bits. **Ask the owner** whether lifts come too often (every
+  70–150 s with a fan about) and pay enough. The City's buildings
   changing resets City memory once. **Ask the owner** whether the
   ambulance should come from the hospital even for far calls (now only
   within 260 m).

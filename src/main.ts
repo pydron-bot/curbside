@@ -695,6 +695,8 @@ const cityLife = new CityLife({
     return true;
   },
   callIn: (crime) => heat.called(crime),
+  pointedOut: () => heat.pointedOut(),
+  misdirect: (x, z) => heat.misdirect(x, z),
   enlist: (officer) => heat.police.strays.push(officer),
   log: (kind, detail) => logEvent(kind, detail),
   adopt: (v, aboard) => heat.adopt(v, aboard),
@@ -2000,7 +2002,7 @@ if (islandTalk && talkPanel) {
 }
 expose('talk', islandTalk);
 // The scenes' view of the townsfolk (game/townsfolk.ts): who drags the player out, helps, warns or grasses.
-if (barks && townMemory) cityLife.d.folk = new TownsfolkView(islanders.people, townMemory, barks, () => look.time.hour);
+if (barks && townMemory) cityLife.d.folk = new TownsfolkView(islanders.people, townMemory, barks, () => look.time.hour, islanders.places);
 const frontDoor = new FrontDoor(document.body, document.getElementById('paused')!, input, audio, {
   startGame,
   enterTitle,
@@ -2045,6 +2047,7 @@ const progress = new ProgressDirector({
   pinned: activityCars,
   tools: cityLife.tools,
   deliveries: cityLife.deliveries,
+  folk: () => cityLife.d.folk ?? null,
   playing: () => !attract.active,
   enterTitle: () => enterTitle(),
 });

@@ -146,3 +146,7 @@ export const paysBack = (mood: Mood | null, temper: Temper | null): boolean =>
   mood === 'hostile' && (temper === 'grumpy' || temper === 'chatty' || temper === 'laidback');
 /** Swinging this long, s. */
 export const PAYBACK_FIGHT = 14;
+
+/** Wanted, with the police about: foes shout them over (a sighting), friends send them the wrong way. */
+export const pointsOut = (mood: Mood | null): boolean => mood === 'hostile' || mood === 'cold';
+export const misleads = (mood: Mood | null): boolean => mood === 'fan' || mood === 'warm';

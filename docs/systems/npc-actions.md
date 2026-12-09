@@ -3,7 +3,8 @@
 The townsfolk acting on what they think of the player, on both maps. A
 road-rager or someone with a grudge drags them out of the car; fans help them
 up, tip them off, keep quiet, wave, cheer their stunts and press a little
-cash on them; foes phone the police, kick the parked car in or have it
+cash on them, ask for a lift home and send the police the wrong way; foes
+phone the police, point the player out, kick the parked car in or have it
 towed, tut at their stunts, and come back out of hospital for payback;
 family wade into a fight; and a stranger now and then lifts some cash. The memory says who thinks what ([city-people.md](city-people.md),
 [low-key.md](low-key.md) *Memory*). The rules are pure in
@@ -97,6 +98,37 @@ scene end to end on the real city). Three city scenes act them out
     marches over. Within 2.2 m (12 s at most) they're let go into a fight
     (`PAYBACK_FIGHT`, 14 s) and up to 2 of their circle within 18 m who
     `joinsFight` pile in. One per 2 min; each person once per 30 min.
+- **Wanted, and the police about** (0.51.0, `townsfolkActs.ts`; rules
+  `pointsOut`, `misleads`; heat.ts `pointedOut`, `misdirect` via
+  `deps.pointedOut` / `deps.misdirect`):
+  - *Pointed out:* a police car within 70 m of the player and someone
+    hostile or cold within 20 m who rolls 0.5: they stop, arm up, say
+    `pointOut` (a `shout`), and it counts as a sighting (`wanted.unseen`
+    back to 0, the units told where the player is). One per 20 s; each
+    person once per 5 min.
+  - *The wrong way:* someone warm or a fan within 25 m of the player with a
+    police car within 50 m of them points it off the other way: 80 m on
+    from the player through them. `Heat.misdirect` (refused while a cop
+    can see the player or the call's still fresh: `responding`) reports
+    there and gives `MISLEAD` (5 s) of head start on losing a star. They
+    say `wrongWay`. One per 30 s; each person once per 5 min.
+- **A lift** (0.51.0, `modes/liftMode.ts`, rules in `modes/lift.ts`, a
+  progress mode beside the taxi's): driving a car you can give a lift in
+  (not a bike, a police car or a working vehicle; the taxi has its fares),
+  past the cold open, no stars, nothing else on, `LIFT_FIRST` (40 s) then
+  every `LIFT_EVERY` (70–150 s), someone 14–55 m ahead (a fan 0.8, warm
+  0.3) whose home, or else work, is 150–900 m away stops and waves under a
+  marker (`liftAsk`, the `?` blip, `A LIFT? STOP BESIDE THEM`). Stop
+  beside them for a second (the taxi's pick-up rule) and they get in
+  (`Population.pickUp`: off the street, still out on the roster). The radar
+  routes to their door (Low Key: the lot's door, `nearestDoor`; the City:
+  the pavement outside, `snapOnFoot`) with `liftTime` (40 s + 1 s per
+  7 m). Within 22 m, slow, and they get out as themselves
+  (`Population.dropOff`), say `liftThanks`, tip `liftTip` ($20–60) and
+  like the player more (`LIFT_FOND` +10). 2★, the car losing 35% of its
+  health, too slow, or the player out of the car: they get out there
+  (running if it went badly), `LIFT_SOUR` −6. `Townsfolk.placeOf` gives
+  their home and work.
 - **Pickpockets** (`scenes/pickpockets.ts`, `cityLife.pickpockets`). On the
   clock (`pickpocket`: every 3–6 min, first after 150 s, `LOUD` holds). The
   player must be on foot with at least $15 (`deps.cash`). A passer-by who
@@ -116,9 +148,9 @@ scene end to end on the real city). Three city scenes act them out
   carjack sound, a cash pickup, and nothing for the tip-off.
 - **Barks** (`game/barkTypes.ts`, both banks): `dragOut`, `joinFight`,
   `helpUp`, `warnCops`, `snitch`, `vandal`, `pickpocketed`, and since
-  0.50.0 `wave`, `cheer`, `tut`, `gift`, `towCall`, `payback`. That makes 29
-  of the 32 cues the line key has room for (`key` in game/barks.ts packs
-  the cue in 5 bits).
+  0.50.0 `wave`, `cheer`, `tut`, `gift`, `towCall`, `payback`, and since
+  0.51.0 `liftAsk`, `liftThanks`, `pointOut`, `wrongWay`: 33 cues (`key` in
+  game/barks.ts packs the cue in 6 bits since 0.51.0: room for 64).
 - **Budget:** no new meshes or draw calls (passers-by and pooled cars).
   Each scene scans the crowd every 0.5–1 s, and a drag is one record, so
   nothing allocates per frame.

@@ -5,7 +5,8 @@
  * does: dragged out of the car by a road-rager and by someone with a
  * grudge (and getting away), a hand up, a tip-off, a grass, the car kicked
  * in, family wading in, a pickpocket caught, a fan keeping quiet, a wave,
- * cheers and tuts, a gift, a tow call and payback.
+ * cheers and tuts, a gift, a tow call and payback, and (wanted) a foe
+ * pointing the player out and a fan sending the police the wrong way.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ColorRepresentation } from 'three';
@@ -41,7 +42,9 @@ import {
   helpChance,
   joinsFight,
   keepsQuiet,
+  misleads,
   paysBack,
+  pointsOut,
   pickpocketTake,
   rageGoesForDoor,
   rageOdds,
@@ -127,6 +130,8 @@ describe('npc actions: the rules', () => {
     expect(callsTow('neutral', 'nervous')).toBe(false);
     expect(paysBack('hostile', 'grumpy') && paysBack('hostile', 'laidback')).toBe(true);
     expect(paysBack('hostile', 'friendly') || paysBack('hostile', 'nervous') || paysBack('cold', 'grumpy')).toBe(false);
+    expect(pointsOut('hostile') && pointsOut('cold') && !pointsOut('neutral') && !pointsOut(null)).toBe(true);
+    expect(misleads('fan') && misleads('warm') && !misleads('neutral') && !misleads('hostile')).toBe(true);
   });
 
   it('a pickpocket lifts $15–$80, a quarter at most, nothing from the nearly skint', () => {
@@ -173,7 +178,7 @@ function world(seed = 5) {
   const population = new Population(vehicles, { createVehicle: makeVehicle, resetVehicle: () => {}, createPedModel: model }, rand);
   const player = new Player(bus, 13, 32);
   let now = 0;
-  const flags = { stars: 0, cash: 200 };
+  const flags = { stars: 0, cash: 200, seen: false };
   const viewInto = (out: Rect) => {
     const p = player.position;
     return Object.assign(out, { minX: p.x - 26, maxX: p.x + 26, minZ: p.z - 12, maxZ: p.z + 12 });
@@ -212,8 +217,11 @@ function world(seed = 5) {
       return true;
     },
     feel: (_c, d) => void felt.push(d),
+    placeOf: () => null,
   };
   const calls: string[] = [];
+  let pointed = 0;
+  const misled: Array<{ x: number; z: number }> = [];
   const rewards: number[] = [];
   const spent: number[] = [];
   const life = new CityLife({
@@ -240,6 +248,12 @@ function world(seed = 5) {
     focus: () => player.position,
     mood: { hour: 13, rain: 0, nightlife: 0 } as unknown as CityLife['d']['mood'],
     callIn: (crime) => void calls.push(crime),
+    pointedOut: () => flags.stars > 0 && ++pointed > 0,
+    misdirect: (x, z) => {
+      if (flags.stars === 0 || flags.seen) return false;
+      misled.push({ x, z });
+      return true;
+    },
     reward: (cash) => void rewards.push(cash),
     folk,
     cash: () => flags.cash,
@@ -334,6 +348,8 @@ function world(seed = 5) {
     said,
     felt,
     calls,
+    misled,
+    pointed: () => pointed,
     rewards,
     spent,
     roll: (r: number | null) => (fixed = r),
@@ -628,5 +644,44 @@ describe('the townsfolk, good and bad', () => {
     expect(sister.agent.mode).toBe('fight');
     // Not a word to the police: they settle it themselves.
     expect(w.calls).toHaveLength(0);
+  });
+
+  it('wanted, with a police car about, a foe shouts the player out', () => {
+    const w = world();
+    const foe = w.ped(28, 'cold', 'nervous');
+    const cop = w.car('police', 3, 80);
+    cop.police = true;
+    w.roll(0.1);
+    w.run(1.5);
+    // Not wanted: nothing to point out.
+    expect(w.pointed()).toBe(0);
+    w.flags.stars = 1;
+    expect(w.run(2, () => w.pointed() > 0)).toBe(true);
+    expect(w.said.some((s) => s.c === foe && s.cue === 'pointOut')).toBe(true);
+    expect(w.life.folkActs.done.pointed).toBe(1);
+  });
+
+  it('wanted, a fan by a police car sends it off the other way, unless the police can see the player', () => {
+    const w = world();
+    w.flags.stars = 2;
+    w.flags.seen = true;
+    const fan = w.ped(20, 'fan', 'laidback');
+    const cop = w.car('police', 3, 0);
+    cop.police = true;
+    w.run(1.5);
+    expect(w.misled).toHaveLength(0);
+    // Out of their sight (and the fan's turn has come round again).
+    const v = world();
+    v.flags.stars = 2;
+    const fan2 = v.ped(20, 'fan', 'laidback');
+    const cop2 = v.car('police', 3, 0);
+    cop2.police = true;
+    expect(v.run(2, () => v.misled.length > 0)).toBe(true);
+    // Away from the player (at z 32), through the fan (z 20): north, past them.
+    const to = v.misled[0];
+    expect(to.z).toBeLessThan(fan2.agent.s.z - 40);
+    expect(v.said.some((s) => s.c === fan2 && s.cue === 'wrongWay')).toBe(true);
+    expect(fan2.model.hail).toHaveBeenCalled();
+    expect(w.said.some((s) => s.c === fan && s.cue === 'wrongWay')).toBe(false);
   });
 });

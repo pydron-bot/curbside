@@ -8,7 +8,7 @@ import type { ColorRepresentation } from 'three';
 import { EventBus, type GameEvent } from '../src/core/events';
 import { PLAYER_ON_FOOT, stepPedestrian } from '../src/entities/pedestrian';
 import { VEHICLE_HEALTH, VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleArchetype } from '../src/entities/vehicle';
-import { Heat, rammedBy } from '../src/game/heat';
+import { Heat, MISLEAD, rammedBy } from '../src/game/heat';
 import { Player } from '../src/game/player';
 import { Population, type Vehicle } from '../src/game/population';
 import type { CarMesh } from '../src/render/carMesh';
@@ -454,5 +454,32 @@ describe('heat: traffic reactions', () => {
     Object.assign(cop.prev, createVehicleState(0, 5, 0), { vz: 5 });
     w.heat.playerCrash(cop, 25);
     expect(w.heat.wanted.heat).toBeGreaterThan(heat);
+  });
+});
+
+describe('heat: the townsfolk and the police', () => {
+  it('a foe pointing the player out is a sighting: the police know where they are', () => {
+    const w = world(3);
+    expect(w.heat.pointedOut()).toBe(false);
+    w.heat.wanted.force(1);
+    w.heat.wanted.unseen = 9;
+    w.player.ped.x = 40;
+    expect(w.heat.pointedOut()).toBe(true);
+    expect(w.heat.wanted.unseen).toBe(0);
+    expect(w.heat.police.target.x).toBeCloseTo(40);
+  });
+
+  it('a fan sends the police the wrong way: not on a fresh call or in sight, else a head start', () => {
+    const w = world(3);
+    expect(w.heat.misdirect(100, 100)).toBe(false);
+    w.heat.wanted.force(1);
+    // Still responding to the call: dispatch has them.
+    expect(w.heat.misdirect(100, 100)).toBe(false);
+    (w.heat.wanted as unknown as { grace: number }).grace = 0;
+    expect(w.heat.misdirect(100, 120)).toBe(true);
+    expect(w.heat.wanted.unseen).toBeGreaterThanOrEqual(MISLEAD);
+    expect([w.heat.police.target.x, w.heat.police.target.z]).toEqual([100, 120]);
+    w.heat.police.seen = true;
+    expect(w.heat.misdirect(100, 100)).toBe(false);
   });
 });

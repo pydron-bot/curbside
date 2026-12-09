@@ -23,6 +23,10 @@
  *   car in phones for a tow truck instead (scenes/tows.ts).
  * - **Payback**: someone the player put in hospital, out again, comes for
  *   them on foot, and their family and workmates nearby pile in.
+ * - **Pointed out**: wanted, a foe with a police car close by shouts that
+ *   the player's here (deps.pointedOut: a sighting).
+ * - **The wrong way**: wanted, a fan with a police car close by sends it
+ *   off the other way (deps.misdirect: a head start on losing them).
  *
  * Only in play, never while an activity holds the street; each act has its
  * gap and each person their turn. No new people: they're all passers-by.
@@ -43,7 +47,9 @@ import {
   grasses,
   helpChance,
   joinsFight,
+  misleads,
   paysBack,
+  pointsOut,
   stuntReaction,
   vandal,
   warns,
@@ -59,7 +65,7 @@ import { passer } from './passersBy';
 import { len2 } from '../../core/len';
 import { Tows } from './tows';
 
-type Act = 'help' | 'grass' | 'vandal' | 'wave' | 'gift' | 'tow' | 'payback';
+type Act = 'help' | 'grass' | 'vandal' | 'wave' | 'point' | 'gift' | 'tow' | 'payback';
 
 interface Doing {
   c: CrowdPed;
@@ -131,6 +137,18 @@ const PAYBACK_ODDS = 0.7;
 /** Close enough to swing, m; given up marching after this long, s. */
 const PAYBACK_AT = 2.2;
 const PAYBACK_FOR = 12;
+/** Pointed out: a foe within this far of the player, a police car within this far of them, m; one every this long, s; a person once per this long, s. */
+const POINT_REACH = 20;
+const POINT_COPS = 70;
+const POINT_GAP = 20;
+const POINT_RETRY = 300;
+const POINT_ODDS = 0.5;
+/** The wrong way: a fan within this far of the player, a police car within this far of the fan, m; sent this far off the other way, m; one every this long, s. */
+const MISLEAD_REACH = 25;
+const MISLEAD_COPS = 50;
+const MISLEAD_SEND = 80;
+const MISLEAD_GAP = 30;
+const MISLEAD_RETRY = 300;
 /** At most this many acts at once (passers-by held). */
 const MAX_DOING = 3;
 
@@ -139,7 +157,7 @@ export class TownsfolkActs implements Scene {
   readonly island = true;
   readonly doing: Doing[] = [];
   /** What's been done (tests, __ub). */
-  readonly done = { helped: 0, warned: 0, grassed: 0, kicked: 0, joined: 0, waved: 0, cheered: 0, tutted: 0, gifted: 0, towCalled: 0, paidBack: 0 };
+  readonly done = { helped: 0, warned: 0, grassed: 0, kicked: 0, joined: 0, waved: 0, pointed: 0, misled: 0, cheered: 0, tutted: 0, gifted: 0, towCalled: 0, paidBack: 0 };
   private scan = 0;
   /** Sim time the player last went down (-∞: not lately). */
   private downAt = -Infinity;
@@ -148,6 +166,10 @@ export class TownsfolkActs implements Scene {
   private vandalAt = 0;
   private waveAt = 0;
   private giftAt = 0;
+  private pointAt = 0;
+  private misleadAt = 0;
+  /** Where a pointing arm points (a wave or a point: at the player; the wrong way: off at the decoy). */
+  private readonly aim = new Map<CrowdPed, { x: number; z: number }>();
   private towAt = 0;
   private paybackAt = 0;
   private readonly tried = new Map<number, number>();
@@ -183,6 +205,10 @@ export class TownsfolkActs implements Scene {
     if (!d.folk || !d.playing() || d.opening() || d.activity() || !d.player.alive || d.player.arrested) return;
     this.warn();
     if (this.doing.length >= MAX_DOING) return;
+    if (d.stars() > 0) {
+      this.pointOut();
+      this.wrongWay();
+    }
     if (this.life.now - this.downAt < HELP_LOOK && !d.player.driving) this.help();
     if (d.stars() === 0) {
       this.payback();
@@ -347,6 +373,73 @@ export class TownsfolkActs implements Scene {
     }
   }
 
+  /** The nearest police car to (x, z) within `range`, or null. */
+  private copNear(x: number, z: number, range: number): Vehicle | null {
+    let best: Vehicle | null = null;
+    let bestD = range;
+    for (const v of this.life.d.vehicles) {
+      if (!v.police || v.damage.wrecked || !v.mesh.root.visible) continue;
+      const dd = len2(v.sim.x - x, v.sim.z - z);
+      if (dd < bestD) {
+        bestD = dd;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  /** Wanted, a police car about: a foe shouts that the player's here. */
+  private pointOut(): void {
+    const life = this.life;
+    const d = life.d;
+    if (life.now < this.pointAt || !d.pointedOut) return;
+    const at = d.player.position;
+    if (!this.copNear(at.x, at.z, POINT_COPS)) return;
+    const folk = d.folk!;
+    for (const c of d.population.crowd) {
+      const id = c.islander;
+      if (id === undefined || !passer(c)) continue;
+      if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > POINT_REACH || !pointsOut(folk.mood(c))) continue;
+      if (!this.turn(id, POINT_RETRY) || d.rand() >= POINT_ODDS) continue;
+      this.pointAt = life.now + POINT_GAP;
+      if (!d.pointedOut()) return;
+      this.start(c, 'point');
+      c.model.hail(WAVE_FOR);
+      folk.say(c, 'pointOut', true);
+      life.emit('shout', c.agent.s.x, c.agent.s.z);
+      this.done.pointed++;
+      return;
+    }
+  }
+
+  /** Wanted, a police car by a fan: they send it off the other way. */
+  private wrongWay(): void {
+    const life = this.life;
+    const d = life.d;
+    if (life.now < this.misleadAt || !d.misdirect) return;
+    const at = d.player.position;
+    const folk = d.folk!;
+    for (const c of d.population.crowd) {
+      const id = c.islander;
+      if (id === undefined || !passer(c) || !misleads(folk.mood(c))) continue;
+      const s = c.agent.s;
+      const dist = len2(s.x - at.x, s.z - at.z);
+      if (dist > MISLEAD_REACH || !this.copNear(s.x, s.z, MISLEAD_COPS) || !this.turn(id, MISLEAD_RETRY)) continue;
+      // Off the other way: from the player through them, on.
+      const k = MISLEAD_SEND / Math.max(dist, 1);
+      const x = s.x + (s.x - at.x) * k;
+      const z = s.z + (s.z - at.z) * k;
+      this.misleadAt = life.now + MISLEAD_GAP;
+      if (!d.misdirect(x, z)) return;
+      this.start(c, 'point');
+      this.aim.set(c, { x, z });
+      c.model.hail(WAVE_FOR);
+      folk.say(c, 'wrongWay', true);
+      this.done.misled++;
+      return;
+    }
+  }
+
   /** The player landed a stunt at (x, z): those who saw it cheer or tut. */
   private stunt(x: number, z: number): void {
     const life = this.life;
@@ -444,9 +537,9 @@ export class TownsfolkActs implements Scene {
       this.done.helped++;
       return false;
     }
-    if (g.act === 'wave') {
-      // Stood still, facing the player, an arm up.
-      const at = p.position;
+    if (g.act === 'wave' || g.act === 'point') {
+      // Stood still, an arm up: facing the player (a wave, pointing them out), or the way they sent the police.
+      const at = this.aim.get(c) ?? p.position;
       life.walkTo(c, a.s.x, a.s.z);
       life.lookAt(c, at.x, at.z);
       return g.timer < WAVE_FOR;
@@ -545,6 +638,7 @@ export class TownsfolkActs implements Scene {
   }
 
   private letGo(g: Doing): void {
+    this.aim.delete(g.c);
     g.c.agent.march = false;
     g.c.phone = false;
     handBack(this.life, g.c);
@@ -582,7 +676,8 @@ export class TownsfolkActs implements Scene {
     for (const g of this.doing) this.letGo(g);
     this.doing.length = 0;
     this.downAt = -Infinity;
-    this.warnAt = this.grassAt = this.vandalAt = this.waveAt = this.giftAt = this.towAt = this.paybackAt = 0;
+    this.warnAt = this.grassAt = this.vandalAt = this.waveAt = this.giftAt = this.towAt = this.paybackAt = this.pointAt = this.misleadAt = 0;
+    this.aim.clear();
     this.tried.clear();
     this.helpTried.clear();
   }
@@ -600,6 +695,7 @@ const LABEL: Partial<Record<Act, string>> = {
   help: 'HELPING UP',
   vandal: 'KICKING THE CAR IN',
   wave: 'WAVING',
+  point: 'POINTING',
   gift: 'A GIFT',
   tow: 'CALLING A TOW',
   payback: 'PAYBACK',

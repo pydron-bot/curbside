@@ -222,6 +222,10 @@ are `src/game/modes/*Mode.ts`.
   away on a pavement (radar route, a beacon), time 15 s + 1 s per 11 m;
   fare $50 + $0.6/m × (1 + time to spare); every fifth fare in a row +$500.
   They bail at 2★ or if the cab loses a quarter of its health.
+- **A lift** (`modes/liftMode.ts`): someone fond of the player waves
+  their car down for a lift home; a small tip on arrival
+  ([npc-actions.md](npc-actions.md) *A lift*). Busy `'lift'` while they
+  ride.
 - **Borrowed Blues duty** (V2-09; `modes/serviceMode.ts`, rules in
   `systems/serviceTools.ts`; the tools themselves are [*City life*](city-life.md),
   [*Borrowed Blues*](city-scenes.md)): in a stolen fire truck, ice cream van or tow truck

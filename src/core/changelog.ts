@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.51.0',
+    date: '2026-12-09',
+    title: 'Ride Along',
+    notes: [
+      'People who like you sometimes wave your car down for a lift home. Stop beside them, follow the radar to their door and they\'ll tip you. Get chased or crash about and they jump out.',
+      'Wanted? People who don\'t like you shout for the police when they\'re nearby, so they know where you are. Your friends point the police the wrong way instead.',
+    ],
+  },
+  {
     version: '0.50.0',
     date: '2026-12-09',
     title: 'Good Neighbours',
