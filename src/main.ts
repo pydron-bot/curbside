@@ -2124,7 +2124,7 @@ expose('frontDoor', frontDoor);
 // The pad picks talk choices with the D-pad and A (menu commands, otherwise dropped in play).
 if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
 // The other map: a reload into it (each map builds its world at boot, and saves apart).
-const onCity = WORLD === 'city' || WORLD_ENTRY.map === 'city';
+const onCity = WORLD === 'city';
 frontDoor.title.addEntry(
   onCity ? 'LOW KEY' : 'THE CITY',
   onCity ? 'To the island' : 'To the mainland',

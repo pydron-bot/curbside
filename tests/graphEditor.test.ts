@@ -336,6 +336,6 @@ describe('maps kept on this device', () => {
     expect(worldSaveKey('custom:loop')).toBe('curbside.save.custom:loop');
     expect(serializeMapFile(mapForWorld('custom:loop')!)).toBe(serializeMapFile(m));
     expect(mapForWorld('lowkey')).toBe(LOW_KEY_MAP);
-    expect(mapForWorld('city')).toBeNull();
+    expect(mapForWorld('city')?.id).toBe('city');
   });
 });

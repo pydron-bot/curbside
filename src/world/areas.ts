@@ -28,8 +28,9 @@ export function areaLookup(areas: readonly Area[], bounds: { minX: number; minZ:
     for (let c = 0; c < cols; c++) grid[r * cols + c] = areaAt(areas, bounds.minX + (c + 0.5) * CELL, bounds.minZ + (r + 0.5) * CELL);
   }
   return (x, z) => {
-    const c = Math.min(cols - 1, Math.max(0, Math.floor((x - bounds.minX) / CELL)));
-    const r = Math.min(rows - 1, Math.max(0, Math.floor((z - bounds.minZ) / CELL)));
+    // (`|| 0`: a point not yet placed, NaN, reads as the corner rather than no area.)
+    const c = Math.min(cols - 1, Math.max(0, Math.floor((x - bounds.minX) / CELL) || 0));
+    const r = Math.min(rows - 1, Math.max(0, Math.floor((z - bounds.minZ) / CELL) || 0));
     return grid[r * cols + c];
   };
 }

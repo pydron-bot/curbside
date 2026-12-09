@@ -23,17 +23,13 @@ export interface WorldEntry {
   hidden?: boolean;
   /** A player's map kept on this device (world/customMaps.ts). */
   custom?: true;
-  /** The map file it plays, when not the one with its id (world/shippedMaps.ts). */
-  map?: string;
 }
 
 /** The shipped worlds; a graph world's id is its map file's id (world/shippedMaps.ts). */
 export const WORLDS: readonly WorldEntry[] = [
-  { id: 'city', name: 'THE CITY', kind: 'grid' },
+  { id: 'city', name: 'THE CITY', kind: 'graph' },
   { id: 'lowkey', name: 'LOW KEY', kind: 'graph' },
   { id: 'testlake', name: 'TEST LAKE', kind: 'graph', hidden: true },
-  // The City on the road graph (stage 5 of docs/MAP_FORMAT.md), its own save while it's tried out.
-  { id: 'citygraph', name: 'THE CITY', kind: 'graph', hidden: true, map: 'city' },
 ];
 
 /** Where the title screen's choice is kept. */

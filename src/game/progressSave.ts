@@ -254,7 +254,7 @@ function storage(): SaveStorage | null {
 export function loadSave(store: SaveStorage | null = storage()): SaveData {
   if (!store) return defaultSave();
   const legacy = (): number => {
-    if (GRAPH_WORLD) return 0; // the city's old best isn't another map's
+    if (WORLD !== 'city') return 0; // the city's old best isn't another map's
     try {
       return Number(store.getItem(LEGACY_BEST_KEY)) || 0;
     } catch {
