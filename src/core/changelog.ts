@@ -16,7 +16,7 @@ export interface Release {
 export const CHANGELOG: readonly Release[] = [
   {
     version: '0.46.0',
-    date: '2026-12-08',
+    date: '2026-12-09',
     title: 'The People of Low Key',
     notes: [
       'Everyone on Low Key is someone: 438 islanders, each with a name, a home, a job and shifts, a temper and their own look. Tourists dress louder, shop staff wear their shop\'s colours, and the same people are out at the same times every game.',
@@ -24,6 +24,16 @@ export const CHANGELOG: readonly Release[] = [
       'Walk up to someone and press TALK: ask how they\'re doing, what\'s good on the island, who they know (their real neighbours, coworkers and family), or what they do. Tip them $20, or demand their cash and see if they pay, fight or run.',
       'Low Key has a hospital. Ambulances take the knocked-out there, and islanders stay in for a while before they\'re back on the street. Two ambulances wait in its car park.',
       'Islanders remember you: who you helped, who you robbed, who you put in hospital. Word spreads to their family and coworkers, they greet you (or don\'t) accordingly, and grudges fade over a few days. It\'s saved.',
+    ],
+  },
+  {
+    version: '0.45.1',
+    date: '2026-12-09',
+    title: 'Fixes',
+    notes: [
+      'Fixed: on Low Key the grass flickered through the roads, and your marker ring still vanished in junctions, on the iPhone.',
+      'Cars that drive out onto a causeway turn round at the barrier and come back, instead of nosing into it (a fire truck rammed it).',
+      'Fire trucks drive back to the fire station when they\'re done, and wait outside until you look away.',
     ],
   },
   {

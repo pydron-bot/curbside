@@ -49,7 +49,11 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   (pavements, beach, water), whether the crossings hold traffic up too
   much, and whether the island's size feels right. Two kerb queries now
   sit side by side (`kerbOf` in incidents.ts for doors, world/kerbside.ts
-  for pulling in): fold them into one when next in there.
+  for pulling in): fold them into one when next in there. **0.45.1**: the
+  island's ground writes no depth (the iPhone's grass flicker and the
+  ring in junctions; SwiftShader never showed either, so **ask the owner**
+  to confirm on the phone), traffic turns round at the causeway barriers,
+  fire trucks drive home to the station.
   **0.46.0** ([HISTORY.md](HISTORY.md)): Low Key's people (roster, barks,
   hospital, talk-to, memory; [LOW_KEY.md](LOW_KEY.md) *The people of Low
   Key*, [low-key.md](systems/low-key.md)). Open: gamepad can't pick talk

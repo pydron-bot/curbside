@@ -16,7 +16,12 @@ const SEA_SIZE = 6000;
 
 export function createIslandGround(field: IslandField): Mesh {
   const tex = fieldTexture(field);
-  const mat = new MeshLambertMaterial({ color: '#ffffff' });
+  // No depth written: on the iPhone the depth across this one huge quad is
+  // centimetres out, enough for the grass to poke through the paving (8 mm
+  // up) and hide the marker ring. Drawn after everything opaque that stands
+  // on it (renderOrder), still depth-tested, so it hides what's under the
+  // water (swimmers, sinking cars) and nothing above it.
+  const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite: false });
   const origin = { value: [field.minX, field.minZ] };
   const size = { value: [field.cols * field.cell, field.rows * field.cell] };
   mat.onBeforeCompile = (shader) => {

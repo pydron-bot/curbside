@@ -48,7 +48,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   bounds); `StaticGrid` meets the box (`circleVsObbInto`). The island's
   buildings use it.
 - **Drawing** (`render/island/`, built by `Look` when given the island):
-  `islandGround.ts` (grass, sand, the sea shallow to deep; a 6 km plane so
+  `islandGround.ts` (grass, sand, the sea shallow to deep; it writes no
+  depth: on the iPhone one quad's depth is centimetres out, enough for the
+  grass to break through the paving 8 mm up; a 6 km plane so
   the sea meets the sky; see *Beach water* below), `islandPaving.ts` (every
   road, junction, sidewalk, car park and driveway in one mesh: markings
   painted from road coordinates: lanes, stop lines and the crossings'
@@ -150,7 +152,12 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   junction it waits at the line while someone's moving through it or
   coming along a bigger road (5 s at most); the boulevard doesn't wait.
   Stuck: backs out; shoved 14 m off: picks up the nearest lane; a
-  causeway's barrier: stops and is recycled off screen. Honks when the
+  causeway's barrier: stops with its nose 2.6 m short (by its body's
+  reach, so a fire truck doesn't ram it), or queued 1.5 s behind
+  someone there, and turns round where it stands (`turnAround`: legs at
+  2.2 m/s on full lock, swinging toward the middle, forward until the
+  nose nears the edge or barrier, back until the tail does, till it
+  faces back down the road; then the lane the other way). Honks when the
   player holds it up. Graph drivers run every step (no `holdAi` between
   LOD ticks). **Lights**: a signal junction's arms in two groups by axis,
   11 s green, 3 s amber, 1.5 s all-red, an offset per junction; stepped in

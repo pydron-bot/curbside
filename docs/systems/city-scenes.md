@@ -106,7 +106,10 @@ people in).
   (lights on), two firefighters (`ped_stocky`, tan coat, yellow helmet)
   step down, walk to either side of the fire and hose it: 7 s for a full
   fire with one hose, half that with two (hosed down, it never flares
-  back); then back in and off as traffic (take the truck while they're
+  back); then back in and home to the station with the lights off
+  (`ServiceRun.goHome`: it pulls up at the door and waits there until
+  out of view, then it's retired; with no depot, off as traffic). Burnt
+  out before it got there, it turns for home too (take the truck while they're
   out and they hose on by hand: *Borrowed Blues*). 2 trucks at most; none behind
   the title, in a timed race or quiet mission, or the cold open (fires there burn out by
   themselves). The look (`render/emergencyLook.ts` fireLook): bigger

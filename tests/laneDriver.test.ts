@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleState } from '../src/entities/vehicle';
+import { VEHICLE_BODIES, VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import { driveLanes, laneHooks, newRoute, routeFrom } from '../src/systems/laneDriver';
 import { createDriver, type Obstacle } from '../src/systems/traffic';
 import { GraphSignals } from '../src/world/graphSignals';
@@ -98,6 +98,42 @@ describe('lane drivers on Low Key', () => {
         reached = on !== null && on.node < 0 && on.edge === e && Math.abs(on.s - mid) < 10;
       }
       expect(reached, `seed ${seed}, edge ${e}`).toBe(true);
+    }
+  });
+
+  it('turn round at a causeway\'s barrier and drive back, staying on the road (a car and a fire truck)', () => {
+    const causeways = g.edges.map((E, e) => (E.kind === 'causeway' ? e : -1)).filter((e) => e >= 0);
+    expect(causeways.length).toBeGreaterThan(0);
+    const h = hit();
+    for (const e of causeways) {
+      const E = g.edges[e];
+      // The lane toward the dead end (the end whose node has no disc).
+      const lane = g.nodes[E.b].radius === 0 ? e * 2 : e * 2 + 1;
+      for (const kind of ['sedan', 'firetruck'] as const) {
+        const s0 = g.laneEnd(lane) - 50;
+        g.lanePose(lane, s0, g.laneOffset(e), P);
+        const { ai, sim, rand } = carOn(g, P.x, P.z, Math.atan2(P.tx, P.tz));
+        sim.body = VEHICLE_BODIES[kind];
+        expect(ai.lanes!.deadEnd).toBe(true);
+        let worst = 0;
+        let nearest = Infinity;
+        for (let t = 0; t < 70; t += DT) {
+          const c = driveLanes(g, null, ai, sim, [], rand, DT);
+          stepVehicle(sim, c, VEHICLE_SPECS[kind], DT);
+          const near = g.nearest(sim.x, sim.z, 40, h)!;
+          if (near.node < 0) worst = Math.max(worst, near.dist - g.edges[near.edge].width / 2 + sim.body.halfWidth);
+          if (near.edge === e) nearest = Math.min(nearest, g.nodes[E.b].radius === 0 ? E.length - near.s : near.s);
+        }
+        // Up to the barrier (its face 1.5 m from the end) without touching it, round, and well back toward the island.
+        expect(nearest - sim.body.reach, `${kind} on edge ${e}`).toBeGreaterThan(1.5);
+        expect(nearest - sim.body.reach, `${kind} on edge ${e}`).toBeLessThan(6);
+        expect(worst, `${kind} on edge ${e}`).toBeLessThan(0.5);
+        expect(ai.lanes!.deadEnd, `${kind} on edge ${e}`).toBe(false);
+        expect(ai.lanes!.about).toBe(0);
+        const back = g.nearest(sim.x, sim.z, 40, h)!;
+        const fromEnd = back.edge === e ? (g.nodes[E.b].radius === 0 ? E.length - back.s : back.s) : Infinity;
+        expect(fromEnd, `${kind} on edge ${e}`).toBeGreaterThan(80);
+      }
     }
   });
 
