@@ -336,6 +336,36 @@ and every new program is compiled behind the current frame.
   barrier beside a lane is only hit by a car that leaves it. Roadblock
   barriers and cones go flying the same way. Steel plates and trenches are
   drawn only.
+- **Poles** (`systems/poles.ts`, pure, tested; `render/poleFx.ts`): street
+  lamps (both maps) and the city's traffic-light poles stay in the
+  `StaticGrid`, solid, but a car closing on one at 9 m/s or more (a
+  traffic light 11) snaps it, checked before the static collision each
+  step: its box leaves the grid (`StaticGrid.remove`, back with `add`), the
+  car keeps 75% of its speed (65%) and takes 30% of a wall's damage at that
+  speed (before the player's crash share), and a `crash` with `prop` is
+  heard. Slower, the car bumps off it as off a wall; a bike always does.
+  The pole topples about its foot the way the car was going (nudged along
+  the contact), quickening to the ground in 0.75 s (`toppleAngle`) and
+  turning on itself so a lamp's arm lands on its side, with
+  sparks and dust where it snapped and where it lands (a lamp's head pops
+  in sparks), and lies there: the static prop is hidden and a copy drawn
+  each frame as a dynamic instance of its family (no new draw call), with
+  `PHASE_DARK` so its lamp and lenses stay dark. A lamp's light goes out:
+  its head is put out of the street light in every shader by a uniform
+  (`setLampsOut`, `uOutLamps`: 8 heads, the lying lamps nearest the view
+  past that; nothing compiles, and the check only runs for lamps in reach
+  while any is out), on both the city's lattice and Low Key's table, and in
+  the city its halo is squashed in its chunk's glow mesh
+  (`CityMesh.setLampHalo`). A traffic light's lens glows go out
+  (`WorldProps.setSignalDown`); its junction's cycle runs on for traffic.
+  Back up like the knockables: 60 s on, once the view is clear of it lying
+  (15 m margin), or on a fresh run (`Poles.reset`); the map editor's live
+  rebuild stands them all up (`Poles.replace`, `PoleFx.clear`). Bollards,
+  power poles (their wires), trees and palms (stout, and the swaying
+  family) stay solid; parking meters and sign posts are knockables. Ids
+  are street prop indices: `StreetProps.poles` (the city) and
+  `LowKeyIsland.posts` (`finishIsland`) carry each pole's box, and
+  `Dressing.poles` lists them (`polesOf`).
 - **Traffic lights** (`world/signals.ts`, pure, tested): a 24 s two-phase
   cycle (9 s green, 2 s amber, a beat of all-red), offset per junction,
   stepped with the simulation. The lenses are lit in the shader from one
@@ -448,9 +478,9 @@ and every new program is compiled behind the current frame.
   lists and forced onto the lattice in the same frame match exactly.
 
 `dressCity(city, pickups, ramps)` → `{ street, landmarks, solids,
-knockables }` is the one call `main.ts` makes before building the
+knockables, poles }` is the one call `main.ts` makes before building the
 collision grid; `look.props` (`WorldProps`) is the renderer side:
-`setLandmarks`, `knock(id)` / `restore(id)`, `begin(view, …)` / `end()`,
+`setLandmarks`, `knock(id)` / `restore(id)`, `setSignalDown(id, down)`, `begin(view, …)` / `end()`,
 and the `things` / `debris` families other presenters add to per frame
 (`addMatrix`, `add`). `TrafficSignals` (`main.ts: signals`) is passed to
 `driveAi` and to the renderer.

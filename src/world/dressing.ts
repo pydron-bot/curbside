@@ -5,7 +5,7 @@
  * frenzy tokens, races, ramps, pickups), so furniture keeps clear of every
  * marker and bay mouth. main.ts adds `solids` to the collision grid and
  * hands the rest to the renderer (render/worldProps.ts) and the knockables
- * to systems/knockables.ts. The city's map edits (W3-D, `city.edits`) move
+ * to systems/knockables.ts, the poles to systems/poles.ts. The city's map edits (W3-D, `city.edits`) move
  * the spots, close roads (barriers across both ends) and add or remove
  * props. Pure data.
  */
@@ -16,10 +16,11 @@ import type { City, Rect } from './city';
 import { firehouseRect, placeFireStation, placeSprayShops, placeStation, shopRect } from './landmarks';
 import { placeLandmarkProps, type Landmarks } from './landmarkProps';
 import type { KnockableItem } from '../systems/knockables';
+import type { PoleItem } from '../systems/poles';
 import type { Ramp } from './ramps';
 import { MAX_NODE, dirHeading, segmentKey } from './roads';
 import { RoadRules } from './roadRules';
-import { placeStreetProps, type StreetProps } from './streetProps';
+import { placeStreetProps, polesOf, type StreetProps } from './streetProps';
 import { buildMissions } from '../systems/missionsData';
 
 export interface Dressing {
@@ -29,6 +30,8 @@ export interface Dressing {
   solids: Rect[];
   /** What a car knocks flying (ids: street props by index, landmark props from LANDMARK_KNOCK_ID up). */
   knockables: KnockableItem[];
+  /** What a car at speed knocks down (lamp posts, signal poles; their boxes are among `solids`). */
+  poles: PoleItem[];
 }
 
 /** Knockable ids of landmark props start here (street props use their own index). */
@@ -101,5 +104,5 @@ export function dressCity(city: City, pickups: ReadonlyArray<{ x: number; z: num
     ...street.knockables.map((k) => ({ id: k.prop, kind: street.props[k.prop].kind, x: k.x, z: k.z, radius: k.radius, hx: k.hx, hz: k.hz })),
     ...landmarks.knockables.map((k) => ({ id: LANDMARK_KNOCK_ID + k.prop, kind: landmarks.props[k.prop].kind, x: k.x, z: k.z, radius: k.radius })),
   ];
-  return { street, landmarks, solids: [...street.solids, ...landmarks.solids], knockables };
+  return { street, landmarks, solids: [...street.solids, ...landmarks.solids], knockables, poles: polesOf(street) };
 }

@@ -34,6 +34,9 @@ const CELL = 32;
 /** Static props this far outside the visible ground still draw (their shadows reach in), m. */
 const MARGIN = 14;
 
+/** A prop's phase for "dead": its lamp and signal lenses stay dark (a knocked-down pole, render/poleFx.ts). */
+export const PHASE_DARK = -100;
+
 /** Uniforms every prop family shares (the traffic lights' clock). */
 export const propUniforms = {
   /** The traffic signals' clock (TrafficSignals.time), s. */
@@ -693,11 +696,12 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       `int surf = int(pSurf + 0.5);
       vec3 col = pColor;
       vec3 glow = vec3(0.0);
+      bool dead = aProp.y < ${(PHASE_DARK / 2).toFixed(1)};
       if (surf == 1) col = aTint;
-      else if (surf == 2) glow = pColor * (0.06 + 2.4 * uNight);
+      else if (surf == 2) glow = dead ? vec3(0.0) : pColor * (0.06 + 2.4 * uNight);
       else if (surf >= 3 && surf <= 5) {
         int state = ubSignal(aProp.z, uSignalTime + aProp.y);
-        bool on = (surf == 3 && state == 0) || (surf == 4 && state == 1) || (surf == 5 && state == 2);
+        bool on = !dead && ((surf == 3 && state == 0) || (surf == 4 && state == 1) || (surf == 5 && state == 2));
         col = on ? pColor : pColor * 0.18;
         glow = on ? pColor * (1.6 + 1.8 * uNight) : vec3(0.0);
       }

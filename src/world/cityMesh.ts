@@ -61,6 +61,9 @@ const LAMP_POST = '#535b5f';
 const HOUSING_GREY = new Color('#8e8c88');
 const LAMP_HEAD = '#ffe2b0';
 const LAMP_GLOW = '#ff9a3c';
+/** A lamp's halo: its size across and its height (setLampHalo finds it by where it hangs). */
+const LAMP_HALO_SIZE = 2.8;
+const LAMP_HALO_Y = LAMP_HEIGHT - 0.12;
 
 /**
  * What a chunk is made of: one instanced mesh each. `standins`, `cylinders`
@@ -86,6 +89,8 @@ export interface CityMesh {
    * switching back reuses the original.
    */
   setBreaches(on: boolean): void;
+  /** Switch a street lamp's night halo (its head at x, z) off or back on: a car knocked its post down (render/poleFx.ts). */
+  setLampHalo(x: number, z: number, on: boolean): void;
   /**
    * The map editor's live rebuild: build `city` again and swap in only the
    * 256 m chunks whose contents changed (same geometries and materials, so
@@ -197,6 +202,24 @@ export function createCityMesh(city: City, plans: readonly BuildingPlan[] = plan
         n++;
       }
       return n;
+    },
+    setLampHalo(x: number, z: number, on: boolean) {
+      // Rare (a knock, a restore): find the halo by where it hangs and squash it flat to nothing, or back.
+      for (const mesh of glowMeshes) {
+        const sphere = mesh.boundingSphere;
+        if (sphere && (sphere.center.x - x) ** 2 + (sphere.center.z - z) ** 2 > (sphere.radius + 2) ** 2) continue;
+        const e = mesh.instanceMatrix.array;
+        for (let i = 0; i < mesh.count; i++) {
+          const o = i * 16;
+          if (Math.abs(e[o + 12] - x) > 0.05 || Math.abs(e[o + 14] - z) > 0.05 || Math.abs(e[o + 13] - LAMP_HALO_Y) > 0.05) continue;
+          e[o] = on ? LAMP_HALO_SIZE : 0;
+          e[o + 5] = on ? 1 : 0;
+          e[o + 10] = on ? LAMP_HALO_SIZE : 0;
+          mesh.instanceMatrix.addUpdateRange(o, 16);
+          mesh.instanceMatrix.needsUpdate = true;
+          return;
+        }
+      }
     },
     setBreaches(on: boolean) {
       if (on === (buildingMat.defines?.CURBSIDE_BREACH !== undefined)) return;
@@ -595,7 +618,7 @@ function addLamp(c: ChunkBuilder, lamp: { x: number; z: number; dx: number; dz: 
   const hz = lamp.z + lamp.dz * LAMP_ARM;
   m.makeScale(along ? 0.62 : 0.34, 0.16, along ? 0.34 : 0.62).setPosition(hx, LAMP_HEIGHT - 0.06, hz);
   c.add('standins', m, color.set(LAMP_HEAD), [1.6]);
-  m.makeScale(2.8, 1, 2.8).setPosition(hx, LAMP_HEIGHT - 0.12, hz);
+  m.makeScale(LAMP_HALO_SIZE, 1, LAMP_HALO_SIZE).setPosition(hx, LAMP_HALO_Y, hz);
   c.add('glows', m, color.set(LAMP_GLOW).multiplyScalar(0.4));
 }
 

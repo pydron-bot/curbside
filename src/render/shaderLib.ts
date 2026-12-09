@@ -17,7 +17,10 @@ import { SHADER_LOOK_FLOATS, shaderLookGlsl } from './lookTuning';
 import { SEE_THROUGH_STUB } from './seeThrough';
 import { DARK_LAMP_SLOTS, LAMP_ARM, LAMP_HEIGHT, LAMP_OFFSET, LAMP_REACH2, LAMP_SPACING, lampsNear } from '../world/streetLamps';
 import { GRAPH_WORLD } from '../world/mapChoice';
-import { LAMP_FIELD_CELL, LAMP_FIELD_SLOTS, setLampField, type LampField } from '../world/lampField';
+import { LAMP_FAR, LAMP_FIELD_CELL, LAMP_FIELD_SLOTS, setLampField, type LampField } from '../world/lampField';
+
+/** Knocked-down lamps whose light the shaders put out (render/poleFx.ts); past this many, the oldest come back on. */
+export const OUT_LAMP_SLOTS = 8;
 
 export const worldUniforms = {
   /** Seconds since start (animated water, blinking lights, neon flicker). */
@@ -48,6 +51,10 @@ export const worldUniforms = {
   uDarkLamps: { value: Array.from({ length: DARK_LAMP_SLOTS }, () => new Vector4()) },
   /** How many of uDarkLamps are in use (0: the lattice as ever). */
   uDarkCount: { value: 0 },
+  /** Lamp heads whose posts a car knocked down (x, z, x, z; setLampsOut): their light is out. */
+  uOutLamps: { value: Array.from({ length: OUT_LAMP_SLOTS / 2 }, () => new Vector4(LAMP_FAR, LAMP_FAR, LAMP_FAR, LAMP_FAR)) },
+  /** How many of uOutLamps' heads are in use (0: every lamp lit, and the check is skipped). */
+  uOutCount: { value: 0 },
   /**
    * See-through (seeThrough.ts): where the player is (x, y, z) and the radius
    * (m) of the cylinder toward the eye in which buildings, roofs and trees
@@ -80,6 +87,29 @@ export function setDarkLamps(city: City): void {
     rects[n++].set(r.minX, r.minZ, r.maxX, r.maxZ);
   }
   worldUniforms.uDarkCount.value = n;
+}
+
+/**
+ * Put out the lamps with these heads (x, z pairs, the first `n` of them,
+ * at most OUT_LAMP_SLOTS): their posts were knocked down. A uniform, so
+ * nothing compiles.
+ */
+export function setLampsOut(heads: ArrayLike<number>, n: number): void {
+  const slots = worldUniforms.uOutLamps.value;
+  const count = Math.min(n, OUT_LAMP_SLOTS);
+  for (let i = 0; i < OUT_LAMP_SLOTS; i++) {
+    const v = slots[i >> 1];
+    const x = i < count ? heads[i * 2] : LAMP_FAR;
+    const z = i < count ? heads[i * 2 + 1] : LAMP_FAR;
+    if (i & 1) {
+      v.z = x;
+      v.w = z;
+    } else {
+      v.x = x;
+      v.y = z;
+    }
+  }
+  worldUniforms.uOutCount.value = count;
 }
 
 /**
@@ -353,6 +383,8 @@ const float UB_LAMP_OFF = ${f(LAMP_OFFSET - LAMP_ARM)};
 const float UB_LAMP_SPACING = ${f(LAMP_SPACING)};
 const float UB_LAMP_H = ${f(LAMP_HEIGHT - 0.25)};
 const float UB_LAMP_REACH2 = ${f(LAMP_REACH2)};
+uniform vec4 uOutLamps[${OUT_LAMP_SLOTS / 2}];
+uniform int uOutCount;
 
 /** Is the lamp at head position lamp one a removed road took (inside a merged block: uDarkLamps)? */
 bool ubLampGone(vec2 lamp) {
@@ -364,11 +396,25 @@ bool ubLampGone(vec2 lamp) {
   return false;
 }
 
+/** Is the lamp with head position lamp one whose post a car knocked down (uOutLamps)? */
+bool ubLampOut(vec2 lamp) {
+  for (int i = 0; i < ${OUT_LAMP_SLOTS / 2}; i++) {
+    if (i * 2 >= uOutCount) break;
+    vec4 o = uOutLamps[i];
+    vec2 a = lamp - o.xy;
+    vec2 b = lamp - o.zw;
+    if (dot(a, a) < 0.25 || dot(b, b) < 0.25) return true;
+  }
+  return false;
+}
+
 float ubLampTerm(vec3 wp, vec3 n, vec2 lamp) {
   vec3 L = vec3(lamp.x, UB_LAMP_H, lamp.y) - wp;
   float d2 = dot(L, L);
-  float ndl = max(dot(n, L) * inversesqrt(d2), 0.0);
   float reach = max(1.0 - d2 / UB_LAMP_REACH2, 0.0);
+  // Only lamps in reach are looked up (most terms aren't), and only while any is out.
+  if (uOutCount > 0 && reach > 0.0 && ubLampOut(lamp)) return 0.0;
+  float ndl = max(dot(n, L) * inversesqrt(d2), 0.0);
   return ndl * reach * reach * (34.0 / (d2 + 7.0));
 }
 

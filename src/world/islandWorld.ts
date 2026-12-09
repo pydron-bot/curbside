@@ -24,7 +24,7 @@ import { planSeaside, type SeasidePlan } from './seaside';
 import { islandCarts } from './islandSpots';
 import { placeIslandBusStops } from './islandStops';
 import { clutterIsland, type Taken } from './islandClutter';
-import type { StreetProps } from './streetProps';
+import { polesOf, type StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
 import type { VehicleArchetype } from '../entities/vehicle';
@@ -119,7 +119,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
-  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), roadworks: [], vendors: carts.vendors, busStops: [], propEditProblems: [] };
+  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), poles: island.posts, roadworks: [], vendors: carts.vendors, busStops: [], propEditProblems: [] };
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
   // Bus shelters along the boulevard and the streets (scenes/buses.ts runs the buses to them).
   const busStops = placeIslandBusStops(
@@ -145,7 +145,8 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     if (r !== undefined) knockables.push({ id, kind: p.kind, x: p.x, z: p.z, radius: r });
   }
   const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
-  const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
+  // The lamp posts knock down (their boxes are in island.obstacles); the power poles hold up wires, so they stay.
+  const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables, poles: polesOf(street) };
 
   // The stations on the boulevard (world/lowKey.ts takeStations); the spawn stands in if a seed had no shop to spare.
   const station = island.police ?? { x: island.spawn.x, z: island.spawn.z, heading: 0 };

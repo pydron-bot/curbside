@@ -163,6 +163,8 @@ import { StaticGrid } from './world/collision';
 import { mulberry32 } from './world/random';
 import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
+import { Poles, poleDamage, type PoleItem } from './systems/poles';
+import { PoleFx } from './render/poleFx';
 import { dressCity } from './world/dressing';
 import { GRAPH_WORLD, WORLD, WORLD_ENTRY, switchWorld } from './world/mapChoice';
 import { shippedMap } from './world/shippedMaps';
@@ -309,6 +311,11 @@ const knockables = new Knockables(dressing.knockables);
 expose('knockables', knockables);
 const knockFx = new KnockFx(look.props, effects);
 look.addGlowSource((_g, view) => knockFx.update(view));
+/** Lamp posts and signal poles: solid, but a car at speed knocks them down, lights out (they're back a minute later). */
+const poles = new Poles(dressing.poles, collision);
+expose('poles', poles);
+const poleFx = new PoleFx(look.props, effects, look);
+look.addGlowSource((_g, view) => poleFx.update(view));
 // Blown-up cars shed debris.glb's parts once it's in.
 look.props.onLoaded(() => (effects.debris.parts = look.props.debris));
 look.addGlowSource(() => effects.debris.drawParts());
@@ -518,8 +525,10 @@ function maintainPopulation(seed = false, parked = seed) {
   maintainCity(seed);
   // Knocked-over furniture is back once nobody's looking.
   knockables.restore(viewRect, restoreProp);
+  poles.restore(viewRect, liftPole);
 }
 const restoreProp = (k: KnockableItem) => look.props.restore(k.id);
+const liftPole = (k: PoleItem) => poleFx.lift(k);
 /** The city's parked cars are topped up with the rest (set once CityLife exists, below). */
 let maintainCity: (seed: boolean) => void = () => {};
 /** The car on a borrowed tow truck's hook (set once CityLife exists, below). */
@@ -1029,6 +1038,7 @@ function respawnPlayer() {
   rig.snapTo(player.ped.x, player.ped.z);
   knockables.reset(restoreProp);
   knockFx.clear();
+  poles.reset(liftPole);
   breaches.reset();
   destruction.clear();
   cityLife.reset();
@@ -1256,6 +1266,8 @@ function simulate(dt: number) {
   const target = playerTarget();
   // Only once the furniture is drawn (props.glb in): nothing invisible to knock.
   if (look.props.loaded) knockables.step(vehicleStates, dt, knockProp);
+  // Before the static collision: a pole snapped now lets the car through.
+  if (look.props.loaded) poles.step(vehicleStates, dt, knockPole, notBike);
   prof.begin(P_CROWD);
   for (let i = 0; i < population.crowd.length; i++) {
     const c = population.crowd[i];
@@ -1499,6 +1511,31 @@ function knockProp(k: KnockableItem, car: Vehicle['sim'] | null) {
   const impact = car ? Math.min(7, Math.max(3, speed(car) * 0.3)) : 3;
   events.emit({ type: 'crash', x: k.x, z: k.z, impact, against: 'static', involvesPlayer: car !== null && player.driving !== null && player.driving.sim === car, prop: k.kind });
 }
+
+/** A car snapped a lamp post or signal pole: it topples, the light goes out, the car takes a knock and the crash is heard. */
+function knockPole(k: PoleItem, car: Vehicle['sim'], dirX: number, dirZ: number, closing: number) {
+  poleFx.topple(k, dirX, dirZ);
+  const v = vehicleOf(car);
+  const mine = v !== null && v === player.driving;
+  if (v) {
+    const hit = poleDamage(closing) * (mine ? PLAYER_CRASH_SHARE : 1);
+    applyDamage(v.damage, hit);
+    if (mine && hit > 0) markPlayerHit(v.damage, simTime);
+  }
+  events.emit({ type: 'crash', x: k.x, z: k.z, impact: closing, against: 'static', involvesPlayer: mine, prop: k.kind });
+}
+
+/** The vehicle driving `sim`, or null. */
+function vehicleOf(sim: Vehicle['sim']): Vehicle | null {
+  for (let i = 0; i < vehicles.length; i++) if (vehicles[i].sim === sim) return vehicles[i];
+  return null;
+}
+
+/** A bike bounces off a pole (and throws its rider) rather than snapping it. */
+const notBike = (sim: Vehicle['sim']) => {
+  const v = vehicleOf(sim);
+  return v === null || !isBike(v.archetype);
+};
 
 /** Off a bike in a hard crash: knocked flat this long (the player), s; hurt by this much per m/s of impact. */
 const BIKE_THROW_STUN = 1.6;
@@ -2358,6 +2395,9 @@ function insideSolid(x: number, z: number, r: number): boolean {
  * the page's URL says whether it plays the local edits (so a reload keeps them).
  */
 function remapGame(): void {
+  // The rebuild stood every pole back up (its box is in the new grid): lights back on.
+  poles.replace(dressing.poles);
+  poleFx.clear();
   heat.remap();
   heatPresenter.placeBlips();
   const water = planParkWater(city, dressing.solids);

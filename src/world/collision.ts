@@ -44,6 +44,31 @@ export class StaticGrid {
     }
   }
 
+  /** Put one obstacle in (a knocked-down pole stood back up: systems/poles.ts). */
+  add(r: Rect): void {
+    const [x0, z0, x1, z1] = this.range(r.minX, r.minZ, r.maxX, r.maxZ);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const key = cellKey(cx, cz);
+        let list = this.cells.get(key);
+        if (!list) this.cells.set(key, (list = []));
+        if (!list.includes(r)) list.push(r);
+      }
+    }
+  }
+
+  /** Take one obstacle out (the same object that went in): a pole knocked down. */
+  remove(r: Rect): void {
+    const [x0, z0, x1, z1] = this.range(r.minX, r.minZ, r.maxX, r.maxZ);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const list = this.cells.get(cellKey(cx, cz));
+        const i = list ? list.indexOf(r) : -1;
+        if (i >= 0) list!.splice(i, 1);
+      }
+    }
+  }
+
   private range(minX: number, minZ: number, maxX: number, maxZ: number) {
     const s = this.cellSize;
     return [Math.floor(minX / s), Math.floor(minZ / s), Math.floor(maxX / s), Math.floor(maxZ / s)];
