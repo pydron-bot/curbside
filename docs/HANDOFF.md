@@ -169,8 +169,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   `ProgressDeps.placedContent` is false there: only lifts, Borrowed Blues
   and deliveries run, and the area card shows no turf. The title's extras
   and OBSERVE are open from the start, and PROGRESS has no completion ring.
-  Still wrong on Low Key: the tow side job's yard is the City's docks
-  fallback. This is the stopgap before the **map format overhaul** (the
+  (The tow yard there is fixed in stage 3.) This is the stopgap before the **map format overhaul** (the
   owner's whole-map files: Low Key from a file, one map engine with
   bridges and overpasses, content as map data with a starter set for Low
   Key, a graph map editor, The City converted, player maps; plan agreed
@@ -187,8 +186,20 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   dead ends (the causeways are data now). The graph hooks are installed in
   `game/graphWorldHooks.ts`. **0.61.0**, stage 2b:
   bridges and overpasses, edges with a `deck`
-  ([decks.md](systems/decks.md)); the test lake has one of each. Next is
-  stage 3 (content as data).
+  ([decks.md](systems/decks.md)); the test lake has one of each.
+  **Stage 3** (branch `claude/content`, not released yet): content as data
+  ([map-files.md](systems/map-files.md) *Content*). The City's story,
+  payphones, frenzies, packages, races, gang and places are
+  `maps/cityContent.json`; the tables are gone. Low Key has a starter set
+  in its file (safehouse, a marina tow yard, 4 payphones, 3 small RICO
+  jobs, 2 races, 4 frenzies, 10 packages); `placedContent` is gone and each
+  mode runs where its content is (taxi fares and the Chaos Run on the grid
+  only). **Ask the owner** about Low Key's starter set (where things are,
+  RICO's three jobs) and whether sticky charges should be on Low Key's
+  shelf from the start (no job puts them there). Open: Low Key has no gang
+  turf or export bay; collect points aren't snapped (written in place);
+  the grid editor still edits the City's content through its map edits.
+  Next is stage 4 (the editor for map files).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

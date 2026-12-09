@@ -1,6 +1,6 @@
 /**
- * CHAOS FRENZIES: eight pulsing tokens round the city, each a timed
- * rampage. Touch one, 3-2-1, then do the thing before the clock runs out:
+ * CHAOS FRENZIES: pulsing tokens round the map (its content: the City has
+ * eight), each a timed rampage. Touch one, 3-2-1, then do the thing before the clock runs out:
  * knock 15 people down in a minute, wreck 6 cars, drift 3,000 points...
  * They count the same bus events the score does. Beating one pays $1,000
  * the first time (a replay pays FRENZY_REPLAY) and turns its token gold.
@@ -12,6 +12,7 @@ import type { MapEdits, SpotEdit } from '../../world/mapEdits';
 import { ACTIVE_MAP, onActiveMap } from '../../world/shippedMap';
 import { addedSpots } from '../../world/spotEdits';
 import { FRENZY_DEFAULTS, NEEDS_CAR_GOALS, frenzyTitle } from './frenzyLimits';
+import { content } from '../content';
 
 export type FrenzyGoal = 'knockdown' | 'wreck' | 'drift' | 'nearMiss' | 'carjack' | 'hitAndRun' | 'smash' | 'combo';
 
@@ -33,16 +34,8 @@ export const FRENZY_REPLAY = 150;
 /** The 3-2-1 before a frenzy starts, s. */
 export const FRENZY_COUNTDOWN = 3;
 
-export const FRENZIES: readonly FrenzyDef[] = [
-  { id: 'fz-brawl', title: 'KNOCK DOWN 15', goal: 'knockdown', target: 15, seconds: 60, gift: 'smg' },
-  { id: 'fz-nearmiss', title: 'NEAR MISS ×8', goal: 'nearMiss', target: 8, seconds: 60, needsCar: true },
-  { id: 'fz-carjack', title: 'CARJACK 5', goal: 'carjack', target: 5, seconds: 120 },
-  { id: 'fz-drift', title: 'DRIFT 3,000', goal: 'drift', target: 3000, seconds: 40, needsCar: true },
-  { id: 'fz-wreck', title: 'WRECK 6 CARS', goal: 'wreck', target: 6, seconds: 90, gift: 'shotgun' },
-  { id: 'fz-hitrun', title: 'HIT & RUN ×10', goal: 'hitAndRun', target: 10, seconds: 60, needsCar: true },
-  { id: 'fz-smash', title: 'SMASH ×12', goal: 'smash', target: 12, seconds: 50, needsCar: true },
-  { id: 'fz-combo', title: 'HIT A ×8 COMBO', goal: 'combo', target: 8, seconds: 45 },
-];
+/** The map's own frenzies (its content), in its order; the City's eight. */
+export const FRENZIES: readonly FrenzyDef[] = content().frenzies.map(({ x: _x, z: _z, ...def }) => def);
 
 /** A frenzy the map edits add (an `add: 'frenzy'` spot): its spot's id, the spec's goal, target, time and gift; needsCar and the title follow from the goal. */
 export function customFrenzy(s: Pick<SpotEdit, 'id' | 'frenzy'>): FrenzyDef {
@@ -58,7 +51,7 @@ export function customFrenzy(s: Pick<SpotEdit, 'id' | 'frenzy'>): FrenzyDef {
   };
 }
 
-/** Every frenzy on a map: the shipped eight, then the ones its edits add (by id). Everything that counts frenzies reads this. */
+/** Every frenzy on a map: its content's, then the ones the City's edits add (by id). Everything that counts frenzies reads this. */
 export function frenzyList(edits: MapEdits = ACTIVE_MAP): readonly FrenzyDef[] {
   const added = addedSpots(edits, 'frenzy');
   return added.length === 0 ? FRENZIES : [...FRENZIES, ...added.map(customFrenzy)];

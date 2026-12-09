@@ -1,8 +1,9 @@
 # Curbside — the story
 
 The story jobs, their cast and the script. The data lives in
-`src/systems/missionsData.ts` and is the source of truth: if you edit a
-line there, update it here too (and the other way round).
+`src/world/maps/cityContent.json` (the City's content, see
+[systems/map-files.md](systems/map-files.md)) and is the source of truth:
+if you edit a line there, update it here too (and the other way round).
 
 There are two arcs on the payphones:
 
@@ -625,8 +626,8 @@ a wreck to the docks yard and the yard pays by its condition. After dark,
 on duty in a tow truck with nothing on the hook, Vex now and then rings
 (`☾ TOW CONTRACT`, at most once every 150 s) with a crashed car left at a
 kerb nearby: on the radar, $250 on top if it reaches the yard in four
-minutes. The lines live in `src/game/modes/serviceMode.ts` (`VEX_CALLS`,
-in turn):
+minutes. The lines live in the City's content (`src/world/maps/cityContent.json`,
+`contracts`, in turn):
 
 > **VEX:** That's one of my trucks you're in. Keep it. I've a job, and the job's a wreck.
 > **VEX:** Someone left a car in the road. The council pays me to move it. I pay you.

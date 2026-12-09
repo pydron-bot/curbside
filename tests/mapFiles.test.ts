@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { generateLowKey } from '../src/world/lowKey';
 import { MAP_MAX_EXTENT, parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { islandFromMap, mapFromIsland } from '../src/world/mapIsland';
+import { emptyContent } from '../src/world/mapContent';
 import { LOW_KEY_MAP, TEST_LAKE_MAP } from '../src/world/shippedMaps';
 import { WORLDS } from '../src/world/mapChoice';
 import { shippedMap } from '../src/world/shippedMaps';
@@ -10,11 +11,13 @@ import { buildIslandWorld } from '../src/world/islandWorld';
 import { landAt, sandDistance } from '../src/world/islandField';
 import { areaNameAt, districtAt } from '../src/world/districts';
 
-// Low Key's file is the generator's island written out. CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts
+// Low Key's file is the generator's island written out, with its content. CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts
 // writes it again (until the map editor edits it, the generator and the file must agree).
 const FILE = new URL('../src/world/maps/lowkey.json', import.meta.url);
 const generated = generateLowKey(1337);
-const exported = serializeMapFile(mapFromIsland(generated, { id: 'lowkey', name: 'Low Key' }));
+// Its content (the safehouse, payphones, races, jobs) is authored in the file, not generated: a rewrite keeps it.
+const content = parseMapFile(readFileSync(FILE, 'utf8')).map?.content ?? emptyContent();
+const exported = serializeMapFile({ ...mapFromIsland(generated, { id: 'lowkey', name: 'Low Key' }), content });
 if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(FILE, exported);
 const committed = readFileSync(FILE, 'utf8');
 

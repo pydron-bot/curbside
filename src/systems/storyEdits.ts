@@ -9,12 +9,18 @@
  * inventory all read the moved spots. Pure.
  *
  * The walk is game/mapAnchors.ts storyAnchors' (the same ids; a test keeps
- * them equal): anything with x and z, a `route`, a race step's `nodes`, a
- * collect step's `points`.
+ * them equal): anything with x and z, a `route`, a race step's checkpoints,
+ * a collect step's `points`. Routes and checkpoints are metres in the jobs
+ * and crossings in the edits (`nodes`, as the grid editor places them).
  */
 import type { MissionDef } from './missions';
 import { jobPhone, type MapEdits, type SpotEdit } from '../world/mapEdits';
 import { spotEdit } from '../world/spotEdits';
+import { BLOCK_SIZE } from '../world/city';
+
+/** A route or race's points (metres) as the crossings they are on the grid, and back. */
+export const toCrossings = (pts: ReadonlyArray<readonly [number, number]>): Array<[number, number]> => pts.map(([x, z]) => [x / BLOCK_SIZE, z / BLOCK_SIZE]);
+const fromCrossings = (nodes: ReadonlyArray<readonly [number, number]>): Array<[number, number]> => nodes.map(([x, z]) => [x * BLOCK_SIZE, z * BLOCK_SIZE]);
 
 /** What kind of story spot an id is: a point, a drive route's crossings, a race's checkpoints, a collect step's points. */
 export type StorySpotKind = 'point' | 'via' | 'nodes' | 'points';
@@ -50,8 +56,14 @@ function walkJob(m: MissionDef, visit: (s: StorySpot, holder: Record<string, unk
     const what = String(o.tag ?? o.do ?? o.kind ?? key);
     const base = `story:${m.id}/${path}`;
     if (isNum(o.x) && isNum(o.z)) visit({ id: base, kind: 'point', job: m.id, label: `${m.title}: ${what}`, x: o.x, z: o.z, ...(isNum(o.heading) ? { heading: o.heading } : {}) }, o);
-    if (isNodeList(o.route)) visit({ id: `${base}.route`, kind: 'via', job: m.id, label: `${m.title}: ${what} route`, x: o.route[0][0], z: o.route[0][1], list: o.route }, o);
-    if (o.kind === 'race' && isNodeList(o.nodes)) visit({ id: `${base}.nodes`, kind: 'nodes', job: m.id, label: `${m.title}: race`, x: o.nodes[0][0], z: o.nodes[0][1], list: o.nodes }, o);
+    if (isNodeList(o.route)) {
+      const list = toCrossings(o.route);
+      visit({ id: `${base}.route`, kind: 'via', job: m.id, label: `${m.title}: ${what} route`, x: list[0][0], z: list[0][1], list }, o);
+    }
+    if (o.kind === 'race' && isNodeList(o.points)) {
+      const list = toCrossings(o.points);
+      visit({ id: `${base}.nodes`, kind: 'nodes', job: m.id, label: `${m.title}: race`, x: list[0][0], z: list[0][1], list }, o);
+    }
     if (o.kind === 'collect' && isNodeList(o.points)) visit({ id: `${base}.points`, kind: 'points', job: m.id, label: `${m.title}: collect`, x: o.points[0][0], z: o.points[0][1], list: o.points }, o);
     for (const [k, c] of Object.entries(o)) {
       if (k === 'intro' || k === 'outro' || k === 'route' || k === 'nodes' || k === 'points') continue;
@@ -68,7 +80,6 @@ export function storySpots(missions: readonly MissionDef[]): StorySpot[] {
   return out;
 }
 
-const LIST_KEY: Readonly<Record<Exclude<StorySpotKind, 'point'>, string>> = { via: 'route', nodes: 'nodes', points: 'points' };
 
 /** Does spot edit `e` fit a spot of this kind (a point takes x, z and a heading; a list its own list, as long)? */
 export function storyEditFits(s: StorySpot, e: SpotEdit): string | null {
@@ -112,7 +123,8 @@ export function editMissions(missions: MissionDef[], edits: MapEdits): MissionDe
             o.z = e.z;
           }
           if (e.heading !== undefined) o.heading = e.heading;
-        } else o[LIST_KEY[s.kind]] = (s.kind === 'points' ? e.points! : e.nodes!).map((n) => [n[0], n[1]]);
+        } else if (s.kind === 'points') o.points = e.points!.map((n) => [n[0], n[1]]);
+        else o[s.kind === 'via' ? 'route' : 'points'] = fromCrossings(e.nodes!);
       });
     }
     return copy;

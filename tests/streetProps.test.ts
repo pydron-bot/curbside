@@ -125,14 +125,14 @@ describe('street furniture', () => {
   });
 
   it('keeps clear of pickups, payphones, the safehouse and the spray bays (and their mouths)', () => {
-    const shops = [...placeSprayShops(city), placeDocks(city)];
+    const shops = [...placeSprayShops(city), placeDocks(city)!];
     const phones = placePayphones();
     for (const p of street.props) {
       if (p.kind === 'streetlamp' || p.kind === 'traffic_light' || p.kind.startsWith('tree') || p.kind === 'palm') continue;
       // One expect per prop (thousands of props × every pickup is slow as expects).
       expect(Math.min(...pickups.map((k) => Math.hypot(k.x - p.x, k.z - p.z))), p.kind).toBeGreaterThan(1.5);
       expect(Math.min(...phones.map((ph) => Math.hypot(ph.x - p.x, ph.z - p.z)))).toBeGreaterThan(1.9);
-      expect(Math.hypot(SAFEHOUSE.x - p.x, SAFEHOUSE.z - p.z)).toBeGreaterThan(3);
+      expect(Math.hypot(SAFEHOUSE!.x - p.x, SAFEHOUSE!.z - p.z)).toBeGreaterThan(3);
     }
     // Nothing solid in the way in to any bay.
     const solids = new StaticGrid(dressing.solids);
@@ -159,13 +159,13 @@ describe('landmark models', () => {
       const b = booths.find((p) => p.x === s.x && p.z === s.z)!;
       expect(b.heading).toBe(s.heading);
     }
-    const docks = placeDocks(city);
+    const docks = placeDocks(city)!;
     expect(landmarks.props.find((p) => p.kind === 'export_bay')).toMatchObject({ x: docks.x, z: docks.z, heading: docks.heading });
   });
 
   it("leaves a car room to drive into a booth and stop in the bay, but its walls are solid", () => {
     const grid = new StaticGrid(landmarks.solids);
-    for (const s of [...placeSprayShops(city), placeDocks(city)]) {
+    for (const s of [...placeSprayShops(city), placeDocks(city)!]) {
       const fx = Math.sin(s.heading);
       const fz = Math.cos(s.heading);
       // A car's three circles down the middle of the bay, from the mouth to the back.
@@ -190,8 +190,8 @@ describe('landmark models', () => {
     expect(st.z - sign.z).toBeGreaterThan(0.5);
     expect(st.z - sign.z).toBeLessThan(SIDEWALK + 2.1);
     const door = landmarks.props.find((p) => p.kind === 'safehouse_door')!;
-    expect(door.x).toBe(SAFEHOUSE.x);
-    expect(door.z - SAFEHOUSE.z).toBeGreaterThan(0.5);
+    expect(door.x).toBe(SAFEHOUSE!.x);
+    expect(door.z - SAFEHOUSE!.z).toBeGreaterThan(0.5);
     expect(door.heading).toBeCloseTo(Math.PI);
   });
 

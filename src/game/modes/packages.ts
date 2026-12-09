@@ -1,11 +1,11 @@
 /**
- * HIDDEN PACKAGES: 40 spinning green parcels tucked down alleys, in park
- * interiors and in plaza corners, the same places every game. Each pays
+ * HIDDEN PACKAGES: spinning green parcels (the City's 40) tucked down
+ * alleys, in park interiors and in plaza corners, the same places every game. Each pays
  * $100; every tenth unlocks a permanent perk. They don't show on the radar
  * unless the scanner has been bought at the shop. Pure logic, unit-tested.
  *
- * Where they are is a fixed list (PACKAGE_SPOTS, worked out once by
- * generatePackages from the unedited core city), so editing a block never
+ * Where they are is the map's content (PACKAGE_SPOTS; the City's worked out
+ * once by generatePackages from the unedited core city), so editing a block never
  * moves them, and the save, which keeps found packages by index, stays
  * right. The map edits (W3-D) can move or remove any (`pkg-<index>`) and
  * add new ones (`pkg-<n>`, n from 40 up, which is its index); the map
@@ -17,6 +17,7 @@ import { mulberry32 } from '../../world/random';
 import { ACTIVE_MAP, SHIPPED_MAP } from '../../world/shippedMap';
 import { addedSpots, editSpot, idNumber } from '../../world/spotEdits';
 import { len2 } from '../../core/len';
+import { content } from '../content';
 
 export interface HiddenPackage {
   /** Its place in the save's list (and its id, `pkg-<index>`). */
@@ -26,7 +27,6 @@ export interface HiddenPackage {
   where: 'alley' | 'park' | 'plaza';
 }
 
-export const PACKAGE_COUNT = 40;
 export const PACKAGE_PAY = 100;
 /** Reach to pick one up, m: on foot, and from a car. */
 export const PACKAGE_REACH_FOOT = 1.5;
@@ -45,49 +45,10 @@ export function perkFor(found: number): (typeof PACKAGE_PERKS)[number] | null {
   return PACKAGE_PERKS.find((p) => p[0] === found) ?? null;
 }
 
-/** Where the packages are, by index: generatePackages for the unedited core city (seed 1337), fixed so map edits don't move them (a test checks it still matches). */
-export const PACKAGE_SPOTS: ReadonlyArray<readonly [number, number, HiddenPackage['where']]> = [
-  [-422.89, -286.15, 'alley'],
-  [-370.5, 333.5, 'plaza'],
-  [40.3, -226.52, 'alley'],
-  [406.61, 482.72, 'alley'],
-  [228.18, 285.08, 'alley'],
-  [33.19, 419.49, 'alley'],
-  [-50.5, 13.5, 'plaza'],
-  [34.27, -404.1, 'alley'],
-  [-434.5, 498.5, 'plaza'],
-  [-174.83, 342.23, 'alley'],
-  [-299, -226.01, 'alley'],
-  [-220.73, -281.13, 'alley'],
-  [-210.35, 167.74, 'park'],
-  [-18.65, 339.37, 'alley'],
-  [168.57, -163.26, 'alley'],
-  [-361.02, 93.05, 'alley'],
-  [-35.72, -81.6, 'alley'],
-  [-484.93, 154.09, 'alley'],
-  [77.5, -77.5, 'plaza'],
-  [493.64, -22.77, 'alley'],
-  [-237.22, -40.43, 'park'],
-  [-92.27, 410.36, 'alley'],
-  [295.73, 354.16, 'alley'],
-  [296.72, 426.15, 'park'],
-  [-110.1, -211.63, 'alley'],
-  [-224.24, -473.31, 'alley'],
-  [44.68, -476.45, 'alley'],
-  [-397.5, -461.5, 'plaza'],
-  [471.13, -145.63, 'park'],
-  [178.5, -333.5, 'plaza'],
-  [370.5, -434.5, 'plaza'],
-  [306.5, 141.5, 'plaza'],
-  [434.5, -205.5, 'plaza'],
-  [295.23, 220.87, 'park'],
-  [-230.62, -165.78, 'park'],
-  [306.5, -370.5, 'plaza'],
-  [283.35, -84.46, 'park'],
-  [-151.52, 492.97, 'park'],
-  [-478.21, -30.61, 'park'],
-  [-37.68, -217.88, 'park']
-];
+/** Where the packages are, by index: the map's content (the City's worked out once by generatePackages from the unedited core city, fixed so map edits don't move them: a test checks it still matches). */
+export const PACKAGE_SPOTS: ReadonlyArray<readonly [number, number, HiddenPackage['where']]> = content().packages.map((p) => [p.x, p.z, p.where] as const);
+/** How many the map hides (the City 40): the perks and 100% count against it. */
+export const PACKAGE_COUNT = PACKAGE_SPOTS.length;
 
 /** A package's map id. */
 export const packageId = (index: number): string => `pkg-${index}`;
@@ -129,8 +90,8 @@ const INSET = ROAD_WIDTH / 2 + SIDEWALK;
 
 const overlaps = (a: Rect, b: Rect) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 
-/** Place the packages for `city` (deterministic per seed): how PACKAGE_SPOTS was made. */
-export function generatePackages(city: City, count = PACKAGE_COUNT, seed = 0x9ac4e): HiddenPackage[] {
+/** Place the packages for `city` (deterministic per seed): how the City's PACKAGE_SPOTS were made. */
+export function generatePackages(city: City, count = 40, seed = 0x9ac4e): HiddenPackage[] {
   const rand = mulberry32(city.seed ^ seed);
   // Obstacles bucketed by block, so each test only looks at its neighbours.
   const byBlock = new Map<number, Rect[]>();

@@ -42,7 +42,7 @@ function setup(busy: string | null = null) {
 }
 
 function blackSedanIn(mode: ExportMode): Vehicle {
-  const sim = createVehicleState(mode.docks.x, mode.docks.z, mode.docks.heading);
+  const sim = createVehicleState(mode.docks!.x, mode.docks!.z, mode.docks!.heading);
   return {
     archetype: 'sedan',
     paint: '#1f2328',

@@ -66,7 +66,7 @@ import type { ToolWhat } from '../../core/events';
 import { len2 } from '../../core/len';
 import type { Vehicle } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
-import { placeDocks } from '../modes/places';
+import { placeYard } from '../modes/places';
 import type { LabelSink } from '../debugLabels';
 import { FireCrews } from './fireCrews';
 import { Gathering } from './gathering';
@@ -104,8 +104,8 @@ export class ServiceTools implements Scene {
   hooked: Vehicle | null = null;
   /** The last car delivered to the yard (serviceMode checks it against Vex's contract). */
   delivered: Vehicle | null = null;
-  /** The docks yard: where the side job's cars go. */
-  readonly yard: { x: number; z: number };
+  /** The tow yard (the City's docks yard): where the side job's cars go; null on a map without one. */
+  yard: { x: number; z: number } | null;
   /** Winched up, 0..1. */
   winchUp = 0;
   private rear = false;
@@ -137,8 +137,9 @@ export class ServiceTools implements Scene {
   constructor(private readonly life: SceneCtx) {
     // Nobody's ever served (the player's driving): the queue waits at the hatch until it's let go.
     this.queue = new Gathering(life, { kind: 'queue', capacity: CHIME_QUEUE, draw: CHIME_DRAW, joinChance: 0.6, serveEvery: 1e9, side: 2.2 });
-    const docks = placeDocks(life.d.city);
-    this.yard = { x: docks.x, z: docks.z };
+    // The map's tow yard (the City's: the docks' bay); none, and nothing on the hook pays.
+    const yard = placeYard(life.d.city);
+    this.yard = yard ? { x: yard.x, z: yard.z } : null;
   }
 
   get running(): number {
@@ -189,9 +190,8 @@ export class ServiceTools implements Scene {
   }
 
   remap(): void {
-    const docks = placeDocks(this.life.d.city);
-    this.yard.x = docks.x;
-    this.yard.z = docks.z;
+    const yard = placeYard(this.life.d.city);
+    this.yard = yard ? { x: yard.x, z: yard.z } : null;
   }
 
   reset(): void {
@@ -358,7 +358,8 @@ export class ServiceTools implements Scene {
     cs.heading = this.pose.heading;
     // Carried, not driven: no speed of its own (else its tyres skid and smoke as it's dragged round).
     cs.vx = cs.vz = cs.yawRate = 0;
-    const inYard = this.winchUp >= 1 && len2(cs.x - this.yard.x, cs.z - this.yard.z) < YARD_RADIUS;
+    const y = this.yard;
+    const inYard = y !== null && this.winchUp >= 1 && len2(cs.x - y.x, cs.z - y.z) < YARD_RADIUS;
     this.yardHeld = driving && inYard && speed(ts) < 1.5 ? this.yardHeld + dt : 0;
     if (this.yardHeld >= YARD_HOLD || (pressed && inYard)) this.deliver();
     else if (pressed) this.unhook(true);

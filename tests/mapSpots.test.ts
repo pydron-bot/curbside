@@ -263,7 +263,8 @@ describe('story spots', () => {
     const saints = now.find((m) => m.id === 'm3-saints')!;
     expect(saints.steps[0].start![0]).toMatchObject({ x: car.x + 64, z: car.z, heading: 1.57 });
     const coach = now.find((m) => m.id === 's6-quietest')!.steps[0].start![0] as unknown as { route: number[][] };
-    expect(coach.route.at(-1)).toEqual([1, -1]);
+    // Crossings in the edit, metres in the job.
+    expect(coach.route.at(-1)).toEqual([64, -64]);
     expect(now.find((m) => m.id === 'm4-parcels')!.steps[0]).toMatchObject({ points: [[100, 41], [130, 41], [160, 41]] });
     // Untouched jobs are the same objects; no edits, the same list.
     expect(now.find((m) => m.id === 's2-noise')).toEqual(jobs.find((m) => m.id === 's2-noise'));
@@ -338,7 +339,7 @@ describe('landmarks', () => {
       ],
     });
     const b = built(map);
-    const docks = placeDocks(b.city);
+    const docks = placeDocks(b.city)!;
     expect(blockOf(b.city, { id: 'd', group: 'docks', label: '', points: [docks] }).bx - CORE_OFFSET).toBe(12);
     expect(placeStation(b.city).z).toBeLessThan(-400);
     expect(placeHospital(b.city).x).toBeLessThan(-400);

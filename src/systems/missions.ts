@@ -27,6 +27,21 @@ export interface DialogueLine {
   text: string;
 }
 
+/** How a content file's point lands on the roads at load (world/contentSnap.ts): by a kerb, in a lane, on the pavement. */
+export type Snap = 'kerb' | 'lane' | 'pavement';
+
+/**
+ * Where a point in a job came from (world/mapContent.ts): `at` a named place
+ * (`off` [right, ahead] of it in its frame, m), or snapped to the roads
+ * (`snap`). Resolved into x and z when the jobs are built (game/content.ts),
+ * so the engine only ever reads x and z.
+ */
+export interface Placed {
+  at?: string;
+  off?: readonly [number, number];
+  snap?: Snap;
+}
+
 /** Something the glue does when a step starts or ends. */
 export type MissionAction =
   /** A car for the mission, kept until the mission ends: parked, or with `drive` driven by traffic AI (see SpawnCar). */
@@ -67,7 +82,7 @@ export type MissionAction =
  * player comes close. `body`: who they're drawn as (a story character's own
  * GLB and colours; a crowd body if left out).
  */
-export interface SpawnPed {
+export interface SpawnPed extends Placed {
   do: 'spawnPed';
   tag: string;
   x: number;
@@ -82,7 +97,7 @@ export interface SpawnPed {
   delay?: number;
 }
 
-export interface SpawnCar {
+export interface SpawnCar extends Placed {
   do: 'spawnCar';
   tag: string;
   archetype: VehicleArchetype;
@@ -96,7 +111,7 @@ export interface SpawnCar {
   wait?: number;
   /** With `drive`: its cruising speed, m/s (traffic's own if left out). */
   cruise?: number;
-  /** With `drive`: crossings (ix, iz) it heads for in turn, round and round (routeLeg); traffic's own turns if left out. */
+  /** With `drive`: crossings it heads for in turn, round and round (routeLeg), as world (x, z); traffic's own turns if left out. */
   route?: ReadonlyArray<readonly [number, number]>;
   /** Not driven: one of the city's parked cars, so a bump, a bullet or a blast sets its alarm off (game/scenes/alarms.ts). */
   parked?: boolean;
@@ -105,7 +120,14 @@ export interface SpawnCar {
 /** The scenes a job can start (SceneStarter's, less the TEST menu's rain). */
 export type MissionSceneId = Exclude<SceneId, 'rain'>;
 
-export interface SceneAction {
+/** Every MissionSceneId, for the content parser (a test keeps it equal to sceneStarter.ts SCENE_KINDS). */
+export const MISSION_SCENES: readonly MissionSceneId[] = [
+  'ambulance', 'fire', 'tow', 'alarm', 'chaseCar', 'chaseBike', 'chaseFoot', 'race', 'accident', 'doublePark', 'bus', 'iceCream', 'vendors', 'busker', 'fight', 'mugging', 'turf',
+  'dogs', 'dogChase', 'cashRun', 'kebab', 'funeral', 'hydrant', 'conga', 'filmShoot', 'roadRage', 'breakdown', 'chat', 'argue', 'jaywalk', 'phoneZombie', 'jogger', 'photo',
+  'shoplift', 'dogWalk', 'dogBolt', 'delivery',
+];
+
+export interface SceneAction extends Placed {
   do: 'scene';
   scene: MissionSceneId;
   x: number;
@@ -118,7 +140,7 @@ export interface SceneAction {
  * `r` m of the tagged car or person (of (x, z) without a tag, or once it's
  * gone). (x, z) is also where the radar points from outside.
  */
-export interface MayhemArea {
+export interface MayhemArea extends Placed {
   x: number;
   z: number;
   r?: number;
@@ -156,11 +178,11 @@ interface StepBase {
 
 export type MissionStep = StepBase &
   (
-    | { kind: 'goto'; x: number; z: number; r?: number; inCar?: boolean }
+    | ({ kind: 'goto'; x: number; z: number; r?: number; inCar?: boolean } & Placed)
     /** Get into a car: the tagged one, or any of an archetype, or any at all. */
     | { kind: 'enter'; tag?: string; archetype?: VehicleArchetype }
     /** Bring a car (tagged, or of an archetype, or any) to (x, z) and stop. */
-    | { kind: 'deliver'; x: number; z: number; r?: number; tag?: string; archetype?: VehicleArchetype; minHealth?: number }
+    | ({ kind: 'deliver'; x: number; z: number; r?: number; tag?: string; archetype?: VehicleArchetype; minHealth?: number } & Placed)
     /** Stop beside the tagged person in a car so they can get in. */
     | { kind: 'pickup'; tag: string }
     | { kind: 'destroy'; tags: string[] }
@@ -171,8 +193,8 @@ export type MissionStep = StepBase &
     | { kind: 'survive'; seconds: number }
     | { kind: 'loseHeat' }
     | { kind: 'collect'; points: ReadonlyArray<readonly [number, number]>; r?: number }
-    /** Checkpoints at intersections (ix, iz), in order. */
-    | { kind: 'race'; nodes: ReadonlyArray<readonly [number, number]> }
+    /** Checkpoints (world x, z: crossings on the grid), in order. */
+    | { kind: 'race'; points: ReadonlyArray<readonly [number, number]> }
     /** Score this many chaos points (score awards, fed by the glue) in the area, or anywhere without one. */
     | { kind: 'mayhem'; points: number; near?: MayhemArea }
   );
@@ -198,6 +220,12 @@ export interface MissionDef {
   arc?: MissionArc;
   /** Starts without a payphone (the glue begins it itself, as the cold open does): never rings, and has no call (`phone` ''). */
   direct?: boolean;
+  /** The cold open's job (a `direct` one: game/modes/openingMode.ts starts it at PLAY on a fresh save). */
+  opening?: boolean;
+  /** Passing it opens the side modes (game/opening.ts sideModesOpen); a map without such a job has them open from the start. */
+  opensSideModes?: boolean;
+  /** Shop items (modes/shop.ts ids) that go on the shelf once it's passed. */
+  shelf?: readonly string[];
   steps: MissionStep[];
 }
 
@@ -244,7 +272,6 @@ export const REACH_RANGE = 2;
 export const SCRATCH_LINE = 0.9;
 /** Heat must stay at zero this long to count as lost, s. */
 const CLEAN_FOR = 0.5;
-const BLOCK = 64;
 /** For steps without fail conditions (no new array every step). */
 const NO_FAILS: readonly MissionFail[] = [];
 
@@ -397,10 +424,10 @@ export class MissionRun {
         return got ? { kind: 'progress' } : null;
       }
       case 'race': {
-        const [ix, iz] = s.nodes[this.next];
-        if (len2(v.x - ix * BLOCK, v.z - iz * BLOCK) > MISSION_CHECKPOINT) return null;
+        const [px, pz] = s.points[this.next];
+        if (len2(v.x - px, v.z - pz) > MISSION_CHECKPOINT) return null;
         this.next++;
-        return this.next >= s.nodes.length ? this.advance(s) : { kind: 'progress' };
+        return this.next >= s.points.length ? this.advance(s) : { kind: 'progress' };
       }
     }
   }
@@ -514,21 +541,21 @@ export function hookLetGo(hook: { held: number }, dt: number, v: HookView): bool
   return hook.held >= CATCH_HOLD;
 }
 
+/** A route's crossing is the driver's next one within this, m. */
+const ROUTE_AT = 1;
+
 /**
  * A routed car's leg: the index of the crossing it heads for. Arriving
- * toward that crossing (its driver's next one is it) moves it on to the
- * next, round and round, so the turn taken there already heads for the one after.
+ * toward that crossing (its driver's next one, at (x, z), is it) moves it on
+ * to the next, round and round, so the turn taken there already heads for the one after.
  */
-export function routeLeg(route: ReadonlyArray<readonly [number, number]>, leg: number, ix: number, iz: number): number {
+export function routeLeg(route: ReadonlyArray<readonly [number, number]>, leg: number, x: number, z: number): number {
   if (route.length === 0) return 0;
   const at = route[leg % route.length];
-  return at[0] === ix && at[1] === iz ? (leg + 1) % route.length : leg % route.length;
+  return Math.abs(at[0] - x) < ROUTE_AT && Math.abs(at[1] - z) < ROUTE_AT ? (leg + 1) % route.length : leg % route.length;
 }
 
 // --- The two arcs ---------------------------------------------------------------
-
-/** The Night Shift's phone (the docks yard's); the main story never rings it. */
-export const NIGHT_PHONE = 'phone-docks';
 
 export function arcOf(def: MissionDef): MissionArc {
   return def.arc ?? 'main';

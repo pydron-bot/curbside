@@ -7,7 +7,8 @@
  * and getting in brings the same 2 stars. It runs once (`save.opening`).
  *
  * Also the side-mode gate: Chaos Run, frenzies, races, exports and taxi
- * fares stay hidden from a brand-new player until story job 2 is passed;
+ * fares stay hidden from a brand-new player until the content's gate job
+ * (the City's story job 2) is passed (no gate job: open from the start);
  * and what the title offers each save (V2-17), with PROGRESS's list of
  * what's still to come.
  *
@@ -17,13 +18,14 @@ import { BLOCK_SIZE } from '../world/city';
 import { LANE_OFFSET } from '../world/roads';
 import type { BusStop } from '../world/streetStops';
 import type { SaveData } from './progressSave';
+import { content } from './content';
 
-/** The cold open's story job (systems/missionsData.ts), a `direct` one: nothing rings for it. */
-export const OPENING_JOB = 's1-wrongstop';
-/** The getaway's tag in that job. */
+/** The cold open's story job (the map content's `opening` one, a `direct` job: nothing rings for it), or null on a map without one. */
+export const OPENING_JOB: string | null = content().jobs.find((j) => j.opening)?.id ?? null;
+/** The getaway's tag in that job (the car the cold open lends it). */
 export const GETAWAY_TAG = 'getaway';
-/** Passing this job opens the side modes. */
-export const SIDE_MODES_AFTER = 's2-noise';
+/** Passing this job opens the side modes (the content's `opensSideModes` one); null: they're open from the start. */
+export const SIDE_MODES_AFTER: string | null = content().jobs.find((j) => j.opensSideModes)?.id ?? null;
 /** An unlock (save.unlocks) that opens them without it: a save from before the gate. */
 export const SIDE_MODES_UNLOCK = 'sideModes';
 
@@ -140,11 +142,12 @@ export function openingDue(save: Pick<SaveData, 'opening'>): boolean {
 
 /** Are Chaos Run, frenzies, races, exports and taxi fares open (on the title, in the street)? */
 export function sideModesOpen(save: Pick<SaveData, 'missions' | 'unlocks'>): boolean {
-  return save.missions.includes(SIDE_MODES_AFTER) || save.unlocks.includes(SIDE_MODES_UNLOCK);
+  return SIDE_MODES_AFTER === null || save.missions.includes(SIDE_MODES_AFTER) || save.unlocks.includes(SIDE_MODES_UNLOCK);
 }
 
-/** SIDE_MODES_AFTER's title (systems/missionsData.ts; a test keeps them together), for the unlock list. */
-export const SIDE_MODES_AFTER_TITLE = 'MAKE SOME NOISE';
+/** SIDE_MODES_AFTER's title and place in the main story, for the unlock list. */
+export const SIDE_MODES_AFTER_TITLE: string = content().jobs.find((j) => j.opensSideModes)?.title ?? '';
+const SIDE_MODES_AFTER_NO = content().jobs.filter((j) => (j.arc ?? 'main') === 'main').findIndex((j) => j.opensSideModes) + 1;
 /** What opens with it, as the unlock list and the SIDE JOBS OPEN notice name them. */
 export const SIDE_MODES = ['Chaos Run', 'Races', 'Frenzies', 'Exports', 'Taxi fares'] as const;
 
@@ -154,7 +157,7 @@ export const SIDE_MODES = ['Chaos Run', 'Races', 'Frenzies', 'Exports', 'Taxi fa
  * flag, and that shouldn't take a veteran's title back to a newcomer's.
  */
 export function pastOpening(save: Pick<SaveData, 'opening' | 'missions' | 'unlocks'>): boolean {
-  return save.opening || save.missions.length > 0 || sideModesOpen(save);
+  return OPENING_JOB === null || save.opening || save.missions.length > 0 || sideModesOpen(save);
 }
 
 /** What the title offers past PLAY and SETTINGS (V2-17: a fresh save sees only those two). */
@@ -184,6 +187,6 @@ export function stillToCome(save: Pick<SaveData, 'opening' | 'missions' | 'unloc
   if (rows.length === 0 && side) return null;
   return {
     rows,
-    chips: side ? undefined : { label: `AFTER STORY JOB 2, ${SIDE_MODES_AFTER_TITLE}`, items: SIDE_MODES.map((text) => ({ text, done: false })) },
+    chips: side ? undefined : { label: `AFTER STORY JOB ${SIDE_MODES_AFTER_NO}, ${SIDE_MODES_AFTER_TITLE}`, items: SIDE_MODES.map((text) => ({ text, done: false })) },
   };
 }

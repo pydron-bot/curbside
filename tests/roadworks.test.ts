@@ -15,6 +15,7 @@ import { DIR_VEC, LANE_OFFSET, dirHeading, lanePoint, nodeValid, segmentKey, typ
 import { WORKS_EDGE } from '../src/world/roadworks';
 import { TrafficSignals, type SignalView } from '../src/world/signals';
 import { random } from './helpers';
+import { raceNodes } from './helpers';
 
 const city = generateCity(1337);
 const big = placeRamps(1337);
@@ -77,9 +78,10 @@ describe('road works', () => {
   it("keeps off the race legs, the spawn corner, the ramps and every mission's parked cars", () => {
     const legs = new Set<number>();
     for (const r of RACES) {
-      for (let i = 1; i < r.nodes.length; i++) {
-        let [x, z] = r.nodes[i - 1];
-        const [tx, tz] = r.nodes[i];
+      const nodes = raceNodes(r);
+      for (let i = 1; i < nodes.length; i++) {
+        let [x, z] = nodes[i - 1];
+        const [tx, tz] = nodes[i];
         while (x !== tx || z !== tz) {
           const sx = Math.sign(tx - x);
           const sz = Math.sign(tz - z);

@@ -96,7 +96,7 @@ describe('save: defaults and migration', () => {
     expect(migrateSave({ opening: true }).opening).toBe(true);
     expect(migrateSave({ opening: 'yes' }).opening).toBe(false);
     // Passing story job 2 opens the side modes for anyone.
-    expect(sideModesOpen({ missions: [SIDE_MODES_AFTER], unlocks: [] })).toBe(true);
+    expect(sideModesOpen({ missions: [SIDE_MODES_AFTER!], unlocks: [] })).toBe(true);
     expect(sideModesOpen({ missions: ['s1-wrongstop'], unlocks: [] })).toBe(false);
   });
 

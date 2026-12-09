@@ -572,7 +572,7 @@ describe('chase handoff: in the city', () => {
 describe('the cold open: a staged chase (V2-07)', () => {
   const big = placeRamps(1337);
   const stops = dressCity(city, generatePickups(1337), [...big, ...placeKickers(1337, big)]).street.busStops;
-  const plan = openingPlan(pickOpeningStop(stops, SAFEHOUSE.x, SAFEHOUSE.z)!);
+  const plan = openingPlan(pickOpeningStop(stops, SAFEHOUSE!.x, SAFEHOUSE!.z)!);
   const staged = (): StagedGetaway => ({
     x: plan.getaway.x,
     z: plan.getaway.z,

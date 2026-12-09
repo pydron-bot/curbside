@@ -24,7 +24,6 @@ import {
   MissionTalk,
   TALK_EVERY,
   TALK_FIRST,
-  NIGHT_PHONE,
   REPLAY_PAY,
   SCENE_REACH,
   SCENE_REROLL,
@@ -50,6 +49,7 @@ import { buildMissions } from '../src/systems/missionsData';
 import { generateCity } from '../src/world/city';
 import { MAX_NODE } from '../src/world/roads';
 import { districtAt, type District } from '../src/world/districts';
+import { CITY_CONTENT } from '../src/game/content';
 
 type Car = { x: number; z: number; wrecked: boolean; health?: number };
 type Ped = { x: number; z: number; down: boolean };
@@ -184,7 +184,7 @@ describe('mission engine: steps', () => {
     const run = new MissionRun(
       def([
         { kind: 'collect', points: [[10, 0], [20, 0]], text: 'C' },
-        { kind: 'race', nodes: [[1, 0], [2, 0]], text: 'R' },
+        { kind: 'race', points: [[64, 0], [128, 0]], text: 'R' },
       ]),
     );
     const v = world();
@@ -286,12 +286,13 @@ describe('mission engine: unscratched, the hook, a route', () => {
   });
 
   it('a route moves on as its car heads into each crossing, round and round', () => {
-    const route = [[1, 0], [1, 2], [0, 2]] as const;
+    // World metres (on the grid, crossings ×64).
+    const route = [[64, 0], [64, 128], [0, 128]] as const;
     expect(routeLeg(route, 0, 0, 0)).toBe(0);
-    expect(routeLeg(route, 0, 1, 0)).toBe(1);
-    expect(routeLeg(route, 1, 1, 0)).toBe(1);
-    expect(routeLeg(route, 1, 1, 2)).toBe(2);
-    expect(routeLeg(route, 2, 0, 2)).toBe(0);
+    expect(routeLeg(route, 0, 64, 0)).toBe(1);
+    expect(routeLeg(route, 1, 64, 0)).toBe(1);
+    expect(routeLeg(route, 1, 64, 128)).toBe(2);
+    expect(routeLeg(route, 2, 0, 128)).toBe(0);
     expect(routeLeg([], 3, 0, 0)).toBe(0);
   });
 });
@@ -690,11 +691,12 @@ describe('the story', () => {
     expect(districtAt(coach.x, coach.z)).toBe('downtown');
     expect([show.near.x, show.near.z]).toEqual([coach.x, coach.z]);
     const route = coach.route;
-    for (const [ix, iz] of route) expect(Math.max(Math.abs(ix), Math.abs(iz))).toBeLessThan(MAX_NODE);
+    // Metres, on the crossings.
+    for (const [x, z] of route) expect(Math.max(Math.abs(x), Math.abs(z)) / 64).toBeLessThan(MAX_NODE);
     // A race, a fire and a turf flare-up, in that order, each at a crossing on the tour.
     const scenes = (show.start ?? []).filter((a) => a.do === 'scene');
     expect(scenes.map((a) => a.do === 'scene' && a.scene)).toEqual(['race', 'fire', 'turf']);
-    const at = scenes.map((a) => route.findIndex(([ix, iz]) => ix * 64 === a.x && iz * 64 === a.z));
+    const at = scenes.map((a) => route.findIndex(([x, z]) => x === a.x && z === a.z));
     for (const i of at) expect(i).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     const [race, fire, turf] = scenes;
@@ -867,12 +869,12 @@ describe('the story', () => {
     // The limo wakes from further off than a van plus the gap to it, so however you come at them it leads.
     for (const v of vans) expect(limo.wait!, v.tag).toBeGreaterThan(v.wait! + len2(limo.x - v.x, limo.z - v.z));
     // Out to the ring road and back, on the map.
-    for (const [ix, iz] of route) expect(Math.max(Math.abs(ix), Math.abs(iz))).toBeLessThanOrEqual(MAX_NODE);
-    expect(route.some(([ix, iz]) => Math.max(Math.abs(ix), Math.abs(iz)) === MAX_NODE)).toBe(true);
+    for (const [x, z] of route) expect(Math.max(Math.abs(x), Math.abs(z)) / 64).toBeLessThanOrEqual(MAX_NODE);
+    expect(route.some(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) / 64 === MAX_NODE)).toBe(true);
     // An alarm, a race, a fire and a turf flare-up, each at a crossing of the route, in its order (one scene at a time).
     const scenes = (show.start ?? []).flatMap((a) => (a.do === 'scene' ? [a] : []));
     expect(scenes.map((a) => a.scene)).toEqual(['alarm', 'race', 'fire', 'turf']);
-    const at = scenes.map((a) => route.findIndex(([ix, iz]) => ix * 64 === a.x && iz * 64 === a.z));
+    const at = scenes.map((a) => route.findIndex(([x, z]) => x === a.x && z === a.z));
     for (const i of at) expect(i).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(scenes.map((a) => districtAt(a.x, a.z))).toEqual(['downtown', 'oldtown', 'arts', 'arts']);
@@ -892,6 +894,8 @@ describe('the story', () => {
   });
 
   it('the Night Shift rings from the docks-yard phone only, the main story never from it; two main jobs in a row never share a phone', () => {
+    const NIGHT_PHONE = CITY_CONTENT.arcs.find((a) => a.id === 'night')!.phone;
+    expect(NIGHT_PHONE).toBe('phone-docks');
     for (const m of night) expect(m.phone, m.id).toBe(NIGHT_PHONE);
     for (const m of main) expect(m.phone, m.id).not.toBe(NIGHT_PHONE);
     const rung = main.filter((m) => !m.direct);
@@ -913,7 +917,7 @@ describe('the story', () => {
         if (s.kind === 'knockOutAll') for (const t of s.tags) expect(peds).toContain(t);
         for (const f of s.fail ?? []) if (f.down) expect(peds, m.id).toContain(f.down);
         if (s.kind === 'collect') for (const [x, z] of s.points) expect(blocked(x, z, 0.5)).toBe(false);
-        if (s.kind === 'race') for (const [ix, iz] of s.nodes) expect(Math.max(Math.abs(ix), Math.abs(iz))).toBeLessThanOrEqual(MAX_NODE);
+        if (s.kind === 'race') for (const [x, z] of s.points) expect(Math.max(Math.abs(x), Math.abs(z)) / 64).toBeLessThanOrEqual(MAX_NODE);
         for (const a of s.start ?? []) if (a.do === 'tow') expect(cars, m.id).toEqual(expect.arrayContaining([a.tag, a.truck]));
         for (const a of s.start ?? []) if (a.do === 'drive') expect(cars, m.id).toContain(a.tag);
         for (const f of s.fail ?? []) for (const t of [f.wrecked, f.lost, f.damaged]) if (t) expect([...cars, ...(m.direct ? [GETAWAY_TAG] : [])], m.id).toContain(t);
@@ -1004,7 +1008,7 @@ describe('the two arcs on the phones', () => {
     expect(nextInArc(missions, 'main', save.missions, 0, save.opening)).toBeNull();
     expect(nextInArc(missions, 'main', save.missions, 0, true)?.job.id).toBe('s2-noise');
     // The 30% story share is the main story's.
-    const totals = { missions: ids('main'), frenzies: 1, packages: 1, races: [], exportOrders: 1 };
+    const totals = { missions: ids('main'), frenzies: 1, packages: 1, races: ['r'], exportOrders: 1 };
     expect(completionParts(save, totals).missions).toBe(0);
     save.missions.push('s2-noise');
     expect(completion(save, totals)).toBeCloseTo(COMPLETION_WEIGHTS.missions / ids('main').length, 6);
@@ -1022,7 +1026,7 @@ describe('the two arcs on the phones', () => {
     expect(nextInArc(missions, 'main', save.missions, save.stats.jobsReplayed, save.opening)).toMatchObject({ replay: false, job: { id: 's4-problems' } });
     expect(nextInArc(missions, 'night', save.missions, save.stats.jobsReplayed, save.opening)?.replay).toBe(true);
     // Completion: each main job is an even share of the story's 30%; the thirteen Night Shift jobs add nothing to it.
-    const totals = { missions: ids('main'), frenzies: 1, packages: 1, races: [], exportOrders: 1 };
+    const totals = { missions: ids('main'), frenzies: 1, packages: 1, races: ['r'], exportOrders: 1 };
     expect(completion(save, totals)).toBeCloseTo((COMPLETION_WEIGHTS.missions * 3) / ids('main').length, 6);
     // Chapter 1 done: chapter 2 rings next (no repeats while it's to do).
     save.missions.push('s4-problems', 's5-ribbon', 's6-quietest');
@@ -1253,17 +1257,17 @@ describe('KEEP IT LOUD, jobs 4 on, played through the engine', () => {
     let last = '';
     for (let t = 0; t < 60 * 420 && seen.length < route.length + 2; t++) {
       if (ai.phase === 'approach') {
-        leg = routeLeg(route, leg, ai.ix, ai.iz);
-        ai.next = routeToward(ai.ix, ai.iz, ai.dir, route[leg][0] * 64, route[leg][1] * 64);
+        leg = routeLeg(route, leg, ai.ix * 64, ai.iz * 64);
+        ai.next = routeToward(ai.ix, ai.iz, ai.dir, route[leg][0], route[leg][1]);
       }
       stepVehicle(car, driveAi(ai, car, [], rand, DT), VEHICLE_SPECS[spawn.archetype], DT);
       collideVehicleStatic(car, grid);
       const key = `${ai.ix},${ai.iz}`;
-      if (key !== last && route.some(([ix, iz]) => `${ix},${iz}` === key)) seen.push(key);
+      if (key !== last && route.some(([x, z]) => `${x / 64},${z / 64}` === key)) seen.push(key);
       last = key;
     }
     // Every crossing of the tour, in order, and round again.
-    const want = [...route, ...route].map(([ix, iz]) => `${ix},${iz}`);
+    const want = [...route, ...route].map(([x, z]) => `${x / 64},${z / 64}`);
     expect(seen.slice(0, route.length + 2)).toEqual(want.slice(0, route.length + 2));
   });
 });

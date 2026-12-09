@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RACES, legDir, nodeX, nodeZ } from '../src/game/modes/races';
-import { ROAD_WIDTH } from '../src/world/city';
+import { RACES } from '../src/game/modes/races';
+import { BLOCK_SIZE, ROAD_WIDTH } from '../src/world/city';
+import { legDir, raceNodes } from './helpers';
 import { placeKickers, placeRamps, rampSolids, type Ramp } from '../src/world/ramps';
 
 // The city's ramps and kickers, as main.ts places them.
@@ -9,6 +10,8 @@ const ramps = [...big, ...placeKickers(1337, big)];
 const solids = rampSolids(ramps);
 
 type Node = readonly [number, number];
+const nodeX = (n: Node) => n[0] * BLOCK_SIZE;
+const nodeZ = (n: Node) => n[1] * BLOCK_SIZE;
 
 /** Ramps and kickers whose solid part is on the road from a to b. */
 function rampsOnLeg(a: Node, b: Node): Ramp[] {
@@ -31,9 +34,10 @@ describe('races: ramps on the courses', () => {
   it('no leg meets the solid back or side of a ramp or kicker', () => {
     const bad: string[] = [];
     for (const r of RACES) {
-      for (let i = 1; i < r.nodes.length; i++) {
-        const d = legDir(r.nodes[i - 1], r.nodes[i]);
-        for (const q of rampsOnLeg(r.nodes[i - 1], r.nodes[i])) {
+      const nodes = raceNodes(r);
+      for (let i = 1; i < nodes.length; i++) {
+        const d = legDir(nodes[i - 1], nodes[i]);
+        for (const q of rampsOnLeg(nodes[i - 1], nodes[i])) {
           if (q.dir !== d) bad.push(`${r.id} leg ${i}: ${q.kind} at (${q.x}, ${q.z})`);
         }
       }

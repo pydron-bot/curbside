@@ -123,12 +123,11 @@ export class TestTools {
     const d = this.d;
     const neon = districtCentre(d.city, 'arts');
     this.landmarks.length = 0;
-    this.landmarks.push(
-      { id: 'safehouse', label: 'SAFEHOUSE', x: SAFEHOUSE.x, z: SAFEHOUSE.z },
-      { id: 'hospital', label: 'HOSPITAL', x: d.cityLife.hospital.x, z: d.cityLife.hospital.z },
-      { id: 'neon', label: DISTRICT_NAMES.arts, x: neon.x, z: neon.z },
-      { id: 'docks', label: 'DOCKS', x: d.progress.exports.docks.x, z: d.progress.exports.docks.z },
-    );
+    const docks = d.progress.exports.docks;
+    // The map's own: no safehouse or export bay, no teleport to it.
+    if (SAFEHOUSE) this.landmarks.push({ id: 'safehouse', label: 'SAFEHOUSE', x: SAFEHOUSE.x, z: SAFEHOUSE.z });
+    this.landmarks.push({ id: 'hospital', label: 'HOSPITAL', x: d.cityLife.hospital.x, z: d.cityLife.hospital.z }, { id: 'neon', label: DISTRICT_NAMES.arts, x: neon.x, z: neon.z });
+    if (docks) this.landmarks.push({ id: 'docks', label: 'DOCKS', x: docks.x, z: docks.z });
   }
 
 

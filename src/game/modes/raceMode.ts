@@ -1,6 +1,6 @@
 /**
  * Checkpoint races on the screen: a chequered line glowing at each course's
- * start crossing (on the radar as 'R'). Drive into it and the car lines up
+ * start (on the radar as 'R'). Drive into it and the car lines up
  * on the grid, 3-2-1-GO; then a gate of light marks the next checkpoint
  * (the one after it shown small), the radar routes to it, and the card
  * counts the time up against the gold time. Medals pay the first time
@@ -11,11 +11,10 @@ import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, chequer, gate, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
 import { fmt } from '../../ui/scoreHud';
 import type { Rect } from '../../world/city';
-import { dirHeading } from '../../world/roads';
 import type { Vehicle } from '../population';
 import type { Medal } from '../progressSave';
 import { KeyedText, type Mode, type ModeCtx } from './context';
-import { MEDAL_FACTORS, MEDAL_PAY, RACES, RaceRun, carPace, START_RADIUS, formatRaceTime, legDir, nodeX, nodeZ, raceMedal, startGrid, type RaceDef } from './races';
+import { MEDAL_FACTORS, MEDAL_PAY, RACES, RaceRun, carPace, START_RADIUS, formatRaceTime, raceMedal, type RaceDef } from './races';
 import { len2 } from '../../core/len';
 
 /** Out of the car this long and the race is off, s. */
@@ -97,8 +96,7 @@ export class RaceMode implements Mode {
     const car = p.driving;
     const at = p.position;
     for (const def of RACES) {
-      const sx = nodeX(def.nodes[0]);
-      const sz = nodeZ(def.nodes[0]);
+      const [sx, sz] = def.points[0];
       const d = len2(at.x - sx, at.z - sz);
       if (d > START_RADIUS + 10) this.armed.set(def.id, true);
       if (d < PROMPT_RANGE) this.near = def;
@@ -117,7 +115,7 @@ export class RaceMode implements Mode {
     const ctx = this.ctx;
     const car = ctx.deps.player.driving!;
     // Line up on the grid.
-    const g = startGrid(def);
+    const g = def.start;
     Object.assign(car.sim, createVehicleState(g.x, g.z, g.heading));
     Object.assign(car.prev, car.sim);
     ctx.deps.rig.snapTo(g.x, g.z);
@@ -178,10 +176,10 @@ export class RaceMode implements Mode {
   /** Route the radar to the next checkpoint. */
   private aimRadar(): void {
     const run = this.run;
-    if (!run || run.next >= run.def.nodes.length) return;
-    const n = run.def.nodes[run.next];
-    this.ctx.deps.radar.setWaypoint(nodeX(n), nodeZ(n));
-    this.ctx.blip('race-next', { x: nodeX(n), z: nodeZ(n), kind: 'race', icon: run.next === run.def.nodes.length - 1 ? 'F' : String(run.next), size: 6, pulse: true });
+    if (!run || run.next >= run.def.points.length) return;
+    const [x, z] = run.def.points[run.next];
+    this.ctx.deps.radar.setWaypoint(x, z);
+    this.ctx.blip('race-next', { x, z, kind: 'race', icon: run.next === run.def.points.length - 1 ? 'F' : String(run.next), size: 6, pulse: true });
   }
 
   hud(): boolean {
@@ -215,15 +213,14 @@ export class RaceMode implements Mode {
   glow(g: GlowSprites, _props: ProgressProps, view: Rect, t: number): void {
     const run = this.run;
     if (run) {
-      const nodes = run.def.nodes;
+      const pts = run.def.points;
       for (let k = 0; k < 2; k++) {
         const i = run.next + k;
-        if (i >= nodes.length) break;
-        const x = nodeX(nodes[i]);
-        const z = nodeZ(nodes[i]);
+        if (i >= pts.length) break;
+        const [x, z] = pts[i];
         if (!nearView(x, z, view, 14)) continue;
-        const heading = dirHeading(legDir(nodes[i - 1], nodes[i]));
-        const finish = i === nodes.length - 1;
+        const heading = run.def.headings[i];
+        const finish = i === pts.length - 1;
         if (k === 0) {
           const pulse = 0.75 + 0.25 * Math.sin(t * 6);
           gate(g, x, z, heading, 16, finish ? MARK.white : MARK.race, pulse, t);
@@ -235,10 +232,9 @@ export class RaceMode implements Mode {
     // Start lines only while nothing else is on (they can't start meanwhile).
     if (!this.ctx.sideModes || this.ctx.busy) return;
     for (const def of RACES) {
-      const x = nodeX(def.nodes[0]);
-      const z = nodeZ(def.nodes[0]);
+      const [x, z] = def.points[0];
       if (!nearView(x, z, view, 12)) continue;
-      const heading = dirHeading(legDir(def.nodes[0], def.nodes[1]));
+      const heading = def.start.heading;
       const medal = this.ctx.progress.medal(def.id);
       chequer(g, x, z, heading, 14, 0.55 + 0.25 * Math.sin(t * 2.5));
       groundRing(g, x, z, START_RADIUS * 2, medal === 'gold' ? MARK.gold : MARK.race, 0.6 + 0.2 * Math.sin(t * 3), t * 0.4);
@@ -264,7 +260,7 @@ export class RaceMode implements Mode {
     this.blipsOn = true;
     for (const def of RACES) {
       const gold = this.ctx.progress.medal(def.id) === 'gold';
-      this.ctx.blip(def.id, { x: nodeX(def.nodes[0]), z: nodeZ(def.nodes[0]), kind: 'race', colour: gold ? '#ffd23f' : undefined, icon: 'R', size: 5.5 });
+      this.ctx.blip(def.id, { x: def.points[0][0], z: def.points[0][1], kind: 'race', colour: gold ? '#ffd23f' : undefined, icon: 'R', size: 5.5 });
     }
   }
 

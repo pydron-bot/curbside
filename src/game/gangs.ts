@@ -13,13 +13,13 @@
  *
  * modes/gangMode.ts puts the members on the street and reads these rules.
  */
-import { corePavement } from './modes/places';
 import type { BodyKind } from './bodies';
 import type { District } from '../world/districts';
 import type { MapEdits } from '../world/mapEdits';
 import { ACTIVE_MAP } from '../world/shippedMap';
 import { addedSpots, editSpot } from '../world/spotEdits';
 import { BLOCK_SIZE } from '../world/city';
+import { content } from './content';
 
 export interface GangDef {
   id: string;
@@ -31,27 +31,12 @@ export interface GangDef {
   pants: string;
   /** Who they're drawn as (crowd bodies, so no extra draw calls). */
   bodies: readonly BodyKind[];
-  /** Hangouts as [block x, block z, pavement edge, t], each a few members standing about. */
-  hangouts: ReadonlyArray<readonly [number, number, number, number]>;
+  /** Hangouts, each a few members standing about (`crew`: where each stands, along the pavement). */
+  hangouts: ReadonlyArray<{ x: number; z: number; crew: ReadonlyArray<{ x: number; z: number }> }>;
 }
 
-export const GANGS: readonly GangDef[] = [
-  {
-    id: 'vipers',
-    name: 'VIPERS',
-    turf: 'arts',
-    shirt: '#8dff2e',
-    pants: '#16161c',
-    bodies: ['ped_slim', 'ped_stocky', 'ped_coat'],
-    hangouts: [
-      [10, 1, 0, 0.5],
-      [13, 1, 0, 0.5],
-      [11, 4, 0, 0.5],
-      [14, 5, 0, 0.5],
-      [12, 6, 0, 0.5],
-    ],
-  },
-];
+/** The map's gangs (its content; the City's VIPERS in NEON MILE). */
+export const GANGS: readonly GangDef[] = content().gangs;
 
 export const RESPECT_MIN = -100;
 export const RESPECT_MAX = 100;
@@ -166,11 +151,9 @@ export interface Hangout {
 export function placeHangouts(gangs: readonly GangDef[] = GANGS, edits: MapEdits = ACTIVE_MAP): Hangout[] {
   const out: Hangout[] = [];
   for (const g of gangs) {
-    g.hangouts.forEach(([bx, bz, edge, t], i) => {
-      const centre = corePavement(bx, bz, edge, t);
-      const members: Array<{ x: number; z: number }> = [];
-      // Along the pavement, a couple of metres apart (the edge is ~45 m long).
-      for (let k = 0; k < CREW_SIZE; k++) members.push(corePavement(bx, bz, edge, t + (k - (CREW_SIZE - 1) / 2) * 0.05));
+    g.hangouts.forEach((spot, i) => {
+      const centre = { x: spot.x, z: spot.z };
+      const members = spot.crew.map((m) => ({ x: m.x, z: m.z }));
       const h: Hangout = { id: `${g.id}-${i}`, gang: g, x: centre.x, z: centre.z, members };
       // Map edits (W3-D): moved, the crew comes along in the same line; removed, no crew.
       const e = editSpot(h, edits, true);

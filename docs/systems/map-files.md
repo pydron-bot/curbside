@@ -3,7 +3,8 @@
 A map as one JSON file: what an author decides is stored, what the game
 works out from it is derived at load. Plan and stages:
 [../MAP_FORMAT.md](../MAP_FORMAT.md). Low Key ships as
-`src/world/maps/lowkey.json`; the City is still generated (stage 5).
+`src/world/maps/lowkey.json`; the City is still generated (stage 5), its
+content in `src/world/maps/cityContent.json` (the same `content` schema).
 
 ## The format (`world/mapFile.ts`, version 1)
 
@@ -20,7 +21,8 @@ works out from it is derived at load. Plan and stages:
   "boats": [{"x","z","rot","length","paint"}],
   "slips": [{"pier":"pier3","side":1,"x","z","rot"}],
   "parking": [{"x","z","heading"}],
-  "props": [{"kind":"palm","x","z","heading","scale"}]
+  "props": [{"kind":"palm","x","z","heading","scale"}],
+  "content": { "places": […], "payphones": […], "frenzies": […], "packages": […], "races": […], "gangs": […], "arcs": […], "contracts": {…}, "jobs": […] }
 }
 ```
 
@@ -99,7 +101,8 @@ works out from it is derived at load. Plan and stages:
 
 ## Low Key's file and the generator
 
-`maps/lowkey.json` is `generateLowKey(1337)` written out.
+`maps/lowkey.json` is `generateLowKey(1337)` written out, with its
+`content` section (the starter set, hand-written) kept by the rewrite.
 `tests/mapFiles.test.ts` checks the committed file equals a fresh export
 (so a generator change shows up as a file diff) and that the file's island
 matches the generator's to the rounding. To write it again:
@@ -107,6 +110,81 @@ matches the generator's to the rounding. To write it again:
 editor edits Low Key (stage 4) the file becomes the source and that check
 goes. Rounding to the centimetre moves some seeded scatter (a kerbside
 mattress or two); tests that count rare scatter look over a few seeds.
+
+## Content (`world/mapContent.ts`, `game/content.ts`)
+
+What the activities and the story use, as data. Optional: a map without
+it (testlake) plays free roam with lifts, deliveries and Borrowed Blues.
+Each part turns its mode on where it's there (progressDirector.ts): a
+safehouse the shop, an `exports` bay the export lists, a `yard` the tow
+side job's delivery, payphones and jobs the missions, a gate job the side
+modes' lock. Taxi fares and the Chaos Run are the grid's (stage 5).
+
+```json
+"places":    [{"id":"safehouse","x":-40,"z":30,"snap":"pavement","role":"safehouse"},
+              {"id":"docks","x":272,"z":224,"heading":1.5708,"role":"exports","bay":[3.6,4.6]},
+              {"id":"yard","at":"docks","role":"yard"},
+              {"id":"pike-stop","x":-265.5,"z":224,"snap":"pavement","shelter":true}],
+"payphones": [{"id":"phone-strip","x":150,"z":30,"snap":"pavement"}],
+"frenzies":  [{"id":"fz-beach","x":-300,"z":75,"snap":"pavement","goal":"knockdown","target":10,"seconds":60,"gift":"smg"}],
+"packages":  [{"x":490.6,"z":51.8,"where":"plaza"}],
+"races":     [{"id":"race-shore","name":"NORTH SHORE RUN","points":[[-131,50],[-74,48],…]}],
+"gangs":     [{"id":"vipers","name":"…","turf":"oldtown","shirt":"#…","pants":"#…","bodies":[…],"hangouts":[{"x","z","crew":[[x,z],…]}]}],
+"arcs":      [{"id":"main","name":"Odd Jobs"}, {"id":"night","name":"Night Shift","phone":"phone-docks"}],
+"contracts": {"calls": [[{"who":"VEX","text":"…"}], …]},
+"jobs": [
+  {"id":"lk2-hotwheels","title":"HOT WHEELS","arc":"main","phone":"phone-marina","reward":800,
+    "intro": [{"who":"RICO","text":"…"}], "outro": […],
+    "steps": [
+      {"kind":"enter","archetype":"sports","text":"STEAL A SPORTS CAR"},
+      {"kind":"deliver","at":"yard","r":9,"archetype":"sports","minHealth":0.5,"text":"LEAVE IT IN THE MARINA YARD"}
+    ]}
+]
+```
+
+- **Points.** World (x, z), with an optional `snap`: `pavement` (the
+  middle of the pavement on the nearer side, facing off the street),
+  `kerb` (a car pulled in, facing that side's traffic), `lane` (the
+  middle of the near lane). Or `at` a place's id, `off` [right, ahead] of
+  it in its frame, for anything in a job and for places (the City's yard
+  follows the export bay; Vex stands by it). Graph maps snap at load
+  (world/contentSnap.ts `graphSnap`, off causeways and decks, clear of the
+  junction discs); the grid City has no snapper: its points are written
+  where they go.
+- **Races and routes** are point lists: race checkpoints go on the nearest
+  drivable road's centreline, the start in the lane `RACE_GRID_BACK` short
+  of the first, facing on; legs are measured by road (`distancesTo`), and
+  each checkpoint's line faces along its road. `par` (s) overrides the
+  developer time. A driven car's `route` is snapped the same way.
+- **Places' roles**: `safehouse` (the shop's door), `exports` (with `bay`
+  half-width and half-length: the export garage, the Night Shift's docks),
+  `yard` (where a towed car is paid for). One each. `shelter: true` puts a
+  bus shelter there (the City's dressing reads it from the file).
+- **Arcs**: `main` and `night` (the Night Shift rings after dark), each
+  with its PROGRESS name; an arc's `phone` rings every job of it that names
+  none. **Contracts**: the tow truck's after-dark calls (need a yard).
+- **Jobs** are MissionDefs (systems/missions.ts: 12 step kinds, their
+  actions and fails), plus the story's wiring as fields: `opening: true`
+  (the cold open's job, `direct`, one), `opensSideModes: true` (passing it
+  opens Chaos Run, races, frenzies, exports and taxi fares; none: open from
+  the start), `shelf: ["ammo-charge"]` (shop items it puts on the shelf).
+  Ids are what saves keep: don't rename one.
+- **Reading** (`parseContent`, inside `parseMapFile`) never throws: a bad
+  entry is dropped with its reason in `problems` (`content.jobs[3]: …`).
+  A job goes whole if a step or action is bad, its phone or a place it
+  names isn't there, or it names a tag nothing in it spawns (the cold
+  open's lent `getaway` aside). Arcs come before their jobs; contracts need
+  a yard. `CONTENT_LIMITS` caps each list (64 places, 32 payphones,
+  64 frenzies, 200 packages, 32 races of up to 40 points, 120 jobs…).
+- **Writing** (`serializeContent`) is canonical like the rest: one entry
+  per line, a job as its header line and its intro, outro and steps
+  blocks, empty lists left out. `tests/mapContent.test.ts` checks the City
+  file is its own rewrite, every job's references, and Low Key's snapping.
+- **Playing it**: `content()` (game/content.ts) is the current world's
+  content resolved once at load (memoised; modules read it at their top
+  level, so content.ts imports only leaves). `placeJobs` fills in each
+  job's `at` points, with the safehouse and export bay where the City's
+  map edits move them (systems/missionsData.ts `buildMissions`).
 
 ## Saves
 

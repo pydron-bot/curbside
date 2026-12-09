@@ -1,5 +1,5 @@
 /**
- * Payphone missions on the screen. Four payphones stand on pavements round
+ * Payphone missions on the screen. The map's payphones stand on pavements round
  * the city; one with a job waiting rings (a pulsing light, the bell when
  * you're near, 'M' on the radar with an arrow, a moon for the Night Shift).
  * Each arc rings for its own next job: the main story by day and in the
@@ -199,7 +199,7 @@ export class MissionMode implements Mode {
 
   constructor(
     private readonly ctx: ModeCtx,
-    docks: { x: number; z: number },
+    docks: { x: number; z: number } | null,
     private readonly card: DialogueCard,
   ) {
     this.missions = buildMissions(docks, SAFEHOUSE);
@@ -631,9 +631,9 @@ export class MissionMode implements Mode {
       const ai = v.ai;
       const route = c.route;
       if (!ai || !route || route.length === 0 || ai.phase !== 'approach') continue;
-      c.leg = routeLeg(route, c.leg, ai.ix, ai.iz);
+      c.leg = routeLeg(route, c.leg, ai.ix * BLOCK_SIZE, ai.iz * BLOCK_SIZE);
       const wp = route[c.leg];
-      ai.next = routeToward(ai.ix, ai.iz, ai.dir, wp[0] * BLOCK_SIZE, wp[1] * BLOCK_SIZE);
+      ai.next = routeToward(ai.ix, ai.iz, ai.dir, wp[0], wp[1]);
     }
     const hook = this.hook;
     if (!hook) return;
@@ -859,10 +859,10 @@ export class MissionMode implements Mode {
         }
         break;
       case 'race': {
-        const n = s.nodes[run.next];
+        const n = s.points[run.next];
         if (n) {
-          this.point('m-goal', n[0] * BLOCK_SIZE, n[1] * BLOCK_SIZE, 'race', String(run.next + 1));
-          this.waypoint(n[0] * BLOCK_SIZE, n[1] * BLOCK_SIZE);
+          this.point('m-goal', n[0], n[1], 'race', String(run.next + 1));
+          this.waypoint(n[0], n[1]);
         }
         break;
       }
@@ -989,7 +989,7 @@ export class MissionMode implements Mode {
   private goalText(s: MissionStep, n: number): string {
     if (s.kind === 'collect') return `${s.text} · ${n}/${s.points.length}`;
     if (s.kind === 'destroy') return `${s.text} · ${n}/${s.tags.length}`;
-    if (s.kind === 'race') return `${s.text} · ${n}/${s.nodes.length}`;
+    if (s.kind === 'race') return `${s.text} · ${n}/${s.points.length}`;
     if (s.kind === 'knockOutAll') return `${s.text} · ${n}/${s.tags.length}`;
     if (s.kind === 'mayhem') return `${s.text} · ${fmt(n)} / ${fmt(s.points)}`;
     return s.text;
@@ -1045,11 +1045,11 @@ export class MissionMode implements Mode {
         }
         break;
       case 'race': {
-        const n = s.nodes[run.next];
-        if (n && nearView(n[0] * BLOCK_SIZE, n[1] * BLOCK_SIZE, view, 14)) {
-          const prev = run.next > 0 ? s.nodes[run.next - 1] : null;
+        const n = s.points[run.next];
+        if (n && nearView(n[0], n[1], view, 14)) {
+          const prev = run.next > 0 ? s.points[run.next - 1] : null;
           const heading = prev ? Math.atan2(n[0] - prev[0], n[1] - prev[1]) : 0;
-          gate(g, n[0] * BLOCK_SIZE, n[1] * BLOCK_SIZE, heading, 16, MARK.race, pulse, t);
+          gate(g, n[0], n[1], heading, 16, MARK.race, pulse, t);
         }
         break;
       }
@@ -1109,7 +1109,7 @@ export class MissionMode implements Mode {
   }
 
   /** The jobs and phones again, on the active map (after reset(): no job is running). */
-  remapJobs(docks: { x: number; z: number }): void {
+  remapJobs(docks: { x: number; z: number } | null): void {
     for (const a of this.arcs) this.syncRingBlip(a, null);
     this.clearBlips();
     this.near = null;

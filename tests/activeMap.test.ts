@@ -17,7 +17,7 @@ const EDITS: MapEdits = {
 describe('setActiveMap', () => {
   it('moves the safehouse, adds the frenzy and the phone, and goes back', () => {
     expect(ACTIVE_MAP).toBe(SHIPPED_MAP);
-    const home = { x: SAFEHOUSE.x, z: SAFEHOUSE.z };
+    const home = { x: SAFEHOUSE!.x, z: SAFEHOUSE!.z };
     setActiveMap(EDITS);
     try {
       expect(ACTIVE_MAP).toBe(EDITS);
@@ -31,7 +31,7 @@ describe('setActiveMap', () => {
       setActiveMap(SHIPPED_MAP);
     }
     expect(SAFEHOUSE).toMatchObject(home);
-    expect(SAFEHOUSE).toMatchObject(placeSafehouse(SHIPPED_MAP));
+    expect(SAFEHOUSE).toMatchObject(placeSafehouse(SHIPPED_MAP)!);
     expect(ACTIVE_FRENZIES).toBe(FRENZIES);
   });
 });

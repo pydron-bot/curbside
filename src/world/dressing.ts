@@ -11,14 +11,14 @@
  */
 import { placeDocks, placeFrenzyTokens, placePayphones, placeSafehouse } from '../game/modes/places';
 import { NO_EDITS } from './mapEdits';
-import { RACES, legDir, nodeX, nodeZ } from '../game/modes/races';
-import type { City, Rect } from './city';
+import { RACES } from '../game/modes/races';
+import { BLOCK_SIZE, type City, type Rect } from './city';
 import { firehouseRect, placeFireStation, placeSprayShops, placeStation, shopRect } from './landmarks';
 import { placeLandmarkProps, type Landmarks } from './landmarkProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { PoleItem } from '../systems/poles';
 import type { Ramp } from './ramps';
-import { MAX_NODE, dirHeading, segmentKey } from './roads';
+import { MAX_NODE, segmentKey } from './roads';
 import { RoadRules } from './roadRules';
 import { placeStreetProps, polesOf, type StreetProps } from './streetProps';
 import { buildMissions } from '../systems/missionsData';
@@ -45,20 +45,20 @@ export function dressCity(city: City, pickups: ReadonlyArray<{ x: number; z: num
   const edits = city.edits ?? NO_EDITS;
   const safehouse = placeSafehouse(edits);
   const payphones = placePayphones(edits);
-  const raceStarts = RACES.map((r) => ({ x: nodeX(r.nodes[0]), z: nodeZ(r.nodes[0]), heading: dirHeading(legDir(r.nodes[0], r.nodes[1])) }));
+  const raceStarts = RACES.map((r) => ({ x: r.points[0][0], z: r.points[0][1], heading: r.start.heading }));
   const landmarks = placeLandmarkProps({ city, shops, docks, station, fireStation, safehouse, payphones, raceStarts, ramps });
   const avoid = [
     ...landmarks.avoid,
     ...pickups.map((p) => ({ x: p.x, z: p.z, r: 1.6 })),
     ...placeFrenzyTokens(edits).map((t) => ({ x: t.x, z: t.z, r: 2.5 })),
     ...payphones.map((p) => ({ x: p.x, z: p.z, r: 2 })),
-    { x: safehouse.x, z: safehouse.z, r: 3.5 },
+    ...(safehouse ? [{ x: safehouse.x, z: safehouse.z, r: 3.5 }] : []),
     { x: station.x, z: station.z, r: 4 },
     ...(station.bays ?? []).map((b) => ({ x: b.x, z: b.z, r: 3.5 })),
     ...raceStarts.map((r) => ({ x: r.x, z: r.z, r: 10 })),
   ];
   // The bays and a lane in front of each mouth, out to the road.
-  const keepOut = [...shops, docks].map((s) => {
+  const keepOut = [...shops, ...(docks ? [docks] : [])].map((s) => {
     const r = shopRect(s, 2);
     const fx = -Math.sin(s.heading);
     const fz = -Math.cos(s.heading);
@@ -85,9 +85,10 @@ export function dressCity(city: City, pickups: ReadonlyArray<{ x: number; z: num
   // No road works on a race's legs.
   const quietRoads = new Set<number>();
   for (const race of RACES) {
-    for (let i = 1; i < race.nodes.length; i++) {
-      let [x, z] = race.nodes[i - 1];
-      const [tx, tz] = race.nodes[i];
+    const nodes = race.points.map(([px, pz]) => [Math.round(px / BLOCK_SIZE), Math.round(pz / BLOCK_SIZE)] as const);
+    for (let i = 1; i < nodes.length; i++) {
+      let [x, z] = nodes[i - 1];
+      const [tx, tz] = nodes[i];
       const sx = Math.sign(tx - x);
       const sz = Math.sign(tz - z);
       while (x !== tx || z !== tz) {

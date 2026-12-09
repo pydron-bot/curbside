@@ -2145,8 +2145,6 @@ const progress = new ProgressDirector({
   haptics,
   scene,
   pinned: activityCars,
-  // The story, payphones, races and the rest are placed for the City only (Low Key's own come with map files).
-  placedContent: !graphWorld,
   tools: cityLife.tools,
   deliveries: cityLife.deliveries,
   folk: () => cityLife.d.folk ?? null,

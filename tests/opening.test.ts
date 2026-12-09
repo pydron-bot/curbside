@@ -45,12 +45,12 @@ const offRoad = (x: number, z: number) => {
 };
 
 describe('the cold open: where it plays', () => {
-  const stop = pickOpeningStop(stops, SAFEHOUSE.x, SAFEHOUSE.z)!;
+  const stop = pickOpeningStop(stops, SAFEHOUSE!.x, SAFEHOUSE!.z)!;
 
   it('picks the shelter nearest the safehouse (and the spawn corner) with room for the crash before the junction, not behind its building from the camera', () => {
     expect(stop).not.toBeNull();
     expect(southSide(stop)).toBe(false);
-    const d = (s: (typeof stops)[number]) => Math.hypot(s.waitX - SAFEHOUSE.x, s.waitZ - SAFEHOUSE.z);
+    const d = (s: (typeof stops)[number]) => Math.hypot(s.waitX - SAFEHOUSE!.x, s.waitZ - SAFEHOUSE!.z);
     for (const s of stops) if (roomAhead(s) >= CRASH_AHEAD + 12 && !southSide(s)) expect(d(s)).toBeGreaterThanOrEqual(d(stop));
     // A south-side shelter is never picked, even from right beside it.
     const south = stops.find((s) => southSide(s) && roomAhead(s) >= CRASH_AHEAD + 12)!;
@@ -210,7 +210,7 @@ describe('the cold open: the runtime', () => {
     expect(w.log).toEqual(['moved', 'clear', 'bus', 'chase']);
     expect(w.opening.phase).toBe('chase');
     // At the shelter.
-    const plan = openingPlan(pickOpeningStop(stops, SAFEHOUSE.x, SAFEHOUSE.z)!);
+    const plan = openingPlan(pickOpeningStop(stops, SAFEHOUSE!.x, SAFEHOUSE!.z)!);
     expect(w.player.ped.x).toBeCloseTo(plan.stand.x, 6);
     expect(w.player.ped.z).toBeCloseTo(plan.stand.z, 6);
     w.step(3);
@@ -319,7 +319,7 @@ describe('the cold open: the runtime', () => {
   });
 
   it('a replay of a passed WRONG STOP runs as a repeat; behind the title nothing holds', () => {
-    const w = setup({ chase: false, save: { missions: [OPENING_JOB] } });
+    const w = setup({ chase: false, save: { missions: [OPENING_JOB!] } });
     w.setPlaying(false);
     w.play();
     expect(w.opening.holding).toBe(false);

@@ -10,6 +10,7 @@
 import { finishIsland, SIGNS, type LowKeyIsland, type Lot } from './lowKey';
 import { mulberry32 } from './random';
 import { RoadGraph, type EdgeSpec, type NodeSpec } from './roadGraph';
+import { emptyContent } from './mapContent';
 import { MAP_FORMAT, MAP_VERSION, type MapFile, type MapSpot, type Pt } from './mapFile';
 
 const flat = (poly: readonly Pt[]): Float32Array => {
@@ -29,8 +30,8 @@ const pairs = (a: ArrayLike<number>): Pt[] => {
 const SHAPE_IDS = ['island', 'beach'];
 const spot = (s: MapSpot) => ({ x: s.x, z: s.z, heading: s.heading });
 
-/** The island a map file describes. Its first land outline is the coast, its first sand the beach. */
-export function islandFromMap(map: MapFile): LowKeyIsland {
+/** A map file's road graph (all islandFromMap builds of its roads; game/content.ts snaps the content to it). */
+export function graphFromMap(map: MapFile): RoadGraph {
   const nodeIndex = new Map(map.roads.nodes.map((n, i) => [n.id, i]));
   const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal', stop: n.control === 'stop', barrier: !!n.barrier }));
   const edges: EdgeSpec[] = map.roads.edges.map((e) => ({
@@ -48,6 +49,11 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
     speed: e.speed,
     deck: e.deck ? { height: e.deck.height, rampA: e.deck.ramp[0], rampB: e.deck.ramp[1] } : undefined,
   }));
+  return new RoadGraph(nodes, edges);
+}
+
+/** The island a map file describes. Its first land outline is the coast, its first sand the beach. */
+export function islandFromMap(map: MapFile): LowKeyIsland {
   const signIndex = new Map(SIGNS.map((s, i) => [s.name, i]));
   const lots: Lot[] = map.lots.map((l) => ({ kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed }));
   const pierIndex = new Map(map.piers.map((p, i) => [p.id, i]));
@@ -56,7 +62,7 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
   const { police, fire, hospital } = map.places;
   return finishIsland({
     seed: map.seed,
-    graph: new RoadGraph(nodes, edges),
+    graph: graphFromMap(map),
     shapes: map.surfaces.map((s) => ({ kind: s.kind, poly: flat(s.poly) })),
     areas: map.areas.map((a) => ({ name: a.name, style: a.style, poly: flat(a.poly) })),
     lots,
@@ -87,6 +93,7 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
     name: meta.name,
     author: meta.author ?? '',
     seed: island.seed,
+    content: emptyContent(),
     places: {
       spawn: spot(island.spawn),
       ...(island.police ? { police: { ...spot(island.police), bays: (island.police.bays ?? []).map(spot) } } : {}),

@@ -1668,5 +1668,84 @@
     {"kind":"palm","x":382.47,"z":-155.23,"heading":2.4981,"scale":0.9489},
     {"kind":"tree_round","x":129.22,"z":132.04,"heading":4.7795,"scale":1.0145},
     {"kind":"tree_round","x":-285.31,"z":82.91,"heading":0.2014,"scale":1.2333}
-  ]
+  ],
+  "content": {
+    "places": [
+      {"id":"safehouse","x":-40,"z":30,"snap":"pavement","role":"safehouse"},
+      {"id":"yard","x":255,"z":-72,"snap":"kerb","role":"yard"}
+    ],
+    "payphones": [
+      {"id":"phone-motel","x":-392,"z":50,"snap":"pavement"},
+      {"id":"phone-strip","x":150,"z":30,"snap":"pavement"},
+      {"id":"phone-marina","x":230,"z":-50,"snap":"pavement"},
+      {"id":"phone-seagrape","x":-210,"z":-100,"snap":"pavement"}
+    ],
+    "frenzies": [
+      {"id":"fz-beach","x":-300,"z":75,"snap":"pavement","goal":"knockdown","target":10,"seconds":60,"gift":"smg"},
+      {"id":"fz-strip","x":60,"z":12,"snap":"pavement","goal":"nearMiss","target":8,"seconds":60},
+      {"id":"fz-marina","x":300,"z":-75,"snap":"pavement","goal":"drift","target":2500,"seconds":40},
+      {"id":"fz-wreck","x":-120,"z":-95,"snap":"pavement","goal":"wreck","target":5,"seconds":90,"gift":"shotgun"}
+    ],
+    "packages": [
+      {"x":490.6,"z":51.8,"where":"plaza"},
+      {"x":-475.6,"z":91.2,"where":"park"},
+      {"x":259.5,"z":-151.4,"where":"alley"},
+      {"x":204.4,"z":122.4,"where":"park"},
+      {"x":-316.4,"z":-85.8,"where":"alley"},
+      {"x":120.1,"z":-26.4,"where":"alley"},
+      {"x":322.2,"z":18,"where":"alley"},
+      {"x":-212.3,"z":31.5,"where":"alley"},
+      {"x":444.2,"z":-93.2,"where":"park"},
+      {"x":-60,"z":-60,"where":"alley"}
+    ],
+    "races": [
+      {"id":"race-shore","name":"NORTH SHORE RUN","points":[[-131,50],[-74,48],[-7,61],[48,73],[114,81],[184,91],[275,76],[348,57]]},
+      {"id":"race-seagrape","name":"SEAGRAPE LOOP","points":[[-210,52],[-157,10],[-157,-60],[-220,-96],[-273,-45],[-260,26],[-230,56]]}
+    ],
+    "arcs": [
+      {"id":"main","name":"Odd Jobs"}
+    ],
+    "jobs": [
+      {"id":"lk1-coolers","title":"SHORE LEAVE","arc":"main","phone":"phone-strip","reward":500,
+        "intro": [
+          {"who":"RICO","text":"You're new. Good. New means nobody's told you about me yet."},
+          {"who":"RICO","text":"Three of my coolers fell off a golf cart. Long story. Short golf cart."},
+          {"who":"RICO","text":"Find them before the gulls do, then bring yourself to the safehouse. They're on your radar."}
+        ],
+        "outro": [
+          {"who":"RICO","text":"Still cold. You've a gift. Keep the phone close."}
+        ],
+        "steps": [
+          {"kind":"collect","points":[[-330.8,87.5],[-242.1,66.8],[-100.3,58.9]],"text":"FIND RICO'S 3 COOLERS","timer":180},
+          {"kind":"goto","at":"safehouse","r":9,"text":"BACK TO THE SAFEHOUSE","timer":120}
+        ]
+      },
+      {"id":"lk2-hotwheels","title":"HOT WHEELS","arc":"main","phone":"phone-marina","reward":800,
+        "intro": [
+          {"who":"RICO","text":"A man at the marina owes me a sports car. He doesn't know it yet."},
+          {"who":"RICO","text":"Borrow any sports car on the island and leave it at the marina yard. Gently. It's a gift."}
+        ],
+        "outro": [
+          {"who":"RICO","text":"Lovely. He'll cry when he sees it. Happy tears, mostly."}
+        ],
+        "steps": [
+          {"kind":"enter","archetype":"sports","text":"STEAL A SPORTS CAR"},
+          {"kind":"deliver","at":"yard","r":9,"archetype":"sports","minHealth":0.5,"text":"LEAVE IT IN THE MARINA YARD"}
+        ]
+      },
+      {"id":"lk3-noise","title":"NOISE COMPLAINT","arc":"main","phone":"phone-seagrape","reward":1000,
+        "intro": [
+          {"who":"RICO","text":"Two lads in Seagrape run leaf blowers at dawn. There are no leaves. It's an island."},
+          {"who":"RICO","text":"Have a word. A short one. With your fists."}
+        ],
+        "outro": [
+          {"who":"RICO","text":"Silence. Beautiful. The whole island owes you, and I'll collect it."}
+        ],
+        "steps": [
+          {"kind":"knockOutAll","tags":["blower1","blower2"],"text":"QUIET THE LEAF BLOWERS","start":[{"do":"spawnPed","x":-300,"z":-80,"snap":"pavement","tag":"blower1","shirt":"#e0832b","hostile":true,"body":"ped_stocky"},{"do":"spawnPed","x":-290,"z":-82,"snap":"pavement","tag":"blower2","shirt":"#e0832b","hostile":true,"body":"ped_slim"}]},
+          {"kind":"loseHeat","text":"LOSE THE HEAT"}
+        ]
+      }
+    ]
+  }
 }

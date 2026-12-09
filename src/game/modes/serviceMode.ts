@@ -18,7 +18,7 @@
 import { speed } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { arcRings, type DialogueLine } from '../../systems/missions';
+import { arcRings } from '../../systems/missions';
 import {
   CONTRACT_PAY,
   CONTRACT_RANGE,
@@ -47,21 +47,10 @@ import type { ServiceTools } from '../scenes/serviceTools';
 import type { Vehicle } from '../population';
 import { KeyedText, type Mode, type ModeCtx } from './context';
 import type { LabelSink } from '../debugLabels';
+import { content } from '../content';
 
-const VEX = 'VEX';
-/** Vex's calls, in turn: at most three lines, the instruction last. */
-const VEX_CALLS: readonly (readonly DialogueLine[])[] = [
-  [
-    { who: VEX, text: "That's one of my trucks you're in. Keep it. I've a job, and the job's a wreck." },
-    { who: VEX, text: 'Someone left a car in the road. The council pays me to move it. I pay you.' },
-    { who: VEX, text: "Hook it and get it to the yard before the council's man does. It's on your radar." },
-  ],
-  [
-    { who: VEX, text: 'Night shift, kid. Another one for the yard. Council money, so nobody asks.' },
-    { who: VEX, text: "It's had a bump. Don't give it another. Or do: scrap pays too, just less." },
-    { who: VEX, text: "It's on your radar. Hook it, haul it, don't stop for chips." },
-  ],
-];
+/** Vex's calls, in turn (the map's content: none, nobody rings). */
+const CALLS = content().contracts;
 const CONTRACT_HEAD = '☾ TOW CONTRACT';
 const CONTRACT_PAINTS = ['#6f747c', '#5b4a3e', '#2f4a5e', '#7d6a3a'];
 const CONTRACT_MODELS = ['sedan', 'compact', 'sedan', 'pickup'] as const;
@@ -135,6 +124,7 @@ export class ServiceMode implements Mode {
     const dark = arcRings('night', ctx.deps.look.time.hour);
     if (
       !this.calling &&
+      CALLS !== null &&
       car &&
       speed(car.sim) < CALL_SPEED &&
       vexRings(dark, tool === 'winch', tools.hooked !== null, this.contract !== null, this.sinceCall, this.dutyFor)
@@ -145,11 +135,11 @@ export class ServiceMode implements Mode {
   /** The radar to the docks yard while a car's on the hook (only while nothing else has the route). */
   private route(on: boolean): void {
     const ctx = this.ctx;
-    const tools = this.tools!;
-    if (on && !this.routed && ctx.busy === null) {
+    const yard = this.tools!.yard;
+    if (on && yard && !this.routed && ctx.busy === null) {
       this.routed = true;
-      ctx.deps.radar.setWaypoint(tools.yard.x, tools.yard.z);
-      ctx.blip('towYard', { x: tools.yard.x, z: tools.yard.z, kind: 'objective', icon: 'Y', size: 6, pulse: true, edgeArrow: true });
+      ctx.deps.radar.setWaypoint(yard.x, yard.z);
+      ctx.blip('towYard', { x: yard.x, z: yard.z, kind: 'objective', icon: 'Y', size: 6, pulse: true, edgeArrow: true });
     } else if (this.routed && (!on || ctx.busy !== null)) {
       this.routed = false;
       // Something else took the route (a job): leave its waypoint be.
@@ -214,7 +204,7 @@ export class ServiceMode implements Mode {
     ctx.deps.audio.ui('ring');
     ctx.ui.clearBanner();
     ctx.openModal(this.card);
-    const lines = VEX_CALLS[this.calls++ % VEX_CALLS.length];
+    const lines = CALLS![this.calls++ % CALLS!.length];
     this.card.show(CONTRACT_HEAD, "VEX'S WRECK", lines, `PAYS $${fmt(CONTRACT_PAY)} + THE YARD'S`, 'ON IT', ctx.focusRing, () => {
       ctx.closeModal(this.card);
       this.calling = false;
@@ -270,10 +260,11 @@ export class ServiceMode implements Mode {
     ui.timer(c ? c.left : null, c !== null && c.left <= 15, 0);
     const at = this.ctx.deps.player.position;
     const hooked = tools.hooked;
-    if (tool === 'winch' && hooked) {
+    const yard = tools.yard;
+    if (tool === 'winch' && hooked && yard) {
       const d = hooked.damage;
       const pay = towPay(d.health / d.maxHealth, d.wrecked).pay + (c && hooked === c.car ? CONTRACT_PAY : 0);
-      const left = Math.max(0, Math.round((len2(tools.yard.x - at.x, tools.yard.z - at.z) - YARD_RADIUS * 0.5) / 10) * 10);
+      const left = Math.max(0, Math.round((len2(yard.x - at.x, yard.z - at.z) - YARD_RADIUS * 0.5) / 10) * 10);
       if (this.goal.stale(tools.winchUp < 1 ? -1 : left * 10000 + pay)) this.goal.text = tools.winchUp < 1 ? 'WINCHING…' : left > 0 ? `TO THE DOCKS YARD ${left} M · $${fmt(pay)}` : `STOP IN THE YARD · $${fmt(pay)}`;
     } else if (c) {
       const left = Math.round(len2(c.car.sim.x - at.x, c.car.sim.z - at.z) / 10) * 10;
@@ -297,7 +288,7 @@ export class ServiceMode implements Mode {
     const tools = this.tools;
     if (!tools) return;
     const y = tools.yard;
-    if (this.duty === 'winch' && tools.hooked && nearView(y.x, y.z, view, YARD_RADIUS)) {
+    if (y && this.duty === 'winch' && tools.hooked && nearView(y.x, y.z, view, YARD_RADIUS)) {
       groundRing(g, y.x, y.z, YARD_RADIUS * 1.2, MARK.docks, 0.6 + 0.3 * Math.sin(t * 4), t * 0.5);
       beacon(g, y.x, y.z, 1.6, 14, MARK.docks, 0.6);
     }

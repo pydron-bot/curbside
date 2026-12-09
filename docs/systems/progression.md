@@ -244,13 +244,14 @@ are `src/game/modes/*Mode.ts`.
   a cab's does. **Vex's tow contract:** after dark (sunset to sunrise, as
   the Night Shift), 8 s on duty in a tow truck with nothing hooked and
   going under 4 m/s, at most once every 150 s, Vex rings (the call card,
-  `☾ TOW CONTRACT`, two calls in turn, lines in `serviceMode.ts` and
-  `docs/STORY.md`): a crashed sedan, compact or pickup (30–50% health,
+  `☾ TOW CONTRACT`, two calls in turn, lines in the map content's `contracts` and
+  `docs/STORY.md`; a map without them, nobody rings): a crashed sedan, compact or pickup (30–50% health,
   `towable`, pinned) is left askew at a kerb 110–260 m off, on the radar
   (☾, an arrow) and ringed in the street; get it to the yard within 240 s
   for $250 on top of the yard's price, or CONTRACT LOST (too slow, or the
   wreck gone or driven off).
-- **Payphone missions** (`systems/missions.ts`, `missionsData.ts`,
+- **Payphone missions** (`systems/missions.ts`, the map's content jobs
+  (map-files.md *Content*) via `missionsData.ts`,
   `modes/missionMode.ts`): a data-driven engine with steps goto, enter (a
   tagged car or an archetype), deliver, pickup, destroy, knockOut,
   knockOutAll (several people, in any order, counted 0/2), survive,
@@ -329,7 +330,7 @@ are `src/game/modes/*Mode.ts`.
     `m1`–`m13` with their ids, so saves keep their progress: VEX's tow crew
     and LIL' TUNA, eight jobs against DEACON PIKE's Chrome Saints, then
     five, *The Ledger*, against COMMISSIONER CLAMP) rings only after dark
-    (sunset to sunrise) from the docks-yard phone (`NIGHT_PHONE`), with a
+    (sunset to sunrise) from the docks-yard phone (its arc's `phone`), with a
     moon (☾) on the radar and *☾ NIGHT SHIFT* on the call card. So in the
     evening both can ring at once, never at the same phone. Each arc rings
     for its own first job not passed, in data order (an id this build

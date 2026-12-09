@@ -23,6 +23,13 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   (`buildIslandWorld(LOW_KEY_MAP)`); the generator below wrote it, and
   `finishIsland` (lamp heads, collision, road ends, bounds) is shared by
   both. Format and loading: [map-files.md](map-files.md).
+- **Content** (stage 3): the file's `content` is the starter set: the
+  safehouse on the pavement up from the spawn, a tow yard at the marina
+  kerb, payphones at the Palm Motel, the Strip, the marina and Seagrape,
+  RICO's three jobs (SHORE LEAVE, HOT WHEELS, NOISE COMPLAINT), two races
+  (NORTH SHORE RUN, SEAGRAPE LOOP), four frenzies and ten packages (yards,
+  the lighthouse, the boathouse). Snapped onto the roads at load
+  (world/contentSnap.ts); no gang turf, export bay, taxi fares or Chaos Run.
 - **The island** (`world/lowKey.ts`, tested in `tests/lowKey.test.ts`): a
   curvilinear frame along a curving spine (`s` along, `t` to its left).
   The coast is the spine offset by smooth half-widths with noise, rounded

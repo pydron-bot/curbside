@@ -3,7 +3,7 @@ import { EventBus } from '../src/core/events';
 import { VEHICLE_HEALTH, createVehicleState } from '../src/entities/vehicle';
 import type { ModeCtx } from '../src/game/modes/context';
 import { RaceMode } from '../src/game/modes/raceMode';
-import { RACES, nodeX, nodeZ } from '../src/game/modes/races';
+import { RACES } from '../src/game/modes/races';
 import { Player } from '../src/game/player';
 import type { Vehicle } from '../src/game/population';
 import { NITRO_START, Nitro } from '../src/game/nitro';
@@ -40,7 +40,7 @@ function setup(stars: number) {
   };
   const mode = new RaceMode(ctx as unknown as ModeCtx);
   const def = RACES[0];
-  const sim = createVehicleState(nodeX(def.nodes[0]), nodeZ(def.nodes[0]), 0);
+  const sim = createVehicleState(def.points[0][0], def.points[0][1], 0);
   const car = {
     archetype: 'sports',
     paint: '#fff',

@@ -497,7 +497,7 @@ describe('the winch on a borrowed tow truck', () => {
 
   it('delivers in the docks yard: paid by condition, the car left there and never paid for twice', () => {
     const w = world();
-    const y = w.tools.yard;
+    const y = w.tools.yard!;
     const truck = w.car('tow_truck', y.x, y.z + 6, 0);
     w.player.enter(truck);
     const crash = w.car('sedan', y.x, y.z + 6 - 4.1 - 2.4 - 1, 0);

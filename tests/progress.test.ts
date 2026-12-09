@@ -190,4 +190,16 @@ describe('progress: completion', () => {
     s.exports.done = ['x', 'y'];
     expect(completionParts(s, totals).exports).toBeCloseTo(0.25, 6);
   });
+
+  it("leaves out what a map doesn't have: the rest make 100%", async () => {
+    const { completion, COMPLETION_WEIGHTS: W } = await import('../src/game/progressStats');
+    const few = { missions: [], frenzies: 2, packages: 4, races: ['a'], exportOrders: 0, taxi: false, chaosRun: false };
+    const s = defaultSave();
+    s.frenzies = ['f0', 'f1'];
+    expect(completion(s, few)).toBeCloseTo(W.frenzies / (W.frenzies + W.packages + W.races), 6);
+    s.packages = [0, 1, 2, 3];
+    s.medals = { a: 'gold' };
+    expect(completion(s, few)).toBeCloseTo(1, 6);
+    expect(completion(s, { ...few, frenzies: 0, packages: 0, races: [] })).toBe(0);
+  });
 });

@@ -52,7 +52,8 @@ describe('the core city (today’s 16 × 16) at any size', () => {
   it('has the same hand-placed spots', () => {
     const docks = placeDocks(city);
     // The mission data is hashed whole: re-pinned for W3-B's sticky charge (s5 gives two, Lionel's line mentions them; same spots),
-    // and for KEEP IT LOUD chapter 2's jobs (the older jobs' data unchanged), and for the police station's cruiser bays (same door).
+    // and for KEEP IT LOUD chapter 2's jobs (the older jobs' data unchanged), and for the police station's cruiser bays (same door);
+    // and for the content as data (the same spots to the centimetre, race steps and routes in metres, the story's wiring as job fields).
     expect.soft(
       hash({
         safehouse: SAFEHOUSE,
@@ -64,8 +65,9 @@ describe('the core city (today’s 16 × 16) at any size', () => {
         hospital: placeHospital(city),
         missions: buildMissions(docks, SAFEHOUSE),
       }),
-    ).toBe('d351e0c6');
-    expect.soft(hash(placeHangouts())).toBe('446c0e20');
+    ).toBe('1cc6855f');
+    // Re-pinned for the content as data (the crews' spots to the centimetre).
+    expect.soft(hash(placeHangouts())).toBe('481e58eb');
   });
 
   it('has the same ramps, pickups and street furniture', () => {

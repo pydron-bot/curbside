@@ -16,6 +16,7 @@ import type { RoadAccess, RoadKind } from './roadGraph';
 import { DISTRICTS, type District } from './districts';
 import type { LotKind } from './lowKey';
 import { STREET_PROP_KINDS, type StreetPropKind } from './streetProps';
+import { contentEmpty, parseContent, serializeContent, type MapContent } from './mapContent';
 
 export const MAP_FORMAT = 'curbside-map';
 export const MAP_VERSION = 1;
@@ -196,6 +197,8 @@ export interface MapFile {
   /** Cars parked at the start of a life. */
   parking: MapSpot[];
   places: MapPlaces;
+  /** Activities and story (world/mapContent.ts); a map without any plays as free roam. */
+  content: MapContent;
 }
 
 export interface MapRead {
@@ -443,6 +446,7 @@ export function parseMapFile(input: unknown): MapRead {
     props,
     parking,
     places,
+    content: parseContent(raw.content, problems),
   };
   const ext = mapExtent(map);
   if (ext.maxX - ext.minX > MAP_MAX_EXTENT || ext.maxZ - ext.minZ > MAP_MAX_EXTENT) {
@@ -563,5 +567,6 @@ export function serializeMapFile(map: MapFile): string {
     ['parking', block(map.parking.map((s) => line(spotOut(s))), '  ')],
     ['props', block(map.props.map((p) => line(p.scale === 1 ? { kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading) } : { kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading), scale: rad(p.scale) })), '  ')],
   ];
+  if (!contentEmpty(map.content)) sections.push(['content', serializeContent(map.content, '  ')]);
   return `{\n${sections.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`;
 }

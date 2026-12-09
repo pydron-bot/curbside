@@ -91,9 +91,9 @@ export class OpeningMode implements Mode {
     this.job = missions.missions.find((m) => m.id === OPENING_JOB) ?? null;
     const bus = ctx.deps.bus;
     // PLAY, RESTART, the respawn after WASTED: the opening goes (again) if it hasn't run.
-    // Not on a map without the story (it never steps there, and armed it would hold the busy scenes off).
+    // Not on a map without an opening job (it never steps there, and armed it would hold the busy scenes off).
     bus.on('respawn', () => {
-      if (ctx.deps.placedContent !== false && openingDue(ctx.progress.data) && this.phase !== 'done') this.arm();
+      if (this.job !== null && openingDue(ctx.progress.data) && this.phase !== 'done') this.arm();
     });
     // Down before getting in: the respawn starts it over.
     bus.on('playerDied', () => {
@@ -204,7 +204,9 @@ export class OpeningMode implements Mode {
   }
 
   private makePlan(stage: OpeningStage): OpeningPlan | null {
-    const stop = pickOpeningStop(stage.stops, SAFEHOUSE.x, SAFEHOUSE.z);
+    // The stop nearest home (no safehouse: nearest where you are).
+    const home = SAFEHOUSE ?? this.ctx.deps.player.position;
+    const stop = pickOpeningStop(stage.stops, home.x, home.z);
     return stop ? openingPlan(stop) : null;
   }
 

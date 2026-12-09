@@ -1,0 +1,478 @@
+{
+  "places": [
+    {"id":"safehouse","x":26,"z":9.5,"snap":"pavement","role":"safehouse"},
+    {"id":"docks","x":272,"z":224,"heading":1.5708,"role":"exports","bay":[3.6,4.6]},
+    {"id":"yard","at":"docks","role":"yard"},
+    {"id":"pike-stop","x":-265.5,"z":224,"snap":"pavement","shelter":true}
+  ],
+  "payphones": [
+    {"id":"phone-oldtown","x":-151.9,"z":-73.5,"snap":"pavement"},
+    {"id":"phone-arts","x":137.5,"z":-229.4,"snap":"pavement"},
+    {"id":"phone-suburbs","x":-219.5,"z":137.5,"snap":"pavement"},
+    {"id":"phone-docks","x":160,"z":310.5,"snap":"pavement"}
+  ],
+  "frenzies": [
+    {"id":"fz-brawl","x":-9.5,"z":-96,"snap":"pavement","goal":"knockdown","target":15,"seconds":60,"gift":"smg"},
+    {"id":"fz-nearmiss","x":96,"z":-329.5,"snap":"pavement","goal":"nearMiss","target":8,"seconds":60},
+    {"id":"fz-carjack","x":-265.5,"z":-226.25,"snap":"pavement","goal":"carjack","target":5,"seconds":120},
+    {"id":"fz-drift","x":329.5,"z":-160,"snap":"pavement","goal":"drift","target":3000,"seconds":40},
+    {"id":"fz-wreck","x":-352,"z":265.5,"snap":"pavement","goal":"wreck","target":6,"seconds":90,"gift":"shotgun"},
+    {"id":"fz-hitrun","x":-27.5,"z":374.5,"snap":"pavement","goal":"hitAndRun","target":10,"seconds":60},
+    {"id":"fz-smash","x":329.5,"z":93.75,"snap":"pavement","goal":"smash","target":12,"seconds":50},
+    {"id":"fz-combo","x":160,"z":9.5,"snap":"pavement","goal":"combo","target":8,"seconds":45}
+  ],
+  "packages": [
+    {"x":-422.89,"z":-286.15,"where":"alley"},
+    {"x":-370.5,"z":333.5,"where":"plaza"},
+    {"x":40.3,"z":-226.52,"where":"alley"},
+    {"x":406.61,"z":482.72,"where":"alley"},
+    {"x":228.18,"z":285.08,"where":"alley"},
+    {"x":33.19,"z":419.49,"where":"alley"},
+    {"x":-50.5,"z":13.5,"where":"plaza"},
+    {"x":34.27,"z":-404.1,"where":"alley"},
+    {"x":-434.5,"z":498.5,"where":"plaza"},
+    {"x":-174.83,"z":342.23,"where":"alley"},
+    {"x":-299,"z":-226.01,"where":"alley"},
+    {"x":-220.73,"z":-281.13,"where":"alley"},
+    {"x":-210.35,"z":167.74,"where":"park"},
+    {"x":-18.65,"z":339.37,"where":"alley"},
+    {"x":168.57,"z":-163.26,"where":"alley"},
+    {"x":-361.02,"z":93.05,"where":"alley"},
+    {"x":-35.72,"z":-81.6,"where":"alley"},
+    {"x":-484.93,"z":154.09,"where":"alley"},
+    {"x":77.5,"z":-77.5,"where":"plaza"},
+    {"x":493.64,"z":-22.77,"where":"alley"},
+    {"x":-237.22,"z":-40.43,"where":"park"},
+    {"x":-92.27,"z":410.36,"where":"alley"},
+    {"x":295.73,"z":354.16,"where":"alley"},
+    {"x":296.72,"z":426.15,"where":"park"},
+    {"x":-110.1,"z":-211.63,"where":"alley"},
+    {"x":-224.24,"z":-473.31,"where":"alley"},
+    {"x":44.68,"z":-476.45,"where":"alley"},
+    {"x":-397.5,"z":-461.5,"where":"plaza"},
+    {"x":471.13,"z":-145.63,"where":"park"},
+    {"x":178.5,"z":-333.5,"where":"plaza"},
+    {"x":370.5,"z":-434.5,"where":"plaza"},
+    {"x":306.5,"z":141.5,"where":"plaza"},
+    {"x":434.5,"z":-205.5,"where":"plaza"},
+    {"x":295.23,"z":220.87,"where":"park"},
+    {"x":-230.62,"z":-165.78,"where":"park"},
+    {"x":306.5,"z":-370.5,"where":"plaza"},
+    {"x":283.35,"z":-84.46,"where":"park"},
+    {"x":-151.52,"z":492.97,"where":"park"},
+    {"x":-478.21,"z":-30.61,"where":"park"},
+    {"x":-37.68,"z":-217.88,"where":"park"}
+  ],
+  "races": [
+    {"id":"race-downtown","name":"DOWNTOWN DASH","points":[[0,-64],[0,-192],[128,-192],[128,-64],[192,-64],[192,64],[64,64],[64,192],[-64,192],[-64,64]]},
+    {"id":"race-harbour","name":"HARBOUR LOOP","points":[[192,192],[384,192],[384,320],[256,320],[256,448],[448,448],[448,256],[512,256],[512,512],[320,512],[320,384],[192,384]]},
+    {"id":"race-oldtown","name":"OLD TOWN SCRAMBLE","points":[[-128,-128],[-128,-320],[-256,-320],[-256,-192],[-320,-192],[-320,-384],[-128,-384],[-128,-448],[-448,-448]]},
+    {"id":"race-arts","name":"NEON NIGHTS","points":[[128,-256],[320,-256],[320,-384],[192,-384],[192,-448],[384,-448],[384,-320],[448,-320],[448,-128],[256,-128]]},
+    {"id":"race-suburbs","name":"CUL-DE-SAC CRAWL","points":[[-128,128],[-128,320],[-320,320],[-320,192],[-448,192],[-448,384],[-256,384],[-256,448],[-64,448]]},
+    {"id":"race-ring","name":"RING ROAD RUN","points":[[0,512],[256,512],[512,512],[512,256],[512,0],[512,-256],[512,-512],[256,-512],[0,-512]]}
+  ],
+  "gangs": [
+    {"id":"vipers","name":"VIPERS","turf":"arts","shirt":"#8dff2e","pants":"#16161c","bodies":["ped_slim","ped_stocky","ped_coat"],"hangouts":[{"x":160,"z":-438.5,"snap":"pavement","crew":[[157.75,-438.5],[160,-438.5],[162.25,-438.5]]},{"x":352,"z":-438.5,"snap":"pavement","crew":[[349.75,-438.5],[352,-438.5],[354.25,-438.5]]},{"x":224,"z":-246.5,"snap":"pavement","crew":[[221.75,-246.5],[224,-246.5],[226.25,-246.5]]},{"x":416,"z":-182.5,"snap":"pavement","crew":[[413.75,-182.5],[416,-182.5],[418.25,-182.5]]},{"x":288,"z":-118.5,"snap":"pavement","crew":[[285.75,-118.5],[288,-118.5],[290.25,-118.5]]}]}
+  ],
+  "arcs": [
+    {"id":"main","name":"Main story: Keep It Loud"},
+    {"id":"night","name":"Night Shift","phone":"phone-docks"}
+  ],
+  "contracts": {
+    "calls": [
+      [{"who":"VEX","text":"That's one of my trucks you're in. Keep it. I've a job, and the job's a wreck."},{"who":"VEX","text":"Someone left a car in the road. The council pays me to move it. I pay you."},{"who":"VEX","text":"Hook it and get it to the yard before the council's man does. It's on your radar."}],
+      [{"who":"VEX","text":"Night shift, kid. Another one for the yard. Council money, so nobody asks."},{"who":"VEX","text":"It's had a bump. Don't give it another. Or do: scrap pays too, just less."},{"who":"VEX","text":"It's on your radar. Hook it, haul it, don't stop for chips."}]
+    ]
+  },
+  "jobs": [
+    {"id":"s1-wrongstop","title":"WRONG STOP","arc":"main","phone":"","reward":300,"direct":true,"opening":true,
+      "intro": [],
+      "outro": [
+        {"who":"DOREEN","text":"You're the alarm fitter. Lost your job tonight, I heard. I lost my chimes."},
+        {"who":"DOREEN","text":"Lull's banned anything louder than a sigh. Fancy keeping this city loud? It pays."},
+        {"who":"DOREEN","text":"Badly. But in ice cream."}
+      ],
+      "steps": [
+        {"kind":"enter","tag":"getaway","text":"GET IN · LOSE THE HEAT","fail":[{"wrecked":"getaway","reason":"THE GETAWAY IS WRECKED"}]},
+        {"kind":"loseHeat","text":"LOSE THE HEAT"}
+      ]
+    },
+    {"id":"s2-noise","title":"MAKE SOME NOISE","arc":"main","phone":"phone-oldtown","reward":1000,"opensSideModes":true,
+      "intro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. From midnight, car alarms are illegal. So are chimes. And buskers. And joy."},
+        {"who":"MAYOR LULL","text":"Alarm fitters, please hand in your alarms. Quietly."},
+        {"who":"DOREEN","text":"Twenty years you wired Cobble Row. Every alarm on that street is yours. Remind them."}
+      ],
+      "outro": [
+        {"who":"DOREEN","text":"Heard that from the docks. The council's lodged a complaint. Lovely."},
+        {"who":"MAYOR LULL","text":"Mayor Lull. Noise in Cobble Row has been noted. Wardens are on their way. Quietly."}
+      ],
+      "steps": [
+        {"kind":"mayhem","points":2500,"near":{"x":-256,"z":-256,"district":"oldtown"},"text":"MAKE COBBLE ROW LOUD","start":[{"do":"scene","x":-256,"z":-256,"scene":"race","r":160}]}
+      ]
+    },
+    {"id":"s3-quiet","title":"QUIET PLEASE","arc":"main","phone":"phone-suburbs","reward":1500,
+      "intro": [
+        {"who":"LIONEL","text":"Two wardens have nicked my hat. My hat is my livelihood. And my hat."},
+        {"who":"LIONEL","text":"They're in Glass Heights, writing me up for unlicensed joy. I'm hiding behind a bin."},
+        {"who":"DOREEN","text":"Flatten the wardens, pick Lionel up and get him to Neon Mile. The Mile likes a song."}
+      ],
+      "outro": [
+        {"who":"LIONEL","text":"I'd pay you, but it's in the hat, and the hat's evidence."},
+        {"who":"LIONEL","text":"Neon Mile! An audience! Several of them are even awake!"},
+        {"who":"DOREEN","text":"Lull will send more wardens. Good. Means it's working."}
+      ],
+      "steps": [
+        {"kind":"knockOutAll","tags":["lullwarden1","lullwarden2"],"text":"FLATTEN THE WARDENS","start":[{"do":"spawnPed","x":89.25,"z":-118.5,"snap":"pavement","tag":"lullwarden1","shirt":"#d4e23c","hostile":true,"body":"ped_stocky"},{"do":"spawnPed","x":105,"z":-118.5,"snap":"pavement","tag":"lullwarden2","shirt":"#d4e23c","hostile":true,"body":"ped_stocky"},{"do":"spawnPed","x":118.5,"z":-93.75,"snap":"pavement","tag":"lionel","shirt":"#a8322b","body":"ped_slim"}],"fail":[{"down":"lionel","reason":"NOT LIONEL! HE WAS ON YOUR SIDE"}]},
+        {"kind":"enter","text":"GET A CAR","fail":[{"down":"lionel","reason":"NOT LIONEL! HE WAS ON YOUR SIDE"}]},
+        {"kind":"pickup","tag":"lionel","text":"PICK UP LIONEL","done":[{"do":"board","tag":"lionel"}],"fail":[{"down":"lionel","reason":"NOT LIONEL! HE WAS ON YOUR SIDE"}]},
+        {"kind":"deliver","x":325.5,"z":-282,"snap":"kerb","r":9,"text":"GET LIONEL TO NEON MILE","done":[{"do":"alight","tag":"lionel"}]}
+      ]
+    },
+    {"id":"s4-problems","title":"NINETY-NINE PROBLEMS","arc":"main","phone":"phone-arts","reward":2000,
+      "intro": [
+        {"who":"DOREEN","text":"They're towing my van. Council contract. Some night crew in blue."},
+        {"who":"VEX","text":"Nothing personal. Council pays by the van. You pay in compliments."},
+        {"who":"DOREEN","text":"It's on their hook on Neon Mile. Box them in at a light. Not one scratch, mind. She's vintage."}
+      ],
+      "outro": [
+        {"who":"DOREEN","text":"Not a scratch. Thirty years she's played Greensleeves. She's earned a lie-down."},
+        {"who":"VEX","text":"Council's docking my pay for that. Worth it. You drive like somebody's nan."},
+        {"who":"DOREEN","text":"Free cones for life. Small ones. Lovely."}
+      ],
+      "steps": [
+        {"kind":"enter","tag":"doreenvan","text":"TAKE THE VAN BACK · DON'T SCRATCH IT","start":[{"do":"spawnCar","x":154,"z":-314.5,"heading":1.5708,"snap":"kerb","tag":"shifttow","archetype":"tow_truck","paint":"#3c5a8c","drive":true,"wait":35,"cruise":10},{"do":"spawnCar","x":147.1,"z":-314.5,"heading":1.5708,"snap":"kerb","tag":"doreenvan","archetype":"ice_cream_van","paint":"#bfe8d8"},{"do":"tow","tag":"doreenvan","truck":"shifttow"}],"fail":[{"wrecked":"doreenvan","reason":"DOREEN'S VAN IS WRECKED"},{"damaged":"doreenvan","reason":"YOU SCRATCHED DOREEN'S VAN"}]},
+        {"kind":"deliver","x":-162,"z":-314.5,"snap":"kerb","r":9,"tag":"doreenvan","text":"BRING IT TO DOREEN IN COBBLE ROW","start":[{"do":"spawnPed","x":-162,"z":-310.5,"snap":"pavement","tag":"doreen","shirt":"#bfe8d8","body":"player_f"}],"fail":[{"wrecked":"doreenvan","reason":"DOREEN'S VAN IS WRECKED"},{"damaged":"doreenvan","reason":"YOU SCRATCHED DOREEN'S VAN"},{"lost":"doreenvan","reason":"YOU LEFT DOREEN'S VAN BEHIND"}]}
+      ]
+    },
+    {"id":"s5-ribbon","title":"RIBBON CUTTING","arc":"main","phone":"phone-oldtown","reward":2500,"shelf":["ammo-charge"],
+      "intro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. Today I open our first Silent Zone, in Glass Heights. Please don't clap."},
+        {"who":"DOREEN","text":"She cuts her ribbon, then she's off in that limo. I want it in bits."},
+        {"who":"LIONEL","text":"Take these. Fireworks. The sticky ones go off when you say. The council calls them evidence."}
+      ],
+      "outro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. The Silent Zone is closed for repairs. As is my limo. Quietly."},
+        {"who":"LIONEL","text":"That bang! The reverb! Glass Heights hasn't had applause like it since the eighties."},
+        {"who":"DOREEN","text":"She'll be cross now. Lovely."}
+      ],
+      "steps": [
+        {"kind":"destroy","tags":["lulllimo"],"text":"WRECK THE MAYOR'S LIMO","start":[{"do":"give","weapon":"grenade"},{"do":"give","weapon":"charge"},{"do":"spawnCar","x":-102,"z":5.5,"heading":1.5708,"snap":"kerb","tag":"lulllimo","archetype":"limo","paint":"#ece6da","drive":true,"wait":50}]}
+      ]
+    },
+    {"id":"s6-quietest","title":"QUIETEST CITY","arc":"main","phone":"phone-suburbs","reward":5000,"hour":21,
+      "intro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. The award judges tour our streets tonight. They will see nothing. That's the point."},
+        {"who":"DOREEN","text":"Coach leaves Glass Heights at nine. Make sure they see everything."},
+        {"who":"LIONEL","text":"I've done a running order. A race, a fire, a punch-up. Then me, obviously."}
+      ],
+      "outro": [
+        {"who":"MAYOR LULL","text":"Quietest City has gone to a village with one goat. The goat was louder than you lot, apparently."},
+        {"who":"LIONEL","text":"A judge asked for my autograph. Well. He asked where the toilets were. Same thing."},
+        {"who":"DOREEN","text":"'Curbside nuisances', she wrote. Can't even spell kerb. We're the Curbside, then. Lovely."}
+      ],
+      "steps": [
+        {"kind":"mayhem","points":5000,"near":{"x":-58.5,"z":-26,"snap":"kerb","r":100,"tag":"coach"},"text":"GIVE THE JUDGES A SHOW","start":[{"do":"spawnCar","x":-58.5,"z":-26,"heading":3.1416,"snap":"kerb","tag":"coach","archetype":"bus","paint":"#24305e","drive":true,"wait":60,"cruise":8,"route":[[-64,-192],[-256,-256],[0,-384],[192,-320],[192,-128],[0,-64]]},{"do":"scene","x":-256,"z":-256,"scene":"race","r":140},{"do":"scene","x":192,"z":-320,"scene":"fire","r":140},{"do":"scene","x":192,"z":-128,"scene":"turf","r":140}]}
+      ]
+    },
+    {"id":"s7-nokerb","title":"NO KERB, NO CURBSIDE","arc":"main","phone":"phone-oldtown","reward":3000,"chapter":2,
+      "intro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. From Monday, kerbs are abolished. Pavements will simply... end. Quietly."},
+        {"who":"LIONEL","text":"Three diggers in Cobble Row. One's eyeing up my kerb. I've told it I'm a listed building."},
+        {"who":"DOREEN","text":"No kerb, no kerbside, no us. Wreck her diggers before they're done with Cobble Row."}
+      ],
+      "outro": [
+        {"who":"LIONEL","text":"My kerb lives! Fourteen years I've sat on that kerb. It knows all my sad songs."},
+        {"who":"MAYOR LULL","text":"Mayor Lull. Three council diggers have been lost. Kerbs will now be removed by hand. Quietly."},
+        {"who":"DOREEN","text":"By hand. Those kerbs are older than she is. Let her try. Lovely."}
+      ],
+      "steps": [
+        {"kind":"destroy","tags":["digger1","digger2","digger3"],"text":"WRECK THE COUNCIL'S 3 DIGGERS","start":[{"do":"spawnCar","x":-358,"z":-250.5,"heading":1.5708,"snap":"kerb","tag":"digger1","archetype":"pickup","paint":"#f2b705","drive":true,"wait":50,"cruise":6},{"do":"spawnCar","x":-261.5,"z":-358,"heading":0,"snap":"kerb","tag":"digger2","archetype":"pickup","paint":"#f2b705","drive":true,"wait":50,"cruise":6},{"do":"spawnCar","x":-154,"z":-453.5,"heading":-1.5708,"snap":"kerb","tag":"digger3","archetype":"pickup","paint":"#f2b705","drive":true,"wait":50,"cruise":6},{"do":"spawnPed","x":-142,"z":-457.5,"snap":"pavement","tag":"lionel","shirt":"#a8322b","body":"ped_slim"}],"fail":[{"down":"lionel","reason":"NOT LIONEL! HE WAS ON YOUR SIDE"}]}
+      ]
+    },
+    {"id":"s8-doner","title":"DONER","arc":"main","phone":"phone-arts","reward":3000,"chapter":2,
+      "intro": [
+        {"who":"DOREEN","text":"Lull's had Manny's kebab spit impounded. Twenty-two years it's turned. Never once stopped."},
+        {"who":"MANNY","text":"It is still turning. In the impound. I can feel it. Bring it home before it goes cold."},
+        {"who":"VEX","text":"Impound's mine now. Council contract. Can't hand it over. I can go for a very long tea, mind."}
+      ],
+      "outro": [
+        {"who":"MANNY","text":"Still turning. Twenty-two years. Tonight everybody eats free. Not you. You, half price."},
+        {"who":"VEX","text":"Council asked where the spit went. I said thataway. Every way's thataway if you point enough."},
+        {"who":"DOREEN","text":"That's the three of us, then. The chimes, the hat and the kebab shop. Lovely."}
+      ],
+      "steps": [
+        {"kind":"enter","tag":"spitvan","text":"TAKE THE SPIT VAN","start":[{"do":"spawnCar","x":-69.5,"z":26,"heading":0,"snap":"kerb","tag":"spitvan","archetype":"van","paint":"#e4e4dc"}],"fail":[{"wrecked":"spitvan","reason":"THE SPIT VAN IS WRECKED"}]},
+        {"kind":"deliver","x":-290,"z":-378.5,"snap":"kerb","r":9,"tag":"spitvan","text":"GET IT TO MANNY'S BEFORE IT COOLS","timer":90,"timeout":"THE SPIT WENT COLD","start":[{"do":"spawnPed","x":-290,"z":-374.5,"snap":"pavement","tag":"manny","shirt":"#f2efe6","body":"ped_stocky"}],"fail":[{"wrecked":"spitvan","reason":"THE SPIT VAN IS WRECKED"},{"lost":"spitvan","reason":"YOU LEFT THE SPIT BEHIND"}]}
+      ]
+    },
+    {"id":"s9-openmic","title":"OPEN MIC","arc":"main","phone":"phone-suburbs","reward":3500,"hour":20,"chapter":2,
+      "intro": [
+        {"who":"LIONEL","text":"My comeback gig. Neon Mile, eight o'clock. Three minutes. It's one song, but it builds."},
+        {"who":"MAYOR LULL","text":"Mayor Lull. Unlicensed singing will be met by wardens. From both ends of the street."},
+        {"who":"DOREEN","text":"Keep them off him till he's done. All of it. Even the kazoo bit."}
+      ],
+      "outro": [
+        {"who":"LIONEL","text":"They shouted 'more'! Or possibly 'no more'. Either way, they were listening."},
+        {"who":"MAYOR LULL","text":"Mayor Lull. Fourteen wardens have resigned. They say the song is still in their heads."},
+        {"who":"DOREEN","text":"Fourteen wardens and a kazoo solo. You've earned a cone. Lovely."}
+      ],
+      "steps": [
+        {"kind":"goto","x":329.5,"z":-288,"snap":"pavement","r":14,"text":"GET TO LIONEL'S GIG ON NEON MILE","start":[{"do":"spawnPed","x":329.5,"z":-288,"snap":"pavement","tag":"lionel","shirt":"#a8322b","body":"ped_slim"}],"fail":[{"down":"lionel","reason":"NOT LIONEL! HE WAS ON YOUR SIDE"}]},
+        {"kind":"survive","seconds":180,"text":"KEEP THE WARDENS OFF LIONEL","start":[{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden1","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":3},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden2","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":3},{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden3","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":28},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden4","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":28},{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden5","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":53},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden6","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":53},{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden7","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":78},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden8","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":78},{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden9","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":103},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden10","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":103},{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden11","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":128},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden12","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":128},{"do":"spawnPed","x":329.5,"z":-244,"snap":"pavement","tag":"gigwarden13","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":153},{"do":"spawnPed","x":329.5,"z":-332,"snap":"pavement","tag":"gigwarden14","shirt":"#d4e23c","hostile":true,"body":"ped_stocky","walkTo":"lionel","delay":153}],"fail":[{"down":"lionel","reason":"NOT LIONEL! HE WAS ON YOUR SIDE"},{"reach":"lionel","by":["gigwarden1","gigwarden2","gigwarden3","gigwarden4","gigwarden5","gigwarden6","gigwarden7","gigwarden8","gigwarden9","gigwarden10","gigwarden11","gigwarden12","gigwarden13","gigwarden14"],"reason":"LIONEL'S BEEN WRITTEN UP"}]}
+      ]
+    },
+    {"id":"s10-permission","title":"PLANNING PERMISSION","arc":"main","phone":"phone-arts","reward":3500,"chapter":2,
+      "intro": [
+        {"who":"DOREEN","text":"Lull's consultant has quit. Wrote her Act, he did. He'll swap us the first draft for a lift."},
+        {"who":"TODD","text":"Todd Bramble, Bramble Strategic. Love what you're doing. Get me to the ring road, we'll circle back."},
+        {"who":"LIONEL","text":"He's outside the hotel in Glass Heights. Bring a car. And earplugs. He's been talking since Tuesday."}
+      ],
+      "outro": [
+        {"who":"TODD","text":"This is me. Love the energy. The draft is in your glovebox. Page four. Have a great life."},
+        {"who":"DOREEN","text":"Page four. 'Exempt: the Mayor's own street, for essential noise.' She's got a hot tub."},
+        {"who":"LIONEL","text":"If her street's exempt, an alarm there's perfectly legal. Now who do we know who fits alarms?"}
+      ],
+      "steps": [
+        {"kind":"enter","text":"GET A CAR","start":[{"do":"spawnPed","x":30,"z":-118.5,"snap":"pavement","tag":"todd","shirt":"#3d6fd6","body":"ped_slim"}],"fail":[{"down":"todd","reason":"NOT TODD! HE HAS THE DRAFT"}]},
+        {"kind":"pickup","tag":"todd","text":"PICK UP TODD IN GLASS HEIGHTS","done":[{"do":"board","tag":"todd"}],"fail":[{"down":"todd","reason":"NOT TODD! HE HAS THE DRAFT"}]},
+        {"kind":"deliver","x":-158,"z":506.5,"snap":"kerb","r":9,"text":"GET TODD TO THE RING ROAD","timer":150,"timeout":"TODD MISSED HIS FLIGHT","start":[{"do":"say","lines":[{"who":"TODD","text":"The brief was 'quiet'. I heard 'quiet' and I thought: synergy."},{"who":"TODD","text":"A stick shift? I've never been in a stick shift. Is that legal here?"},{"who":"TODD","text":"Was that a speed camera? Wave! Always wave. That's engagement."},{"who":"TODD","text":"The spelling in the Act? Me. Nobody corrected me. Very polite country."},{"who":"TODD","text":"Your driving is very disruptive. In my industry, that's a compliment."},{"who":"TODD","text":"I'm writing a book about this ride. Chapter one: Disruption."}]}],"done":[{"do":"alight","tag":"todd"}]}
+      ]
+    },
+    {"id":"s11-alarmcall","title":"ALARM CALL","arc":"main","phone":"phone-oldtown","reward":4000,"hour":22,"chapter":2,
+      "intro": [
+        {"who":"DEACON PIKE","text":"Deacon Pike. You don't know me. I found the Mayor's diary in a bin. I live by the bin."},
+        {"who":"DEACON PIKE","text":"Tonight says: 'Bed at ten. Earplugs out. Sleep like a baby.' The page is twenty quid."},
+        {"who":"DOREEN","text":"Paid him in cones. Five cars on her street, five of your alarms. Then wake her up."}
+      ],
+      "outro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. There are five car alarms outside my house. I have counted them. Many times."},
+        {"who":"DEACON PIKE","text":"I've never been on this side of a good deed. It's itchy. Twenty quid, though."},
+        {"who":"DOREEN","text":"Hear that? Every one of them yours. Twenty years of work in one street. Lovely."}
+      ],
+      "steps": [
+        {"kind":"collect","points":[[118.5,76],[118.5,84],[118.5,92],[118.5,100],[118.5,108]],"text":"FIT 5 ALARMS ON THE MAYOR'S STREET","start":[{"do":"spawnCar","x":122.5,"z":76,"heading":0,"snap":"kerb","tag":"alarm1","archetype":"sedan","paint":"#1f2a44","parked":true},{"do":"spawnCar","x":122.5,"z":84,"heading":0,"snap":"kerb","tag":"alarm2","archetype":"sports","paint":"#d9d4c7","parked":true},{"do":"spawnCar","x":122.5,"z":92,"heading":0,"snap":"kerb","tag":"alarm3","archetype":"compact","paint":"#6b1f2a","parked":true},{"do":"spawnCar","x":122.5,"z":100,"heading":0,"snap":"kerb","tag":"alarm4","archetype":"sedan","paint":"#2f3a33","parked":true},{"do":"spawnCar","x":122.5,"z":108,"heading":0,"snap":"kerb","tag":"alarm5","archetype":"sports","paint":"#e8e2d0","parked":true}]},
+        {"kind":"mayhem","points":2000,"near":{"x":118.5,"z":92,"snap":"pavement","r":60},"text":"WAKE THE MAYOR"}
+      ]
+    },
+    {"id":"s12-loudest","title":"LOUDEST CITY","arc":"main","phone":"phone-suburbs","reward":7500,"hour":19,"chapter":2,
+      "intro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. Today I leave to present the award to its village. Please line the streets. Silently."},
+        {"who":"DOREEN","text":"Limo, two warden vans, out by the ring road. Give her the send-off she's earned."},
+        {"who":"LIONEL","text":"Every busker in town's out. Every chime, every alarm. She'll hear us from the goat."}
+      ],
+      "outro": [
+        {"who":"MAYOR LULL","text":"Mayor Lull. I have taken a post in the village. The goat is very quiet. We understand each other."},
+        {"who":"LIONEL","text":"The council's new motto: 'Loud and proud.' Well. I'm shouting it from the Town Hall steps."},
+        {"who":"DOREEN","text":"Kerbs back, chimes back, alarms back. Cones for life, Alarms. Medium ones. Lovely."}
+      ],
+      "steps": [
+        {"kind":"mayhem","points":6000,"near":{"x":-94,"z":5.5,"snap":"kerb","r":100,"tag":"lulllimo"},"text":"GIVE LULL A SEND-OFF","start":[{"do":"spawnCar","x":-94,"z":5.5,"heading":1.5708,"snap":"kerb","tag":"lulllimo","archetype":"limo","paint":"#ece6da","drive":true,"wait":80,"cruise":9,"route":[[-128,-192],[-320,-320],[-320,-512],[192,-512],[192,-192],[0,-64]]},{"do":"spawnCar","x":-102,"z":5.5,"heading":1.5708,"snap":"kerb","tag":"convoyvan1","archetype":"van","paint":"#d4e23c","drive":true,"wait":60,"cruise":9,"route":[[-128,-192],[-320,-320],[-320,-512],[192,-512],[192,-192],[0,-64]]},{"do":"spawnCar","x":-110,"z":5.5,"heading":1.5708,"snap":"kerb","tag":"convoyvan2","archetype":"van","paint":"#d4e23c","drive":true,"wait":60,"cruise":9,"route":[[-128,-192],[-320,-320],[-320,-512],[192,-512],[192,-192],[0,-64]]},{"do":"scene","x":-128,"z":-192,"scene":"alarm","r":140},{"do":"scene","x":-320,"z":-320,"scene":"race","r":140},{"do":"scene","x":192,"z":-512,"scene":"fire","r":140},{"do":"scene","x":192,"z":-192,"scene":"turf","r":140}]},
+        {"kind":"destroy","tags":["lulllimo"],"text":"WRECK THE MAYOR'S LIMO","start":[{"do":"drive","tag":"lulllimo","cruise":14},{"do":"drive","tag":"convoyvan1","cruise":14},{"do":"drive","tag":"convoyvan2","cruise":14}]}
+      ]
+    },
+    {"id":"m1-audition","title":"WRONG NUMBER","arc":"night","phone":"phone-docks","reward":500,
+      "intro": [
+        {"who":"VEX","text":"Heard you've a day job now. Cute. The night's still mine, and wrecks need hooking."},
+        {"who":"VEX","text":"Name's Vex. I run the Graveyard Shift. Towing, mostly. The 'mostly' pays better."},
+        {"who":"VEX","text":"Audition's simple: bring me a sedan, any sedan, to the docks yard. Don't scratch it. I'm sentimental."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"Huh. All four wheels. Most auditions bring me three."}
+      ],
+      "steps": [
+        {"kind":"enter","archetype":"sedan","text":"STEAL A SEDAN"},
+        {"kind":"deliver","at":"docks","r":7,"archetype":"sedan","minHealth":0.5,"text":"DELIVER IT TO THE DOCKS YARD","start":[{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}]}
+      ]
+    },
+    {"id":"m2-tuna","title":"TUNA RUN","arc":"night","phone":"phone-docks","reward":700,
+      "intro": [
+        {"who":"VEX","text":"My mechanic, Lil' Tuna, is stranded in Neon Mile. Again."},
+        {"who":"LIL' TUNA","text":"It's not my fault the bus driver hates me! I only fixed his horn a LITTLE."},
+        {"who":"VEX","text":"Pick him up and bring him to the safehouse. Quickly. He talks when he gets bored."}
+      ],
+      "outro": [
+        {"who":"LIL' TUNA","text":"You drive like my nan. That is a compliment. My nan did the Monte Carlo rally. In a stolen hearse."}
+      ],
+      "steps": [
+        {"kind":"enter","text":"GET A CAR"},
+        {"kind":"pickup","tag":"tuna","text":"PICK UP LIL' TUNA","timer":100,"start":[{"do":"spawnPed","x":96,"z":-265.5,"snap":"pavement","tag":"tuna","body":"tuna"}],"done":[{"do":"board","tag":"tuna"}]},
+        {"kind":"deliver","at":"safehouse","r":9,"text":"DROP TUNA AT THE SAFEHOUSE","timer":90,"done":[{"do":"alight","tag":"tuna"}]}
+      ]
+    },
+    {"id":"m3-saints","title":"SAINTS' PAINT","arc":"night","phone":"phone-docks","reward":1200,
+      "intro": [
+        {"who":"VEX","text":"The Chrome Saints parked their pride and joy on my turf. Purple sports car. Ugly as sin."},
+        {"who":"VEX","text":"Steal it, lose whatever heat it brings, and get it to the docks. Pike's going to cry chrome tears."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"Smells like cheap cologne and victory. Tuna's already pulling the stereo."}
+      ],
+      "steps": [
+        {"kind":"enter","tag":"saintcar","text":"STEAL THE SAINTS' PURPLE SPORTS CAR","start":[{"do":"spawnCar","x":-230,"z":261.5,"heading":1.5708,"snap":"kerb","tag":"saintcar","archetype":"sports","paint":"#7a2f5a"}],"fail":[{"wrecked":"saintcar","reason":"THE SAINTS' CAR IS WRECKED"}]},
+        {"kind":"loseHeat","text":"THE SAINTS CALLED THE COPS: LOSE THEM","start":[{"do":"wanted","stars":2}],"fail":[{"wrecked":"saintcar","reason":"THE SAINTS' CAR IS WRECKED"},{"lost":"saintcar","reason":"YOU LEFT THE CAR BEHIND"}]},
+        {"kind":"deliver","at":"docks","r":7,"tag":"saintcar","minHealth":0.3,"text":"BRING IT TO THE DOCKS YARD","start":[{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}],"fail":[{"wrecked":"saintcar","reason":"THE SAINTS' CAR IS WRECKED"},{"lost":"saintcar","reason":"YOU LEFT THE CAR BEHIND"}]}
+      ]
+    },
+    {"id":"m4-parcels","title":"SPECIAL DELIVERY","arc":"night","phone":"phone-docks","reward":900,
+      "intro": [
+        {"who":"LIL' TUNA","text":"Okay. Okay okay okay. So. I may have dropped three of Vex's parcels out of a moving van."},
+        {"who":"LIL' TUNA","text":"Across town. In public. Grab them before she finds out? Please. I'm too pretty for the harbour."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"Tuna. Why are my parcels warm."},
+        {"who":"LIL' TUNA","text":"...No further questions."}
+      ],
+      "steps": [
+        {"kind":"collect","points":[[160,73.5],[265.5,-91.5],[118.5,292.5]],"text":"FIND TUNA'S 3 LOST PARCELS","timer":160},
+        {"kind":"goto","at":"safehouse","r":9,"text":"BRING THEM TO THE SAFEHOUSE","timer":120}
+      ]
+    },
+    {"id":"m5-vans","title":"SPARE PARTS","arc":"night","phone":"phone-docks","reward":1500,
+      "intro": [
+        {"who":"VEX","text":"The Saints are running stolen parts out of three vans parked in Cobble Row."},
+        {"who":"VEX","text":"I want those vans turned into modern art. The burning kind. Tuna 'found' you a shotgun."}
+      ],
+      "outro": [
+        {"who":"DEACON PIKE","text":"So you're the Graveyard Shift's new toy. Enjoy the sunshine, kid. While it lasts."},
+        {"who":"VEX","text":"He's monologuing. That means we're winning."}
+      ],
+      "steps": [
+        {"kind":"destroy","tags":["van1","van2","van3"],"text":"WRECK THE SAINTS' 3 VANS","timer":180,"start":[{"do":"give","weapon":"shotgun"},{"do":"spawnCar","x":-174,"z":-186.5,"heading":1.5708,"snap":"kerb","tag":"van1","archetype":"van","paint":"#2a2833"},{"do":"spawnCar","x":-168.5,"z":-186.5,"heading":1.5708,"snap":"kerb","tag":"van2","archetype":"van","paint":"#2a2833"},{"do":"spawnCar","x":-163,"z":-186.5,"heading":1.5708,"snap":"kerb","tag":"van3","archetype":"van","paint":"#2a2833"}]},
+        {"kind":"loseHeat","text":"LIE LOW: LOSE THE HEAT"}
+      ]
+    },
+    {"id":"m6-midnight","title":"MIDNIGHT EXPRESS","arc":"night","phone":"phone-docks","reward":2000,"hour":23.5,
+      "intro": [
+        {"who":"VEX","text":"Pike's put a price on Tuna's head. He's hiding in Neon Mile."},
+        {"who":"VEX","text":"Get him to the docks before the Saints do. And drive like the cops are already behind you."},
+        {"who":"VEX","text":"Because they will be."}
+      ],
+      "outro": [
+        {"who":"LIL' TUNA","text":"I've decided I live in your car now. I'll need a cup holder."}
+      ],
+      "steps": [
+        {"kind":"enter","text":"GET A CAR"},
+        {"kind":"pickup","tag":"tuna2","text":"PICK UP TUNA BEFORE THE SAINTS DO","timer":100,"start":[{"do":"spawnPed","x":201.5,"z":-352,"snap":"pavement","tag":"tuna2","body":"tuna"}],"done":[{"do":"board","tag":"tuna2"}]},
+        {"kind":"race","points":[[192,-320],[192,-192],[320,-192],[320,0],[448,0],[448,192]],"text":"SHAKE THE SAINTS: HIT THE CHECKPOINTS","timer":150,"start":[{"do":"wanted","stars":3}]},
+        {"kind":"deliver","at":"docks","r":8,"text":"GET TUNA TO THE DOCKS YARD","timer":120,"start":[{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}],"done":[{"do":"alight","tag":"tuna2"}]}
+      ]
+    },
+    {"id":"m7-collector","title":"COLLECTION DAY","arc":"night","phone":"phone-docks","reward":2000,
+      "intro": [
+        {"who":"VEX","text":"Pike's money man, the Collector, does his rounds in Maple Flats today."},
+        {"who":"VEX","text":"Put him on the pavement. He's packing, so bring something louder than manners. Here's a pistol."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"His ledger says Pike owes everyone in this city. Including us, now."}
+      ],
+      "steps": [
+        {"kind":"goto","x":-288,"z":265.5,"snap":"pavement","r":28,"text":"FIND THE COLLECTOR IN MAPLE FLATS","start":[{"do":"give","weapon":"pistol"},{"do":"spawnPed","x":-288,"z":265.5,"snap":"pavement","tag":"collector","shirt":"#e5e5e5","armed":true,"hostile":true,"body":"pike"}]},
+        {"kind":"knockOut","tag":"collector","text":"TAKE DOWN THE COLLECTOR","timer":120},
+        {"kind":"loseHeat","text":"LOSE THE HEAT"}
+      ]
+    },
+    {"id":"m8-lastcall","title":"LAST CALL","arc":"night","phone":"phone-docks","reward":5000,
+      "intro": [
+        {"who":"DEACON PIKE","text":"Enough. Walk away from Vex and I'll let you live. Refuse, and every cop in the city gets your plate."},
+        {"who":"VEX","text":"Kid. He's bluffing about the living part, not the cops."},
+        {"who":"VEX","text":"Steal his black sports car, ride out the storm he calls down, and bring it home."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"Pike's finished. The Saints are scattering. And you, kid..."},
+        {"who":"VEX","text":"...you're on the Graveyard Shift. Permanently."},
+        {"who":"LIL' TUNA","text":"Group hug? No? Okay. Cool. Cool cool cool."}
+      ],
+      "steps": [
+        {"kind":"enter","tag":"pikecar","text":"STEAL PIKE'S BLACK SPORTS CAR","start":[{"do":"spawnCar","x":325.5,"z":354,"heading":3.1416,"snap":"kerb","tag":"pikecar","archetype":"sports","paint":"#1f2328"},{"do":"spawnPed","x":329.5,"z":354,"snap":"pavement","tag":"pike","hostile":true,"body":"pike"}],"fail":[{"wrecked":"pikecar","reason":"PIKE'S CAR IS WRECKED"}]},
+        {"kind":"survive","seconds":45,"text":"SURVIVE THE TIP-OFF","start":[{"do":"wanted","stars":4}],"fail":[{"wrecked":"pikecar","reason":"PIKE'S CAR IS WRECKED"},{"lost":"pikecar","reason":"YOU LEFT THE CAR BEHIND"}]},
+        {"kind":"loseHeat","text":"LOSE THE COPS","fail":[{"wrecked":"pikecar","reason":"PIKE'S CAR IS WRECKED"},{"lost":"pikecar","reason":"YOU LEFT THE CAR BEHIND"}]},
+        {"kind":"deliver","at":"docks","r":7,"tag":"pikecar","text":"BRING IT HOME TO THE DOCKS","start":[{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}],"fail":[{"wrecked":"pikecar","reason":"PIKE'S CAR IS WRECKED"},{"lost":"pikecar","reason":"YOU LEFT THE CAR BEHIND"}]}
+      ]
+    },
+    {"id":"m9-fineprint","title":"FINE PRINT","arc":"night","phone":"phone-docks","reward":1500,"chapter":2,
+      "intro": [
+        {"who":"LIL' TUNA","text":"Cracked the Collector's ledger. Every month Pike paid two grand to someone called 'C'. For 'parking'."},
+        {"who":"VEX","text":"And now someone's towed MY tow truck. From MY yard. The ticket's signed 'Commissioner Clamp'."},
+        {"who":"VEX","text":"It's at the city impound in Glass Heights. Bring it home. Nobody tows the Graveyard Shift."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"My truck. They washed it. I will never forgive them."},
+        {"who":"VEX","text":"C for Clamp. Pike was paying off the Parking Commissioner. We've got a bigger fish to fry, kid."},
+        {"who":"LIL' TUNA","text":"Can we not say 'fish' and 'fry' together? Around me? Thanks."}
+      ],
+      "steps": [
+        {"kind":"enter","tag":"shifttruck","text":"TAKE BACK VEX'S TOW TRUCK","start":[{"do":"spawnCar","x":-69.5,"z":26,"heading":0,"snap":"kerb","tag":"shifttruck","archetype":"tow_truck","paint":"#3c5a8c"}],"fail":[{"wrecked":"shifttruck","reason":"VEX'S TRUCK IS WRECKED"}]},
+        {"kind":"loseHeat","text":"THE IMPOUND CALLED THE COPS: LOSE THEM","start":[{"do":"wanted","stars":2}],"fail":[{"wrecked":"shifttruck","reason":"VEX'S TRUCK IS WRECKED"},{"lost":"shifttruck","reason":"YOU LEFT THE TRUCK BEHIND"}]},
+        {"kind":"deliver","at":"docks","r":8,"tag":"shifttruck","minHealth":0.3,"text":"BRING THE TRUCK HOME TO THE DOCKS","start":[{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}],"fail":[{"wrecked":"shifttruck","reason":"VEX'S TRUCK IS WRECKED"},{"lost":"shifttruck","reason":"YOU LEFT THE TRUCK BEHIND"}]}
+      ]
+    },
+    {"id":"m10-fallen","title":"FALLEN SAINT","arc":"night","phone":"phone-docks","reward":1500,"chapter":2,
+      "intro": [
+        {"who":"DEACON PIKE","text":"Don't hang up. Please. I've never said please before. It tastes like pennies."},
+        {"who":"DEACON PIKE","text":"Clamp took everything. My cars, my chrome, my good collar. I live in a Maple Flats bus shelter now."},
+        {"who":"VEX","text":"He'll spill on Clamp for a lift. Pick him up. He rides in the back. He doesn't touch the radio."}
+      ],
+      "outro": [
+        {"who":"DEACON PIKE","text":"Clamp doesn't steal cars. He tows them, legally. Sells them back to you. Then tows them again."},
+        {"who":"DEACON PIKE","text":"Every crew in town pays him or walks. I paid. You didn't. So now he wants your yard."},
+        {"who":"VEX","text":"He does what we do, but with paperwork. That's disgusting."}
+      ],
+      "steps": [
+        {"kind":"enter","text":"GET A CAR"},
+        {"kind":"pickup","tag":"pike","text":"PICK UP PIKE IN MAPLE FLATS","timer":120,"start":[{"do":"spawnPed","at":"pike-stop","tag":"pike","body":"pike"}],"done":[{"do":"board","tag":"pike"}]},
+        {"kind":"deliver","at":"safehouse","r":9,"text":"GET PIKE TO THE SAFEHOUSE","timer":120,"start":[{"do":"wanted","stars":2}],"done":[{"do":"alight","tag":"pike"}]}
+      ]
+    },
+    {"id":"m11-towaway","title":"TOW-AWAY ZONE","arc":"night","phone":"phone-docks","reward":2000,"chapter":2,
+      "intro": [
+        {"who":"VEX","text":"Clamp's made all of Neon Mile a tow-away zone. His trucks are hauling off every car on the street."},
+        {"who":"LIL' TUNA","text":"They took the ice cream van! With the man still in it! He's still serving, off the back of a truck!"},
+        {"who":"VEX","text":"Three of his trucks are working the Mile. Orange, flashing, smug. Here, have something that burns."}
+      ],
+      "outro": [
+        {"who":"LIL' TUNA","text":"The ice cream man's free! He gave me a lolly. I think it was a bribe. I've accepted it."},
+        {"who":"COMMISSIONER CLAMP","text":"Commissioner Clamp. Damaging city vehicles carries a fine of... everything you own. Good evening."},
+        {"who":"VEX","text":"He sounds like a voicemail."}
+      ],
+      "steps": [
+        {"kind":"destroy","tags":["tow1","tow2","tow3"],"text":"WRECK CLAMP'S 3 TOW TRUCKS","timer":210,"start":[{"do":"give","weapon":"molotov"},{"do":"spawnCar","x":148,"z":-250.5,"heading":1.5708,"snap":"kerb","tag":"tow1","archetype":"tow_truck","paint":"#e0661f","drive":true},{"do":"spawnCar","x":404,"z":-58.5,"heading":1.5708,"snap":"kerb","tag":"tow2","archetype":"tow_truck","paint":"#e0661f","drive":true},{"do":"spawnCar","x":300,"z":-325.5,"heading":-1.5708,"snap":"kerb","tag":"tow3","archetype":"tow_truck","paint":"#e0661f","drive":true}]},
+        {"kind":"loseHeat","text":"LIE LOW: LOSE THE HEAT"}
+      ]
+    },
+    {"id":"m12-papertrail","title":"PAPER TRAIL","arc":"night","phone":"phone-docks","reward":2500,"hour":22,"chapter":2,
+      "intro": [
+        {"who":"DEACON PIKE","text":"Clamp keeps everything on paper. Every bribe, every tow. Alphabetised. Colour-coded. A monster."},
+        {"who":"DEACON PIKE","text":"Tonight four clerks drive his files to the shredder. And every one of them stops for a kebab."},
+        {"who":"VEX","text":"So that's four boxes outside four kebab shops. Grab them and bring them to me at the docks."}
+      ],
+      "outro": [
+        {"who":"LIL' TUNA","text":"Box four is just his lunch receipts. He's had the same soup every day for eleven years."},
+        {"who":"VEX","text":"Box one's the good one. Clamp's been towing the Mayor's cars too. And selling them back to her."},
+        {"who":"DEACON PIKE","text":"He towed the Mayor? ...I'm almost proud of him."}
+      ],
+      "steps": [
+        {"kind":"collect","points":[[-96,-329.5],[374.5,-288],[-352,-118.5],[201.5,224]],"text":"GRAB CLAMP'S 4 BOXES OF FILES","timer":240},
+        {"kind":"goto","at":"docks","r":9,"text":"GET THE FILES TO THE DOCKS YARD","timer":150,"start":[{"do":"wanted","stars":2},{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}]}
+      ]
+    },
+    {"id":"m13-noparking","title":"NO PARKING","arc":"night","phone":"phone-docks","reward":5000,"hour":23.75,"chapter":2,
+      "intro": [
+        {"who":"COMMISSIONER CLAMP","text":"Graveyard Shift. I have read your file. It is thick. From midnight, your yard is a no-parking zone."},
+        {"who":"VEX","text":"He's outside his office in Glass Heights, guarding his limo with two traffic wardens."},
+        {"who":"VEX","text":"Put him down, take the limo, bring it home. Without a car he's just a man with a clipboard."}
+      ],
+      "outro": [
+        {"who":"VEX","text":"Clamp's limo. In my yard. After midnight. Tuna, what's the rule?"},
+        {"who":"LIL' TUNA","text":"NO PARKING! I've had a wheel clamp ready since Tuesday. I've named it Gerald."},
+        {"who":"VEX","text":"The Mayor got the files, Clamp's a lollipop man now, and the city needs a new tow crew. Guess who."}
+      ],
+      "steps": [
+        {"kind":"knockOut","tag":"clamp","text":"TAKE DOWN COMMISSIONER CLAMP","timer":150,"start":[{"do":"give","weapon":"smg"},{"do":"spawnCar","x":69.5,"z":-90,"heading":3.1416,"snap":"kerb","tag":"limo","archetype":"limo","paint":"#cbb994"},{"do":"spawnPed","x":73.5,"z":-90,"snap":"pavement","tag":"clamp","shirt":"#7d838c","armed":true,"hostile":true,"body":"ped_coat"},{"do":"spawnPed","x":73.5,"z":-82,"snap":"pavement","tag":"warden1","shirt":"#d4e23c","hostile":true,"body":"ped_stocky"},{"do":"spawnPed","x":73.5,"z":-98,"snap":"pavement","tag":"warden2","shirt":"#d4e23c","hostile":true,"body":"ped_stocky"}],"fail":[{"wrecked":"limo","reason":"CLAMP'S LIMO IS WRECKED"}]},
+        {"kind":"enter","tag":"limo","text":"TAKE CLAMP'S LIMO","fail":[{"wrecked":"limo","reason":"CLAMP'S LIMO IS WRECKED"}]},
+        {"kind":"race","points":[[64,64],[192,64],[192,192]],"text":"EVERY COP IN TOWN: HIT THE CHECKPOINTS","timer":120,"start":[{"do":"wanted","stars":4}],"fail":[{"wrecked":"limo","reason":"CLAMP'S LIMO IS WRECKED"},{"lost":"limo","reason":"YOU LEFT THE LIMO BEHIND"}]},
+        {"kind":"deliver","at":"docks","r":8,"tag":"limo","text":"PARK THE LIMO IN THE DOCKS YARD","start":[{"do":"spawnPed","at":"docks","off":[-5.4,-3.6],"tag":"vex","body":"vex"}],"fail":[{"wrecked":"limo","reason":"CLAMP'S LIMO IS WRECKED"},{"lost":"limo","reason":"YOU LEFT THE LIMO BEHIND"}]}
+      ]
+    }
+  ]
+}

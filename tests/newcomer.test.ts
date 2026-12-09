@@ -18,7 +18,7 @@ import { defaultSave, migrateSave } from '../src/game/progressSave';
 import { buildMissions } from '../src/systems/missionsData';
 
 const afterOpening = () => ({ ...defaultSave(), opening: true });
-const afterS2 = () => ({ ...defaultSave(), opening: true, missions: [OPENING_JOB, SIDE_MODES_AFTER] });
+const afterS2 = () => ({ ...defaultSave(), opening: true, missions: [OPENING_JOB!, SIDE_MODES_AFTER!] });
 const veteran = () => migrateSave({ v: 1, cash: 4200, missions: ['m1-audition'], stats: { playTime: 3600 } });
 
 describe('the title per save', () => {
@@ -41,7 +41,7 @@ describe('the title per save', () => {
   });
 
   it("REPLAY OPENING (the flag cleared) doesn't take a played save's title back to a newcomer's", () => {
-    expect(pastOpening({ opening: false, missions: [OPENING_JOB], unlocks: [] })).toBe(true);
+    expect(pastOpening({ opening: false, missions: [OPENING_JOB!], unlocks: [] })).toBe(true);
     expect(titleOffer({ ...veteran(), opening: false }, false)).toEqual({ extras: true, observe: true, sideModes: true });
     expect(pastOpening({ opening: false, missions: [], unlocks: [] })).toBe(false);
   });

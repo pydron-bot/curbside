@@ -38,11 +38,11 @@ export interface Landmarks {
 export interface LandmarkInput {
   city: City;
   shops: readonly SprayShop[];
-  docks: SprayShop;
+  docks: SprayShop | null;
   station: Station;
   /** The fire station (null: no lot had room). */
   fireStation?: FireStation | null;
-  safehouse: { x: number; z: number };
+  safehouse: { x: number; z: number } | null;
   payphones: ReadonlyArray<{ x: number; z: number }>;
   /** Each race's start crossing and the heading of its first leg. */
   raceStarts: ReadonlyArray<{ x: number; z: number; heading: number }>;
@@ -91,8 +91,10 @@ export function placeLandmarkProps(input: LandmarkInput): Landmarks {
     for (const w of BOOTH_WALLS) solid(shop.x, shop.z, shop.heading, w);
   }
   const d = input.docks;
-  put('export_bay', d.x, d.z, d.heading);
-  for (const w of EXPORT_WALLS) solid(d.x, d.z, d.heading, w);
+  if (d) {
+    put('export_bay', d.x, d.z, d.heading);
+    for (const w of EXPORT_WALLS) solid(d.x, d.z, d.heading, w);
+  }
 
   // The station's sign and the safehouse's door hang on the wall behind the pavement spot.
   const st = input.station;
@@ -109,9 +111,11 @@ export function placeLandmarkProps(input: LandmarkInput): Landmarks {
   }
   // The door faces the road its pavement runs along (north, as generated; the map edits can move it).
   const home = input.safehouse;
-  const door = inward(home.x, home.z);
-  if (door.inZ !== 0) put('safehouse_door', home.x, wallBehind(input.city, home.x, home.z, door.heading).z, door.heading);
-  else put('safehouse_door', wallBeside(input.city, home.x, home.z, door.inX), home.z, door.heading);
+  if (home) {
+    const door = inward(home.x, home.z);
+    if (door.inZ !== 0) put('safehouse_door', home.x, wallBehind(input.city, home.x, home.z, door.heading).z, door.heading);
+    else put('safehouse_door', wallBeside(input.city, home.x, home.z, door.inX), home.z, door.heading);
+  }
 
   // Payphones a step back from the pavement path, facing the road (people walk past in front).
   for (const p of input.payphones) {

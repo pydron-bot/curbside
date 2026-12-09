@@ -36,7 +36,8 @@ const REFUSALS = [
 ] as const;
 
 export class ExportMode implements Mode {
-  docks: SprayShop;
+  /** The bay (null on a map without one: nothing sells). */
+  docks: SprayShop | null;
   private list: ExportOrder[];
   private listNo = 0;
   private held = 0;
@@ -89,7 +90,7 @@ export class ExportMode implements Mode {
     this.wanted = ctx.sideModes && car && !car.damage.wrecked ? this.orderFor(car) : null;
     this.syncBlip();
     this.refused = '';
-    const inBay = car !== null && inShop(this.docks, car.sim.x, car.sim.z, 1);
+    const inBay = car !== null && this.docks !== null && inShop(this.docks, car.sim.x, car.sim.z, 1);
     if (!inBay) this.parked = null;
     else if (ctx.busy) this.parked = car;
     if (!car || !ctx.sideModes || !ctx.live || !inBay) {
@@ -149,7 +150,7 @@ export class ExportMode implements Mode {
 
   prompt(): string | null {
     const ctx = this.ctx;
-    if (!ctx.sideModes || ctx.busy === 'mission') return null;
+    if (!ctx.sideModes || ctx.busy === 'mission' || !this.docks) return null;
     const at = ctx.deps.player.position;
     if (!this.refused && len2(at.x - this.docks.x, at.z - this.docks.z) > PROMPT_RANGE) return null;
     // Rebuilt only when what it says changes.
@@ -170,7 +171,7 @@ export class ExportMode implements Mode {
   glow(g: GlowSprites, _props: ProgressProps, view: Rect, t: number): void {
     if (!this.ctx.sideModes) return;
     const s = this.docks;
-    if (!nearView(s.x, s.z, view, 12)) return;
+    if (!s || !nearView(s.x, s.z, view, 12)) return;
     const c = MARK.docks;
     const hot = this.wanted !== null;
     const k = (hot ? 1.1 : 0.7) * (0.75 + 0.25 * Math.sin(t * (hot ? 5 : 2)));
@@ -213,7 +214,7 @@ export class ExportMode implements Mode {
 
   /** '$' at the docks in free roam; pulsing with an arrow while you drive a wanted car. */
   private syncBlip(): void {
-    const want = !this.ctx.sideModes ? '' : this.wanted ? 'hot' : 'on';
+    const want = !this.ctx.sideModes || !this.docks ? '' : this.wanted ? 'hot' : 'on';
     if (want === this.blip) return;
     this.blip = want;
     if (!want) {
@@ -221,6 +222,6 @@ export class ExportMode implements Mode {
       return;
     }
     const hot = want === 'hot';
-    this.ctx.blip('docks', { x: this.docks.x, z: this.docks.z, kind: 'marker', colour: '#ff8a2a', icon: '$', size: 6, pulse: hot, edgeArrow: hot });
+    this.ctx.blip('docks', { x: this.docks!.x, z: this.docks!.z, kind: 'marker', colour: '#ff8a2a', icon: '$', size: 6, pulse: hot, edgeArrow: hot });
   }
 }

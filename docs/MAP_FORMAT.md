@@ -47,13 +47,17 @@ Each stage is its own branch and release, smoke-tested.
    same interface. **2b:** bridges and overpasses: edges with a height
    profile, decks drawn and solid, lookups, collision and the sim by
    level, water and roads underneath.
-3. **Content as data.** A `content` section (payphones, frenzies, packages,
+3. **Content as data.** *(on `claude/content`, not released)* A `content` section (payphones, frenzies, packages,
    races as checkpoint lists, gangs, arcs, jobs with steps) and its loader;
    the City's 24 jobs written out as data, the story wiring (opening job,
    side-modes gate, shop unlock, Vex's contracts, Pike's stop) as job
    fields; Low Key's starter set; `placedContent` (0.57.1's stopgap) goes.
    Places become positions with a snap hint (`kerb`, `lane`, `pavement`) or
-   a named place; routes become point lists snapped to the graph.
+   a named place; routes become point lists snapped to the graph. Done as
+   planned, with 25 jobs (the City's 12 + 13): the City's content is
+   `maps/cityContent.json` (written once from the old tables, the script
+   in git history at `tools/content/cityContent.mjs`), Low Key's is in its
+   file. Taxi fares and the Chaos Run stay the grid's until stage 5.
 4. **The editor for map files.** Reuses today's view, undo, picks, CHANGES,
    IMPORT/EXPORT and PLAY ON; new tools: NEW MAP, roads (junctions, curve
    handles, edge and junction panels), shapes (land, water, sand, parks,

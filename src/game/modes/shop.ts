@@ -6,6 +6,7 @@
  */
 import type { WeaponKind } from '../../systems/weapons';
 import { SPRAY_COST } from '../heat';
+import { content } from '../content';
 
 /** upgrade: permanent unlock; ammo: a bundle for a gun; armour: a vest that tops armour up to full. */
 export type ShopItemKind = 'upgrade' | 'ammo' | 'armour';
@@ -22,8 +23,16 @@ export interface ShopItem {
   after?: string;
 }
 
-/** The job that puts STICKY CHARGES on the shelf (it hands you the first two). */
-export const CHARGE_JOB = 's5-ribbon';
+/** On the shelf from the start, unless a story job puts it there (shelvedBy). */
+const shelf = (item: ShopItem): ShopItem => {
+  const after = shelvedBy(item.id);
+  return after ? { ...item, after } : item;
+};
+
+/** The story job that puts `item` on the shelf (the content's `shelf`: the City's RIBBON CUTTING hands you the first sticky charges), if any. */
+function shelvedBy(item: string): string | undefined {
+  return content().jobs.find((j) => j.shelf?.includes(item))?.id;
+}
 
 /** Pay 'n' Spray's usual price (heat.ts), and with the spray card. */
 export const SPRAY_PRICE = SPRAY_COST;
@@ -31,7 +40,7 @@ export const SPRAY_PRICE_CARD = 100;
 /** Extra max health from the TOUGH SKIN upgrade. */
 export const TOUGH_SKIN_HEALTH = 50;
 
-export const SHOP_ITEMS: readonly ShopItem[] = [
+export const SHOP_ITEMS: readonly ShopItem[] = ([
   {
     id: 'armour',
     kind: 'upgrade',
@@ -63,8 +72,8 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: 'ammo-taser', kind: 'ammo', name: 'TASER', blurb: '+4 cartridges: drops one person, no harm done', price: 450, weapon: 'taser' },
   { id: 'ammo-stinger', kind: 'ammo', name: 'STINGERS', blurb: '+2 spike strips: burst the tyres behind you', price: 500, weapon: 'stinger' },
   { id: 'ammo-smoke', kind: 'ammo', name: 'SMOKE GRENADES', blurb: '+2 canisters: the police lose you in the cloud', price: 600, weapon: 'smoke' },
-  { id: 'ammo-charge', kind: 'ammo', name: 'STICKY CHARGES', blurb: '+2 charges: stick one on, set it off when you like', price: 700, weapon: 'charge', after: CHARGE_JOB },
-];
+  { id: 'ammo-charge', kind: 'ammo', name: 'STICKY CHARGES', blurb: '+2 charges: stick one on, set it off when you like', price: 700, weapon: 'charge' },
+] as ShopItem[]).map(shelf);
 
 export type BuyCheck = 'ok' | 'owned' | 'broke' | 'locked';
 

@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { VEHICLE_SPECS, copyVehicleState, createVehicleState, forwardSpeed, stepVehicle, wrapAngle, type VehicleArchetype, type VehicleControls } from '../src/entities/vehicle';
-import { RACES, RaceRun, carPace, legDir, startGrid, type RaceDef } from '../src/game/modes/races';
+import { RACES, RaceRun, carPace, type RaceDef } from '../src/game/modes/races';
+import { legDir, raceNodes } from './helpers';
 import { collideVehicleStatic } from '../src/systems/physics';
 import { BLOCK_SIZE, generateCity } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
@@ -54,7 +55,8 @@ interface BotResult {
 
 function drive(def: RaceDef, archetype: VehicleArchetype, bot: BotStyle = BOT): BotResult {
   const spec = VEHICLE_SPECS[archetype];
-  const g = startGrid(def);
+  const g = def.start;
+  const nodes = raceNodes(def);
   const car = createVehicleState(g.x, g.z, g.heading);
   const prev = createVehicleState();
   const out: VehicleControls = { throttle: 0, steer: 0, handbrake: false };
@@ -64,11 +66,11 @@ function drive(def: RaceDef, archetype: VehicleArchetype, bot: BotStyle = BOT): 
   for (let t = 0; t < 400; t += DT) {
     const live = run.phase === 'live';
     const i = run.next;
-    const a = def.nodes[i - 1];
-    const b = def.nodes[i];
+    const a = nodes[i - 1];
+    const b = nodes[i];
     const d = legDir(a, b);
     // The next leg, if it turns (a checkpoint straight on is no corner).
-    const c = def.nodes[i + 1] && legDir(b, def.nodes[i + 1]) !== d ? def.nodes[i + 1] : undefined;
+    const c = nodes[i + 1] && legDir(b, nodes[i + 1]) !== d ? nodes[i + 1] : undefined;
     // Metres along this leg from node a, and left to the corner at b.
     const ax = a[0] * BLOCK_SIZE;
     const az = a[1] * BLOCK_SIZE;

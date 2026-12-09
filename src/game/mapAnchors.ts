@@ -28,7 +28,7 @@ import { DISTRICT_NAMES, districtAt, type District } from '../world/districts';
 import { placeStation, sprayShopSlots } from '../world/landmarks';
 import { NO_EDITS, entryKey, propKey, roadKey, type AddedSpotKind, type LandmarkId, type MapEdits, type MapSection } from '../world/mapEdits';
 import { placePickups } from '../world/pickups';
-import { storySpots } from '../systems/storyEdits';
+import { storySpots, toCrossings } from '../systems/storyEdits';
 import { checkRound3, collectRound3, storyRule } from './mapSpots';
 import { placeCityRamps } from '../world/ramps';
 import { RoadRules, STREET_PEDESTRIAN, STREET_ROAD, roadRules } from '../world/roadRules';
@@ -122,12 +122,14 @@ export function collectAnchors(city: City, inputs: AnchorInputs = {}): Anchor[] 
   };
 
   const safehouse = placeSafehouse(edits);
-  spot('safehouse', 'safehouse', 'Safehouse', safehouse);
+  if (safehouse) spot('safehouse', 'safehouse', 'Safehouse', safehouse);
   for (const p of placePayphones(edits)) spot(p.id, 'payphone', `Payphone ${p.id.slice(6)}`, p);
   for (const p of placeFrenzyTokens(edits)) spot(p.id, 'frenzy', `Frenzy token ${p.id.slice(3)}`, p);
   const docks = placeDocks(city);
-  spot('docks', 'docks', 'Docks yard', docks);
-  out[out.length - 1].landmark = 'docks';
+  if (docks) {
+    spot('docks', 'docks', 'Docks yard', docks);
+    out[out.length - 1].landmark = 'docks';
+  }
   for (const { slot, shop: s } of sprayShopSlots(city)) {
     spot(s.id, 'spray', "Pay 'n' Spray", s);
     out[out.length - 1].landmark = slot;
@@ -139,7 +141,7 @@ export function collectAnchors(city: City, inputs: AnchorInputs = {}): Anchor[] 
   spot('hospital-bay', 'hospital', 'Ambulance bay', { x: hospital.bayX, z: hospital.bayZ });
   out[out.length - 1].landmark = out[out.length - 2].landmark = 'hospital';
   for (const h of placeHangouts(GANGS, edits)) spot(h.id, 'hangout', `${h.gang.name} hangout`, h);
-  for (const r of RACES) out.push({ id: r.id, group: 'race', label: `Race: ${r.name}`, points: [nodePoint(r.nodes[0])], route: r.nodes });
+  for (const r of RACES) out.push({ id: r.id, group: 'race', label: `Race: ${r.name}`, points: [{ x: r.points[0][0], z: r.points[0][1] }], route: toCrossings(r.points) });
   const storyFrom = out.length;
   for (const m of buildMissions(docks, safehouse, edits)) storyAnchors(m, out);
   // Story spots the edits move (round 3).
@@ -167,7 +169,7 @@ const isNodeList = (v: unknown): v is Node[] => Array.isArray(v) && v.length > 0
 
 /**
  * A job's spots, found by walking its definition: anything with x and z (spawns,
- * targets, scene actions, mayhem areas), drive routes and race steps (crossings)
+ * targets, scene actions, mayhem areas), drive routes and race steps (as crossings)
  * and collect steps (points). Walking rather than listing means a new job's
  * spots join the overlay with no change here.
  */
@@ -183,12 +185,11 @@ function storyAnchors(m: MissionDef, out: Anchor[]): void {
       out.push(a);
     }
     if (isNodeList(o.route)) {
-      out.push({ id: `story:${m.id}/${path}.route`, group: 'story', label: `${m.title}: ${what} route`, points: [nodePoint(o.route[0])], via: o.route });
+      out.push({ id: `story:${m.id}/${path}.route`, group: 'story', label: `${m.title}: ${what} route`, points: [{ x: o.route[0][0], z: o.route[0][1] }], via: toCrossings(o.route) });
     }
-    if (o.kind === 'race' && isNodeList(o.nodes)) {
-      out.push({ id: `story:${m.id}/${path}.nodes`, group: 'story', label: `${m.title}: race`, points: [nodePoint(o.nodes[0])], route: o.nodes });
-    }
-    if (o.kind === 'collect' && isNodeList(o.points)) {
+    if (o.kind === 'race' && isNodeList(o.points)) {
+      out.push({ id: `story:${m.id}/${path}.nodes`, group: 'story', label: `${m.title}: race`, points: [{ x: o.points[0][0], z: o.points[0][1] }], route: toCrossings(o.points) });
+    } else if (o.kind === 'collect' && isNodeList(o.points)) {
       out.push({ id: `story:${m.id}/${path}.points`, group: 'story', label: `${m.title}: collect`, points: o.points.map(([x, z]) => ({ x, z })) });
     }
     for (const [k, c] of Object.entries(o)) {

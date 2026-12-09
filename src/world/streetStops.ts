@@ -14,13 +14,14 @@
  *   suburbs. One stands where Deacon Pike waits in Maple Flats
  *   (systems/missionsData.ts: pikeStop).
  */
-import { CORE_OFFSET, core, isCarPark, lotBytes, mergedAway, type Block, type City } from './city';
+import { BLOCK_SIZE, CORE_OFFSET, HALF_EXTENT, isCarPark, lotBytes, mergedAway, type Block, type City } from './city';
 import { keyedStream } from './random';
 import { KERB_LINE, WALK_LINE, blockSide, sideRemoved, type BlockSide, type Placer } from './kerbs';
 import { canLeave, dirHeading, laneKey, type Dir } from './roads';
 import type { Roadworks } from './roadworks';
 import { len2 } from '../core/len';
 import type { District } from './districts';
+import cityContent from './maps/cityContent.json';
 
 export type VendorKind = 'food_cart_hotdog' | 'food_cart_coffee' | 'fruit_stand';
 
@@ -78,8 +79,28 @@ const WAIT_LINE = 10.0;
 const BUS_LINE = 6.3;
 /** Chance of a shelter per block side, by district. */
 const STOP_CHANCE: Readonly<Record<District, number>> = { downtown: 0.2, residential: 0.12, oldtown: 0.1, arts: 0.1, industrial: 0.05 };
-/** Pike's stop (missionsData.ts pikeStop: block (3, 11), east side, half way along). */
-const FIXED_STOPS: ReadonlyArray<readonly [bx: number, bz: number, side: number, t: number]> = [[3, 11, 1, 32]];
+/**
+ * The City content's bus shelters (`shelter` places: Pike's, for MISSING
+ * PERSON): a stop always stands there. Read from the file itself, as
+ * game/content.ts imports this module's importers.
+ */
+const FIXED_STOPS: ReadonlyArray<{ x: number; z: number }> = (cityContent.places as ReadonlyArray<{ x?: number; z?: number; shelter?: boolean }>).flatMap((p) =>
+  p.shelter && p.x !== undefined && p.z !== undefined ? [{ x: p.x, z: p.z }] : [],
+);
+
+/** The block side a fixed stop is on (its nearest edge) and how far along it, or null off the blocks. */
+function fixedSide(city: City, x: number, z: number): { side: BlockSide; t: number } | null {
+  const bx = Math.floor((x + HALF_EXTENT) / BLOCK_SIZE);
+  const bz = Math.floor((z + HALF_EXTENT) / BLOCK_SIZE);
+  const b = city.blocks.find((k) => k.bx === bx && k.bz === bz);
+  if (!b) return null;
+  const x0 = -HALF_EXTENT + bx * BLOCK_SIZE;
+  const z0 = -HALF_EXTENT + bz * BLOCK_SIZE;
+  // Sides 0..3: north, east, south, west (kerbs.ts blockSide).
+  const gaps = [z - z0, x0 + BLOCK_SIZE - x, z0 + BLOCK_SIZE - z, x - x0];
+  const side = gaps.indexOf(Math.min(...gaps));
+  return { side: blockSide(b, side), t: side % 2 === 0 ? x - x0 : z - z0 };
+}
 
 /** Chance of a kerb cart per block side, by district. */
 const CART_CHANCE: Readonly<Record<District, number>> = { downtown: 0.3, arts: 0.1, oldtown: 0.1, residential: 0.03, industrial: 0.02 };
@@ -106,10 +127,10 @@ const blockStream = (city: City, b: Block, salt: number) => keyedStream(city.see
 /** The hand-placed stops' lanes (Pike's): a map edit that closes one, or turns it against a one-way, takes the stop away. */
 export function fixedStopLanes(city: City): Array<{ x: number; z: number; dir: Dir; fromX: number; fromZ: number; ix: number; iz: number }> {
   const out: Array<{ x: number; z: number; dir: Dir; fromX: number; fromZ: number; ix: number; iz: number }> = [];
-  for (const [bx, bz, side, t] of FIXED_STOPS) {
-    const b = city.blocks.find((k) => k.bx === core(bx) && k.bz === core(bz));
-    if (!b) continue;
-    const s = blockSide(b, side);
+  for (const p of FIXED_STOPS) {
+    const f = fixedSide(city, p.x, p.z);
+    if (!f) continue;
+    const { side: s, t } = f;
     out.push({ ...s.at(t, SHELTER_LINE), dir: s.dir, fromX: s.fromX, fromZ: s.fromZ, ix: s.ix, iz: s.iz });
   }
   return out;
@@ -135,9 +156,9 @@ export function placeBusStops(city: City, placer: Placer, works: readonly Roadwo
     stops.push({ x: p.x, z: p.z, heading: s.toRoad, waitX: wait.x, waitZ: wait.z, stopX: bus.x, stopZ: bus.z, stopHeading: dirHeading(s.dir), dir: s.dir, ix: s.ix, iz: s.iz });
     return true;
   };
-  for (const [bx, bz, side, t] of FIXED_STOPS) {
-    const b = city.blocks.find((k) => k.bx === core(bx) && k.bz === core(bz));
-    if (b) tryStop(blockSide(b, side), t);
+  for (const p of FIXED_STOPS) {
+    const f = fixedSide(city, p.x, p.z);
+    if (f) tryStop(f.side, f.t);
   }
   for (const b of city.blocks) {
     if (b.kind === 'plaza') continue;

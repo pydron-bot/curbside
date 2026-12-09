@@ -3,7 +3,7 @@ import { EventBus, type GameEvent } from '../src/core/events';
 import { Input } from '../src/core/input';
 import { VEHICLE_HEALTH, createVehicleState, type VehicleArchetype } from '../src/entities/vehicle';
 import { Combat, type AimInput } from '../src/game/combat';
-import { SHOP_ITEMS, CHARGE_JOB, canBuy } from '../src/game/modes/shop';
+import { SHOP_ITEMS, canBuy } from '../src/game/modes/shop';
 import { Player } from '../src/game/player';
 import type { CrowdPed, Vehicle } from '../src/game/population';
 import { CASH_PAINT } from '../src/game/scenes/cashRun';
@@ -333,6 +333,9 @@ describe('sticky charge: in the game', () => {
 });
 
 describe('sticky charge: the story reward and the shop', () => {
+  /** RIBBON CUTTING (the City content's job that shelves them). */
+  const CHARGE_JOB = 's5-ribbon';
+
   it('RIBBON CUTTING hands over two, in hand', () => {
     const s5 = MISSIONS.find((m) => m.id === CHARGE_JOB)!;
     const gives = s5.steps.flatMap((s) => s.start ?? []).filter((a) => a.do === 'give');

@@ -16,7 +16,7 @@ import {
 } from '../src/game/gangs';
 import { AreaTracker, SETTLE } from '../src/game/modes/areaMode';
 import { SAFEHOUSE, placeDocks, placeFrenzyTokens, placePayphones } from '../src/game/modes/places';
-import { RACES, nodeX, nodeZ } from '../src/game/modes/races';
+import { RACES } from '../src/game/modes/races';
 import { defaultSave, migrateSave } from '../src/game/progressSave';
 import { buildMissions } from '../src/systems/missionsData';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
@@ -124,15 +124,15 @@ describe('gangs and their hangouts', () => {
   });
 
   it('keep away from each other and from the activity spots, races, police landmarks and story spawns', () => {
-    const docks = placeDocks(city);
+    const docks = placeDocks(city)!;
     const others: Array<{ id: string; x: number; z: number; r: number }> = [
-      { ...SAFEHOUSE, r: 60 },
+      { ...SAFEHOUSE!, r: 60 },
       ...placePayphones().map((p) => ({ ...p, r: 60 })),
       ...placeFrenzyTokens().map((p) => ({ ...p, r: 40 })),
       { id: 'docks', x: docks.x, z: docks.z, r: 60 },
       ...placeSprayShops(city).map((s) => ({ id: s.id, x: s.x, z: s.z, r: 40 })),
       { id: 'station', ...placeStation(city), r: 60 },
-      ...RACES.flatMap((r) => r.nodes.map((n, i) => ({ id: `${r.id}#${i}`, x: nodeX(n), z: nodeZ(n), r: 20 }))),
+      ...RACES.flatMap((r) => r.points.map((n, i) => ({ id: `${r.id}#${i}`, x: n[0], z: n[1], r: 20 }))),
     ];
     for (const m of buildMissions(docks, SAFEHOUSE)) {
       for (const s of m.steps) for (const a of s.start ?? []) if (a.do === 'spawnCar' || a.do === 'spawnPed') others.push({ id: `${m.id}/${a.tag}`, x: a.x, z: a.z, r: 60 });
