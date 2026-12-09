@@ -63,8 +63,9 @@ Pushing to `main` deploys to https://deeek.org/curbside/ via
 `.github/workflows/pages.yml` (it runs the tests first); other branches and
 pull requests run `ci.yml` (tests, types, GLB contracts, smoke test). Before
 pushing to main run the smoke test: `npx -y -p playwright@1.63.0 node
-tools/smoke.mjs` (desktop 1280×720, iPhone 15 Pro landscape 852×393 and
-852×340, offline PWA; about 6 min, the 3D view drawn at 0.35×, `--scale 1`
-for sharp screenshots); for a closer look, `window.__ub` exposes the game
+tools/smoke.mjs --jobs 2` (desktop 1280×720, iPhone 15 Pro landscape 852×393
+and 852×340, offline PWA; two profiles at a time: one at a time it takes
+about 12 min on SwiftShader's ~1 fps; the 3D view drawn at 0.35×, `--scale 1`
+for sharp screenshots; CI runs each profile as its own job); for a closer look, `window.__ub` exposes the game
 (`startGame()`, `fastForward(seconds)`, state). Tuning harnesses are in
 `tools/tune/` ([*Tuning harnesses*](docs/systems/testing.md)).
