@@ -54,6 +54,12 @@ const ROOM: Partial<Record<StreetPropKind, number>> = {
   garden_gnome: 0.3,
   bird_bath: 0.4,
   wishing_well: 0.95,
+  tyres: 0.7,
+  mattress: 1.0,
+  milk_crates: 0.45,
+  old_sofa: 1.0,
+  loose_litter: 0.6,
+  old_fridge: 0.9,
 };
 /** Houses near the water (the coast within this, m) keep kayaks and surfboards. */
 const WATERSIDE = 45;
@@ -64,6 +70,9 @@ const BOARDS = ['#f2f2f2', '#2fb5a8', '#f4a3c0', '#f2c21b', '#3f7fd8'];
 /** Mailboxes: black, white, silver, the odd painted one. */
 const MAILBOXES = ['#22252a', '#22252a', '#f2f2f2', '#9aa3ab', '#9aa3ab', '#2fb5a8', '#d0342c'];
 const BIKES = ['#2fb5a8', '#f07a5a', '#9ad0b5', '#f2c21b', '#d0342c', '#7a5fd0'];
+/** Plastic crates and worn sofa covers. */
+const CRATES = ['#2f5fb8', '#c8342b', '#3d8f4a', '#2a2c30', '#e8b923'];
+const SOFAS = ['#7a5a3c', '#5d6b4a', '#8a3c34', '#4a5470', '#9a8a6a', '#6a4a6a'];
 
 export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken: readonly Taken[], solids: readonly Rect[]): StreetProp[] {
   const rand = mulberry32((island.seed ^ 0x11fe5) >>> 0);
@@ -197,6 +206,8 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
   }
   beach();
   verges();
+  // Junk last, from a stream of its own, so everything above stays where it was.
+  junk();
   return out;
 
   /**
@@ -432,6 +443,50 @@ export function clutterIsland(island: LowKeyIsland, ground: ClutterGround, taken
           if (rand() < 0.5) put(kind === 'agave' ? 'agave' : 'shrub', x + P.tx * 1.5, z + P.tz * 1.5, rand() * 6.28, 0.6 + rand() * 0.3);
         }
       }
+    }
+  }
+
+  /**
+   * Junk and litter: tyres, an old sofa or a fridge in a trailer's yard (now and then a house's), a mattress or
+   * a fridge put out at the sidewalk, crates and a scatter of rubbish out the back of the shops and the
+   * marina, litter by some of the beach's umbrellas.
+   */
+  function junk(): void {
+    const jr = mulberry32((island.seed ^ 0x7a5e1) >>> 0);
+    const one = <T>(list: readonly T[]) => list[Math.floor(jr() * list.length)];
+    const tries = (n: number, spot: () => { x: number; z: number } | null, kind: StreetPropKind, heading: () => number, tint?: () => string) => {
+      for (let k = 0; k < n; k++) {
+        const p = spot();
+        if (p && put(kind, p.x, p.z, heading(), 1, tint?.())) return;
+      }
+    };
+    for (const l of island.lots) {
+      const yardAt = () => at(l, (jr() < 0.5 ? -1 : 1) * (l.w / 2 + 1 + jr() * 2.5), (jr() - 0.5) * l.d * 0.8);
+      const backAt = () => at(l, (jr() - 0.5) * (l.w - 2), -l.d / 2 - 1.2 - jr() * 1.2);
+      const kerbAt = () => {
+        const h = g.nearest(l.x, l.z, 40, hit);
+        if (!h) return null;
+        const setback = h.dist - g.edges[h.edge].width / 2 - SIDEWALK_W - l.d / 2;
+        return at(l, (jr() - 0.5) * l.w, l.d / 2 + setback - 1);
+      };
+      const turned = () => l.rot + (jr() - 0.5) * 1.2;
+      if (l.kind === 'trailer' || l.kind === 'house') {
+        const trailer = l.kind === 'trailer';
+        if (jr() < (trailer ? 0.3 : 0.05)) tries(4, yardAt, 'tyres', () => jr() * 6.28);
+        if (jr() < (trailer ? 0.16 : 0.02)) tries(4, yardAt, 'old_sofa', turned, () => one(SOFAS));
+        if (jr() < (trailer ? 0.08 : 0.015)) tries(4, yardAt, 'old_fridge', turned);
+        if (jr() < (trailer ? 0.05 : 0.02)) tries(2, kerbAt, jr() < 0.6 ? 'mattress' : 'old_fridge', () => l.rot + Math.PI / 2 + (jr() - 0.5) * 0.4);
+      } else if (l.kind === 'shop' || l.kind === 'motel') {
+        if (jr() < 0.45) tries(4, backAt, 'milk_crates', turned, () => one(CRATES));
+        if (jr() < 0.35) tries(4, backAt, 'loose_litter', () => jr() * 6.28);
+        if (jr() < 0.08) tries(4, backAt, 'tyres', () => jr() * 6.28);
+      } else if (l.kind === 'boathouse') {
+        if (jr() < 0.6) tries(8, () => at(l, (jr() - 0.5) * (l.w + 4), (jr() < 0.5 ? -1 : 1) * (l.d / 2 + 1.5 + jr() * 2)), 'milk_crates', turned, () => one(CRATES));
+      }
+    }
+    for (const p of island.props) {
+      if (p.kind !== 'beach_umbrella' || jr() > 0.15) continue;
+      for (let k = 0, a = jr() * 6.28; k < 6; k++, a += 1.05) if (put('loose_litter', p.x + Math.sin(a) * 2.2, p.z + Math.cos(a) * 2.2, jr() * 6.28)) break;
     }
   }
 }

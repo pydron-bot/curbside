@@ -68,6 +68,9 @@ SIGNS_AND_ORNAMENTS = {
     "bird_bath": 110, "wishing_well": 90,
 }
 LIVED_IN.update(SIGNS_AND_ORNAMENTS)
+# Litter and dumped junk (round 5).
+JUNK = {"tyres": 160, "mattress": 70, "milk_crates": 70, "old_sofa": 80, "loose_litter": 110, "old_fridge": 60}
+LIVED_IN.update(JUNK)
 PROP_BUDGET_OVERRIDE.update(LIVED_IN)
 REQUIRED_ROOTS["props.glb"] |= set(LIVED_IN)
 # Named child nodes the code reads (wire anchors, the shark's bones).

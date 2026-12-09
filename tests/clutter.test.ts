@@ -72,6 +72,20 @@ describe('the lived-in clutter', () => {
       }
     });
 
+    it('litters: junk on the waste lots and past the dumpsters, rubbish by bins and shelters', () => {
+      const n = count(clutter);
+      for (const kind of ['tyres', 'mattress', 'milk_crates', 'old_sofa', 'old_fridge', 'loose_litter']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
+      const near = (kinds: string[], p: StreetProp, r: number) => street.props.some((q) => kinds.includes(q.kind) && Math.hypot(q.x - p.x, q.z - p.z) < r);
+      for (const p of clutter) {
+        const lot = city.blocks[blockAt(p.x, p.z)]?.kind === 'lot';
+        // Junk on the waste lots or by a dumpster; litter by bins and shelters too.
+        if (['tyres', 'mattress', 'milk_crates', 'old_sofa', 'old_fridge'].includes(p.kind)) expect(lot || near(['dumpster'], p, 4), `${p.kind} at ${p.x}, ${p.z}`).toBe(true);
+        if (p.kind === 'loose_litter') expect(lot || near(['dumpster'], p, 4) || near(['trash_bin', 'bus_shelter'], p, 2.6), `litter at ${p.x}, ${p.z}`).toBe(true);
+        // Crates and sofas come painted.
+        if (p.kind === 'milk_crates' || p.kind === 'old_sofa') expect(p.tint).toBeTruthy();
+      }
+    });
+
     it('stands a stop sign facing each approach to a junction without lights, and a name post at one with', () => {
       const n = count(clutter);
       expect(n.stop_sign ?? 0).toBeGreaterThan(50);
@@ -143,6 +157,16 @@ describe('the lived-in clutter', () => {
         expect(homes.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < Math.hypot(l.w, l.d) / 2 + 10), `mailbox at ${p.x}, ${p.z}`).toBe(true);
       }
       for (const kind of ['garden_gnome', 'bird_bath', 'yard_sign']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
+    });
+
+    it('leaves junk in the trailer yards, crates and litter behind the shops', () => {
+      const n = count(clutter);
+      for (const kind of ['tyres', 'milk_crates', 'old_sofa', 'loose_litter']) expect(n[kind] ?? 0, kind).toBeGreaterThan(3);
+      for (const kind of ['old_fridge', 'mattress']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
+      // The tyres mostly by the trailers.
+      const trailers = world.island.lots.filter((l) => l.kind === 'trailer');
+      const byTrailer = clutter.filter((p) => p.kind === 'tyres' && trailers.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < Math.hypot(l.w, l.d) / 2 + 5)).length;
+      expect(byTrailer).toBeGreaterThan((n.tyres ?? 0) / 2);
     });
 
     it('lays the kayaks and boards by the water', () => {

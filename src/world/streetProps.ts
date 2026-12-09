@@ -106,6 +106,13 @@ export const STREET_PROP_KINDS = [
   'garden_gnome',
   'bird_bath',
   'wishing_well',
+  // Litter and dumped junk (world/clutter.ts, world/islandClutter.ts).
+  'tyres',
+  'mattress',
+  'milk_crates',
+  'old_sofa',
+  'loose_litter',
+  'old_fridge',
 ] as const;
 export type StreetPropKind = (typeof STREET_PROP_KINDS)[number];
 
@@ -304,6 +311,11 @@ const KNOCK_RADIUS: Partial<Record<StreetPropKind, number>> = {
   garden_gnome: 0.25,
   bird_bath: 0.4,
   wishing_well: 0.85,
+  tyres: 0.55,
+  mattress: 0.95,
+  milk_crates: 0.4,
+  old_sofa: 0.95,
+  old_fridge: 0.85,
 };
 /** Long furniture people (and cars) meet as a box (half-sizes, m), clear of the walk line or the lane. */
 const KNOCK_BOX: Partial<Record<StreetPropKind, readonly [number, number]>> = {
@@ -312,6 +324,9 @@ const KNOCK_BOX: Partial<Record<StreetPropKind, readonly [number, number]>> = {
   cafe_table: [0.8, 0.4],
   work_barrier: [0.9, 0.12],
   roadwork_sign: [0.55, 0.3],
+  mattress: [0.7, 0.95],
+  old_sofa: [0.95, 0.43],
+  old_fridge: [0.35, 0.85],
 };
 /** How much room a prop takes for later placements (radius, m); 0.4 if not listed, trees take none. */
 const ROOM: Partial<Record<StreetPropKind, number>> = {
@@ -352,6 +367,12 @@ const ROOM: Partial<Record<StreetPropKind, number>> = {
   lobster_traps: 0.9,
   stop_sign: 0.35,
   street_sign: 0.35,
+  tyres: 0.7,
+  mattress: 1.0,
+  milk_crates: 0.45,
+  old_sofa: 1.0,
+  loose_litter: 0.6,
+  old_fridge: 0.9,
 };
 const NO_ROOM: ReadonlySet<StreetPropKind> = new Set(['tree_round', 'tree_tall', 'palm']);
 /** Bucket size for the taken-room lookup, m. */

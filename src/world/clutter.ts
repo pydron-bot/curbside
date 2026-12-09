@@ -5,8 +5,10 @@
  * flower bed, a basketball court and out from under the trees' canopies),
  * clipped hedges along some parks' edges with a gap in the middle of each
  * side, potted plants on plaza corners and either side of some shopfronts,
- * bin bags and cardboard boxes beside the alleys' dumpsters, and pallets,
- * boxes and bags dumped on the waste lots. Pure data, like streetProps.ts,
+ * bin bags and cardboard boxes beside the alleys' dumpsters (now and then
+ * crates, tyres, a mattress, a sofa, a fridge or a scatter of rubbish by them), litter by
+ * some bins and bus shelters, and pallets, boxes, bags, tyres, mattresses,
+ * sofas and fridges dumped on the waste lots. Pure data, like streetProps.ts,
  * which calls it with its placer.
  */
 import type { BuildingPlan } from './buildingPlans';
@@ -41,6 +43,12 @@ export const CLUTTER_KINDS: ReadonlySet<StreetPropKind> = new Set<StreetPropKind
   'garden_gnome',
   'bird_bath',
   'wishing_well',
+  'tyres',
+  'mattress',
+  'milk_crates',
+  'old_sofa',
+  'loose_litter',
+  'old_fridge',
 ]);
 
 /** Shrubs per park block (a merged park gets as many per block it covers), and a clump's spread, m. */
@@ -67,6 +75,9 @@ const POTS: Readonly<Record<District, number>> = {
 const BAGS = 0.7;
 const BOXES = 0.45;
 const BESIDE = 1.85;
+/** ...and something else past the bags, and the room it takes, m. */
+const PAST = 0.55;
+const ROOM_PAST: Partial<Record<StreetPropKind, number>> = { tyres: 0.7, mattress: 1.0, milk_crates: 0.45, loose_litter: 0.6, old_sofa: 1.0, old_fridge: 0.9 };
 
 export function placeClutter(city: City, plans: readonly BuildingPlan[], placed: readonly StreetProp[], placer: Placer): void {
   const bytes = lotBytes(city);
@@ -79,6 +90,29 @@ export function placeClutter(city: City, plans: readonly BuildingPlan[], placed:
   });
   potShopfronts(city, plans, placer);
   besideDumpsters(city.seed, placed, placer);
+  litter(city.seed, placed, placer);
+}
+
+/** A tint for the painted junk (crates, sofas), else none. */
+function paintFor(kind: StreetPropKind, rand: () => number): string | undefined {
+  if (kind === 'milk_crates') return CRATES[Math.floor(rand() * CRATES.length)];
+  if (kind === 'old_sofa') return SOFAS[Math.floor(rand() * SOFAS.length)];
+  return undefined;
+}
+
+/** A scatter of cans, cups and paper beside some bins and bus shelters, off the walking line's middle. */
+function litter(seed: number, placed: readonly StreetProp[], placer: Placer): void {
+  for (const p of placed) {
+    const chance = p.kind === 'trash_bin' ? LITTER_BIN : p.kind === 'bus_shelter' ? LITTER_SHELTER : 0;
+    if (!chance) continue;
+    const rand = mulberry32((seed ^ 0x1177e ^ Math.round(p.x * 31 + p.z * 977)) >>> 0);
+    if (rand() >= chance) continue;
+    // Either side along the kerb (the shelter's long side, the bin's line): (cos h, −sin h).
+    const along = (p.kind === 'bus_shelter' ? 2.4 : 1.1) * (rand() < 0.5 ? 1 : -1);
+    const x = p.x + Math.cos(p.heading) * along;
+    const z = p.z - Math.sin(p.heading) * along;
+    if (placer.clear(x, z, 0.5)) placer.put('loose_litter', x, z, rand() * Math.PI * 2, 0.9 + rand() * 0.3);
+  }
 }
 
 /** Is (lx, lz), from the park's middle, on its grass with `r` to spare (not on a path, the bed or a court)? */
@@ -151,14 +185,25 @@ function potPlaza(r: { minX: number; minZ: number; maxX: number; maxZ: number },
 }
 
 /** What else gets dumped on a waste lot. */
-const JUNK: readonly StreetPropKind[] = ['pallets', 'pallets', 'cardboard_boxes', 'trash_bags'];
+const JUNK: readonly StreetPropKind[] = ['pallets', 'pallets', 'cardboard_boxes', 'trash_bags', 'tyres', 'tyres', 'mattress', 'old_sofa', 'old_fridge', 'milk_crates', 'loose_litter'];
+/** Past a dumpster's bags, now and then: what else got left. */
+const PAST_BAGS: readonly StreetPropKind[] = ['milk_crates', 'milk_crates', 'loose_litter', 'loose_litter', 'tyres', 'tyres', 'mattress', 'old_sofa', 'old_fridge'];
+/** Crates' paints: the dairy's blue and red, a supermarket's green, black. */
+const CRATES = ['#2f5fb8', '#c8342b', '#3d8f4a', '#2a2c30', '#e8b923'];
+/** A sofa's worn covers. */
+const SOFAS = ['#7a5a3c', '#5d6b4a', '#8a3c34', '#4a5470', '#9a8a6a', '#6a4a6a'];
+/** Chances of a scatter of litter by a bin, by a bus shelter. */
+const LITTER_BIN = 0.18;
+const LITTER_SHELTER = 0.35;
 
 function junk(r: { minX: number; minZ: number; maxX: number; maxZ: number }, rand: () => number, placer: Placer): void {
-  const n = 2 + Math.floor(rand() * 3);
+  const n = 3 + Math.floor(rand() * 4);
   for (let k = 0; k < n; k++) {
     const x = r.minX + 4 + rand() * (r.maxX - r.minX - 8);
     const z = r.minZ + 4 + rand() * (r.maxZ - r.minZ - 8);
-    if (placer.clear(x, z, 0.8)) placer.put(JUNK[Math.floor(rand() * JUNK.length)], x, z, rand() * Math.PI * 2);
+    const kind = JUNK[Math.floor(rand() * JUNK.length)];
+    const heading = rand() * Math.PI * 2;
+    if (placer.clear(x, z, 1)) placer.put(kind, x, z, heading, 1, 0, paintFor(kind, rand));
   }
 }
 
@@ -199,6 +244,23 @@ function besideDumpsters(seed: number, placed: readonly StreetProp[], placer: Pl
       const x = d.x - ax * BESIDE * first;
       const z = d.z - az * BESIDE * first;
       if (placer.clear(x, z, 0.5)) placer.put('cardboard_boxes', x, z, d.heading + (rand() - 0.5) * 0.6);
+    }
+    // Further along past the bags, now and then (drawn last: the bags and boxes stay where they were).
+    if (rand() < PAST) {
+      const kind = PAST_BAGS[Math.floor(rand() * PAST_BAGS.length)];
+      const room = ROOM_PAST[kind] ?? 0.6;
+      const heading = d.heading + (rand() - 0.5) * 0.8;
+      const tint = paintFor(kind, rand);
+      // Past the bags, past the boxes, or out in front or behind (whichever side the alley has room on).
+      const along = BESIDE + 0.5 + room;
+      const out = 0.7 + 0.4 + room;
+      for (const [u, v] of [[along * first, 0], [-along * first, 0], [0, out], [0, -out]]) {
+        const x = d.x + ax * u + az * v;
+        const z = d.z + az * u - ax * v;
+        if (!placer.clear(x, z, room)) continue;
+        placer.put(kind, x, z, heading, 1, 0, tint);
+        break;
+      }
     }
   }
 }

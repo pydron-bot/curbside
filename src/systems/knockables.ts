@@ -62,6 +62,11 @@ const DRAG: Readonly<Record<string, number>> = {
   garden_gnome: 0.01,
   bird_bath: 0.04,
   wishing_well: 0.1,
+  tyres: 0.04,
+  mattress: 0.03,
+  milk_crates: 0.01,
+  old_sofa: 0.08,
+  old_fridge: 0.08,
 };
 const CELL = 16;
 

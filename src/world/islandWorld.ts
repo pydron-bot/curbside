@@ -69,6 +69,11 @@ const KNOCKABLE: Record<string, number> = {
   garden_gnome: 0.25,
   bird_bath: 0.4,
   wishing_well: 0.85,
+  tyres: 0.55,
+  mattress: 0.95,
+  milk_crates: 0.4,
+  old_sofa: 0.95,
+  old_fridge: 0.85,
 };
 /** Trees take more room round their trunks. */
 const TREES = new Set(['tree_round', 'tree_tall', 'palm', 'flame_tree']);

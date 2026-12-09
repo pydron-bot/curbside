@@ -186,6 +186,20 @@ def mats():
         "gnome_blue": material("gnome_blue", (52, 86, 178), 0.7),
         "skin": material("skin", (236, 184, 152), 0.8),
         "shingle": material("shingle", (124, 62, 46), 0.9),
+        # Litter and dumped junk (round 5).
+        "tyre_rubber": material("tyre_rubber", (46, 46, 49), 0.9),
+        "tyre_hole": material("tyre_hole", (14, 14, 16), 1.0),
+        "mattress": material("mattress", (222, 214, 190), 0.95),
+        "mattress_stain": material("mattress_stain", (178, 150, 98), 0.95),
+        "mattress_stripe": material("mattress_stripe", (126, 144, 168), 0.95),
+        "sofa_cushion": material("sofa_cushion", (178, 166, 140), 0.95),
+        "foam": material("foam", (234, 214, 128), 0.95),
+        "can_red": material("can_red", (204, 40, 36), 0.3),
+        "newsprint": material("newsprint", (204, 202, 192), 0.95),
+        "bottle_green": material("bottle_green", (58, 124, 72), 0.2),
+        "packet_yellow": material("packet_yellow", (238, 192, 40), 0.5),
+        "appliance": material("appliance", (228, 226, 216), 0.5),
+        "rust": material("rust", (150, 84, 46), 0.95),
     }
 
 
@@ -1482,6 +1496,90 @@ def wishing_well(m):
     ]
 
 
+def _tyre(m, name, x, y, z, tilt=0.0, turn=0.0):
+    # An old tyre lying flat: a rubber drum and the dark hole in the middle (8 + 8 + 6 + 8 tris).
+    parts = [
+        prism(f"{name}_rubber", [(z, 0.34), (z + 0.22, 0.34)], [m["tyre_rubber"]], m["tyre_rubber"], verts=8, centre=(x, y)),
+        fan(f"{name}_hole", 0.18, z + 0.222, 0.0, lambda i: m["tyre_hole"], segs=8, centre=(x, y)),
+    ]
+    if tilt or turn:
+        for part in parts:
+            rotate(part, (tilt, 0, turn), pivot=(x, y, z))
+    return parts
+
+
+def tyres(m):
+    # Old tyres dumped by a wall: a stack of three, one off the top leant against it, one rolled away.
+    return (_tyre(m, "tyres_a", 0.0, 0.0, 0.0) + _tyre(m, "tyres_b", 0.03, -0.02, 0.22) + _tyre(m, "tyres_c", -0.02, 0.03, 0.44)
+            + _tyre(m, "tyres_d", 0.62, 0.0, 0.05, tilt=-62, turn=90) + _tyre(m, "tyres_e", -0.55, -0.45, 0.0))
+
+
+def mattress(m):
+    # A dumped double mattress (1.9 x 1.4 m along Y) flat on the ground, ticking stripes and a stain.
+    parts = [open_box("mattress_body", (1.4, 1.9, 0.2), (0, 0, 0.1), m["mattress"])]
+    for i, x in enumerate((-0.42, 0.0, 0.42)):
+        parts.append(open_box(f"mattress_stripe{i}", (0.06, 1.86, 0.006), (x, 0, 0.203), m["mattress_stripe"]))
+    parts.append(hull("mattress_stain", [(0.1, 0.2, 0.207), (0.45, 0.1, 0.207), (0.5, 0.45, 0.207), (0.2, 0.6, 0.207),
+                                         (0.1, 0.2, 0.203), (0.45, 0.1, 0.203), (0.5, 0.45, 0.203), (0.2, 0.6, 0.203)],
+                      m["mattress_stain"]))
+    for part in parts:
+        rotate(part, (5, 0, 0), pivot=(0, -0.95, 0))
+    return parts
+
+
+def milk_crates(m):
+    # Plastic crates (painted: the instance tint) out the back of a shop: two stacked, one on its own; dark inside.
+    parts = []
+    for i, (x, y, z, turn) in enumerate(((0.0, 0.0, 0.0, 0), (0.02, 0.01, 0.29, 9), (0.42, -0.1, 0.0, -14))):
+        c = open_box(f"milk_crates_crate{i}", (0.36, 0.36, 0.28), (x, y, z + 0.14), m["paint"])
+        well = open_box(f"milk_crates_inside{i}", (0.3, 0.3, 0.004), (x, y, z + 0.282), m["dark"])
+        rotate(c, (0, 0, turn), pivot=(x, y, 0))
+        rotate(well, (0, 0, turn), pivot=(x, y, 0))
+        parts += [c, well]
+    return parts
+
+
+def old_sofa(m):
+    # A worn three-seater put out on the street (painted: the instance tint), facing -Y; a torn seat shows the foam.
+    return [
+        open_box("old_sofa_base", (1.9, 0.86, 0.36), (0, 0, 0.18), m["paint"]),
+        open_box("old_sofa_back", (1.9, 0.22, 0.42), (0, 0.32, 0.57), m["paint"]),
+        open_box("old_sofa_arm_l", (0.22, 0.86, 0.22), (-0.84, 0, 0.47), m["paint"]),
+        open_box("old_sofa_arm_r", (0.22, 0.86, 0.22), (0.84, 0, 0.47), m["paint"]),
+        rotate(open_box("old_sofa_cushion_l", (0.7, 0.6, 0.12), (-0.37, -0.08, 0.42), m["sofa_cushion"]), (0, 0, 3)),
+        rotate(open_box("old_sofa_cushion_r", (0.7, 0.6, 0.12), (0.38, -0.1, 0.42), m["sofa_cushion"]), (4, 0, -6)),
+        open_box("old_sofa_tear", (0.26, 0.18, 0.006), (0.3, -0.05, 0.485), m["foam"]),
+    ]
+
+
+def loose_litter(m):
+    # A scatter of rubbish on the ground, a bit bigger than life so it reads from above: cans, a cup,
+    # a bottle, a crisp packet, a newspaper and a ball of paper, over about a metre and a half.
+    def lying(name, r, length, x, y, turn, mat, verts=5):
+        return rotate(cylinder(name, r, length, (x, y, r), mat, verts=verts, rotation=(90, 0, 0)), (0, 0, turn), pivot=(x, y, r))
+    return [
+        lying("loose_litter_can_a", 0.05, 0.16, 0.0, 0.0, 30, m["can_red"]),
+        lying("loose_litter_can_b", 0.05, 0.16, -0.55, 0.35, -70, m["metal"]),
+        lying("loose_litter_cup", 0.06, 0.16, 0.5, -0.3, 110, m["white"]),
+        lying("loose_litter_bottle", 0.055, 0.34, -0.2, -0.5, 15, m["bottle_green"]),
+        rotate(open_box("loose_litter_paper", (0.5, 0.36, 0.008), (0.25, 0.45, 0.004), m["newsprint"]), (0, 0, 24), pivot=(0.25, 0.45, 0)),
+        rotate(open_box("loose_litter_packet", (0.2, 0.28, 0.02), (-0.6, -0.15, 0.01), m["packet_yellow"]), (0, 0, -35), pivot=(-0.6, -0.15, 0)),
+        ico("loose_litter_ball_a", 0.08, (0.7, 0.25, 0.06), m["white"], subdiv=0),
+    ]
+
+
+def old_fridge(m):
+    # A fridge dumped on its back (0.7 x 1.7 m along Y): the door up, its handle, a seam to the freezer, rust.
+    return [
+        open_box("old_fridge_body", (0.7, 1.7, 0.66), (0, 0, 0.33), m["appliance"]),
+        open_box("old_fridge_seam", (0.68, 0.025, 0.004), (0, -0.42, 0.662), m["dark"]),
+        open_box("old_fridge_handle", (0.04, 0.5, 0.05), (0.27, 0.1, 0.685), m["metal"]),
+        open_box("old_fridge_handle_top", (0.04, 0.22, 0.05), (0.27, -0.62, 0.685), m["metal"]),
+        hull("old_fridge_rust", [(-0.3, 0.6, 0.663), (-0.1, 0.78, 0.663), (-0.3, 0.84, 0.663), (-0.3, 0.6, 0.661),
+                                 (-0.1, 0.78, 0.661), (-0.3, 0.84, 0.661)], m["rust"]),
+    ]
+
+
 PROPS = {
     "streetlamp": streetlamp, "traffic_light": traffic_light, "hydrant": hydrant, "bench": bench,
     "trash_bin": trash_bin, "dumpster": dumpster, "bollard": bollard, "newspaper_box": newspaper_box,
@@ -1516,6 +1614,9 @@ PROPS = {
     # Signs and lawn ornaments (round 4).
     "stop_sign": stop_sign, "street_sign": street_sign, "mailbox_post": mailbox_post, "yard_sign": yard_sign,
     "garden_gnome": garden_gnome, "bird_bath": bird_bath, "wishing_well": wishing_well,
+    # Litter and dumped junk (round 5).
+    "tyres": tyres, "mattress": mattress, "milk_crates": milk_crates, "old_sofa": old_sofa,
+    "loose_litter": loose_litter, "old_fridge": old_fridge,
 }
 
 
