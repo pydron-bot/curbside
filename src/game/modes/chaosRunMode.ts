@@ -9,6 +9,8 @@
 import { VEHICLE_HEALTH } from '../../entities/vehicle';
 import { createDamage } from '../../systems/damage';
 import { DIRS, MAX_NODE, canLeave, dirHeading, lanePoint } from '../../world/roads';
+import { inLane, kerbGraph, type KerbSpot } from '../../world/kerbside';
+import { laneEdge, laneOf } from '../../world/roadGraph';
 import type { GlowSprites } from '../../render/glowSprites';
 import type { ProgressProps } from '../../render/progressLook';
 import type { ResultsCard, ResultsData } from '../../ui/progressScreens';
@@ -42,6 +44,7 @@ export class ChaosRunMode implements Mode {
   phase: Phase = 'off';
   private run: ChaosRun | null = null;
   private car: Vehicle | null = null;
+  private readonly lanePos: KerbSpot = { lane: 0, s: 0, x: 0, z: 0, heading: 0 };
   private countdown = 0;
   private shownCount = 0;
   /** Real seconds since the run ended. */
@@ -92,7 +95,18 @@ export class ChaosRunMode implements Mode {
     const rand = deps.rand;
     const lim = MAX_NODE - 2;
     let spot = { x: 0, z: 0, heading: 0 };
-    for (let i = 0; i < 20; i++) {
+    const g = kerbGraph();
+    for (let i = 0; g && i < 40; i++) {
+      // On a map's roads: a few metres into a lane anywhere, driving its way.
+      const lane = laneOf(Math.floor(rand() * g.edges.length), rand() < 0.5 ? 0 : 1);
+      const lo = g.laneStart(lane) + 6;
+      const hi = g.laneEnd(lane) - 6;
+      if (!g.drivable(lane) || hi <= lo || g.edges[laneEdge(lane)].deck) continue;
+      const p = inLane(g, lane, lo + rand() * (hi - lo), 0, this.lanePos);
+      spot = { x: p.x, z: p.z, heading: p.heading };
+      if (!deps.vehicles.some((v) => len2(v.sim.x - p.x, v.sim.z - p.z) < 9)) break;
+    }
+    for (let i = 0; !g && i < 20; i++) {
       const ix = Math.floor(rand() * (2 * lim + 1)) - lim;
       const iz = Math.floor(rand() * (2 * lim + 1)) - lim;
       const d = DIRS[Math.floor(rand() * 4)];

@@ -26,6 +26,18 @@ export class GraphSignals {
   private readonly group: Int8Array;
   /** Per node: where in its cycle it starts, s. */
   private readonly offset: Float32Array;
+  /** Lanes with road works at the kerb (world/roadworks.ts): a driver pulling over for a siren keeps to its lane there. */
+  private readonly works = new Set<number>();
+
+  /** The road-works sites, once at boot. */
+  setRoadworks(sites: ReadonlyArray<{ lane?: number }>): void {
+    this.works.clear();
+    for (const s of sites) if (s.lane !== undefined) this.works.add(s.lane);
+  }
+
+  kerbWorks(lane: number): boolean {
+    return this.works.has(lane);
+  }
 
   constructor(private readonly graph: RoadGraph) {
     this.group = new Int8Array(graph.edges.length * 2).fill(-1);

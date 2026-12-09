@@ -3,6 +3,8 @@ import { cityBuildings, lotRect, sideOf, urbanZones } from '../src/world/cityLot
 import { islandFromMap } from '../src/world/mapIsland';
 import { CITY_MAP } from '../src/world/shippedMaps';
 import type { Lot } from '../src/world/lowKey';
+import { buildIslandWorld } from '../src/world/islandWorld';
+import { mapContent } from '../src/game/content';
 
 describe('a map city', () => {
   const island = islandFromMap(CITY_MAP);
@@ -37,5 +39,19 @@ describe('a map city', () => {
     const kinds = new Set(zones.map((z) => z.kind));
     expect(kinds.has(0)).toBe(true);
     expect(zones.filter((z) => z.kind > 0).every((z) => z.rect)).toBe(true);
+  });
+
+  test('the City as a world: its content\'s shelters, landmarks and road works stand on its streets', () => {
+    const world = buildIslandWorld(CITY_MAP);
+    const play = mapContent(CITY_MAP);
+    const stops = world.dressing.street.busStops;
+    for (const sh of play.shelters) expect(stops.some((s) => Math.hypot(s.x - sh.x, s.z - sh.z) < 6), `shelter ${sh.id}`).toBe(true);
+    expect(stops.length).toBeGreaterThan(30);
+    const kinds = world.dressing.landmarks.props.map((p) => p.kind);
+    expect(kinds.filter((k) => k === 'payphone').length).toBe(play.payphones.length);
+    expect(kinds.filter((k) => k === 'start_gantry').length).toBe(play.races.length);
+    expect(kinds).toContain('safehouse_door');
+    expect(kinds).toContain('export_bay');
+    expect(world.dressing.street.roadworks.length).toBeGreaterThan(10);
   });
 });

@@ -10,6 +10,7 @@ import type { VehicleState } from '../entities/vehicle';
 import type { AiDriver } from './traffic';
 import { BLOCK_SIZE } from '../world/city';
 import { kerbGraph } from '../world/kerbside';
+import type { Pose as GraphPose, RoadGraph, RoadHit } from '../world/roadGraph';
 import { DIR_VEC, LANE_OFFSET, canLeave, entryPoint, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
 import { len2 } from '../core/len';
 
@@ -80,9 +81,21 @@ export const TACKLE_RANGE = 1.1;
  * takes them furthest from the nearest cop), so they keep to the pavement
  * rather than into a wall. Writes a unit vector into `out`.
  */
-export function fleeAxis(x: number, z: number, fromX: number, fromZ: number, out: { x: number; z: number }): { x: number; z: number } {
+export function fleeAxis(x: number, z: number, fromX: number, fromZ: number, out: { x: number; z: number }, g: RoadGraph | null = null): { x: number; z: number } {
   const dx = x - fromX;
   const dz = z - fromZ;
+  const hit = g ? g.nearest(x, z, 40, FLEE_HIT) : null;
+  if (g && hit) {
+    // On a map's roads: along the nearest one (through a junction, the way that's most away).
+    const p = hit.node < 0 ? g.centre(hit.edge, hit.s, FLEE_POSE) : null;
+    const tx = p ? p.tx : dx;
+    const tz = p ? p.tz : dz;
+    const l = Math.hypot(tx, tz) || 1;
+    const sign = tx * dx + tz * dz >= 0 ? 1 : -1;
+    out.x = (sign * tx) / l;
+    out.z = (sign * tz) / l;
+    return out;
+  }
   // Which road is this nearer: a north-south one (x on the grid) or an east-west one?
   const offX = Math.abs(x - Math.round(x / BLOCK_SIZE) * BLOCK_SIZE);
   const offZ = Math.abs(z - Math.round(z / BLOCK_SIZE) * BLOCK_SIZE);
@@ -91,6 +104,9 @@ export function fleeAxis(x: number, z: number, fromX: number, fromZ: number, out
   out.z = alongZ ? (dz >= 0 ? 1 : -1) : 0;
   return out;
 }
+
+const FLEE_HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const FLEE_POSE: GraphPose = { x: 0, z: 0, tx: 0, tz: 1 };
 
 /** A chase not over by now is called off (the suspect got away), s. */
 export const CHASE_TIMEOUT = 110;

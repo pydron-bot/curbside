@@ -126,4 +126,15 @@ describe('RoadGraph', () => {
     expect(straight).toBeGreaterThan(500);
     expect(straight).toBeLessThan(700);
   });
+
+  it('a lost driver takes any turn but the right one, and turns round only at a dead end', () => {
+    const g = cross();
+    const fromSouth = laneOf(2, 1);
+    const seen = new Set<number>();
+    let r = 0.321;
+    const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 200; i++) seen.add(g.stepAway(fromSouth, 2, rand));
+    expect([...seen].sort()).toEqual([laneOf(0, 0), laneOf(3, 0)].sort());
+    expect(g.stepAway(laneOf(0, 0), 3, rand)).toBe(laneOf(0, 1));
+  });
 });

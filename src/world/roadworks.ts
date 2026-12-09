@@ -20,6 +20,7 @@ import { blockSide, onRing, type BlockSide, type Placer } from './kerbs';
 import type { StreetPropKind } from './streetProps';
 import { len2 } from '../core/len';
 import { mulberry32 } from './random';
+import { laneEdge, laneOf, type Pose, type RoadGraph } from './roadGraph';
 
 export interface Roadworks {
   /** The lane whose kerb side is closed: travelling `dir` toward junction (ix, iz) (roads.ts). */
@@ -31,6 +32,8 @@ export interface Roadworks {
   to: number;
   /** The closed strip, kerb to barrels (world). */
   area: Rect;
+  /** On a map's roads: the lane (roadGraph.ts) whose kerb side is closed; `from`/`to` are from its junction disc's edge plus JUNCTION_CLEAR. */
+  lane?: number;
 }
 
 /** Sites in the city. */
@@ -99,48 +102,118 @@ export function placeRoadworks(city: City, rand: () => number, placer: Placer, q
 function placeSites(sides: readonly BlockSide[], upTo: number, rand: () => number, placer: Placer, quiet: ReadonlySet<number>, out: Roadworks[]): void {
   for (let tries = 0; tries < 600 && out.length < upTo; tries++) {
     const s = sides[Math.floor(rand() * sides.length)];
-    // The work area is barrels every 3 m: 9, 12 or 15 m of them.
-    const length = 9 + Math.floor(rand() * 3) * 3;
-    const from = FIRST + rand() * (LAST - FIRST - 10.5 - length);
-    const layout = LAYOUTS[Math.floor(rand() * LAYOUTS.length)];
-    const flip = rand() < 0.5 ? Math.PI : 0;
+    const plan = planSite(rand, FIRST, LAST);
     if (quiet.has(segmentKey(s.fromX, s.fromZ, s.ix, s.iz))) continue;
     // None on a closed road, or in the empty lane of a one-way (map edits).
     if (!canLeave(s.fromX, s.fromZ, s.dir)) continue;
-    const mid = s.at(s.tFor(from + 5 + length / 2), 7);
-    if (out.some((w) => len2((w.area.minX + w.area.maxX) / 2 - mid.x, (w.area.minZ + w.area.maxZ) / 2 - mid.z) < SPACING)) continue;
-
-    const ahead = dirHeading(s.dir);
-    const items: Item[] = [['roadwork_sign', from, 7.2, ahead + Math.PI, 0]];
-    [7.6, 7.05, 6.5, WORKS_EDGE].forEach((inset, k) => items.push(['traffic_cone', from + 2.5 + 2 * k, inset, 0, 0]));
-    const a = from + 9;
-    const b = a + length;
-    for (let j = 0; j <= length / 3; j++) {
-      // The lamps on top blink in a run along the line.
-      items.push(['traffic_barrel', a + 3 * j, WORKS_EDGE, ahead, j * 0.17]);
-      if (a + 3 * j < b) items.push(['work_barrier', a + 3 * j + 1.5, WORKS_EDGE, ahead + Math.PI / 2, j * 0.17 + 0.5]);
-    }
-    items.push(['traffic_cone', b + 1.5, 6.6, 0, 0], ['traffic_cone', b + 1.5, 7.5, 0, 0]);
-    let at = a + 0.8;
-    for (const k of layout) {
-      const [kind, len] = KIT[k];
-      if (at + len > b - 0.6) break;
-      items.push([kind, at + len / 2, KIT_LINE, ahead + (kind === 'mini_digger' ? flip : 0), 0]);
-      at += len + 0.6;
-    }
-    // Everything clear, or no site here.
-    const points = items.map(([kind, along, inset]) => ({ kind, ...s.at(s.tFor(along), inset) }));
-    if (!points.every((p) => placer.clearRoad(p.x, p.z, p.kind === 'traffic_cone' || p.kind === 'traffic_barrel' ? 0.3 : 0.9))) continue;
-    items.forEach(([kind, , , heading, phase], i) => placer.put(kind, points[i].x, points[i].z, heading, 1, phase));
-    const c0 = s.at(s.tFor(from), 5.7);
-    const c1 = s.at(s.tFor(b + 1.5), 8);
-    out.push({
-      ix: s.ix,
-      iz: s.iz,
-      dir: s.dir,
-      from,
-      to: b + 1.5,
-      area: { minX: Math.min(c0.x, c1.x), minZ: Math.min(c0.z, c1.z), maxX: Math.max(c0.x, c1.x), maxZ: Math.max(c0.z, c1.z) },
-    });
+    const site = laySite(plan, (along, inset) => s.at(s.tFor(along), inset), dirHeading(s.dir), placer, out);
+    if (site) out.push({ ix: s.ix, iz: s.iz, dir: s.dir, ...site });
   }
+}
+
+/** A site's size and kit, drawn from `rand`: where it starts along the lane (between `first` and `last`), its length, its kit and which way the digger faces. */
+export interface SitePlan {
+  from: number;
+  length: number;
+  layout: readonly number[];
+  flip: number;
+}
+
+export function planSite(rand: () => number, first: number, last: number): SitePlan {
+  // The work area is barrels every 3 m: 9, 12 or 15 m of them.
+  const length = 9 + Math.floor(rand() * 3) * 3;
+  const from = first + rand() * (last - first - 10.5 - length);
+  const layout = LAYOUTS[Math.floor(rand() * LAYOUTS.length)];
+  const flip = rand() < 0.5 ? Math.PI : 0;
+  return { from, length, layout, flip };
+}
+
+/** A site's whole length along its lane, sign to last cone, m. */
+export const siteLength = (length: number): number => 9 + length + 1.5;
+
+/**
+ * Lay a site along a lane: `at(along, inset)` is the point `along` m down
+ * the lane and `inset` m from the road's centreline toward the kerb (the
+ * grid's 16 m street: the kerb at 8), `ahead` the lane's heading there. Null
+ * if it's not clear, or too near another site.
+ */
+export function laySite(
+  plan: SitePlan,
+  at: (along: number, inset: number) => { x: number; z: number },
+  ahead: number,
+  placer: Placer,
+  others: readonly { area: Rect }[],
+): { from: number; to: number; area: Rect } | null {
+  const { from, length, layout, flip } = plan;
+  const mid = at(from + 5 + length / 2, 7);
+  if (others.some((w) => len2((w.area.minX + w.area.maxX) / 2 - mid.x, (w.area.minZ + w.area.maxZ) / 2 - mid.z) < SPACING)) return null;
+  const items: Item[] = [['roadwork_sign', from, 7.2, ahead + Math.PI, 0]];
+  [7.6, 7.05, 6.5, WORKS_EDGE].forEach((inset, k) => items.push(['traffic_cone', from + 2.5 + 2 * k, inset, 0, 0]));
+  const a = from + 9;
+  const b = a + length;
+  for (let j = 0; j <= length / 3; j++) {
+    // The lamps on top blink in a run along the line.
+    items.push(['traffic_barrel', a + 3 * j, WORKS_EDGE, ahead, j * 0.17]);
+    if (a + 3 * j < b) items.push(['work_barrier', a + 3 * j + 1.5, WORKS_EDGE, ahead + Math.PI / 2, j * 0.17 + 0.5]);
+  }
+  items.push(['traffic_cone', b + 1.5, 6.6, 0, 0], ['traffic_cone', b + 1.5, 7.5, 0, 0]);
+  let kit = a + 0.8;
+  for (const k of layout) {
+    const [kind, len] = KIT[k];
+    if (kit + len > b - 0.6) break;
+    items.push([kind, kit + len / 2, KIT_LINE, ahead + (kind === 'mini_digger' ? flip : 0), 0]);
+    kit += len + 0.6;
+  }
+  // Everything clear, or no site here.
+  const points = items.map(([kind, along, inset]) => ({ kind, ...at(along, inset) }));
+  if (!points.every((p) => placer.clearRoad(p.x, p.z, p.kind === 'traffic_cone' || p.kind === 'traffic_barrel' ? 0.3 : 0.9))) return null;
+  items.forEach(([kind, , , heading, phase], i) => placer.put(kind, points[i].x, points[i].z, heading, 1, phase));
+  const c0 = at(from, 5.7);
+  const c1 = at(b + 1.5, 8);
+  return { from, to: b + 1.5, area: { minX: Math.min(c0.x, c1.x), minZ: Math.min(c0.z, c1.z), maxX: Math.max(c0.x, c1.x), maxZ: Math.max(c0.z, c1.z) } };
+}
+
+/** Sites per km of street that can take one, on a map's roads (the City's core: about its 18). */
+const SITES_PER_KM = 0.75;
+/** A site's lane stretch keeps this far from the junction discs, m (the grid's FIRST/LAST from a 10 m disc). */
+const JUNCTION_CLEAR = 8;
+
+/**
+ * Road works on a map's roads: on two-way streets with one lane each way
+ * and room between the lane and the kerb for the barrels (the City's 16 m
+ * streets), never a main road, a deck or a closed road. The site's insets
+ * are the grid's, shifted out to this road's kerb. `ix`/`iz` are NaN (no
+ * grid junction): `lane` says where.
+ */
+export function placeGraphRoadworks(g: RoadGraph, rand: () => number, placer: Placer): Roadworks[] {
+  const lanes: number[] = [];
+  let km = 0;
+  g.edges.forEach((E, e) => {
+    const kerb = E.width / 2;
+    if (E.oneway !== 0 || E.lanes !== 1 || E.median > 0.1 || E.major || E.deck || E.access !== 'open') return;
+    if (kerb < 7.9 || g.laneOffset(e) + 1.4 > WORKS_EDGE + kerb - 8 - 0.2) return;
+    for (const lane of [laneOf(e, 0), laneOf(e, 1)]) {
+      if (g.laneEnd(lane) - g.laneStart(lane) < 2 * JUNCTION_CLEAR + siteLength(15)) continue;
+      lanes.push(lane);
+      km += (g.laneEnd(lane) - g.laneStart(lane)) / 2000;
+    }
+  });
+  const out: Roadworks[] = [];
+  const upTo = Math.round(km * SITES_PER_KM);
+  const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+  for (let tries = 0; tries < 400 && out.length < upTo && lanes.length; tries++) {
+    const lane = lanes[Math.floor(rand() * lanes.length)];
+    const E = g.edges[laneEdge(lane)];
+    const s0 = g.laneStart(lane) + JUNCTION_CLEAR;
+    const plan = planSite(rand, 0, g.laneEnd(lane) - JUNCTION_CLEAR - s0);
+    const shift = E.width / 2 - 8;
+    const at = (along: number, inset: number) => {
+      const p = g.lanePose(lane, s0 + along, inset + shift, P);
+      return { x: p.x, z: p.z };
+    };
+    const ahead = Math.atan2(g.lanePose(lane, s0 + plan.from, 0, P).tx, P.tz);
+    const site = laySite(plan, at, ahead, placer, out);
+    if (site) out.push({ ix: NaN, iz: NaN, dir: 0, lane, ...site });
+  }
+  return out;
 }

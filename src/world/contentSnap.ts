@@ -117,6 +117,28 @@ export function graphSnap(g: RoadGraph): ContentSnap {
     start(p, q, back) {
       const h = nearestOn(g, p[0], p[1], drivable);
       if (!h) return { x: p[0], z: p[1], heading: Math.atan2(q[0] - p[0], q[1] - p[1]) };
+      // At a junction: the road out of it toward q, not whichever passes nearest.
+      const n = g.nearestNode(p[0], p[1]);
+      const N = g.nodes[n];
+      if (len2(N.x - p[0], N.z - p[1]) <= N.radius) {
+        // The grid's start: `back` m short of the crossing on the road coming into it straight from behind.
+        const ql = len2(q[0] - N.x, q[1] - N.z) || 1;
+        let best = -0.7;
+        let into = -1;
+        for (const e of N.edges) {
+          const E = g.edges[e];
+          if (!drivable(E)) continue;
+          g.centre(e, E.a === n ? Math.min(E.length, N.radius) : Math.max(0, E.length - N.radius), P);
+          const dot = -((P.x - N.x) * (q[0] - N.x) + (P.z - N.z) * (q[1] - N.z)) / ((len2(P.x - N.x, P.z - N.z) || 1) * ql);
+          if (dot > best) ((best = dot), (into = e));
+        }
+        if (into >= 0) {
+          const E = g.edges[into];
+          const dir = E.b === n ? 1 : -1;
+          const lane = E.oneway === 0 ? dir * g.laneOffset(into, 0) : 0;
+          return at(into, E.b === n ? Math.max(0, E.length - back) : Math.min(E.length, back), lane, dir);
+        }
+      }
       g.centre(h.edge, h.s, P);
       const dir = P.tx * (q[0] - P.x) + P.tz * (q[1] - P.z) >= 0 ? 1 : -1;
       const E = g.edges[h.edge];

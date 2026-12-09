@@ -14,6 +14,8 @@
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, core, lotBytes, mergedAway, type Block, type City } from './city';
 import { DIR_VEC, canLeave, dirHeading, nodeValid, type Dir } from './roads';
 import { len2 } from '../core/len';
+import { kerbGraph, kerbPose, type KerbSpot } from './kerbside';
+import { laneOf, type RoadGraph, type RoadHit } from './roadGraph';
 import { builtBlockAt } from './landmarks';
 
 /** A parked car's middle from the road centreline, m (a sedan is 1.9 m across: 1 m clear of the lane, 0.15 m off the kerb). */
@@ -22,6 +24,8 @@ export const PARK_OFFSET = ROAD_WIDTH / 2 - 1.1;
 export const PARK_ALONG = [14, 50] as const;
 /** One car length and a gap, m. */
 export const PARK_PITCH = 6;
+/** On a map's roads: parked cars keep this far from a junction's disc, m (the grid's PARK_ALONG from a 10 m disc). */
+const PARK_CLEAR = 4;
 /** A van pulls in to the kerb this far from the centreline (half a lane toward the kerb), m. */
 export const BUS_PULL_IN = ROAD_WIDTH / 4 + 1.6;
 
@@ -133,6 +137,8 @@ export function placeHospital(city: City): Hospital {
 export function pickParkingSpot(x: number, z: number, lo: number, hi: number, rand: () => number, avoid: readonly Avoid[], out: RoadSpot): RoadSpot | null {
   const a = rand() * Math.PI * 2;
   const r = lo + rand() * (hi - lo);
+  const g = kerbGraph();
+  if (g) return graphParking(g, x + Math.cos(a) * r, z + Math.sin(a) * r, x, z, lo, hi, rand, avoid, out);
   const ix = Math.round((x + Math.cos(a) * r) / BLOCK_SIZE);
   const iz = Math.round((z + Math.sin(a) * r) / BLOCK_SIZE);
   const dir = Math.floor(rand() * 4) as Dir;
@@ -264,5 +270,38 @@ export function crowdSpot(x: number, z: number, radius: number, i: number, out: 
   out.x = x + Math.sin(a) * r;
   out.z = z + Math.cos(a) * r;
   out.heading = Math.atan2(x - out.x, z - out.z);
+  return out;
+}
+
+const PARK_HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const PARK_KERB: KerbSpot = { lane: 0, s: 0, x: 0, z: 0, heading: 0 };
+
+/**
+ * pickParkingSpot on a map's roads: at the kerb of the street nearest
+ * (px, pz), on a side picked at random, where there's room beside the lane
+ * (a City-wide street: one lane each way, 15 m or more), clear of the
+ * junctions. `ix`/`iz` are NaN.
+ */
+function graphParking(g: RoadGraph, px: number, pz: number, x: number, z: number, lo: number, hi: number, rand: () => number, avoid: readonly Avoid[], out: RoadSpot): RoadSpot | null {
+  const h = g.nearest(px, pz, 40, PARK_HIT);
+  const back = rand() < 0.5 ? 0 : 1;
+  if (!h || h.node >= 0) return null;
+  const E = g.edges[h.edge];
+  if (E.width < 15 || E.lanes !== 1 || E.oneway !== 0 || E.deck) return null;
+  const lane = laneOf(h.edge, back);
+  if (!g.drivable(lane)) return null;
+  const s = back === 0 ? h.s : E.length - h.s;
+  if (s < g.laneStart(lane) + PARK_CLEAR || s > g.laneEnd(lane) - PARK_CLEAR) return null;
+  // The grid's PARK_OFFSET from the middle, as far in from this road's kerb.
+  const k = kerbPose(g, lane, s, PARK_OFFSET - ROAD_WIDTH / 2, PARK_KERB);
+  if (!clear(k.x, k.z, avoid)) return null;
+  const d = len2(k.x - x, k.z - z);
+  if (d < lo || d > hi) return null;
+  out.x = k.x;
+  out.z = k.z;
+  out.heading = k.heading;
+  out.ix = out.iz = NaN;
+  out.dir = 0;
+  out.along = s;
   return out;
 }

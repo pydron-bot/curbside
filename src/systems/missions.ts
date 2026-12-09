@@ -549,10 +549,10 @@ const ROUTE_AT = 1;
  * toward that crossing (its driver's next one, at (x, z), is it) moves it on
  * to the next, round and round, so the turn taken there already heads for the one after.
  */
-export function routeLeg(route: ReadonlyArray<readonly [number, number]>, leg: number, x: number, z: number): number {
+export function routeLeg(route: ReadonlyArray<readonly [number, number]>, leg: number, x: number, z: number, reach = ROUTE_AT): number {
   if (route.length === 0) return 0;
   const at = route[leg % route.length];
-  return Math.abs(at[0] - x) < ROUTE_AT && Math.abs(at[1] - z) < ROUTE_AT ? (leg + 1) % route.length : leg % route.length;
+  return Math.abs(at[0] - x) < reach && Math.abs(at[1] - z) < reach ? (leg + 1) % route.length : leg % route.length;
 }
 
 // --- The two arcs ---------------------------------------------------------------

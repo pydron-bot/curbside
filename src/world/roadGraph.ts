@@ -597,6 +597,25 @@ export class RoadGraph {
     return best >= 0 ? best : from ^ 1;
   }
 
+  /**
+   * Arriving on `from`, a lane out that does NOT lead toward node `goal`
+   * (a driver lost in smoke): a uniform pick among the others, never a
+   * U-turn unless there's nothing else.
+   */
+  stepAway(from: number, goal: number, rand: () => number): number {
+    const right = this.stepToward(from, goal);
+    const outs = this.lanesFrom(this.laneTo(from), LANES);
+    let pick = right;
+    let n = 0;
+    for (const lane of outs) {
+      if (lane === right || laneEdge(lane) === laneEdge(from)) continue;
+      n++;
+      if (rand() * n < 1) pick = lane;
+    }
+    if (n === 0 && right !== (from ^ 1) && outs.includes(from ^ 1)) return from ^ 1;
+    return pick;
+  }
+
   /** Pick a lane out at the end of `from`, weighted toward straight on; never a U-turn unless it's a dead end. */
   chooseNext(from: number, rand: () => number): number {
     const at = this.laneTo(from);

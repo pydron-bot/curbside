@@ -25,7 +25,7 @@ import { forwardSpeed, type VehicleControls, type VehicleState } from '../entiti
 import { canLeave, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
 import type { PedAgent } from './crowd';
 import { routeToward, type PursuitDriver, type PursuitTarget } from './pursuit';
-import { driveAi, rerouteAi, startleDriver, type AiDriver, type Obstacle } from './traffic';
+import { driveAi, misrouteLanes, rerouteAi, startleDriver, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 
 /** The canister hisses into life this long after the throw, s. */
@@ -281,6 +281,14 @@ export function driveDazed(z: Daze, d: PursuitDriver, car: VehicleState, t: Purs
     road.cruise = WRONG_TURN_CRUISE;
     road.urgent = false;
     const c = driveAi(road, car, obstacles, rand, dt);
+    if (road.lanes) {
+      // On a road graph: the wrong lane out of the coming junction (wrongIx holds it), and snap out once on it.
+      if (Number.isNaN(z.wrongIx)) {
+        const lane = misrouteLanes(road, t.x, t.z, rand);
+        if (lane >= 0) z.wrongIx = lane;
+      } else if (road.lanes.lane === z.wrongIx) z.confused = 'none';
+      return c;
+    }
     if (road.phase === 'approach') {
       if (Number.isNaN(z.wrongIx)) {
         z.wrongIx = road.ix;

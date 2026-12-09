@@ -26,6 +26,7 @@
  * waits for detonate(): every charge out goes at once, a stuck one through
  * its car's own ignite → wreck → explosion sequence (systems/charges.ts).
  */
+import { kerbGraph } from '../world/kerbside';
 import type { EventBus } from '../core/events';
 import { CAR_BODY, VEHICLE_SPECS, isPoliceArchetype } from '../entities/vehicle';
 import {
@@ -617,7 +618,7 @@ export class Combat {
 
   /** A strip lands at (x, z), thrown or driven along (dirX, dirZ): across the road it goes. */
   private layStinger(x: number, z: number, dirX: number, dirZ: number, byPlayer: boolean, dropped: boolean): void {
-    const at = stingerAcross(x, z, dirX, dirZ, this.place);
+    const at = stingerAcross(x, z, dirX, dirZ, this.place, kerbGraph());
     this.stingers.lay(at, byPlayer);
     this.d.bus.emit({ type: 'stinger', x: at.x, z: at.z, ax: at.ax, az: at.az, length: STINGER_LENGTH, byPlayer, dropped });
   }

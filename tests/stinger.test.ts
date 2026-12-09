@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RoadGraph } from '../src/world/roadGraph';
 import { EventBus, type GameEvent } from '../src/core/events';
 import {
   CAR_BODY,
@@ -85,6 +86,21 @@ describe('stinger: laying it', () => {
   it('on an east-west road it lies north-south', () => {
     stingerAcross(30, BLOCK_SIZE + 2, 1, 0, at);
     expect(at).toMatchObject({ x: 30, z: BLOCK_SIZE + 2, ax: 0, az: 1 });
+  });
+
+  it('on a map\'s road it lies square across it wherever it runs, kept on the tarmac', () => {
+    // A diagonal road from (0, 0) to (100, 100), 12 m wide.
+    const g = new RoadGraph([{ x: 0, z: 0 }, { x: 100, z: 100 }], [{ a: 0, b: 1, kind: 'street', width: 12 }]);
+    stingerAcross(50, 50, 1, 0, at, g);
+    expect(Math.abs(at.ax * Math.SQRT1_2 + at.az * Math.SQRT1_2)).toBeCloseTo(0); // across, not along
+    expect(at.x).toBeCloseTo(50);
+    // Near its kerb: pulled in so the strip's end is at the kerb.
+    stingerAcross(47, 53, 1, 0, at, g);
+    const off = Math.abs((at.x - 50) * -Math.SQRT1_2 + (at.z - 50) * Math.SQRT1_2);
+    expect(off + STINGER_LENGTH / 2).toBeCloseTo(6);
+    // Off the road: square to the throw.
+    stingerAcross(80, 10, 0, 1, at, g);
+    expect(at).toMatchObject({ x: 80, z: 10, ax: -1 });
   });
 
   it('in a junction or off the road, square to the way it was thrown', () => {

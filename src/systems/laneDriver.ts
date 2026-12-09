@@ -448,7 +448,7 @@ export function driveLanes(
   // Overtaking is only ever on a lane (a turn or a changed road ends it).
   if (r.turning || g.edges[laneEdge(r.lane)].lanes !== 1 || g.edges[laneEdge(r.lane)].oneway !== 0) r.pass = r.passWant = 0;
   const passShift = r.pass > 0 ? -2 * offsetOf(g, r.lane, 0) * r.pass : 0;
-  routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q, yielding ? YIELD_SHIFT : 0);
+  routeAhead(g, r, LOOKAHEAD + Math.max(0, vF) * LOOKAHEAD_PER_MS, Q, yielding && !signals?.kerbWorks(r.lane) ? YIELD_SHIFT : 0);
   if (passShift !== 0) {
     Q.x += -Q.tz * passShift;
     Q.z += Q.tx * passShift;
@@ -708,6 +708,14 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
       }
       // Re-pick the coming turn now, unless already in it.
       if (!r.turning) chooseNext(g, r, NO_RAND);
+    },
+    misroute(ai, x, z, rand) {
+      const r = ai.lanes;
+      if (!r || r.turning) return -1;
+      r.goal = r.goalEdge = -1;
+      r.next = g.stepAway(r.lane, g.nearestNode(x, z), rand);
+      r.deadEnd = laneEdge(r.next) === laneEdge(r.lane);
+      return r.next;
     },
   };
 }

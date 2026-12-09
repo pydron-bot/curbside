@@ -130,6 +130,8 @@ export interface LaneHooks {
   reroute(ai: AiDriver, car: VehicleState, rand: () => number): void;
   /** Take the turns that lead toward (x, z) from now on (a pursuit following the roads); `y`: the floor it's on (a deck's). */
   aimAt(ai: AiDriver, x: number, z: number, y?: number): void;
+  /** Take a wrong turn at the coming junction (anything but toward (x, z)); the lane it'll be on after it, or −1 if it's already mid-turn. */
+  misroute(ai: AiDriver, x: number, z: number, rand: () => number): number;
 }
 
 let laneHooks: LaneHooks | null = null;
@@ -139,6 +141,11 @@ export function aimLanes(ai: AiDriver, x: number, z: number, y?: number): boolea
   if (!laneHooks) return false;
   laneHooks.aimAt(ai, x, z, y);
   return true;
+}
+
+/** On a road graph, a wrong turn at `ai`'s coming junction (systems/smoke.ts): the lane after it, −1 if mid-turn, NaN on the grid. */
+export function misrouteLanes(ai: AiDriver, x: number, z: number, rand: () => number): number {
+  return laneHooks ? laneHooks.misroute(ai, x, z, rand) : NaN;
 }
 
 /** On a road graph: spawns go on the lane nearest a point itself, not the grid's 64 m lattice. */

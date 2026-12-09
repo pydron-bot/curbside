@@ -48,7 +48,7 @@ import {
 } from '../../systems/deliveries';
 import { kerbOf, type Kerb } from '../../systems/incidents';
 import { routeToward } from '../../systems/pursuit';
-import { driveAi, rerouteAi, type Obstacle } from '../../systems/traffic';
+import { aimLanes, driveAi, rerouteAi, type Obstacle } from '../../systems/traffic';
 import type { VehicleControls } from '../../entities/vehicle';
 import { BUS_PULL_IN, pickParkingSpot, roadPoint, type RoadSpot } from '../../world/streetSpots';
 import type { SceneDriver, Vehicle } from '../population';
@@ -378,7 +378,9 @@ export class Deliveries implements Scene {
       life.d.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;
     }
-    if (ai.phase === 'approach') {
+    // On a map's roads the lanes steer for the stop; on the grid, the turn at each junction.
+    if (aimLanes(ai, r.gx, r.gz)) this.approach(r, v);
+    else if (ai.phase === 'approach') {
       ai.next = routeToward(ai.ix, ai.iz, ai.dir, r.gx, r.gz);
       this.approach(r, v);
     }

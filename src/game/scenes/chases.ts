@@ -69,6 +69,7 @@ import {
   type ChaseEnd,
   type ChaseKind,
 } from '../../systems/trafficScenes';
+import { kerbGraph } from '../../world/kerbside';
 import { trafficPaint, type CrowdPed, type SceneDriver, type Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { ServiceRun, holdStill, type ServiceSpec } from './service';
@@ -858,7 +859,7 @@ export class Chases implements Scene {
           c.aimIn = 0.6;
           const cop = this.nearestCop(c, a.s.x, a.s.z);
           if (cop) {
-            const ax = fleeAxis(a.s.x, a.s.z, cop.x, cop.z, this.axis);
+            const ax = fleeAxis(a.s.x, a.s.z, cop.x, cop.z, this.axis, kerbGraph());
             a.mode = 'flee';
             a.cower = 0;
             a.fleeX = ax.x;

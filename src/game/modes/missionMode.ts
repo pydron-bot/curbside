@@ -51,7 +51,7 @@ import { buildMissions } from '../../systems/missionsData';
 import type { DialogueCard } from '../../ui/progressScreens';
 import type { BlipOptions } from '../../ui/radar';
 import { fmt } from '../../ui/scoreHud';
-import { driverFor } from '../../systems/traffic';
+import { aimLanes, driverFor } from '../../systems/traffic';
 import { BLOCK_SIZE, type Rect } from '../../world/city';
 import { STORY_BODIES, type BodyKind } from '../bodies';
 import type { CrowdPed, Vehicle } from '../population';
@@ -62,6 +62,8 @@ import { len2 } from '../../core/len';
 import type { LabelSink } from '../debugLabels';
 import { WEAPONS } from '../../systems/weapons';
 
+/** On a map's roads, a routed car is at its crossing within this, m (it drives its lane, not the junction's middle). */
+const LANE_ROUTE_AT = 10;
 /** Answering: on foot this close, or stopped in a car this close, m. */
 const ANSWER_FOOT = 2.4;
 const ANSWER_CAR = 6.5;
@@ -630,7 +632,14 @@ export class MissionMode implements Mode {
       if (c.wake > 0 && (len2(v.sim.x - at.x, v.sim.z - at.z) < c.wake || v.damage.health < v.damage.maxHealth)) this.drive(c);
       const ai = v.ai;
       const route = c.route;
-      if (!ai || !route || route.length === 0 || ai.phase !== 'approach') continue;
+      if (!ai || !route || route.length === 0) continue;
+      if (ai.lanes) {
+        // On a map's roads: on to the next crossing once at this one, the lanes steering for it.
+        c.leg = routeLeg(route, c.leg, v.sim.x, v.sim.z, LANE_ROUTE_AT);
+        aimLanes(ai, route[c.leg][0], route[c.leg][1]);
+        continue;
+      }
+      if (ai.phase !== 'approach') continue;
       c.leg = routeLeg(route, c.leg, ai.ix * BLOCK_SIZE, ai.iz * BLOCK_SIZE);
       const wp = route[c.leg];
       ai.next = routeToward(ai.ix, ai.iz, ai.dir, wp[0], wp[1]);

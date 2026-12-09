@@ -9,7 +9,8 @@
 import { driverDoorPosition, speed } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { resumeWalking, scare, spawnPed } from '../../systems/crowd';
+import { activeWalks, resumeWalking, scare, spawnPed } from '../../systems/crowd';
+import { walkSpot } from '../../systems/sidewalks';
 import type { BlipOptions } from '../../ui/radar';
 import { fmt } from '../../ui/scoreHud';
 import { BLOCKS_PER_SIDE, type Rect } from '../../world/city';
@@ -148,8 +149,16 @@ export class TaxiMode implements Mode {
   private destination(x: number, z: number): { x: number; z: number } {
     const rand = this.ctx.deps.rand;
     let p = { x: 0, z: 0 };
+    const walks = activeWalks();
     for (let i = 0; i < 60; i++) {
-      p = pavement(Math.floor(rand() * BLOCKS_PER_SIDE), Math.floor(rand() * BLOCKS_PER_SIDE), Math.floor(rand() * 4), 0.2 + rand() * 0.6);
+      if (walks) {
+        // On a map's roads: the sidewalk nearest a point that far off, any way.
+        const a = rand() * Math.PI * 2;
+        const r = TRIP_RANGE[0] + rand() * (TRIP_RANGE[1] - TRIP_RANGE[0]);
+        const w = walkSpot(walks, x + Math.sin(a) * r, z + Math.cos(a) * r, 80);
+        if (!w) continue;
+        p = { x: w.x, z: w.z };
+      } else p = pavement(Math.floor(rand() * BLOCKS_PER_SIDE), Math.floor(rand() * BLOCKS_PER_SIDE), Math.floor(rand() * 4), 0.2 + rand() * 0.6);
       const d = len2(p.x - x, p.z - z);
       if (d >= TRIP_RANGE[0] && d <= TRIP_RANGE[1]) break;
     }

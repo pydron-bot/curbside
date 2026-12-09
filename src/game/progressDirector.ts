@@ -61,6 +61,7 @@ import { len2 } from '../core/len';
 import { settings } from '../core/settings';
 import { content } from './content';
 import { GRAPH_WORLD } from '../world/mapChoice';
+import { worldMap } from '../world/worldMap';
 
 /** Stand on the safehouse door this long to open the shop, s. */
 const SHOP_HOLD = 0.4;
@@ -104,8 +105,8 @@ export class ProgressDirector implements ModeCtx {
   /** CRED, LEVEL UP and the perks' effects. */
   readonly cred: CredKeeper;
   private readonly modes: Mode[];
-  /** The grid city: taxi fares and the Chaos Run (they find their way by its blocks) run only there. */
-  private readonly grid = !GRAPH_WORLD;
+  /** The City: taxi fares and the Chaos Run count toward its 100% (they run on every map; elsewhere they're extras). */
+  private readonly cityExtras = !GRAPH_WORLD || worldMap()?.id === 'city';
   private readonly props: ProgressProps;
   private readonly bank = new ChainBank();
   private readonly results: ResultsCard;
@@ -172,12 +173,12 @@ export class ProgressDirector implements ModeCtx {
     // The opening before the missions: it starts its job, and sees the player get in before the job does.
     // Each runs where the map's content has its part (the rest are built, as other code holds them, but never run).
     const has: Array<[Mode, boolean]> = [
-      [this.chaos, this.grid],
+      [this.chaos, true],
       [this.frenzies, ACTIVE_FRENZIES.length > 0],
       [this.races, RACES.length > 0],
       [this.opening, OPENING_JOB !== null],
       [this.missions, this.missions.missions.length > 0],
-      [this.taxi, this.grid],
+      [this.taxi, true],
       [this.lift, true],
       [this.service, true],
       [this.delivery, true],
@@ -242,10 +243,7 @@ export class ProgressDirector implements ModeCtx {
 
   /** What the title (and the pause menu's OBSERVE) offers this save: with no story to pass, the extras are open. */
   get offer(): TitleOffer {
-    const o = titleOffer(this.progress.data, settings.testTools);
-    // The Chaos Run is the grid city's.
-    if (!this.grid) o.sideModes = false;
-    return o;
+    return titleOffer(this.progress.data, settings.testTools);
   }
 
   get focusRing(): boolean {
@@ -591,8 +589,8 @@ export class ProgressDirector implements ModeCtx {
           packages: PACKAGE_COUNT,
           races: RACES.map((r) => r.id),
           exportOrders: this.exports.docks ? ORDERS_PER_LIST : 0,
-          taxi: this.grid,
-          chaosRun: this.grid,
+          taxi: this.cityExtras,
+          chaosRun: this.cityExtras,
         })
       : null;
     // Locked side modes aren't listed as things to do yet: STILL TO COME says when they open.
@@ -609,10 +607,10 @@ export class ProgressDirector implements ModeCtx {
         {
           title: 'BEST',
           rows: [
-            ...sideOnly(this.grid ? [{ label: 'Chaos Run', value: n(p.best(CHAOS_RUN_ID)), medal: p.medal(CHAOS_RUN_ID) }] : []),
+            ...sideOnly([{ label: 'Chaos Run', value: n(p.best(CHAOS_RUN_ID)), medal: p.medal(CHAOS_RUN_ID) }]),
             { label: 'Free roam run', value: n(p.best('free')) },
             ...sideOnly(RACES.map((r) => ({ label: r.name, value: s.raceTimes[r.id] !== undefined ? formatRaceTime(s.raceTimes[r.id]) : '—', medal: p.medal(r.id) }))),
-            ...sideOnly(this.grid ? [{ label: 'Best taxi streak', value: `${s.taxi.bestStreak}` }] : []),
+            ...sideOnly([{ label: 'Best taxi streak', value: `${s.taxi.bestStreak}` }]),
           ],
         },
         {
@@ -642,7 +640,7 @@ export class ProgressDirector implements ModeCtx {
 
   /** Has the map content PROGRESS counts (a story, activities, collectibles)? */
   private hasStory(): boolean {
-    return this.grid || this.missions.missions.length > 0 || ACTIVE_FRENZIES.length > 0 || PACKAGE_COUNT > 0 || RACES.length > 0 || this.exports.docks !== null;
+    return this.cityExtras || this.missions.missions.length > 0 || ACTIVE_FRENZIES.length > 0 || PACKAGE_COUNT > 0 || RACES.length > 0 || this.exports.docks !== null;
   }
 
   /** PROGRESS's story and activities: the parts the map has. */
@@ -672,7 +670,7 @@ export class ProgressDirector implements ModeCtx {
         ...(PACKAGE_COUNT ? [{ label: 'Hidden packages', value: `${s.packages.length}/${PACKAGE_COUNT}`, bar: s.packages.length / PACKAGE_COUNT }] : []),
         ...sideOnly([
           ...(RACES.length ? [{ label: 'Races with a medal', value: `${medalRaces}/${RACES.length}`, bar: medalRaces / RACES.length }] : []),
-          ...(this.grid ? [{ label: 'Taxi fares', value: `${st.fares}`, bar: st.fares / TAXI_GOAL }] : []),
+          { label: 'Taxi fares', value: `${st.fares}`, bar: st.fares / TAXI_GOAL },
           ...(this.exports.docks ? [{ label: 'Cars exported', value: `${st.exportsDelivered}`, bar: s.exports.lists > 0 ? 1 : s.exports.done.length / ORDERS_PER_LIST }] : []),
         ]),
       ],

@@ -10,7 +10,7 @@
 import type { Rect } from './city';
 import { obbRect, type LowKeyIsland } from './lowKey';
 import { kerbPose, newKerb } from './kerbside';
-import { laneOf } from './roadGraph';
+import { laneBack, laneOf, type RoadHit } from './roadGraph';
 import type { BusStop } from './streetStops';
 import type { StreetProp } from './streetProps';
 import { len2 } from '../core/len';
@@ -21,8 +21,12 @@ const WAIT_OUT = 2.0;
 const BUS_OUT = -1.7;
 /** Stops at least this far apart, m, and this far from a junction; this many at most. */
 const APART = 140;
-const CLEAR = 28;
+const CLEAR = 20;
 const MAX_STOPS = 10;
+/** Past MAX_STOPS on a big map: a stop per this many drivable lanes at most. */
+const LANES_PER_STOP = 12;
+/** A content shelter: tried this far either way from its place, m. */
+const FIXED_NUDGE = [0, -3, 3, -6, 6] as const;
 /** Tried this far either way along from the stretch's middle, m. */
 const NUDGE = [0, -12, 12, -24, 24] as const;
 /** Clear of the stations' doors (their bays), m. */
@@ -47,7 +51,7 @@ export interface IslandStops {
  * a point (no sea, building, crate); the island's own street props are
  * checked here.
  */
-export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: number, r: number) => boolean): IslandStops {
+export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: number, r: number) => boolean, fixed: ReadonlyArray<{ x: number; z: number }> = []): IslandStops {
   const g = island.graph;
   const out: IslandStops = { stops: [], props: [], solids: [] };
   // Longest stretches first: the boulevard's and the streets' (not the causeways', nor the lanes').
@@ -64,37 +68,51 @@ export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: n
   const stations = [island.police, island.fire].filter((s) => s !== null);
   const K = newKerb();
   const at = (lane: number, s: number, out1: number, along = 0) => kerbPose(g, lane, s + along, out1, K);
+  /** A stop at `s` along `lane`: 'ok', 'skip' (not here: try along), or 'no' (not on this lane: too near another, or a station). */
+  const tryAt = (lane: number, s: number, own: boolean): 'ok' | 'skip' | 'no' => {
+    const p = at(lane, s, SHELTER_OUT);
+    const x = p.x;
+    const z = p.z;
+    if (!own && out.stops.some((o) => len2(o.x - x, o.z - z) < APART)) return 'no';
+    if (stations.some((o) => len2(o.x - x, o.z - z) < STATION_CLEAR)) return 'no';
+    // The shelter's ends and middle clear of the street furniture and whatever else.
+    let ok = true;
+    for (const a of [-1.3, 0, 1.3]) {
+      const q = at(lane, s, SHELTER_OUT, a);
+      if (!free(q.x, q.z, 0.45) || island.props.some((o) => len2(o.x - q.x, o.z - q.z) < 1.4)) ok = false;
+    }
+    const w = at(lane, s, WAIT_OUT);
+    if (!ok || !free(w.x, w.z, 0.4)) return 'skip';
+    const wx = w.x;
+    const wz = w.z;
+    const bus = at(lane, s, BUS_OUT);
+    const toRoad = bus.heading + Math.PI / 2;
+    const facing = Math.atan2(Math.sin(toRoad), Math.cos(toRoad));
+    out.stops.push({ x, z, heading: facing, waitX: wx, waitZ: wz, stopX: bus.x, stopZ: bus.z, stopHeading: bus.heading, dir: 0, ix: 0, iz: 0, lane, laneS: s });
+    out.props.push({ kind: 'bus_shelter', x, z, heading: facing, scale: 1, phase: 0, eastWest: false });
+    const sn = Math.sin(facing);
+    const cs = Math.cos(facing);
+    for (const [lx, lz, hx, hz] of WALLS) out.solids.push(obbRect({ cx: x + cs * lx + sn * lz, cz: z - sn * lx + cs * lz, hx, hz, rot: facing }));
+    return 'ok';
+  };
+  // The content's shelters (someone in a job waits at one) first, on the lane beside each.
+  const hit: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+  for (const f of fixed) {
+    const h = g.nearest(f.x, f.z, 30, hit);
+    if (!h || h.node >= 0) continue;
+    // Lane 0 keeps to the right of a→b (positive lateral).
+    const lane = laneOf(h.edge, h.lateral >= 0 ? 0 : 1);
+    if (!g.drivable(lane)) continue;
+    const s = laneBack(lane) === 0 ? h.s : g.edges[h.edge].length - h.s;
+    for (const d of FIXED_NUDGE) if (tryAt(lane, s + d, true) !== 'skip') break;
+  }
+  // A big map's streets get more (a city's: about one a block or two), as far apart.
+  const most = Math.max(MAX_STOPS, Math.round(lanes.length / LANES_PER_STOP));
   for (const lane of lanes) {
-    if (out.stops.length >= MAX_STOPS) break;
+    if (out.stops.length >= most) break;
     if (room(lane) < 2 * CLEAR) continue;
     const mid = (g.laneStart(lane) + g.laneEnd(lane)) / 2;
-    for (const d of NUDGE) {
-      const s = mid + d;
-      const p = at(lane, s, SHELTER_OUT);
-      const x = p.x;
-      const z = p.z;
-      if (out.stops.some((o) => len2(o.x - x, o.z - z) < APART)) break;
-      if (stations.some((o) => len2(o.x - x, o.z - z) < STATION_CLEAR)) break;
-      // The shelter's ends and middle clear of the street furniture and whatever else.
-      let ok = true;
-      for (const a of [-1.3, 0, 1.3]) {
-        const q = at(lane, s, SHELTER_OUT, a);
-        if (!free(q.x, q.z, 0.7) || island.props.some((o) => len2(o.x - q.x, o.z - q.z) < 1.4)) ok = false;
-      }
-      const w = at(lane, s, WAIT_OUT);
-      if (!ok || !free(w.x, w.z, 0.4)) continue;
-      const wx = w.x;
-      const wz = w.z;
-      const bus = at(lane, s, BUS_OUT);
-      const toRoad = bus.heading + Math.PI / 2;
-      const facing = Math.atan2(Math.sin(toRoad), Math.cos(toRoad));
-      out.stops.push({ x, z, heading: facing, waitX: wx, waitZ: wz, stopX: bus.x, stopZ: bus.z, stopHeading: bus.heading, dir: 0, ix: 0, iz: 0, lane, laneS: s });
-      out.props.push({ kind: 'bus_shelter', x, z, heading: facing, scale: 1, phase: 0, eastWest: false });
-      const sn = Math.sin(facing);
-      const cs = Math.cos(facing);
-      for (const [lx, lz, hx, hz] of WALLS) out.solids.push(obbRect({ cx: x + cs * lx + sn * lz, cz: z - sn * lx + cs * lz, hx, hz, rot: facing }));
-      break;
-    }
+    for (const d of NUDGE) if (tryAt(lane, mid + d, false) !== 'skip') break;
   }
   return out;
 }

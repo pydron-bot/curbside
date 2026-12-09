@@ -26,6 +26,13 @@ import { placeIslandBusStops } from './islandStops';
 import { clutterIsland, type Taken } from './islandClutter';
 import { polesOf, type StreetProps } from './streetProps';
 import { cityBuildings, isCityLot, urbanCells, urbanZones, type UrbanZone } from './cityLots';
+import { placeGraphRoadworks } from './roadworks';
+import { placeMapLandmarks } from './landmarkProps';
+import { LANDMARK_KNOCK_ID } from './dressing';
+import type { Knockable } from './streetProps';
+import { mapContent } from '../game/content';
+import type { Placer } from './kerbs';
+import { keyedStream } from './random';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
 import type { VehicleArchetype } from '../entities/vehicle';
@@ -134,18 +141,22 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
       island.props.every((p) => Math.hypot(p.x - x, p.z - z) > CART_CLEAR),
   );
   island.props.push(...carts.props);
+  // Road works on the streets wide enough for them (roadworks.ts): cones, barrels and kit at the kerb.
+  const works = placeGraphRoadworks(island.graph, keyedStream(island.seed, 0x60ad, 0, 0), streetPlacer(island, (x, z) => water.wet(x, z) || urbanAt(x, z)));
   const knockables: KnockableItem[] = [];
   const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...carts.solids];
   island.props.forEach((p, i) => {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
-  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), poles: island.posts, roadworks: [], vendors: carts.vendors, busStops: [], propEditProblems: [] };
+  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), poles: island.posts, roadworks: works, vendors: carts.vendors, busStops: [], propEditProblems: [] };
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
-  // Bus shelters along the boulevard and the streets (scenes/buses.ts runs the buses to them).
+  // Bus shelters along the boulevard and the streets (scenes/buses.ts runs the buses to them), the content's own first.
+  const play = mapContent(map);
   const busStops = placeIslandBusStops(
     island,
     (x, z, r) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, r)) && !solids.some((o) => inRect(o, x, z, r)) && extras.pickups.every((p) => Math.hypot(p.x - x, p.z - z) > r + 1.5),
+    play.shelters,
   );
   island.props.push(...busStops.props);
   solids.push(...busStops.solids);
@@ -165,9 +176,24 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     if (r !== undefined) street.knockables.push({ prop: id, x: p.x, z: p.z, radius: r });
     if (r !== undefined) knockables.push({ id, kind: p.kind, x: p.x, z: p.z, radius: r });
   }
-  const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
+  // The content's landmarks: the export bay, the safehouse door, the payphones, the race gantries.
+  const marks = placeMapLandmarks({
+    graph: island.graph,
+    walls: island.obstacles,
+    docks: play.docks,
+    safehouse: play.safehouse,
+    payphones: play.payphones,
+    raceStarts: play.races.map((r) => ({ x: r.points[0][0], z: r.points[0][1], heading: r.start.heading })),
+  });
+  const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: [...extras.solids, ...marks.solids], knockables: [] as Knockable[], avoid: marks.avoid };
+  for (const k of marks.knockables) {
+    const prop = landmarks.props.push(marks.props[k.prop]) - 1;
+    landmarks.knockables.push({ ...k, prop });
+    knockables.push({ id: LANDMARK_KNOCK_ID + prop, kind: marks.props[k.prop].kind, x: k.x, z: k.z, radius: k.radius });
+  }
+  marks.props.forEach((p, i) => marks.knockables.some((k) => k.prop === i) || landmarks.props.push(p));
   // The lamp posts knock down (their boxes are in island.obstacles); the power poles hold up wires, so they stay.
-  const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables, poles: polesOf(street) };
+  const dressing: Dressing = { street, landmarks, solids: [...solids, ...landmarks.solids], knockables, poles: polesOf(street) };
 
   // The stations on the boulevard (world/lowKey.ts takeStations); the spawn stands in if a seed had no shop to spare.
   const station = island.police ?? { x: island.spawn.x, z: island.spawn.z, heading: 0 };
@@ -186,4 +212,42 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   useAreas(island.areas, areaOf);
   const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
   return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban };
+}
+
+/** Cell size of streetPlacer's lookup of what's already standing, m. */
+const PLACER_CELL = 4;
+
+/** A street-prop placer over the island (roadworks.ts): clear of its lots, its props and `blocked` ground (`clearRoad` takes the kerb strip, so not `blocked` there). */
+function streetPlacer(island: LowKeyIsland, blocked: (x: number, z: number) => boolean): Placer {
+  const cells = new Map<number, number[]>();
+  const key = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
+  const add = (x: number, z: number) => {
+    const k = key(Math.floor(x / PLACER_CELL), Math.floor(z / PLACER_CELL));
+    const list = cells.get(k);
+    if (list) list.push(x, z);
+    else cells.set(k, [x, z]);
+  };
+  for (const p of island.props) add(p.x, p.z);
+  const near = (x: number, z: number, r: number): boolean => {
+    const c0 = Math.floor((x - r - 1) / PLACER_CELL), c1 = Math.floor((x + r + 1) / PLACER_CELL);
+    const r0 = Math.floor((z - r - 1) / PLACER_CELL), r1 = Math.floor((z + r + 1) / PLACER_CELL);
+    for (let cx = c0; cx <= c1; cx++) {
+      for (let cz = r0; cz <= r1; cz++) {
+        const list = cells.get(key(cx, cz));
+        if (!list) continue;
+        for (let i = 0; i < list.length; i += 2) if (Math.hypot(list[i] - x, list[i + 1] - z) < r + 0.5) return true;
+      }
+    }
+    return false;
+  };
+  const clearRoad = (x: number, z: number, r: number) => !near(x, z, r) && !island.obstacles.some((o) => inRect(o, x, z, r)) && !island.graph.underDeck(x, z, 4);
+  return {
+    clear: (x, z, r) => clearRoad(x, z, r) && !blocked(x, z),
+    clearRoad,
+    put(kind, x, z, heading, scale = 1, phase = 0, tint) {
+      add(x, z);
+      return island.props.push({ kind, x, z, heading, scale, phase, eastWest: false, ...(tint ? { tint } : {}) }) - 1;
+    },
+    claim: (x, z) => add(x, z),
+  };
 }

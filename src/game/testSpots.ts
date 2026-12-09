@@ -8,6 +8,11 @@
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, inCoreBlock, type City } from '../world/city';
 import type { District } from '../world/districts';
 import { LANE_OFFSET } from '../world/roads';
+import { kerbGraph } from '../world/kerbside';
+import { SIDEWALK_W } from '../world/lowKey';
+import { laneOf, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
+import { activeWalks } from '../systems/crowd';
+import { walkSpot } from '../systems/sidewalks';
 
 export interface Spot {
   x: number;
@@ -39,12 +44,19 @@ export function nearestLine(v: number): number {
 
 /** Is (x, z) on a road or a pavement (anywhere a person can stand in the street)? */
 export function walkable(x: number, z: number): boolean {
+  const g = kerbGraph();
+  if (g) {
+    const h = g.nearest(x, z, 60, HIT);
+    return h !== null && h.dist <= (h.node >= 0 ? g.nodes[h.node].radius : g.edges[h.edge].width / 2) + SIDEWALK_W;
+  }
   if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return false;
   return Math.abs(x - nearestLine(x)) <= WALK_BAND || Math.abs(z - nearestLine(z)) <= WALK_BAND;
 }
 
 /** Is (x, z) on the carriageway (between the kerbs)? */
 export function onRoad(x: number, z: number): boolean {
+  const g = kerbGraph();
+  if (g) return g.onRoad(x, z);
   if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return false;
   return Math.abs(x - nearestLine(x)) <= ROAD_WIDTH / 2 || Math.abs(z - nearestLine(z)) <= ROAD_WIDTH / 2;
 }
@@ -59,9 +71,16 @@ const RING_POINTS = 12;
  * nearest pavement. Null if nothing near is clear.
  */
 export function snapOnFoot(x: number, z: number, free: Free, out: Spot = { x: 0, z: 0, heading: 0 }): Spot | null {
-  let px = clamp(x, -EDGE, EDGE);
-  let pz = clamp(z, -EDGE, EDGE);
-  if (!walkable(px, pz)) {
+  const walks = kerbGraph() && activeWalks();
+  let px = walks ? x : clamp(x, -EDGE, EDGE);
+  let pz = walks ? z : clamp(z, -EDGE, EDGE);
+  if (walks && !walkable(px, pz)) {
+    // On a map's roads: out to the nearest sidewalk.
+    const w = walkSpot(walks, px, pz, 400);
+    if (!w) return null;
+    px = w.x;
+    pz = w.z;
+  } else if (!walkable(px, pz)) {
     // In a block's interior: out to the pavement of the nearer side.
     const dx = px - nearestLine(px);
     const dz = pz - nearestLine(pz);
@@ -130,6 +149,8 @@ function outOfJunction(along: number, toward: number): number {
  * the lane, then the other lane. Null if the road there is jammed.
  */
 export function snapToLane(x: number, z: number, free: Free, out: Spot = { x: 0, z: 0, heading: 0 }): Spot | null {
+  const g = kerbGraph();
+  if (g) return graphLane(g, x, z, free, out);
   const lx = nearestLine(x);
   const lz = nearestLine(z);
   // The nearer road: a north–south one (x = lx) or an east–west one (z = lz).
@@ -157,6 +178,7 @@ export function spawnBeside(x: number, z: number, heading: number, free: Free, m
   const lx = nearestLine(x);
   const lz = nearestLine(z);
   const p: Spot = { x: 0, z: 0, heading: 0 };
+  const g = kerbGraph();
   let best = Infinity;
   const consider = (tx: number, tz: number, h: number) => {
     const d = Math.hypot(tx - x, tz - z);
@@ -166,7 +188,17 @@ export function spawnBeside(x: number, z: number, heading: number, free: Free, m
     out.z = tz;
     out.heading = h;
   };
-  for (const northSouth of [true, false]) {
+  const hit = g?.nearest(x, z, max + 10, HIT);
+  if (g && hit) {
+    // On a map's roads: both lanes of the nearest road (out of the junction discs).
+    const e = hit.node >= 0 ? g.nodes[hit.node].edges[0] : hit.edge;
+    for (const back of [0, 1] as const) {
+      const lane = laneOf(e, back);
+      const s0 = back === 0 ? hit.s : g.edges[e].length - hit.s;
+      for (let step = -max; step <= max; step += 3) if (lanePoint2(g, lane, s0 + step, p)) consider(p.x, p.z, p.heading);
+    }
+  }
+  for (const northSouth of g ? [] : [true, false]) {
     const line = northSouth ? lx : lz;
     const along = northSouth ? z : x;
     for (const side of [1, -1]) {
@@ -197,6 +229,13 @@ export function districtCentre(city: City, district: District): { x: number; z: 
   let x = 0;
   let z = 0;
   let n = 0;
+  // A map's city: the middle of the district's buildings.
+  for (const b of city.blocks.length ? [] : city.buildings) {
+    if (b.district !== district) continue;
+    x += (b.minX + b.maxX) / 2;
+    z += (b.minZ + b.maxZ) / 2;
+    n++;
+  }
   for (const b of city.blocks) {
     if (b.district !== district || !inCoreBlock(b.bx, b.bz)) continue;
     x += (b.interior.minX + b.interior.maxX) / 2;
@@ -204,4 +243,36 @@ export function districtCentre(city: City, district: District): { x: number; z: 
     n++;
   }
   return n ? { x: x / n, z: z / n } : { x: 0, z: 0 };
+}
+
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const POSE: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+
+/** On a map's roads: the point `s` m along `lane` in its first lane, facing its way; false if it's not drivable there or within CLEAR_OF_JUNCTION of a junction's disc. */
+function lanePoint2(g: RoadGraph, lane: number, s: number, out: Spot): boolean {
+  if (!g.drivable(lane) || s < g.laneStart(lane) + 4 || s > g.laneEnd(lane) - 4) return false;
+  const p = g.lanePose(lane, s, g.laneOffset(lane >> 1), POSE);
+  out.x = p.x;
+  out.z = p.z;
+  out.heading = Math.atan2(p.tx, p.tz);
+  return true;
+}
+
+/** snapToLane on a map's roads: the nearest road's lane on the near side, along it, then the other. */
+function graphLane(g: RoadGraph, x: number, z: number, free: Free, out: Spot): Spot | null {
+  const hit = g.nearest(x, z, 400, HIT);
+  if (!hit) return null;
+  const e = hit.node >= 0 ? g.nodes[hit.node].edges[0] : hit.edge;
+  // The lane on the right of a→b is lane 0 (traffic keeps right).
+  const near: 0 | 1 = hit.node >= 0 || hit.lateral >= 0 ? 0 : 1;
+  const sA = hit.node >= 0 ? (g.edges[e].a === hit.node ? 0 : g.edges[e].length) : hit.s;
+  for (const back of [near, near === 0 ? 1 : 0] as const) {
+    const lane = laneOf(e, back);
+    const s0 = back === 0 ? sA : g.edges[e].length - sA;
+    const lo = g.laneStart(lane) + 4;
+    const hi = g.laneEnd(lane) - 4;
+    const s = Math.max(lo, Math.min(hi, s0));
+    for (const step of LANE_STEPS) if (lanePoint2(g, lane, s + step, out) && free(out.x, out.z, CAR_R)) return out;
+  }
+  return null;
 }

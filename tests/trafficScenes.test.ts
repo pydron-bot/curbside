@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RoadGraph } from '../src/world/roadGraph';
 import { VEHICLE_BODIES, VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleArchetype, type VehicleState } from '../src/entities/vehicle';
 import { collideVehicles } from '../src/systems/physics';
 import { createDriver, driveAi, vehicleObstacles, type Obstacle } from '../src/systems/traffic';
@@ -61,6 +62,15 @@ describe('ambient police chases', () => {
     expect(fleeAxis(66, 20, 66, 10, out)).toEqual({ x: 0, z: 1 });
     // On an east-west road (z = 0), the cop to the east: run west.
     expect(fleeAxis(30, 3, 40, 2, out)).toEqual({ x: -1, z: 0 });
+  });
+
+  it('send a suspect along a map\'s road, whatever way it runs', () => {
+    const out = { x: 0, z: 0 };
+    const g = new RoadGraph([{ x: 0, z: 0 }, { x: 100, z: 100 }], [{ a: 0, b: 1, kind: 'street', width: 12 }]);
+    // Beside the diagonal road, the cop up it (toward (100, 100)): run down it.
+    fleeAxis(52, 48, 60, 62, out, g);
+    expect(out.x).toBeCloseTo(-Math.SQRT1_2);
+    expect(out.z).toBeCloseTo(-Math.SQRT1_2);
   });
 
   it('end in an escape when the chase runs too long or gets lost far off', () => {

@@ -17,6 +17,8 @@
 import { BLOCK_SIZE } from '../world/city';
 import { LANE_OFFSET } from '../world/roads';
 import type { BusStop } from '../world/streetStops';
+import { kerbGraph } from '../world/kerbside';
+import type { Pose as GraphPose } from '../world/roadGraph';
 import type { SaveData } from './progressSave';
 import { content } from './content';
 
@@ -66,6 +68,8 @@ export interface OpeningPlan {
   road: { x: number; z: number; fx: number; fz: number; back: number; ahead: number; half: number };
 }
 
+const MID: GraphPose = { x: 0, z: 0, tx: 0, tz: 1 };
+
 /** The plan round shelter `s`. */
 export function openingPlan(s: BusStop): OpeningPlan {
   const h = s.stopHeading;
@@ -78,24 +82,30 @@ export function openingPlan(s: BusStop): OpeningPlan {
   ax /= al;
   az /= al;
   // The road's centreline beside the stop: the stop's offset from the junction's line, across.
-  const jx = s.ix * BLOCK_SIZE;
-  const jz = s.iz * BLOCK_SIZE;
+  // On a map's roads, the stop's lane says where the centreline is.
+  const g = s.lane !== undefined ? kerbGraph() : null;
+  const mid = g ? g.lanePose(s.lane!, s.laneS!, 0, MID) : null;
+  const jx = mid ? mid.x : s.ix * BLOCK_SIZE;
+  const jz = mid ? mid.z : s.iz * BLOCK_SIZE;
   const kerbSide = (s.stopX - jx) * ax + (s.stopZ - jz) * az;
   const cx = s.stopX - ax * kerbSide;
   const cz = s.stopZ - az * kerbSide;
+  const laneOff = g ? g.laneOffset(s.lane! >> 1) : LANE_OFFSET;
   // The getaway arrives along -f on the far lane and swerves across: it ends up nose-in toward the kerb.
   const crashHeading = Math.atan2(-fx + ax * 0.6, -fz + az * 0.6);
   return {
     stop: s,
     stand: { x: s.waitX + fx * STAND_AHEAD, z: s.waitZ + fz * STAND_AHEAD, heading: s.heading },
     crash: { x: cx + ax * CRASH_ACROSS + fx * CRASH_AHEAD, z: cz + az * CRASH_ACROSS + fz * CRASH_AHEAD, heading: crashHeading },
-    getaway: { x: cx - ax * LANE_OFFSET + fx * GETAWAY_AHEAD, z: cz - az * LANE_OFFSET + fz * GETAWAY_AHEAD, heading: Math.atan2(-fx, -fz) },
+    getaway: { x: cx - ax * laneOff + fx * GETAWAY_AHEAD, z: cz - az * laneOff + fz * GETAWAY_AHEAD, heading: Math.atan2(-fx, -fz) },
     road: { x: cx, z: cz, fx, fz, back: BUS_BACK + 20, ahead: GETAWAY_AHEAD + 50, half: 9 },
   };
 }
 
 /** Road ahead of a stop to the next junction's middle, m. */
 export function roomAhead(s: BusStop): number {
+  const g = s.lane !== undefined ? kerbGraph() : null;
+  if (g) return g.laneLength(s.lane!) - s.laneS!;
   const fx = Math.sin(s.stopHeading);
   const fz = Math.cos(s.stopHeading);
   return (s.ix * BLOCK_SIZE - s.stopX) * fx + (s.iz * BLOCK_SIZE - s.stopZ) * fz;

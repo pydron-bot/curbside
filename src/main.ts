@@ -278,6 +278,8 @@ const frameSystems = new FrameSystems();
 // --- Scene ---
 const scene = new Scene();
 const city = graphWorld ? graphWorld.city : buildCity(1337, ACTIVE_MAP);
+/** A map with the City's buildings (world/cityLots.ts) lives as the City does: its people, their lines, its density and kerbside parking. */
+const cityWays = !graphWorld || city.buildings.length > 0;
 expose('city', city);
 expose('graphWorld', graphWorld);
 const pickups = graphWorld ? graphWorld.extras.pickups : placePickups(1337, ACTIVE_MAP);
@@ -340,6 +342,7 @@ expose('signals', signals);
 look.props.signals = signals;
 // Drivers pulling over for a siren stay in lane past road works at the kerb.
 signals.setRoadworks(dressing.street.roadworks);
+graphSignals?.setRoadworks(dressing.street.roadworks);
 
 // --- Vehicles ---
 const vehicles: Vehicle[] = [];
@@ -407,7 +410,7 @@ const population = new Population(
 );
 expose('population', population);
 /** The townsfolk: Low Key's islanders (game/islanders.ts) or the city's people (game/citizens.ts); the crowd is them. */
-const islanders = graphWorld && !city.buildings.length ? new IslanderRoster(buildIslanders(graphWorld.island), islandPlaces(graphWorld.island), graphWorld.island.hospital) : cityRoster();
+const islanders = !cityWays ? new IslanderRoster(buildIslanders(graphWorld!.island), islandPlaces(graphWorld!.island), graphWorld!.island.hospital) : cityRoster();
 /** A city's people (the grid's, or a map's city buildings: world/cityLots.ts). */
 function cityRoster(): IslanderRoster {
   const town = buildCitizens(city, look.plans);
@@ -416,7 +419,7 @@ function cityRoster(): IslanderRoster {
 population.useRoster(islanders);
 expose('islanders', islanders);
 // Low Key's welcome sign (ui/welcomeSign.ts), up the first time a run starts on the island.
-const welcomeSign = graphWorld ? new WelcomeSign(document.body, WORLD_ENTRY.name, islanders.people.length) : null;
+const welcomeSign = !cityWays ? new WelcomeSign(document.body, WORLD_ENTRY.name, islanders.people.length) : null;
 expose('welcomeSign', welcomeSign);
 /** What the islanders remember of the player (game/islanderMemory.ts); loaded from the save once Progress is up. */
 const townMemory = islanders ? new IslanderMemory(islanders) : null;
@@ -521,8 +524,8 @@ function maintainPopulation(seed = false, parked = seed) {
     spawnView: observe?.spawnView(viewRect),
     keep: keepVehicles,
     // Low Key: a smaller town's traffic and crowd, on its road graph and sidewalks.
-    trafficScale: getQuality().trafficScale * trafficTestScale() * (graphWorld ? ISLAND_TRAFFIC : 1),
-    crowdScale: getQuality().crowdScale * crowdTestScale() * (graphWorld ? ISLAND_CROWD : cityMood.densityAt(at.x, at.z)),
+    trafficScale: getQuality().trafficScale * trafficTestScale() * (cityWays ? 1 : ISLAND_TRAFFIC),
+    crowdScale: getQuality().crowdScale * crowdTestScale() * (cityWays ? cityMood.densityAt(at.x, at.z) : ISLAND_CROWD),
     spawnWeight: cityMood.weight,
     seed,
     hour: look.time.hour,
@@ -712,8 +715,8 @@ expose('cityLife', cityLife);
 expose('inView', () => cityLife.inViewMeter.report());
 // Kerbside parking upkeep is the grid city's; Low Key tops up its own PARKED spots out of view; both maps stock the stations' bays.
 maintainCity = (seed) => {
-  if (!graphWorld) cityLife.maintain(seed);
-  else if (!seed) cityLife.maintainSpots(PARKED);
+  if (cityWays) cityLife.maintain(seed);
+  if (graphWorld && !seed) cityLife.maintainSpots(PARKED);
   cityLife.maintainBays();
 };
 // Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).
@@ -2035,7 +2038,7 @@ expose('labels', {
 });
 labels.bindKey(window);
 // The townsfolk's barks (game/islandBarks.ts; the city's or the island's lines) and their speech bubbles (ui/speechOverlay.ts).
-const barks = islanders ? new Barks(graphWorld ? BARK_LINES : CITY_BARK_LINES, islanders.people, rand) : null;
+const barks = islanders ? new Barks(cityWays ? CITY_BARK_LINES : BARK_LINES, islanders.people, rand) : null;
 // What the town's talking about (game/townNews.ts): passed on in small talk and conversation.
 const townNews = barks ? new TownNews(NEWS_LINES, (x, z) => DISTRICT_NAMES[districtAt(x, z)]) : null;
 if (townNews && barks) {
@@ -2078,7 +2081,7 @@ const islandTalk =
         crowd: population.crowd,
         people: islanders.people,
         places: islanders.places,
-        bank: graphWorld ? TALK_LINES : CITY_TALK_LINES,
+        bank: cityWays ? CITY_TALK_LINES : TALK_LINES,
         barks,
         memory: townMemory!,
         bus: events,
@@ -2094,7 +2097,7 @@ const islandTalk =
         afraid: (id) => memoryHooks?.afraid(id) ?? false,
         scare: (id) => memoryHooks?.scare(id, FEAR),
         news: townNews,
-        prompts: graphWorld ? KEY_PROMPTS : CITY_PROMPTS,
+        prompts: cityWays ? CITY_PROMPTS : KEY_PROMPTS,
         rand,
       })
     : null;
@@ -2121,12 +2124,13 @@ expose('frontDoor', frontDoor);
 // The pad picks talk choices with the D-pad and A (menu commands, otherwise dropped in play).
 if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
 // The other map: a reload into it (each map builds its world at boot, and saves apart).
+const onCity = WORLD === 'city' || WORLD_ENTRY.map === 'city';
 frontDoor.title.addEntry(
-  graphWorld ? 'THE CITY' : 'LOW KEY',
-  graphWorld ? 'To the mainland' : 'To the island',
+  onCity ? 'LOW KEY' : 'THE CITY',
+  onCity ? 'To the island' : 'To the mainland',
   'sun',
   'title-world',
-  () => switchWorld(graphWorld ? 'city' : 'lowkey'),
+  () => switchWorld(onCity ? 'lowkey' : 'city'),
 );
 // Cash, saves, Chaos Run, activities and missions (adds CHAOS RUN to the title, PROGRESS / SHOP to the pause menu).
 const progress = new ProgressDirector({

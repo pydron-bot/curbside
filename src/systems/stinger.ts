@@ -22,6 +22,7 @@
 import { len2 } from '../core/len';
 import type { CarBody, Tyres, VehicleState } from '../entities/vehicle';
 import { BLOCK_SIZE, ROAD_WIDTH } from '../world/city';
+import type { Pose, RoadGraph, RoadHit } from '../world/roadGraph';
 import { startleDriver, type AiDriver } from './traffic';
 
 /** The strip's length, m: one carriageway of a road. */
@@ -75,7 +76,8 @@ export interface StingerPlace {
  * BLOCK_SIZE, not both) it's square across it and kept on the tarmac; in a
  * junction or off the road, square to (dirX, dirZ). Writes into `out`.
  */
-export function stingerAcross(x: number, z: number, dirX: number, dirZ: number, out: StingerPlace): StingerPlace {
+export function stingerAcross(x: number, z: number, dirX: number, dirZ: number, out: StingerPlace, g: RoadGraph | null = null): StingerPlace {
+  if (g) return graphAcross(g, x, z, dirX, dirZ, out);
   const half = ROAD_WIDTH / 2;
   // Offsets from the nearest road centrelines: x = k·BLOCK_SIZE runs north-south, z = k·BLOCK_SIZE east-west.
   const gx = x - Math.round(x / BLOCK_SIZE) * BLOCK_SIZE;
@@ -103,6 +105,32 @@ export function stingerAcross(x: number, z: number, dirX: number, dirZ: number, 
   }
   return out;
 }
+
+/** stingerAcross on a road graph: square across the road it lands on, kept on its tarmac; in a junction or off the road, square to the throw. */
+function graphAcross(g: RoadGraph, x: number, z: number, dirX: number, dirZ: number, out: StingerPlace): StingerPlace {
+  const hit = g.nearest(x, z, 12, HIT);
+  const E = hit && hit.node < 0 ? g.edges[hit.edge] : null;
+  if (hit && E && Math.abs(hit.lateral) < E.width / 2) {
+    const p = g.centre(hit.edge, hit.s, POSE);
+    // Across the road (its normal), the middle no nearer a kerb than half a strip.
+    const span = Math.max(0, (E.width - STINGER_LENGTH) / 2);
+    const off = Math.max(-span, Math.min(span, hit.lateral));
+    out.ax = -p.tz;
+    out.az = p.tx;
+    out.x = p.x + out.ax * off;
+    out.z = p.z + out.az * off;
+    return out;
+  }
+  const d = len2(dirX, dirZ);
+  out.x = x;
+  out.z = z;
+  out.ax = d > 1e-6 ? -dirZ / d : 1;
+  out.az = d > 1e-6 ? dirX / d : 0;
+  return out;
+}
+
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const POSE: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 
 /**
  * Are the wheels of a car at `s` with footprint `body` over the strip? The
