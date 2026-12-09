@@ -177,9 +177,16 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   with the owner 2026-12-09: [MAP_FORMAT.md](MAP_FORMAT.md)).
   **0.58.0** (branch `claude/map-files`), stage 1: map files
   ([map-files.md](systems/map-files.md)); Low Key boots from
-  `maps/lowkey.json`, written from the generator. Next is stage 2 (one map
-  engine, one-way and closed roads, junction controls, then 2b bridges and
-  overpasses).
+  `maps/lowkey.json`, written from the generator. **0.59.0**, stage 2: one
+  map engine. Worlds are chosen by id (`mapChoice.ts` WORLDS; `?world=testlake`
+  is a hidden hand-laid test town, `tools/maps/testlake.py`); land, sand and
+  water shapes (lakes); named area outlines (`world/areas.ts`); the radar,
+  teleport map and observe camera cover the map's bounds
+  (`world/worldBounds.ts`); graph spawns on the nearest lane; one-way,
+  closed and pedestrian roads, stop junctions, `major` roads, `barrier`
+  dead ends (the causeways are data now). The graph hooks are installed in
+  `game/graphWorldHooks.ts`. Next is 2b, bridges and overpasses, then
+  stage 3 (content as data).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.59.0',
+    date: '2026-12-09',
+    title: 'One Map Engine',
+    notes: [
+      'Maps can now have lakes and sandy shores, one-way streets, closed and pedestrian streets, stop signs and main roads that side streets give way to. None of Low Key\'s roads use the new kinds yet; they\'re ready for the map editor.',
+      'Low Key\'s radar and teleport map now show the whole island; its far ends were cut off before. OBSERVE can fly over all of it too.',
+      'Area names on the area card, the police scanner and OBSERVE now come from the map, so a new map can name its own neighbourhoods.',
+    ],
+  },
+  {
     version: '0.58.0',
     date: '2026-12-09',
     title: 'Map Files',

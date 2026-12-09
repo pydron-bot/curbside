@@ -35,7 +35,7 @@ Each stage is its own branch and release, smoke-tested.
    `mapFromIsland`), `maps/lowkey.json` written from the generator, and the
    game boots Low Key from it. The generator and the file share
    `finishIsland` (lamp heads, collision, the causeways' ends, bounds).
-2. **One map engine.** One map interface instead of the `ISLAND` switches,
+2. **One map engine.** *(0.59.0; 2b to come)* One map interface instead of the `ISLAND` switches,
    the empty-blocks tricks (`city.blocks.length === 0`) and the hook
    installs; spawns on lanes rather than the 64 m lattice clamped to
    ±512 m; extents from the file (radar, teleport map, observe camera);
