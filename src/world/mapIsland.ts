@@ -25,9 +25,11 @@ const pairs = (a: ArrayLike<number>): Pt[] => {
   for (let i = 0; i + 1 < a.length; i += 2) out.push([a[i], a[i + 1]]);
   return out;
 };
+/** Low Key's shapes' ids, in the generator's order. */
+const SHAPE_IDS = ['island', 'beach'];
 const spot = (s: MapSpot) => ({ x: s.x, z: s.z, heading: s.heading });
 
-/** The island a map file describes. Its first grass outline is the coast, its first sand the beach. */
+/** The island a map file describes. Its first land outline is the coast, its first sand the beach. */
 export function islandFromMap(map: MapFile): LowKeyIsland {
   const nodeIndex = new Map(map.roads.nodes.map((n, i) => [n.id, i]));
   const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal' }));
@@ -41,8 +43,6 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
     lanes: e.lanes[0],
     speed: e.speed,
   }));
-  const land = map.surfaces.find((s) => s.kind === 'land' && s.ground === 'grass');
-  const sand = map.surfaces.find((s) => s.kind === 'land' && s.ground === 'sand');
   const signIndex = new Map(SIGNS.map((s, i) => [s.name, i]));
   const lots: Lot[] = map.lots.map((l) => ({ kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed }));
   const pierIndex = new Map(map.piers.map((p, i) => [p.id, i]));
@@ -52,8 +52,8 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
   return finishIsland({
     seed: map.seed,
     graph: new RoadGraph(nodes, edges),
-    coast: flat(land?.poly ?? []),
-    beach: flat(sand?.poly ?? []),
+    shapes: map.surfaces.map((s) => ({ kind: s.kind, poly: flat(s.poly) })),
+    areas: map.areas.map((a) => ({ name: a.name, style: a.style, poly: flat(a.poly) })),
     lots,
     pads: map.pads.map((p) => ({ ...p })),
     piers: map.piers.map(({ id: _id, ...p }) => p),
@@ -88,10 +88,8 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
       ...(island.fire ? { fire: { ...spot(island.fire), bays: (island.fire.bays ?? []).map(spot), frontX: island.fire.frontX, frontZ: island.fire.frontZ } } : {}),
       ...(island.hospital ? { hospital: { ...spot(island.hospital), bays: (island.hospital.bays ?? []).map(spot), bayX: island.hospital.bayX, bayZ: island.hospital.bayZ } } : {}),
     },
-    surfaces: [
-      { id: 'island', kind: 'land', ground: 'grass', poly: pairs(island.coast) },
-      ...(island.beach.length >= 6 ? [{ id: 'beach', kind: 'land' as const, ground: 'sand' as const, poly: pairs(island.beach) }] : []),
-    ],
+    surfaces: island.shapes.map((s, i) => ({ id: SHAPE_IDS[i] ?? `${s.kind}${i}`, kind: s.kind, poly: pairs(s.poly) })),
+    areas: island.areas.map((a, i) => ({ id: `area${i}`, name: a.name, style: a.style, poly: pairs(a.poly) })),
     roads: {
       nodes: g.nodes.map((n, i) => (n.signal ? { id: `n${i}`, x: n.x, z: n.z, control: 'signal' as const } : { id: `n${i}`, x: n.x, z: n.z })),
       edges: g.edges.map((e, i) => {

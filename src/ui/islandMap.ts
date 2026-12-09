@@ -1,6 +1,6 @@
 /**
- * Low Key on the radar (and the teleport map): the sea, the island and its
- * beach, sidewalks and roads along their curves, building footprints and
+ * A graph map on the radar (and the teleport map): the sea, the land, sand
+ * and lakes, sidewalks and roads along their curves, building footprints and
  * piers, in the radar's dark neon palette. Painted once (cityMap.ts's
  * useMapPainter), in world metres.
  */
@@ -26,17 +26,20 @@ export function islandMapPainter(island: LowKeyIsland): (ctx: CanvasRenderingCon
       for (let i = 0; i < pts.length; i += 2) (i === 0 ? ctx.moveTo : ctx.lineTo).call(ctx, pts[i], pts[i + 1]);
       ctx.closePath();
     };
-    // The shallows round the shore, then the land and the sand.
-    poly(island.coast);
+    // The shallows round every shore, then the shapes in order: land, sand on it, water cut out of it.
     ctx.strokeStyle = SHALLOW;
     ctx.lineWidth = 26;
     ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.fillStyle = LAND;
-    ctx.fill();
-    poly(island.beach);
-    ctx.fillStyle = SAND;
-    ctx.fill();
+    for (const s of island.shapes) {
+      if (s.kind !== 'land') continue;
+      poly(s.poly);
+      ctx.stroke();
+    }
+    for (const s of island.shapes) {
+      poly(s.poly);
+      ctx.fillStyle = s.kind === 'land' ? LAND : s.kind === 'sand' ? SAND : SHALLOW;
+      ctx.fill();
+    }
 
     const g = island.graph;
     const P = { x: 0, z: 0, tx: 0, tz: 1 };

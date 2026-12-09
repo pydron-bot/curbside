@@ -16,7 +16,7 @@
  * scene left running when the show moves on is reset once it's out of
  * view; PLAY clears the lot (reset(), then CityLife.reset with the run).
  */
-import { DISTRICT_NAMES, districtAt } from '../world/districts';
+import { areaNameAt } from '../world/districts';
 import { AttractShow, FADE_IN, FADE_OUT, GLIDE_RANGE, fadeAlpha, type ShowStage } from '../ui/attractShow';
 import type { CityLife, Scene, Subject } from './cityLife';
 import { FireCrews } from './scenes/fireCrews';
@@ -137,7 +137,7 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     if (cue === 'cut') {
       const s = this.subject;
       const id = this.show.current!;
-      this.caption = `${HIGHLIGHTS[id].caption} · ${DISTRICT_NAMES[districtAt(s.x, s.z)]}`;
+      this.caption = `${HIGHLIGHTS[id].caption} · ${areaNameAt(s.x, s.z)}`;
       const at = life.d.focus();
       // Far or off screen: fade across rather than fly.
       if (len2(s.x - at.x, s.z - at.z) > GLIDE_RANGE || !life.inView(s.x, s.z, 4)) this.cutT = 0;

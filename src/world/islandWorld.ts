@@ -10,7 +10,8 @@ import type { City } from './city';
 import type { Dressing } from './dressing';
 import { buildLampField, type LampField } from './lampField';
 import { bakeIslandField, type IslandField } from './islandField';
-import { LOW_KEY_AREAS, lowKeyAreaOf, type LowKeyIsland } from './lowKey';
+import type { LowKeyIsland } from './lowKey';
+import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
 import { LOW_KEY_MAP } from './shippedMaps';
@@ -90,7 +91,7 @@ const CART_CLEAR = 3.5;
 export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   const island = islandFromMap(map);
   const seed = map.seed;
-  const field = bakeIslandField(island.coast, island.beach, island.bounds);
+  const field = bakeIslandField(island.shapes, island.bounds);
   const b = island.bounds;
   const lamps = buildLampField(island.lamps, b.minX, b.minZ, b.maxX, b.maxZ);
 
@@ -159,6 +160,6 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     const archetype = ARCHETYPES[Math.floor(next() * ARCHETYPES.length)];
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
-  useAreas(LOW_KEY_AREAS, lowKeyAreaOf(island));
+  useAreas(island.areas, areaLookup(island.areas, island.bounds));
   return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water) };
 }

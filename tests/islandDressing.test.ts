@@ -9,7 +9,7 @@ import type { Pose } from '../src/world/roadGraph';
 
 describe("Low Key's set dressing (the §16 models)", () => {
   const island = lowKeyIsland();
-  const field = bakeIslandField(island.coast, island.beach, island.bounds);
+  const field = bakeIslandField(island.shapes, island.bounds);
   const water = islandWater(island, field);
   const d = dressIsland(island, water);
   const of = (kind: string) => d.props.filter((p) => p.kind === kind);

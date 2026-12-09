@@ -13,6 +13,7 @@
  * Pure: no three.js, no DOM.
  */
 import type { RoadKind } from './roadGraph';
+import { DISTRICTS, type District } from './districts';
 import type { LotKind } from './lowKey';
 import { STREET_PROP_KINDS, type StreetPropKind } from './streetProps';
 
@@ -21,7 +22,7 @@ export const MAP_VERSION = 1;
 /** A map's roads, land and lots must fit in this square (2 × 2 km), m. */
 export const MAP_MAX_EXTENT = 2000;
 /** Caps a shared map can't pass (the iPhone's budget). */
-export const MAP_LIMITS = { nodes: 400, edges: 600, lots: 1500, pads: 1500, props: 12000, surfaces: 64, polyPoints: 4000 } as const;
+export const MAP_LIMITS = { nodes: 400, edges: 600, lots: 1500, pads: 1500, props: 12000, surfaces: 64, areas: 64, polyPoints: 4000 } as const;
 
 export type Pt = [number, number];
 
@@ -49,11 +50,20 @@ export interface MapEdge {
   speed?: number;
 }
 
+/** Ground, painted in file order: land (grass), sand on the land under it, water cut out of it (a lake, a bay). Past every shape is the sea. */
 export interface MapSurface {
   id: string;
-  kind: 'land';
-  ground: 'grass' | 'sand';
+  kind: SurfaceKind;
   /** A closed outline. */
+  poly: Pt[];
+}
+export type SurfaceKind = 'land' | 'sand' | 'water';
+
+/** A named area: what the area card calls it, the District it behaves as. The first outline holding a point wins; outside them all, the nearest. */
+export interface MapArea {
+  id: string;
+  name: string;
+  style: District;
   poly: Pt[];
 }
 
@@ -148,6 +158,7 @@ export interface MapFile {
   /** Seeds what the game scatters at load (street furniture, clutter, parked cars). */
   seed: number;
   surfaces: MapSurface[];
+  areas: MapArea[];
   roads: { nodes: MapNode[]; edges: MapEdge[] };
   lots: MapLot[];
   pads: MapPad[];
@@ -165,6 +176,7 @@ export interface MapRead {
   problems: string[];
 }
 
+const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water'];
 const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
 const LOT_KINDS: readonly LotKind[] = ['house', 'trailer', 'shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital'];
 const ID = /^[A-Za-z0-9_.-]{1,40}$/;
@@ -236,11 +248,20 @@ export function parseMapFile(input: unknown): MapRead {
   const surfaces = list<MapSurface>('surfaces', MAP_LIMITS.surfaces, (o) => {
     const sid = fresh('surface', o.id);
     if (!sid) return 'missing or repeated id';
-    if (o.kind !== 'land') return `unknown kind ${String(o.kind)}`;
-    if (o.ground !== 'grass' && o.ground !== 'sand') return `unknown ground ${String(o.ground)}`;
+    if (!SURFACE_KINDS.includes(o.kind as SurfaceKind)) return `unknown kind ${String(o.kind)}`;
     const poly = pts(o.poly, 3);
     if (!poly) return 'poly needs 3 or more [x, z] points';
-    return { id: sid, kind: 'land', ground: o.ground, poly };
+    return { id: sid, kind: o.kind as SurfaceKind, poly };
+  });
+
+  const areas = list<MapArea>('areas', MAP_LIMITS.areas, (o) => {
+    const aid = fresh('area', o.id);
+    if (!aid) return 'missing or repeated id';
+    if (typeof o.name !== 'string' || !o.name.trim()) return 'no name';
+    if (!(DISTRICTS as readonly string[]).includes(o.style as string)) return `unknown style ${String(o.style)}`;
+    const poly = pts(o.poly, 3);
+    if (!poly) return 'poly needs 3 or more [x, z] points';
+    return { id: aid, name: o.name.trim().slice(0, 30), style: o.style as District, poly };
   });
 
   const roadsRaw = isObj(raw.roads) ? raw.roads : {};
@@ -344,6 +365,7 @@ export function parseMapFile(input: unknown): MapRead {
     author: typeof raw.author === 'string' ? raw.author.slice(0, 60) : '',
     seed: num(raw.seed) ? Math.floor(raw.seed) : 1,
     surfaces,
+    areas,
     roads: { nodes, edges },
     lots,
     pads,
@@ -370,7 +392,7 @@ export function mapExtent(map: MapFile): { minX: number; minZ: number; maxX: num
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   };
-  for (const s of map.surfaces) for (const [x, z] of s.poly) add(x, z);
+  for (const s of map.surfaces) if (s.kind !== 'water') for (const [x, z] of s.poly) add(x, z);
   for (const n of map.roads.nodes) add(n.x, n.z);
   for (const e of map.roads.edges) for (const [x, z] of e.via ?? []) add(x, z);
   for (const l of map.lots) add(l.x, l.z);
@@ -413,7 +435,8 @@ export function serializeMapFile(map: MapFile): string {
     ['author', JSON.stringify(map.author)],
     ['seed', String(map.seed)],
     ['places', `{\n${Object.entries(places).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }`],
-    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, ground: s.ground, poly: s.poly.map(pt2) })), '  ')],
+    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, poly: s.poly.map(pt2) })), '  ')],
+    ['areas', block(map.areas.map((a) => line({ id: a.id, name: a.name, style: a.style, poly: a.poly.map(pt2) })), '  ')],
     ['roads', `{\n    "nodes": ${block(nodes, '    ')},\n    "edges": ${block(edges, '    ')}\n  }`],
     [
       'lots',

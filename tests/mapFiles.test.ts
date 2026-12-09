@@ -7,6 +7,8 @@ import { LOW_KEY_MAP, TEST_LAKE_MAP } from '../src/world/shippedMaps';
 import { WORLDS } from '../src/world/mapChoice';
 import { shippedMap } from '../src/world/shippedMaps';
 import { buildIslandWorld } from '../src/world/islandWorld';
+import { landAt, sandDistance } from '../src/world/islandField';
+import { areaNameAt, districtAt } from '../src/world/districts';
 
 // Low Key's file is the generator's island written out. CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts
 // writes it again (until the map editor edits it, the generator and the file must agree).
@@ -76,10 +78,44 @@ describe('the other shipped maps', () => {
     expect(world.island.lots.length).toBe(TEST_LAKE_MAP.lots.length);
     expect(world.parked.length).toBeGreaterThan(0);
   });
+
+  test('its lake is water inside the land, with sand round it', () => {
+    const world = buildIslandWorld(TEST_LAKE_MAP);
+    expect(landAt(world.field, 75, 75)).toBe(false);
+    expect(world.water.wet(75, 75)).toBe(true);
+    expect(world.water.wet(-100, -100)).toBe(false);
+    expect(landAt(world.field, 75 + 48 + 4, 75)).toBe(true);
+    expect(sandDistance(world.field, 75 + 48 + 4, 75)).toBeGreaterThan(0);
+    expect(sandDistance(world.field, -100, -100)).toBeLessThan(0);
+  });
+
+  test('its areas name where you are; outside them all, the nearest', () => {
+    buildIslandWorld(TEST_LAKE_MAP);
+    expect(areaNameAt(75, 75)).toBe('LAKESIDE');
+    expect(districtAt(75, 75)).toBe('arts');
+    expect(areaNameAt(-100, 0)).toBe('MAIN STREET');
+    expect(areaNameAt(-100, -150)).toBe('NORTHSIDE');
+    expect(areaNameAt(-100, 5000)).toBe('SOUTHSIDE');
+  });
 });
 
 describe('reading map files', () => {
   const base = () => JSON.parse(committed) as Record<string, unknown> & { roads: { nodes: unknown[]; edges: Array<Record<string, unknown>> }; places: Record<string, unknown>; lots: Array<Record<string, unknown>> };
+
+  test('surfaces are land, sand or water; areas need a name and a district style', () => {
+    const m = base();
+    m.surfaces = [{ id: 'a', kind: 'water', poly: [[0, 0], [1, 0], [0, 1]] }, { id: 'b', kind: 'lava', poly: [[0, 0], [1, 0], [0, 1]] }];
+    m.areas = [
+      { id: 'x', name: 'DOCKS', style: 'industrial', poly: [[0, 0], [1, 0], [0, 1]] },
+      { id: 'y', name: '', style: 'industrial', poly: [[0, 0], [1, 0], [0, 1]] },
+      { id: 'z', name: 'MOON', style: 'space', poly: [[0, 0], [1, 0], [0, 1]] },
+    ];
+    const r = parseMapFile(m);
+    expect(r.map!.surfaces.map((s) => s.kind)).toEqual(['water']);
+    expect(r.map!.areas.map((a) => a.name)).toEqual(['DOCKS']);
+    expect(r.problems.join('\n')).toMatch(/surfaces\[1\]: unknown kind lava/);
+    expect(r.problems.join('\n')).toMatch(/areas\[2\]: unknown style space/);
+  });
 
   test('what isn\'t a map reads as null, with a reason', () => {
     expect(parseMapFile('not json {').map).toBeNull();

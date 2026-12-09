@@ -1,10 +1,11 @@
 /**
- * Low Key's land and sand as signed-distance fields on a 2 m grid, baked
- * once at boot from the island's coast and beach polygons (scanline fill,
+ * A graph map's land and sand as signed-distance fields on a 2 m grid, baked
+ * once at boot from its ground shapes, in order (scanline fill,
  * then an exact Euclidean distance transform each way). The ground shader
  * reads them from a texture (render/island/islandGround.ts); the sim reads
  * `landAt`/`coastDistance` to know who's in the water. Pure data.
  */
+import type { GroundShape } from './lowKey';
 
 export interface IslandField {
   minX: number;
@@ -20,12 +21,23 @@ export interface IslandField {
 
 const INF = 1e20;
 
-export function bakeIslandField(coast: ArrayLike<number>, beach: ArrayLike<number>, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, cell = 2): IslandField {
+export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, cell = 2): IslandField {
   const cols = Math.ceil((bounds.maxX - bounds.minX) / cell);
   const rows = Math.ceil((bounds.maxZ - bounds.minZ) / cell);
-  const land = fill(coast, bounds.minX, bounds.minZ, cell, cols, rows);
-  const sandMask = fill(beach, bounds.minX, bounds.minZ, cell, cols, rows);
-  for (let i = 0; i < land.length; i++) sandMask[i] &= land[i];
+  const land = new Uint8Array(cols * rows);
+  const sandMask = new Uint8Array(cols * rows);
+  // Painted in order: land raises ground (grass over any sand), sand covers the land under it, water clears both.
+  for (const s of shapes) {
+    const m = fill(s.poly, bounds.minX, bounds.minZ, cell, cols, rows);
+    for (let i = 0; i < m.length; i++) {
+      if (!m[i]) continue;
+      if (s.kind === 'land') {
+        land[i] = 1;
+        sandMask[i] = 0;
+      } else if (s.kind === 'sand') sandMask[i] = land[i];
+      else land[i] = sandMask[i] = 0;
+    }
+  }
   return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand: signedDistance(sandMask, cols, rows, cell) };
 }
 

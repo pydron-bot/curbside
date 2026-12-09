@@ -11,12 +11,13 @@
 import type { Crossing } from '../systems/passersBy';
 import type { Rect } from './city';
 import type { District } from './districts';
-import { SIDEWALK_W, SIGNS, insidePoly, lowKeyAreaOf, obbRect, polyDistance, type LowKeyIsland, type Lot, type Pad } from './lowKey';
+import { SIDEWALK_W, SIGNS, insidePoly, obbRect, polyDistance, type LowKeyIsland, type Lot, type Pad } from './lowKey';
 import type { Pose, RoadGraph, RoadHit } from './roadGraph';
 import type { ShopSpot } from './shopSpots';
 import type { VendorKind, VendorSpot } from './streetStops';
 import type { StreetProp } from './streetProps';
 import { inRect } from './islandExtras';
+import { areaLookup } from './areas';
 import { graphKerb, type Kerb } from './kerbside';
 import { DECK_TOP } from './islandWater';
 import { len2 } from '../core/len';
@@ -196,7 +197,8 @@ export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) 
   const props: StreetProp[] = [];
   const solids: Rect[] = [];
   const verges = islandVerges(island, 1.1, 9, clear);
-  const areaOf = lowKeyAreaOf(island);
+  const at = areaLookup(island.areas, island.bounds);
+  const areaOf = (x: number, z: number): District | undefined => island.areas[at(x, z)]?.style;
   const take = (beach: boolean, n: number, kinds: readonly VendorKind[], area?: District) => {
     let k = 0;
     for (const v of verges) {

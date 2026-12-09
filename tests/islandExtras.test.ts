@@ -8,7 +8,7 @@ import { inShop } from '../src/world/landmarks';
 
 describe("Low Key's pickups, ramps and respray", () => {
   const island = lowKeyIsland();
-  const field = bakeIslandField(island.coast, island.beach, island.bounds);
+  const field = bakeIslandField(island.shapes, island.bounds);
   const water = islandWater(island, field);
   const x = placeIslandExtras(island, (a, b) => water.wet(a, b));
 
@@ -64,7 +64,7 @@ describe("Low Key's pickups, ramps and respray", () => {
 describe('the starter crates', () => {
   it('are on the spawn side of the road', () => {
     const island = lowKeyIsland();
-    const field = bakeIslandField(island.coast, island.beach, island.bounds);
+    const field = bakeIslandField(island.shapes, island.bounds);
     const water = islandWater(island, field);
     const x = placeIslandExtras(island, (a, b) => water.wet(a, b));
     const g = island.graph;

@@ -15,7 +15,7 @@ import { mulberry32 } from './random';
 import { RoadGraph, sampleCurve, type EdgeSpec, type NodeSpec } from './roadGraph';
 import type { Obb, Rect } from './city';
 import { FIREHOUSE_APRON, FIREHOUSE_D, FIREHOUSE_DOOR_X, FIREHOUSE_W, type FireStation, type Station } from './landmarks';
-import type { District } from './districts';
+import type { Area } from './areas';
 
 export type { Obb } from './city';
 import type { StreetProp, StreetPropKind } from './streetProps';
@@ -90,13 +90,22 @@ export interface ParkSpot {
   heading: number;
 }
 
+/** A shape of ground: land (grass), sand on the land, or water (a lake, a bay) cut out of it. A closed outline, x, z pairs. */
+export interface GroundShape {
+  kind: 'land' | 'sand' | 'water';
+  poly: Float32Array;
+}
+
 export interface LowKeyIsland {
   seed: number;
   graph: RoadGraph;
-  /** The coastline, a closed polygon as x, z pairs. */
+  /** Land, sand and water, painted in order (world/islandField.ts): sand shows only on land, water cuts lakes out of it. */
+  shapes: GroundShape[];
+  /** The first land outline (the coastline: boats, the seaside) and the first sand (the beach), x, z pairs; empty if none. */
   coast: Float32Array;
-  /** The beach's sand (south-west shore), a closed polygon as x, z pairs. */
   beach: Float32Array;
+  /** Named areas (world/areas.ts). */
+  areas: Area[];
   lots: Lot[];
   pads: Pad[];
   piers: Pier[];
@@ -754,11 +763,15 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   const md = F.dir(L * 0.45);
   const spawn: ParkSpot = { x: mid.x, z: mid.z, heading: headingOf(md.x, md.z) };
 
-  return finishIsland({ seed, graph, coast, beach, lots, pads, piers, boats, slips, props, parked, spawn, police: stations.police, fire: stations.fire, hospital: stations.hospital });
+  const shapes: GroundShape[] = [
+    { kind: 'land', poly: coast },
+    { kind: 'sand', poly: beach },
+  ];
+  return finishIsland({ seed, graph, shapes, areas: lowKeyAreas(coast, beach, lots), lots, pads, piers, boats, slips, props, parked, spawn, police: stations.police, fire: stations.fire, hospital: stations.hospital });
 }
 
 /** What an island is made of: the rest (lamp heads, collision, the causeways' ends, bounds) follows from it. */
-export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'roadEnds' | 'bounds'>;
+export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'roadEnds' | 'bounds' | 'coast' | 'beach'>;
 
 /** Trees and palms stand on a trunk (collision), m either side. */
 const TRUNK_HALF = 0.4;
@@ -773,7 +786,9 @@ const TREE_KINDS: ReadonlySet<string> = new Set(['palm', 'tree_round', 'tree_tal
  * end), and the bounds with a margin.
  */
 export function finishIsland(parts: IslandParts): LowKeyIsland {
-  const { graph, coast, lots, piers, props } = parts;
+  const { graph, shapes, lots, piers, props } = parts;
+  const coast = shapes.find((s) => s.kind === 'land')?.poly ?? new Float32Array(0);
+  const beach = shapes.find((s) => s.kind === 'sand')?.poly ?? new Float32Array(0);
   const lamps: number[] = [];
   const obstacles: Rect[] = lots.map((l) => obbRect({ cx: l.x, cz: l.z, hx: l.w / 2, hz: l.d / 2, rot: l.rot }));
   for (const p of props) {
@@ -807,10 +822,10 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
     minZ = Math.min(minZ, z);
     maxZ = Math.max(maxZ, z);
   };
-  for (let i = 0; i < coast.length; i += 2) add(coast[i], coast[i + 1]);
+  for (const s of shapes) if (s.kind === 'land') for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
   for (const n of graph.nodes) add(n.x, n.z);
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
-  return { ...parts, lamps, obstacles, roadEnds, bounds };
+  return { ...parts, coast, beach, lamps, obstacles, roadEnds, bounds };
 }
 
 /** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */
@@ -953,23 +968,62 @@ function shuffled<T>(rand: () => number, a: T[]): T[] {
   return a;
 }
 
-/** Low Key's areas, in the city's District slots (the area card, the scanner and the captions name them). */
-export const LOW_KEY_AREAS: Readonly<Record<District, string>> = {
-  downtown: 'THE STRIP',
-  residential: 'SEAGRAPE',
-  arts: 'SUNSET BEACH',
-  industrial: 'THE MARINA',
-  oldtown: 'LIGHTHOUSE POINT',
-};
-
-/** Which area (x, z) is in: near the marina's boathouse, the lighthouse or the beach, else by how far west. */
-export function lowKeyAreaOf(island: LowKeyIsland): (x: number, z: number) => District {
-  const marina = island.lots.find((l) => l.kind === 'boathouse');
-  const light = island.lots.find((l) => l.kind === 'lighthouse');
-  return (x, z) => {
-    if (marina && len2(x - marina.x, z - marina.z) < 90) return 'industrial';
-    if (light && len2(x - light.x, z - light.z) < 110) return 'oldtown';
-    if (insidePoly(island.beach, x, z) || polyDistance(island.beach, x, z) < 25) return 'arts';
-    return x < -170 ? 'residential' : 'downtown';
+/**
+ * Low Key's areas as outlines (world/areas.ts), first match wins: round the
+ * marina's boathouse and the lighthouse, the beach and its shore, then the
+ * west end (SEAGRAPE) and the rest (THE STRIP).
+ */
+export function lowKeyAreas(coast: ArrayLike<number>, beach: ArrayLike<number>, lots: readonly Lot[]): Area[] {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < coast.length; i += 2) {
+    x0 = Math.min(x0, coast[i]);
+    x1 = Math.max(x1, coast[i]);
+    z0 = Math.min(z0, coast[i + 1]);
+    z1 = Math.max(z1, coast[i + 1]);
+  }
+  const m = 120;
+  const box = (ax: number, bx: number) => Float32Array.of(ax, z0 - m, bx, z0 - m, bx, z1 + m, ax, z1 + m);
+  const ring = (cx: number, cz: number, r: number) => {
+    const out = new Float32Array(48);
+    for (let i = 0; i < 24; i++) {
+      out[i * 2] = cx + Math.cos((i / 24) * Math.PI * 2) * r;
+      out[i * 2 + 1] = cz + Math.sin((i / 24) * Math.PI * 2) * r;
+    }
+    return out;
   };
+  const out: Area[] = [];
+  const marina = lots.find((l) => l.kind === 'boathouse');
+  const light = lots.find((l) => l.kind === 'lighthouse');
+  if (marina) out.push({ name: 'THE MARINA', style: 'industrial', poly: ring(marina.x, marina.z, 90) });
+  if (light) out.push({ name: 'LIGHTHOUSE POINT', style: 'oldtown', poly: ring(light.x, light.z, 110) });
+  if (beach.length >= 6) out.push({ name: 'SUNSET BEACH', style: 'arts', poly: grown(beach, 25) });
+  out.push({ name: 'SEAGRAPE', style: 'residential', poly: box(x0 - m, -170) });
+  out.push({ name: 'THE STRIP', style: 'downtown', poly: box(-170, x1 + m) });
+  return out;
+}
+
+/** A closed outline pushed out by `by` m (each corner along its edges' outward normals, mitred, the mitre capped). */
+function grown(poly: ArrayLike<number>, by: number): Float32Array {
+  const n = poly.length / 2;
+  let area2 = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) area2 += poly[j * 2] * poly[i * 2 + 1] - poly[i * 2] * poly[j * 2 + 1];
+  const out = area2 > 0 ? 1 : -1;
+  const res = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const p = (i + n - 1) % n, q = (i + 1) % n;
+    const ex = poly[i * 2] - poly[p * 2], ez = poly[i * 2 + 1] - poly[p * 2 + 1];
+    const fx = poly[q * 2] - poly[i * 2], fz = poly[q * 2 + 1] - poly[i * 2 + 1];
+    const el = Math.hypot(ex, ez) || 1, fl = Math.hypot(fx, fz) || 1;
+    // Outward normals of the edges either side (for an anticlockwise outline, (dz, −dx)).
+    const n1x = (ez / el) * out, n1z = (-ex / el) * out;
+    const n2x = (fz / fl) * out, n2z = (-fx / fl) * out;
+    let mx = n1x + n2x, mz = n1z + n2z;
+    const ml = Math.hypot(mx, mz) || 1;
+    mx /= ml;
+    mz /= ml;
+    const k = Math.min(2, 1 / Math.max(0.5, mx * n1x + mz * n1z));
+    res[i * 2] = poly[i * 2] + mx * by * k;
+    res[i * 2 + 1] = poly[i * 2 + 1] + mz * by * k;
+  }
+  return res;
 }

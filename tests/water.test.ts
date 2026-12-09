@@ -64,7 +64,7 @@ describe('sinking cars', () => {
 
 describe('Low Key water', () => {
   const island = lowKeyIsland();
-  const field = bakeIslandField(island.coast, island.beach, island.bounds);
+  const field = bakeIslandField(island.shapes, island.bounds);
   const water = islandWater(island, field);
 
   it('the spawn and every road off the causeways are dry; the open sea is wet', () => {

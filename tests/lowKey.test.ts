@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateLowKey, insidePoly, lowKeyAreaOf, obbCorners, obbOverlap, polyDistance } from '../src/world/lowKey';
+import { areaLookup } from '../src/world/areas';
+import { generateLowKey, insidePoly, obbCorners, obbOverlap, polyDistance } from '../src/world/lowKey';
 import { laneOf } from '../src/world/roadGraph';
 import { FIREHOUSE_D, FIREHOUSE_W } from '../src/world/landmarks';
 
@@ -86,7 +87,8 @@ describe('Low Key', () => {
   });
 
   it('names its areas: the strip at the spawn, the marina, the point, the beach, the west end', () => {
-    const at = lowKeyAreaOf(island);
+    const look = areaLookup(island.areas, island.bounds);
+    const at = (x: number, z: number) => island.areas[look(x, z)].style;
     const lot = (k: string) => island.lots.find((l) => l.kind === k)!;
     expect(at(island.spawn.x, island.spawn.z)).toBe('downtown');
     expect(at(lot('boathouse').x, lot('boathouse').z)).toBe('industrial');

@@ -9,6 +9,7 @@
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, CORE_BLOCKS, CORE_OFFSET } from './city';
 import { blockEditKey } from './mapEdits';
 import { len2 } from '../core/len';
+import type { Area } from './areas';
 
 export type District = 'downtown' | 'oldtown' | 'arts' | 'industrial' | 'residential';
 
@@ -181,7 +182,7 @@ export function districtOf(bx: number, bz: number): District {
 }
 
 /** What the area card calls each district (placeholders until the names are settled; PLAN §9). */
-export const DISTRICT_NAMES: Record<District, string> = {
+export const DISTRICT_NAMES: Readonly<Record<District, string>> = {
   downtown: 'GLASS HEIGHTS',
   oldtown: 'COBBLE ROW',
   arts: 'NEON MILE',
@@ -189,24 +190,31 @@ export const DISTRICT_NAMES: Record<District, string> = {
   residential: 'MAPLE FLATS',
 };
 
-let areaAt: ((x: number, z: number) => District) | null = null;
+let areas: readonly Area[] = [];
+let areaIndex: ((x: number, z: number) => number) | null = null;
 
 /**
- * Another map's areas (Low Key): what each District slot is called there and
- * which one a point is in, for the area card, the scanner and the captions.
+ * A map file's named areas (world/areas.ts): which one a point is in, what
+ * it's called, and which District it behaves as, for the area card, the
+ * scanner, the captions, the crowds and the scenes.
  */
-export function useAreas(names: Readonly<Record<District, string>>, at: (x: number, z: number) => District): void {
-  Object.assign(DISTRICT_NAMES, names);
-  areaAt = at;
+export function useAreas(list: readonly Area[], at: (x: number, z: number) => number): void {
+  areas = list;
+  areaIndex = list.length ? at : null;
 }
 
-/** District at world position (x, z): the block it's in (a road goes with the block to its south-east). */
+/** District at world position (x, z): the block it's in (a road goes with the block to its south-east), or the map's area's style. */
 export function districtAt(x: number, z: number): District {
-  if (areaAt) return areaAt(x, z);
+  if (areaIndex) return areas[areaIndex(x, z)].style;
   // (Read at call time, as in districtOf.)
   const half = (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2;
   const clamp = (v: number) => Math.max(0, Math.min(BLOCKS_PER_SIDE - 1, v));
   return districtOf(clamp(Math.floor((x + half) / BLOCK_SIZE)), clamp(Math.floor((z + half) / BLOCK_SIZE)));
+}
+
+/** What the area at (x, z) is called: the map's area's name, or the city's district's. */
+export function areaNameAt(x: number, z: number): string {
+  return areaIndex ? areas[areaIndex(x, z)].name : DISTRICT_NAMES[districtAt(x, z)];
 }
 
 /** Building height for a district from two uniform random numbers. */

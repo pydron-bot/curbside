@@ -16,7 +16,7 @@ import { onSettingsChange, settings } from '../core/settings';
 import type { VehicleArchetype } from '../entities/vehicle';
 import { describeSuspect, ON_FOOT, ScannerFeed, type PingWorld, type ScannerTopic } from '../systems/scanner';
 import type { BlipOptions } from '../ui/radar';
-import { DISTRICT_NAMES, districtAt, type District } from '../world/districts';
+import { areaNameAt } from '../world/districts';
 
 /** CityLife as the pings see it: its scenes and their labels (parallel). */
 export interface ScannerCity {
@@ -55,7 +55,7 @@ export class Scanner {
   private external = true;
   private wasLive = false;
   private districtTimer = 0;
-  private district: District | null = null;
+  private district: string | null = null;
   /** Each ping slot's blip options (reused) and whether it's on the radar. */
   private readonly blips: BlipOptions[] = [];
   private readonly shown: boolean[] = [];
@@ -94,7 +94,7 @@ export class Scanner {
         return;
       }
       // Heading-into lines count from where the chase started.
-      if (e.prev === 0 && e.level > 0) this.district = districtAt(at.x, at.z);
+      if (e.prev === 0 && e.level > 0) this.district = areaNameAt(at.x, at.z);
       this.feed.wanted(e.level, e.prev, e.reason, this.suspect(), place(at.x, at.z), at.x, at.z, this.d.now());
     });
     d.bus.on('enterVehicle', () => {
@@ -131,8 +131,8 @@ export class Scanner {
     if (this.feed.stars > 0 && (this.districtTimer -= dt) <= 0) {
       this.districtTimer = DISTRICT_CHECK;
       const at = this.d.position();
-      const here = districtAt(at.x, at.z);
-      if (this.district !== null && here !== this.district) this.feed.heading(this.suspect(), DISTRICT_NAMES[here], at.x, at.z, now);
+      const here = areaNameAt(at.x, at.z);
+      if (this.district !== null && here !== this.district) this.feed.heading(this.suspect(), here, at.x, at.z, now);
       this.district = here;
     }
     // A story line on the subtitle: the dispatcher waits.
@@ -205,5 +205,5 @@ export class Scanner {
 }
 
 function place(x: number, z: number): string {
-  return DISTRICT_NAMES[districtAt(x, z)];
+  return areaNameAt(x, z);
 }

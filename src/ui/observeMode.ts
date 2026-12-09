@@ -52,7 +52,7 @@ import type { QualityTierName } from '../render/quality';
 import type { PoliceForce } from '../systems/police';
 import { inHours } from '../systems/incidents';
 import type { Rect } from '../world/city';
-import { DISTRICT_NAMES, districtAt } from '../world/districts';
+import { areaNameAt } from '../world/districts';
 import type { AttractCamera } from './attract';
 import { FADE_IN, FADE_OUT, GLIDE_RANGE, fadeAlpha, groundPerPx } from './attractShow';
 import type { FrontDoor } from './frontDoor';
@@ -580,10 +580,10 @@ export class ObserveMode implements Panel {
       this.ui.classList.toggle('idle', !shown);
     }
     this.syncUi(false);
-    const district = districtAt(cam.x, cam.z);
-    if (district !== this.district) {
-      this.district = district;
-      this.caption(DISTRICT_NAMES[district], '');
+    const area = areaNameAt(cam.x, cam.z);
+    if (area !== this.district) {
+      this.district = area;
+      this.caption(area, '');
     }
   }
 
@@ -761,9 +761,9 @@ export class ObserveMode implements Panel {
       this.cutZ = s.z;
     }
     // The district goes in the caption: no second one for crossing into it.
-    const district = districtAt(s.x, s.z);
+    const district = areaNameAt(s.x, s.z);
     this.district = district;
-    this.caption(caption, DISTRICT_NAMES[district]);
+    this.caption(caption, district);
   }
 
   /** Screen-up as a heading (where the starter puts a car down beside the point). */

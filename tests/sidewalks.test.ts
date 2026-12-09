@@ -9,7 +9,7 @@ import { mulberry32 } from '../src/world/random';
 describe("Low Key's sidewalks", () => {
   const island = lowKeyIsland();
   const g = island.graph;
-  const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
+  const water = islandWater(island, bakeIslandField(island.shapes, island.bounds));
   const w = buildWalks(g, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
   const b0 = island.bounds;
 

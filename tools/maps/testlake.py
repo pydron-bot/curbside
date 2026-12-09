@@ -27,9 +27,9 @@ for i in range(3):
         edge(f"ns{i}{j}", nid(i, j), nid(i, j + 1))
 edge("mid-n", nid(1, 0), nid(1, 1)); edge("mid-s", nid(1, 1), nid(1, 2))
 edge("north-w", nid(0, 0), nid(1, 0)); edge("north-e", nid(1, 0), nid(2, 0))
-# The south road bends round the lake's shore.
-edge("south-w", nid(0, 2), nid(1, 2), "lane", 9, via=[[-100, 175], [-50, 182]])
-edge("south-e", nid(1, 2), nid(2, 2))
+# The south-east road bends out round the lake's shore.
+edge("south-w", nid(0, 2), nid(1, 2))
+edge("south-e", nid(1, 2), nid(2, 2), "lane", 9, via=[[50, 168], [100, 168]])
 # Lots along both sides of every straight street, fronts to the road.
 SIGNS = ["TIKI LOUNGE", "PALM MOTEL", "BAIT & TACKLE"]
 def frontage(ax, az, bx, bz, skip=None):
@@ -49,8 +49,9 @@ def frontage(ax, az, bx, bz, skip=None):
                 if k == "shop": lot["sign"] = random.choice(SIGNS)
                 lots.append(lot)
             t += w + 6
-lake = lambda x, z: (x - 70) ** 2 / 60 ** 2 + (z - 80) ** 2 / 45 ** 2 < 1.6
-for (a, b) in [((-S, -S), (0, -S)), ((0, -S), (S, -S)), ((-S, -S), (-S, 0)), ((-S, 0), (-S, S)), ((S, -S), (S, 0)), ((S, 0), (S, S)), ((0, -S), (0, 0)), ((0, 0), (0, S)), ((0, S), (S, S))]:
+LX, LZ, RX, RZ = 75, 75, 48, 38
+lake = lambda x, z: (x - LX) ** 2 / (RX + 22) ** 2 + (z - LZ) ** 2 / (RZ + 22) ** 2 < 1
+for (a, b) in [((-S, -S), (0, -S)), ((0, -S), (S, -S)), ((-S, -S), (-S, 0)), ((-S, 0), (-S, S)), ((S, -S), (S, 0)), ((S, 0), (S, S)), ((0, -S), (0, 0)), ((0, 0), (0, S)), ((-S, S), (0, S))]:
     frontage(*a, *b, skip=lake)
 for i in range(12):
     x = -S + 10 + i * 25
@@ -58,15 +59,27 @@ for i in range(12):
     props.append({"kind": "streetlamp", "x": x + 12, "z": 16.5, "heading": math.pi})
 for k in range(18):
     a = k / 18 * 2 * math.pi
-    props.append({"kind": "palm", "x": round(70 + 82 * math.cos(a), 2), "z": round(80 + 62 * math.sin(a), 2), "heading": round(a, 4), "scale": 1.1})
+    props.append({"kind": "palm", "x": round(LX + (RX + 14) * math.cos(a), 2), "z": round(LZ + (RZ + 14) * math.sin(a), 2), "heading": round(a, 4), "scale": 1.1})
 for k in range(6):
     parking.append({"x": -S + 7.5, "z": -120 + k * 8, "heading": 0})
-# Land: a square; the lake will go in as water when surfaces take water (stage 2).
+def ellipse(rx, rz, n=28):
+    return [[round(LX + rx * math.cos(k / n * 2 * math.pi), 2), round(LZ + rz * math.sin(k / n * 2 * math.pi), 2)] for k in range(n)]
+# Land: a square; a sandy shore round the lake, then the lake cut out of it.
 R = 260
 m = {
     "format": "curbside-map", "version": 1, "id": "testlake", "name": "Test Lake", "author": "Curbside", "seed": 7,
     "places": {"spawn": {"x": -60, "z": 6, "heading": math.pi / 2}},
-    "surfaces": [{"id": "land", "kind": "land", "ground": "grass", "poly": [[-R, -R], [R, -R], [R, R], [-R, R]]}],
+    "surfaces": [
+        {"id": "land", "kind": "land", "poly": [[-R, -R], [R, -R], [R, R], [-R, R]]},
+        {"id": "shore", "kind": "sand", "poly": ellipse(RX + 7, RZ + 7)},
+        {"id": "lake", "kind": "water", "poly": ellipse(RX, RZ)},
+    ],
+    "areas": [
+        {"id": "lakeside", "name": "LAKESIDE", "style": "arts", "poly": ellipse(RX + 40, RZ + 40)},
+        {"id": "main", "name": "MAIN STREET", "style": "downtown", "poly": [[-R, -45], [R, -45], [R, 45], [-R, 45]]},
+        {"id": "north", "name": "NORTHSIDE", "style": "residential", "poly": [[-R, -R], [R, -R], [R, -45], [-R, -45]]},
+        {"id": "south", "name": "SOUTHSIDE", "style": "oldtown", "poly": [[-R, 45], [R, 45], [R, R], [-R, R]]},
+    ],
     "roads": {"nodes": nodes, "edges": edges},
     "lots": lots, "pads": pads, "piers": [], "boats": [], "slips": [], "parking": parking, "props": props,
 }

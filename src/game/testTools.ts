@@ -19,7 +19,7 @@ import { arcOf, arcRings, type MissionDef } from '../systems/missions';
 import { WEAPONS, WEAPON_ORDER } from '../systems/weapons';
 import type { StaticGrid } from '../world/collision';
 import type { City } from '../world/city';
-import { DISTRICT_NAMES, districtAt } from '../world/districts';
+import { DISTRICT_NAMES, areaNameAt } from '../world/districts';
 import type { CityLife } from './cityLife';
 import type { Heat } from './heat';
 import { CAR_NAMES } from './modes/exports';
@@ -301,7 +301,7 @@ export class TestTools {
       Object.assign(p.prev, p.ped);
     }
     this.d.moved();
-    return `TELEPORTED · ${DISTRICT_NAMES[districtAt(spot.x, spot.z)]}`;
+    return `TELEPORTED · ${areaNameAt(spot.x, spot.z)}`;
   }
 
   landmark(id: string): string {

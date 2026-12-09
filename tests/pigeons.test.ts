@@ -150,7 +150,7 @@ describe('pigeons', () => {
 
   it('on Low Key, flocks land on the sidewalks, never out on the water', () => {
     const island = lowKeyIsland();
-    const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
+    const water = islandWater(island, bakeIslandField(island.shapes, island.bounds));
     const walks = buildWalks(island.graph, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
     usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
     try {

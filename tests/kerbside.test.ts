@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { RoadGraph, laneEdge, laneOf } from '../src/world/roadGraph';
 import { KERB_CAR, KERB_VAN, inLane, kerbAhead, kerbOffset, kerbPose, lotDoors, midBlock, nearestDoor, newKerb, pickKerb, useKerbs } from '../src/world/kerbside';
 import { buildIslandWorld } from '../src/world/islandWorld';
-import { LOW_KEY_AREAS, lowKeyAreaOf, SIDEWALK_W } from '../src/world/lowKey';
+import { SIDEWALK_W } from '../src/world/lowKey';
+import { areaLookup } from '../src/world/areas';
 import { graphTurfBorders, isGang } from '../src/systems/turfWar';
 import { sameLane } from '../src/systems/trafficScenes';
 import { createDriver } from '../src/systems/traffic';
@@ -165,10 +166,11 @@ describe('drivers on a road graph', () => {
 
 describe("Low Key's turf borders", () => {
   it('lie on the pavements where a gang\'s area meets a rival\'s', () => {
-    const area = lowKeyAreaOf(island);
+    const at = areaLookup(island.areas, island.bounds);
+    const area = (x: number, z: number) => island.areas[at(x, z)].style;
     const borders = graphTurfBorders(island.graph, area, SIDEWALK_W / 2);
     expect(borders.length).toBeGreaterThan(0);
-    expect(LOW_KEY_AREAS.arts).toBe('SUNSET BEACH');
+    expect(island.areas.find((a) => a.style === 'arts')?.name).toBe('SUNSET BEACH');
     for (const b of borders) {
       expect(isGang(b.home) || isGang(b.away)).toBe(true);
       expect(b.home.id).not.toBe(b.away.id);

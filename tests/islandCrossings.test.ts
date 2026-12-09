@@ -49,7 +49,7 @@ function inRoad(g: RoadGraph, x: number, z: number): string | null {
 describe("Low Key's crossings", () => {
   const island = lowKeyIsland();
   const g = island.graph;
-  const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
+  const water = islandWater(island, bakeIslandField(island.shapes, island.bounds));
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
   const xw = buildCrosswalks(g);
   const links = linkCorners(walks, g, xw);
