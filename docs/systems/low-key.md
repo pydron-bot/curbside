@@ -212,10 +212,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `tests/islandExtras.test.ts`): crates on the sidewalks (about one per
   70 m of road, 25 m apart, the city's odds via `pickKind`), on some pier
   ends, and a pistol, grenades and armour on the spawn's sidewalk. Six
-  ramps and six kickers on straight stretches that run along an axis
-  (ramps.ts's collision is axis-aligned), 120 m and 70 m apart, and one on
-  the end of the longest pier that's near an axis and wide enough: off it
-  into the sea. The respray booth stands on the car park of the boulevard
+  ramps and six kickers on straight stretches whichever way they run
+  (an angled ramp's solid is a rotated box, `obb`), 120 m and 70 m apart,
+  and one on the end of the longest pier at least 3 m wide: off it into
+  the sea. The respray booth stands on the car park of the boulevard
   shop nearest 220 m west of the spawn (its sign becomes RESPRAY, the
   parked cars there go); its walls are rotated boxes (`obb`).
   `City.sprayShops` hands it to `placeSprayShops`, so heat.ts, the radar
@@ -528,6 +528,5 @@ road queries allocates.
 - No hidden packages (Stage 5).
 - No crossing over a causeway (no sidewalks there) or an arm under 10 m;
   mid-block only jaywalkers cross.
-- Ramps only where a road runs along an axis (ramps.ts's collision).
 - The buildings are still code-drawn boxes. Boats don't hit cars in the
   water (they stop for them) or each other (their loops are apart).

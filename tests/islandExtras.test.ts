@@ -18,10 +18,14 @@ describe("Low Key's pickups, ramps and respray", () => {
     expect(near.map((p) => p.kind)).toContain('pistol');
   });
 
-  it('puts ramps on the roads along an axis, well apart, and one off a pier', () => {
+  it('puts ramps on straight stretches of road (whichever way they run), well apart, and one off a pier', () => {
     const road = x.ramps.filter((r) => r.id !== 'pier-ramp');
     expect(road.filter((r) => r.kind === 'ramp').length).toBeGreaterThanOrEqual(4);
-    for (const r of road) expect(island.graph.onRoad(r.x, r.z)).toBe(true);
+    for (const r of road) {
+      expect(island.graph.onRoad(r.x, r.z)).toBe(true);
+      // Its run-up and landing are road too.
+      for (const d of [-18, 18]) expect(island.graph.onRoad(r.x + Math.sin(r.heading) * d, r.z + Math.cos(r.heading) * d)).toBe(true);
+    }
     const pier = x.ramps.find((r) => r.id === 'pier-ramp')!;
     expect(pier).toBeDefined();
     // Over the lip and off the end: the sea.
