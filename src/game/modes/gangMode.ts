@@ -243,17 +243,6 @@ export class GangMode implements Mode {
     this.carry.clear();
   }
 
-  /** The hangouts and their crews again, on the active map (after reset(), which sent the crews home). */
-  remap(): void {
-    this.clear();
-    this.hangouts = placeHangouts();
-    this.boomboxes = this.hangouts.map(() => createBoombox());
-    this.present = new Uint8Array(this.hangouts.length);
-    this.trouble = new Uint8Array(this.hangouts.length);
-    this.members.length = 0;
-    this.enlist();
-  }
-
   /** Each hangout's crew, standing at home. */
   private enlist(): void {
     this.hangouts.forEach((h, slot) => {

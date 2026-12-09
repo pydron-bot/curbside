@@ -96,7 +96,7 @@ export class PigeonLook {
     rand: () => number,
     url = publicUrl('assets/pigeon.glb'),
   ) {
-    this.remap(city);
+    this.readKinds(city);
     const kinds = this.kinds;
     this.flocks = new Pigeons(
       {
@@ -142,8 +142,8 @@ export class PigeonLook {
     }
   }
 
-  /** The blocks' kinds again (the map editor's live rebuild): flocks land on the new parks and plazas. */
-  remap(city: City): void {
+  /** The blocks' kinds: flocks land on the parks and plazas. */
+  private readKinds(city: City): void {
     this.kinds.clear();
     for (const b of city.blocks) this.kinds.set(b.bx * 1000 + b.bz, b.kind);
   }

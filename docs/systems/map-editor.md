@@ -1,15 +1,13 @@
 # The map editor (map files)
 
 The editor for map files ([map-files.md](map-files.md)): Low Key, the test
-lake, a player's map, or a NEW MAP. Stage 4 of the overhaul
-([MAP_FORMAT.md](../MAP_FORMAT.md)). The grid City keeps its own editor
-([world.md](world.md) *Map editor*) until stage 5.
+lake, The City, a player's map, or a NEW MAP. Stage 4 of the overhaul
+([MAP_FORMAT.md](../MAP_FORMAT.md)); since stage 5 the only editor (the
+grid City's went with it).
 
 ## Opening it
 
-TEST → MAP → MAP EDITOR on a graph world (desktop) opens this editor;
-on the City the same button opens the grid one (`main.ts openMapEditor`
-picks by `GRAPH_WORLD`; the button's sub label says which). Its code
+TEST → MAP → MAP EDITOR (desktop) opens it. Its code
 loads the first time (`ui/graphEditor` and its `game/` modules are in
 `LAZY_SRC`), so `await __ub.mapEditor.open()` before reading
 `__ub.mapEditor.editor`. It opens the map this page plays, preferring a
@@ -25,8 +23,8 @@ here, with DELETE for a kept one).
 | `game/graphEditor.ts` | The edits, pure: each takes a `MapFile` and returns a new one (structural sharing; nothing mutates), or `{ error }` with why it was refused. New maps, roads, shapes, items, places, races, selections, fills |
 | `game/graphEditorPick.ts` | Geometry: sampled curves (`CurveCache`), what's under a point (`picksAt`, top first; `nextPick` goes down the stack), handles and "+" handles (`ghostsOf`), `groundAt`, `RoadIndex` (a 32 m grid of road samples) |
 | `game/graphEditorChecks.ts` | `checkMap` (CHECKS), `mapChanges` / `revertChange` (CHANGES), `roundTrips` |
-| `game/editHistory.ts` | `History<T>`: undo and redo over snapshots, shared with the grid editor (`EditHistory`) |
-| `game/mapView.ts` | The pan and zoom maths, shared with the grid editor |
+| `game/editHistory.ts` | `History<T>`: undo and redo over snapshots |
+| `game/mapView.ts` | The pan and zoom maths |
 | `ui/graphEditor.ts`, `ui/graphEditor.css` | The panel: draws on a 2D canvas, wires the tools (reuses `mapEditor.css`) |
 | `world/customMaps.ts` | Maps kept on this device: text in and out, a leaf module |
 | `world/worldMap.ts` | `mapForWorld`, `worldMap()`: the map file this page plays |

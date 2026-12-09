@@ -32,18 +32,12 @@ function ventTints(vents: readonly SteamVent[]): Float32Array {
 }
 
 export class SteamLook {
-  private tints: Float32Array;
+  private readonly tints: Float32Array;
 
   constructor(
     private readonly fx: Effects,
-    private vents: readonly SteamVent[],
+    private readonly vents: readonly SteamVent[],
   ) {
-    this.tints = ventTints(vents);
-  }
-
-  /** The vents again (the map editor's live rebuild: a removed road loses its vents, a repaint changes their tint). */
-  replan(vents: readonly SteamVent[]): void {
-    this.vents = vents;
     this.tints = ventTints(vents);
   }
 

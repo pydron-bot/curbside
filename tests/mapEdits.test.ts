@@ -5,18 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CORE_OFFSET, generateCity, isCarPark, lotBytes, type City, type Rect } from '../src/world/city';
 import { districtOf } from '../src/world/districts';
-import {
-  NO_EDITS,
-  diffMapEdits,
-  parseMapEdits,
-  revertChange,
-  serializeMapEdits,
-  withBlockEdit,
-  withPropEdit,
-  withRoadEdit,
-  withSpotEdit,
-  type MapEdits,
-} from '../src/world/mapEdits';
+import { NO_EDITS, parseMapEdits, serializeMapEdits, type MapEdits } from '../src/world/mapEdits';
 import { SHIPPED_MAP, SHIPPED_MAP_PROBLEMS } from '../src/world/shippedMap';
 
 const edits = (blocks: MapEdits['blocks']): MapEdits => ({ ...NO_EDITS, blocks });
@@ -156,30 +145,6 @@ describe('parse and serialize', () => {
     }
   });
 
-  it('diffs local edits against the file, in the file\'s order, and reverts a change', () => {
-    let local = withBlockEdit(sample, [9, 3]);
-    local = withBlockEdit(local, [5, 6], { kind: 'plaza' });
-    local = withBlockEdit(local, [0, 0], { variant: 1 });
-    local = withRoadEdit(local, [2, 1], [3, 1]);
-    local = withRoadEdit(local, [4, 4], [4, 5], { oneWay: true });
-    local = withSpotEdit(local, 'safehouse', { x: 10, z: 20 });
-    local = withPropEdit(local, { kind: 'hydrant', x: -3, z: 9.6, removed: true }, true);
-    expect(withBlockEdit(local, [1, 1], {}).blocks).toEqual(local.blocks);
-    const changes = diffMapEdits(sample, local);
-    expect(changes.map((c) => `${c.section} ${c.key} ${c.before ? 'B' : '-'}${c.after ? 'A' : '-'}`)).toEqual([
-      'blocks 0,0 -A',
-      'blocks 9,3 B-',
-      'blocks 5,6 BA',
-      'roads 2,1|3,1 B-',
-      'roads 4,4|4,5 -A',
-      'spots safehouse -A',
-      'props hydrant@-3.0,9.6 B-',
-    ]);
-    expect(diffMapEdits(sample, sample)).toEqual([]);
-    // Reverting every change gets the file back.
-    const reverted = changes.reduce((e, c) => revertChange(e, c), local);
-    expect(serializeMapEdits(reverted)).toBe(serializeMapEdits(sample));
-  });
 });
 
 describe('generateCity with edits', () => {

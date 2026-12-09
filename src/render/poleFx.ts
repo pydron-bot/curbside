@@ -93,14 +93,6 @@ export class PoleFx {
     this.relight(f);
   }
 
-  /** Forget every fallen pole, lights back on (the map editor's live rebuild has stood the props back up). */
-  clear(): void {
-    for (const f of this.down) this.relight(f);
-    this.down.length = 0;
-    this.lamps = 0;
-    setLampsOut(this.out, 0);
-  }
-
   /** Per frame, between the props' begin() and end() (a Look glow source): the falls and the lying copies. */
   update(view: Rect): void {
     const now = worldUniforms.uTime.value;

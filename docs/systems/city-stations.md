@@ -7,8 +7,8 @@ firehouse on an open block, `placeFireStation`) was already one.
 
 ## Placement (`world/civic.ts`)
 
-`buildCity(seed, edits)` is `generateCity` then `carveCivic`; main.ts, the
-map editor's preview and the live rebuild (`game/liveMap.ts`) use it. Tests
+`buildCity(seed, edits)` is `generateCity` then `carveCivic`; the grid
+world uses it. Tests
 and anything that only reads the grid may still call `generateCity`.
 
 - `placeStation` and `placeHospital` pick the doors as before (map edits

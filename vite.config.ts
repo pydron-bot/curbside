@@ -24,7 +24,7 @@ function buildId(): string {
  * test is on but import (evaluate and instantiate) them only behind a pause.
  */
 /**
- * Source loaded only by dynamic import, and what only it uses: the map editors,
+ * Source loaded only by dynamic import, and what only it uses: the map editor,
  * the TEST sheet and its teleport map, the LOOK panel, the changelog (Version
  * history) and the destruction test's physics. Everything else in src/ goes
  * in one app chunk, so its CSS keeps one stylesheet in import order (shared
@@ -32,7 +32,7 @@ function buildId(): string {
  * missing from this list still works; it just isn't lazy.
  */
 const LAZY_SRC =
-  /[\\/]src[\\/](ui[\\/](mapEditor|mapEditorSpots|graphEditor|testMenu|teleportMap|lookPanel)|game[\\/](mapEditorState|mapAnchors|mapSpots|sceneHosts|graphEditor|graphEditorPick|graphEditorChecks|editHistory|mapView)|core[\\/]changelog|render[\\/]rubblePhysics)\.(ts|css)$/;
+  /[\\/]src[\\/](ui[\\/](mapEditor|graphEditor|testMenu|teleportMap|lookPanel)|game[\\/](graphEditor|graphEditorPick|graphEditorChecks|editHistory|mapView)|core[\\/]changelog|render[\\/]rubblePhysics)\.(ts|css)$/;
 
 function rapierFilesMeta(): Plugin {
   return {

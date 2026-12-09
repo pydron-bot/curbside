@@ -112,12 +112,6 @@ export class StreetMood implements Scene {
     this.loiter(mood.nightlife);
   }
 
-  remap(): void {
-    this.spots = shopSpots(this.life.d.city);
-    this.grid = new SpotGrid(this.spots);
-    this.taken = new Uint8Array(this.spots.length);
-  }
-
   reset(): void {
     // The director takes the people off itself (they're on its list).
     this.shelterers.length = 0;

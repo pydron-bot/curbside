@@ -197,8 +197,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   only). **Ask the owner** about Low Key's starter set (where things are,
   RICO's three jobs) and whether sticky charges should be on Low Key's
   shelf from the start (no job puts them there). Open: Low Key has no gang
-  turf or export bay; collect points aren't snapped (written in place);
-  the grid editor still edits the City's content through its map edits.
+  turf or export bay; collect points aren't snapped (written in place).
   **0.63.0**, stage 4: the editor for map
   files ([map-editor.md](systems/map-editor.md)): TEST → MAP → MAP EDITOR
   on Low Key or the test lake, NEW MAP, roads, curves, shapes, areas,
@@ -210,9 +209,12 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   `tools/maps/cityExport.mjs`) on the map engine, drawn with the City's
   buildings and lot shaders ([map-files.md](systems/map-files.md) *The
   City's file*); the grid-only features run on any map's roads; same save
-  key. Left: remove the grid (generator, `world/roads.ts` paths, the grid
-  ground and lamp lattice, `UB_HALF`/`UB_BLOCK`, the dual branches) and
-  the grid editor, then rename the file `maps/city.json`. Looks: no lane
+  key. The grid editor and VIEW IN 3D's live rebuild are gone (the graph
+  editor edits the City). Left: remove the grid (generator,
+  `world/roads.ts` paths, the grid ground and lamp lattice,
+  `UB_HALF`/`UB_BLOCK`, the dual branches, the map edits and their tests:
+  about 77 test files build the grid city), then rename the file
+  `maps/city.json`. Looks: no lane
   arrows or skid marks, the roof boxes and road works are reseeded, cafe
   umbrellas untinted, car parks without parked cars in their bays. **Ask
   the owner** whether taxi fares and the Chaos Run should count toward

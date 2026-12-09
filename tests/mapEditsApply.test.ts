@@ -1,26 +1,23 @@
 /**
  * W3-D: the map edits' roads, spots and props sections applied in the game
  * (road rules in the road graph, spots where the placement functions put
- * them, props and closure barriers in the dressing), and the checks that
- * turn a breaking edit red (game/mapAnchors.ts checkMapEdits).
+ * them, props and closure barriers in the dressing).
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkMapEdits, collectAnchors, editsOn, newSpotId, spotRules, type Anchor } from '../src/game/mapAnchors';
 import { placePackages } from '../src/game/modes/packages';
 import { placeFrenzyTokens, placePayphones, placeSafehouse } from '../src/game/modes/places';
 import { GANGS, placeHangouts } from '../src/game/gangs';
 import { createVehicleState } from '../src/entities/vehicle';
 import { routeToward } from '../src/systems/pursuit';
 import { rerouteAi, spawnAi, createDriver } from '../src/systems/traffic';
-import { CORE_OFFSET, generateCity, type City } from '../src/world/city';
+import { CORE_OFFSET, generateCity } from '../src/world/city';
 import { dressCity } from '../src/world/dressing';
 import { NO_EDITS, type MapEdits, type PropEdit, type RoadEdit, type SpotEdit } from '../src/world/mapEdits';
 import { generatePickups } from '../src/world/pickups';
 import { placeCityRamps } from '../src/world/ramps';
 import { roadRules } from '../src/world/roadRules';
-import { DIRS, DIR_VEC, MAX_NODE, canLeave, chooseTurn, roadExists } from '../src/world/roads';
+import { DIRS, DIR_VEC, canLeave, chooseTurn, roadExists } from '../src/world/roads';
 import { segmentValid } from '../src/world/streetSpots';
-import { SHIPPED_MAP } from '../src/world/shippedMap';
 import { mulberry32 } from '../src/world/random';
 
 afterEach(() => void generateCity(1337));
@@ -32,7 +29,7 @@ function dressed(map: MapEdits) {
   const city = generateCity(1337, map);
   const ramps = placeCityRamps(1337, map);
   const d = dressCity(city, generatePickups(1337), ramps);
-  return { city, ramps, d, anchors: collectAnchors(city, { ramps, busStops: d.street.busStops }) };
+  return { city, ramps, d };
 }
 
 describe('road rules in the road graph', () => {
@@ -162,33 +159,10 @@ describe('spot edits', () => {
     expect(ramps.some((r) => r.id === 'ramp-4')).toBe(false);
     const r2 = ramps.find((r) => r.id === 'ramp-2')!;
     expect([r2.x, r2.z, r2.dir, r2.heading]).toEqual([64, 150, 2, 0]);
-    // The anchors carry them where they are, flagged moved.
-    const city = generateCity(1337, map);
-    const anchors = collectAnchors(city, { ramps });
-    expect(anchors.find((a) => a.id === 'safehouse')).toMatchObject({ moved: true, points: [{ x: 100, z: 41 }] });
-    expect(anchors.some((a) => a.id === 'ramp-4')).toBe(false);
-  });
-
-  it('the rule table', () => {
-    expect(spotRules('safehouse')).toMatchObject({ movable: true, removable: false });
-    expect(spotRules('phone-oldtown')).toMatchObject({ movable: true, removable: true });
-    expect(spotRules('fz-brawl')).toMatchObject({ movable: true, removable: false });
-    expect(spotRules(`${GANGS[0].id}-1`)).toMatchObject({ group: 'hangout', movable: true, removable: true });
-    expect(spotRules('ramp-0')).toMatchObject({ movable: true, removable: true, turnable: true });
-    // An id only an added spot can have: the rules, marked not generated.
-    expect(spotRules('ramp-99')).toMatchObject({ group: 'ramp', generated: false, turnable: true });
-    expect(spotRules('ramp-0')).toMatchObject({ generated: true });
-    expect(spotRules('pkg-3')).toMatchObject({ group: 'package', movable: true, removable: true, generated: true });
-    expect(spotRules('pkg-40')).toMatchObject({ group: 'package', generated: false });
-    expect(spotRules('ramp-x')).toBeNull();
-    expect(spotRules('docks')).toBeNull();
   });
 
   it('added ramps, kickers, hangouts and packages are placed, with new ids', () => {
     const g = GANGS[0].id;
-    expect(newSpotId(NO_EDITS, 'ramp')).toBe(`ramp-${placeCityRamps(1337, NO_EDITS).length}`);
-    expect(newSpotId(NO_EDITS, 'package')).toBe('pkg-40');
-    expect(newSpotId(NO_EDITS, 'hangout')).toBe(`${g}-${GANGS[0].hangouts.length}`);
     const spots: SpotEdit[] = [
       { id: 'ramp-30', add: 'ramp', x: 64, z: 100, heading: 3.1 },
       { id: 'ramp-31', add: 'kicker', x: 120, z: 64 },
@@ -197,8 +171,6 @@ describe('spot edits', () => {
       { id: 'pkg-7', removed: true },
     ];
     const map = edits({ spots });
-    expect(newSpotId(map, 'ramp')).toBe('ramp-32');
-    expect(newSpotId(map, 'package')).toBe('pkg-41');
     const ramps = placeCityRamps(1337, map);
     expect(ramps.find((r) => r.id === 'ramp-30')).toMatchObject({ kind: 'ramp', x: 64, z: 100, dir: 0, length: 6 });
     expect(ramps.find((r) => r.id === 'ramp-31')).toMatchObject({ kind: 'kicker', dir: 1, length: 2.5 });
@@ -210,11 +182,6 @@ describe('spot edits', () => {
     expect(pk.length).toBe(40);
     expect(pk.some((p) => p.index === 7)).toBe(false);
     expect(pk.find((p) => p.index === 40)).toMatchObject({ x: 100, z: 100 });
-    const city = generateCity(1337, map);
-    const anchors = collectAnchors(city, { ramps, edits: map });
-    expect(anchors.find((a) => a.id === 'pkg-40')).toMatchObject({ group: 'package', added: true, moved: true });
-    expect(anchors.find((a) => a.id === 'ramp-31')).toMatchObject({ group: 'ramp', added: true });
-    expect(anchors.find((a) => a.id === 'pkg-0')?.added).toBeUndefined();
   });
 
   it('packages stay put whatever a block becomes', () => {
@@ -237,117 +204,5 @@ describe('an empty lot', () => {
     expect(junk.length).toBeGreaterThan(2);
     expect(junk.every((k) => ['dumpster', 'traffic_barrel', 'shopping_cart', 'traffic_cone', 'trash_bin', 'pallets', 'cardboard_boxes', 'trash_bags', 'tyres', 'mattress', 'old_sofa', 'old_fridge', 'milk_crates', 'loose_litter'].includes(k))).toBe(true);
     expect(d.street.vendors.filter((v) => Math.abs(v.x - (r.minX + r.maxX) / 2) < 36 && Math.abs(v.z - (r.minZ + r.maxZ) / 2) < 36 && inLot({ x: v.x, z: v.z }))).toEqual([]);
-  });
-});
-
-describe('what the map edits break', () => {
-  const ids = (city: City, map: MapEdits, anchors: readonly Anchor[], extra = {}) => checkMapEdits(city, map, anchors, extra);
-
-  it('nothing, with the committed map', () => {
-    const { city, d, anchors } = dressed(SHIPPED_MAP);
-    expect(checkMapEdits(city, SHIPPED_MAP, anchors, { street: d.street })).toEqual([]);
-  });
-
-  it('a race over a closed road or against a one-way', () => {
-    for (const rule of ['closed', 'oneWay'] as const) {
-      const map = edits({ roads: [road([8, 0], [8, 1], rule)] });
-      const { city, anchors } = dressed(map);
-      const p = ids(city, map, anchors).filter((x) => x.id === 'race-ring');
-      expect(p.length, rule).toBe(1);
-      expect(p[0].problem).toMatch(rule === 'closed' ? /closed road 8, 0 – 8, 1|closed road 8, 1 – 8, 0/ : /wrong way down the one-way/);
-      expect(p[0].edit).toEqual({ section: 'roads', key: '8,0|8,1' });
-    }
-  });
-
-  it("a job's drive route cut off, and the crossing it cuts off", () => {
-    const shut = ([[-3, -4], [-5, -4], [-4, -3], [-4, -5]] as Array<[number, number]>).map((b) => road([-4, -4], b, 'closed'));
-    const map = edits({ roads: shut });
-    const { city, anchors } = dressed(map);
-    const problems = ids(city, map, anchors);
-    expect(problems.find((p) => p.label === 'QUIETEST CITY: coach route')?.problem).toMatch(/can't get from .* to -4, -4/);
-    expect(problems.find((p) => p.id === 'roads')?.problem).toBe("traffic can't get to (-4, -4)");
-  });
-
-  it('a one-way trap, a bus stop on a closed lane, and Pike’s stop', () => {
-    const into = ([[3, 2], [3, 4], [2, 3], [4, 3]] as Array<[number, number]>).map((a) => road(a, [3, 3], 'oneWay'));
-    const plain = dressed(NO_EDITS);
-    const stop = plain.anchors.filter((a) => a.lane)[5];
-    const v = DIR_VEC[stop.lane!.dir];
-    const stopRoad = road([stop.lane!.ix - v.x, stop.lane!.iz - v.z], [stop.lane!.ix, stop.lane!.iz], 'closed');
-    // Pike's stop: core block (3, 11), east side: the lane south along x = -4 from z = 3 to 4.
-    const pike = road([-4, 3], [-4, 4], 'closed');
-    const map = edits({ roads: [...into, stopRoad, pike] });
-    const city = generateCity(1337, map);
-    // The anchors as the unedited dressing had them, so the closed stop is still listed.
-    const problems = ids(city, map, plain.anchors);
-    expect(problems.find((p) => p.id === 'roads')?.problem).toBe("traffic that gets to (3, 3) can't get back");
-    expect(problems.find((p) => p.id === stop.id)?.problem).toBe('its road is closed: no bus comes');
-    expect(problems.some((p) => p.id === 'bus-pike')).toBe(true);
-  });
-
-  it('spot edits: an unknown id, an unremovable removal, a spot in a building, on the road, off the map', () => {
-    const plainCity = generateCity(1337);
-    const b = plainCity.buildings[40];
-    const spots: SpotEdit[] = [
-      { id: 'phone-moon', x: 1, z: 1 },
-      { id: 'docks', removed: true },
-      { id: 'phone-docks', removed: true },
-      { id: 'fz-brawl', x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 },
-      { id: 'fz-drift', x: 2, z: 30 },
-      { id: 'safehouse', x: 2000, z: 0 },
-      { id: 'ramp-1', x: 20, z: 20 },
-      { id: 'safehouse-x', heading: 1 },
-      ...GANGS[0].hangouts.map((_, i) => ({ id: `${GANGS[0].id}-${i}`, removed: true })),
-    ];
-    const map = edits({ spots });
-    const { city, anchors } = dressed(map);
-    const problems = ids(city, map, anchors);
-    const about = (id: string) => problems.filter((p) => p.id === id).map((p) => p.problem);
-    expect(about('phone-moon')).toEqual(['no spot has the id "phone-moon"']);
-    expect(about('docks')).toEqual(["isn't a spot the map file moves or removes"]);
-    expect(about('phone-docks')[0]).toMatch(/^removed, but (a job still rings|\d+ jobs still ring) it/);
-    expect(about('fz-brawl')[0]).toMatch(/^inside a building/);
-    expect(about('fz-drift')[0]).toMatch(/^stands in the road/);
-    expect(about('safehouse')[0]).toMatch(/^off the map/);
-    expect(about('ramp-1')).toContain('a ramp must stand on a road');
-    expect(about(GANGS[0].id)).toEqual(['every hangout is removed: the gang never shows up']);
-    expect(problems.find((p) => p.id === 'fz-brawl')?.edit).toEqual({ section: 'spots', key: 'fz-brawl' });
-  });
-
-  it('added spots: an id the city has, an id of the wrong kind, a move of a spot nobody added, and the package count', () => {
-    const map = edits({
-      spots: [
-        { id: 'ramp-0', add: 'kicker', x: 64, z: 100 },
-        { id: 'pkg-41', add: 'ramp', x: 64, z: 120 },
-        { id: 'ramp-77', x: 64, z: 140 },
-        { id: 'pkg-3', removed: true },
-      ],
-    });
-    const { city, d, ramps } = dressed(map);
-    const anchors = collectAnchors(city, { ramps, busStops: d.street.busStops, edits: map });
-    const problems = ids(city, map, anchors);
-    const about = (id: string) => problems.filter((p) => p.id === id).map((p) => p.problem);
-    expect(about('ramp-0')[0]).toMatch(/id of a spot the city already has/);
-    expect(about('pkg-41')).toEqual(['an added ramp needs an id like "ramp-18"']);
-    expect(about('ramp-77')).toEqual(['no spot has the id "ramp-77"']);
-    expect(about('packages')).toEqual(['39 on the map, not 40: the perks and 100% count 40']);
-    // The generated ramp-0 stays as it was.
-    expect(ramps.find((r) => r.id === 'ramp-0')).toEqual(placeCityRamps(1337, NO_EDITS).find((r) => r.id === 'ramp-0'));
-  });
-
-  it('prop edits that match nothing, or a kind that can’t be edited', () => {
-    const map = edits({ props: [{ kind: 'mailbox', x: 400.4, z: 400.4, removed: true }, { kind: 'rocket', x: 10, z: 10 }] });
-    const { city, d, anchors } = dressed(map);
-    const problems = ids(city, map, anchors, { street: d.street });
-    expect(problems.map((p) => p.problem)).toEqual(['no mailbox within 0.5 m to remove', 'unknown prop kind "rocket"']);
-    expect(problems[0].edit).toEqual({ section: 'props', key: 'mailbox@400.4,400.4' });
-  });
-
-  it('lists the edits on a pick', () => {
-    const map = edits({ roads: [road([8, 0], [8, 1], 'closed')], props: [{ kind: 'bench', x: 20, z: 5 }] });
-    expect(editsOn(map, { kind: 'segment', a: [8, 1], b: [8, 0] })).toEqual([{ section: 'roads', key: '8,0|8,1', label: 'Road closed' }]);
-    expect(editsOn(map, { kind: 'junction', ix: 8, iz: 0 }).length).toBe(1);
-    expect(editsOn(map, { kind: 'segment', a: [0, 0], b: [1, 0] }).map((e) => e.section)).toEqual(['props']);
-    expect(MAX_NODE).toBeGreaterThanOrEqual(8);
   });
 });

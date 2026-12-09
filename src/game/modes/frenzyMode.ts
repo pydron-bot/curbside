@@ -184,11 +184,6 @@ export class FrenzyMode implements Mode {
     this.hideBlips();
   }
 
-  remap(): void {
-    this.hideBlips();
-    this.tokens = placeTokens();
-  }
-
   /** Radar: '!' per token in free roam (gold once beaten). */
   private syncBlips(): void {
     const want = this.ctx.sideModes;

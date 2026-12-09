@@ -38,7 +38,6 @@ export class HeatPresenter {
   private time = 0;
   private wantedBefore = 0;
 
-  private shopBlips: string[] = [];
 
   constructor(
     private readonly heat: Heat,
@@ -56,10 +55,8 @@ export class HeatPresenter {
     bus.on('respray', (e) => feed.notice(e.cleared ? 'RESPRAYED · CLEAN' : 'RESPRAYED', 'police'));
   }
 
-  /** The spray bays' and the station's radar blips (again after Heat.remap: the old bays' go). */
-  placeBlips(): void {
-    for (const id of this.shopBlips) this.radar.removeBlip(id);
-    this.shopBlips = this.heat.shops.map((s) => s.id);
+  /** The spray bays' and the station's radar blips. */
+  private placeBlips(): void {
     for (const s of this.heat.shops) this.radar.setBlip(s.id, { x: s.x, z: s.z, kind: 'shop', icon: 'S', size: 6 });
     this.radar.setBlip('station', { x: this.heat.station.x, z: this.heat.station.z, kind: 'police', icon: '★', size: 6 });
   }

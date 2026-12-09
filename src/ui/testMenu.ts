@@ -34,8 +34,6 @@ export interface TestMenuHooks {
   notice(text: string): void;
   /** The map editor (desktop only), when the game has one. */
   openEditor?(): void;
-  /** Which: the grid City's, or a map file's (roads, shapes, content). */
-  editorKind?: 'grid' | 'graph';
   /** The LOOK panel over live play (ui/lookPanel.ts). */
   openLook?(): void;
 }
@@ -349,8 +347,7 @@ export class TestMenu implements Panel {
     if (openEditor) {
       // The map editor is a mouse-and-keyboard tool: hidden on touch screens.
       const e = this.section(pane, 'EDIT');
-      const sub = this.hooks.editorKind === 'graph' ? 'ROADS, SHAPES, LOTS, PROPS, CONTENT · NEW MAP · PLAY ON IT' : 'BLOCKS, ROADS, SPOTS, PROPS · WHAT RELIES ON THEM';
-      const b = this.button(e, 'MAP EDITOR', () => openEditor(), { sub, className: 'wide' });
+      const b = this.button(e, 'MAP EDITOR', () => openEditor(), { sub: 'ROADS, SHAPES, LOTS, PROPS, CONTENT · NEW MAP · PLAY ON IT', className: 'wide' });
       const sync = () => (e.parentElement!.hidden = b.hidden = !finePointer());
       sync();
       this.refreshers.push(sync);
@@ -470,13 +467,12 @@ export function buildTestMenu(
   frontDoor: FrontDoor,
   audio: GameAudio,
   city: City,
-  d: { resume(): void; showFocus(): boolean; at(): { x: number; z: number }; notice(text: string): void; openEditor?(): void; editorKind?: 'grid' | 'graph'; openLook?(): void },
+  d: { resume(): void; showFocus(): boolean; at(): { x: number; z: number }; notice(text: string): void; openEditor?(): void; openLook?(): void },
 ): TestMenu {
   const menu: TestMenu = new TestMenu(document.body, audio, tools, {
     resume: d.resume,
     notice: d.notice,
     openEditor: d.openEditor,
-    editorKind: d.editorKind,
     openLook: d.openLook,
     openMap: () => {
       frontDoor.openPanel(map);

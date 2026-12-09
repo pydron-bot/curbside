@@ -105,7 +105,7 @@ export class TestTools {
   constructor(private readonly d: TestToolsDeps) {
     this.starter = new SceneStarter(d);
     this.landmarks = [];
-    this.remap();
+    this.placeLandmarks();
     // Slow motion carries on into the next life: so does the taint.
     d.bus.on('respawn', () => {
       if (this.timeScale !== 1) d.player.markCheated();
@@ -118,8 +118,8 @@ export class TestTools {
     });
   }
 
-  /** The teleports again, where the active map puts them (the map editor's live rebuild; after the modes and city life). */
-  remap(): void {
+  /** The teleports, where the map puts them. */
+  private placeLandmarks(): void {
     const d = this.d;
     const neon = districtCentre(d.city, 'arts');
     this.landmarks.length = 0;

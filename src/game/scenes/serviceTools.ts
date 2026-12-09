@@ -189,11 +189,6 @@ export class ServiceTools implements Scene {
     else this.stepWinch(t, dt, driving && pressed, driving);
   }
 
-  remap(): void {
-    const yard = placeYard(this.life.d.city);
-    this.yard = yard ? { x: yard.x, z: yard.z } : null;
-  }
-
   reset(): void {
     this.drop();
     this.delivered = null;

@@ -5,13 +5,12 @@
  * the spot in the job's definition). A point moves (and a parked car
  * turns); a drive route's crossings (`via`), a race step's checkpoints and
  * a collect step's points are replaced as lists. buildMissions runs its
- * jobs through here, so the game, the dressing's reserved kerbs and the
- * inventory all read the moved spots. Pure.
+ * jobs through here, so the game and the dressing's reserved kerbs
+ * read the moved spots. Pure.
  *
- * The walk is game/mapAnchors.ts storyAnchors' (the same ids; a test keeps
- * them equal): anything with x and z, a `route`, a race step's checkpoints,
+ * The walk: anything with x and z, a `route`, a race step's checkpoints,
  * a collect step's `points`. Routes and checkpoints are metres in the jobs
- * and crossings in the edits (`nodes`, as the grid editor places them).
+ * and crossings in the edits (`nodes`).
  */
 import type { MissionDef } from './missions';
 import { jobPhone, type MapEdits, type SpotEdit } from '../world/mapEdits';
@@ -46,7 +45,7 @@ const isNodeList = (v: unknown): v is Array<[number, number]> => Array.isArray(v
 
 /**
  * Visit every spot of job `m` (the object holding it, and for lists the key
- * it sits under). The same walk as mapAnchors' storyAnchors.
+ * it sits under).
  */
 function walkJob(m: MissionDef, visit: (s: StorySpot, holder: Record<string, unknown>) => void): void {
   const walk = (v: unknown, path: string, key: string) => {
@@ -73,16 +72,8 @@ function walkJob(m: MissionDef, visit: (s: StorySpot, holder: Record<string, unk
   walk(m.steps, 'steps', 'step');
 }
 
-/** Every story spot of these jobs, in the inventory's order. */
-export function storySpots(missions: readonly MissionDef[]): StorySpot[] {
-  const out: StorySpot[] = [];
-  for (const m of missions) walkJob(m, (s) => out.push(s));
-  return out;
-}
-
-
 /** Does spot edit `e` fit a spot of this kind (a point takes x, z and a heading; a list its own list, as long)? */
-export function storyEditFits(s: StorySpot, e: SpotEdit): string | null {
+function storyEditFits(s: StorySpot, e: SpotEdit): string | null {
   if (e.add || e.removed) return "a job's spot can't be added or removed";
   if (s.kind === 'point') {
     if (e.nodes || e.points) return 'is a point: move it with x and z';

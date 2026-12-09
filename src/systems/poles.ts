@@ -133,8 +133,7 @@ export class Poles {
     this.replace(items);
   }
 
-  /** Replace every pole, all standing (the map editor's live rebuild: the grid was reset with their boxes in). */
-  replace(items: readonly PoleItem[]): void {
+  private replace(items: readonly PoleItem[]): void {
     this.cells.clear();
     this.items = items.slice();
     this.knockedAt = new Float64Array(this.items.length).fill(-1);

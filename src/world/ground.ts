@@ -102,26 +102,7 @@ export function createGround(city: City): Mesh {
   // the screen, so early depth rejection skips it under roofs and cars.
   ground.renderOrder = 1;
   ground.name = 'ground';
-  ground.userData.textures = { blocks, ao, roadMap };
-  ground.userData.streets = streets;
   return ground;
-}
-
-/** The map editor's live rebuild: the ground's per-block facts and contact shadows for `city`, in the textures it has. */
-export function refreshGround(ground: Mesh, city: City): void {
-  const t = ground.userData.textures as { blocks: DataTexture; ao: DataTexture; roadMap: DataTexture } | undefined;
-  if (!t) return;
-  (ground.userData.streets as { value: number }).value = hasStreets(city) ? 1 : 0;
-  setDarkLamps(city);
-  for (const [tex, next] of [
-    [t.blocks, blockTexture(city)],
-    [t.ao, contactShadowTexture(city)],
-    [t.roadMap, roadMapTexture(city)],
-  ] as const) {
-    (tex.image.data as Uint8Array).set(next.image.data as Uint8Array);
-    tex.needsUpdate = true;
-    next.dispose();
-  }
 }
 
 /**

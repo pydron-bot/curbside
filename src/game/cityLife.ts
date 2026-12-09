@@ -261,8 +261,6 @@ export interface Scene {
   readonly running: number;
   /** Stop everything now (a fresh run, the title): hand back what it holds. */
   reset(): void;
-  /** Work out its places again on the city as rebuilt live (the map editor), after reset(). */
-  remap?(): void;
   /** Debug labels (settings.debugLabels, ~5 Hz): what its people and cars are doing. */
   describe?(out: LabelSink): void;
   /** The title's highlights (game/attractHighlights.ts): what to watch of it into `out`; false with nothing on. */
@@ -570,27 +568,6 @@ export class CityLife {
       if (d < lo || d > hi || inRect(s.x, s.z, this.view, 6)) continue;
       this.d.population.parkSpot(s);
     }
-  }
-
-  /**
-   * The map editor rebuilt the city live: stop everything (as reset), take
-   * the new dressing's shelters, carts and keep-outs, and work out every
-   * place again (the hospital, the car parks' bays, each scene's spots).
-   */
-  remap(next: Pick<CityLifeDeps, 'avoid' | 'busStops' | 'vendors'>): void {
-    this.reset();
-    const d = this.d as { -readonly [K in keyof CityLifeDeps]: CityLifeDeps[K] };
-    d.avoid = next.avoid;
-    d.busStops = next.busStops;
-    d.vendors = next.vendors;
-    this.hospital = placeHospital(d.city);
-    this.hospitalDoor = hospitalDoor(this.hospital);
-    this.fireStation = placeFireStation(d.city);
-    this.stationBays = stationBays(placeStation(d.city), this.fireStation, d.city.hospital ?? null);
-    this.stops = d.busStops;
-    this.parkAvoid = [...d.avoid, { x: this.hospital.bayX, z: this.hospital.bayZ, r: 14 }];
-    this.bays = carParkBays(d.city);
-    for (const s of this.scenes) s.remap?.();
   }
 
   /** A fresh run (or the title): every scene stops, the drops vanish, the clocks start over. */

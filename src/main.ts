@@ -158,7 +158,7 @@ import { WantedHud } from './ui/wantedHud';
 import { ScreenAwake } from './ui/wakeLock';
 import { type Rect } from './world/city';
 import { buildCity } from './world/civic';
-import { ACTIVE_MAP, SHIPPED_MAP } from './world/shippedMap';
+import { ACTIVE_MAP } from './world/shippedMap';
 import { StaticGrid } from './world/collision';
 import { Decks, floorOf, sameLevel, upOnDeck } from './world/decks';
 import { mulberry32 } from './world/random';
@@ -212,15 +212,12 @@ import { snapshotView } from './render/snapshot';
 import { enableSeeThrough, worldUniforms } from './render/shaderLib';
 import { addBugReportButton, BugReportSheet } from './ui/bugReport';
 import { ObserveMode } from './ui/observeMode';
-import type { MapEditor } from './ui/mapEditor';
 import type { GraphEditor } from './ui/graphEditor';
-import { LiveMap } from './game/liveMap';
 import type { LookPanel } from './ui/lookPanel';
 import { lookTuning } from './render/lookLive';
 import { LOOK_SPECS } from './render/lookTuning';
 import { editorLookAt } from './game/editorLook';
-import { DISTRICT_NAMES, districtAt, districtOf } from './world/districts';
-import { parseMapEdits } from './world/mapEdits';
+import { DISTRICT_NAMES, districtAt } from './world/districts';
 
 const app = document.getElementById('app')!;
 
@@ -478,8 +475,6 @@ rig.snapTo(player.ped.x, player.ped.z);
 const viewRect: Rect = { minX: 0, minZ: 0, maxX: 0, maxZ: 0 };
 /** Observe mode (ui/observeMode.ts): a free camera over the city, no player; created with the menus, below. */
 let observe: ObserveMode | null = null;
-/** The map editor's live rebuild (set with the editor, below). */
-let liveMap: LiveMap | null = null;
 /** Attract mode: the sim runs behind the title with the camera cruising over traffic. */
 const attract = new AttractCamera(rand);
 expose('attract', attract);
@@ -2408,92 +2403,8 @@ const titleCam = new TitleCamera({
   vehicles,
   moved: () => maintainPopulation(true, false),
 });
-/** Inside something solid (a building, a prop) at (x, z), within r. */
-function insideSolid(x: number, z: number, r: number): boolean {
-  const near = collision.near(x, z, r);
-  for (let i = 0; i < near.length; i++) {
-    const o = near[i];
-    if (x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r) return true;
-  }
-  return false;
-}
-
-/**
- * After VIEW IN 3D rebuilt the world on new edits (game/liveMap.ts): every
- * system that placed things at boot places them again, whatever was running
- * stops (as quitting does), traffic and people the edits built over go, and
- * the page's URL says whether it plays the local edits (so a reload keeps them).
- */
-function remapGame(): void {
-  // The rebuild stood every pole back up (its box is in the new grid): lights back on.
-  poles.replace(dressing.poles);
-  poleFx.clear();
-  heat.remap();
-  heatPresenter.placeBlips();
-  const water = planParkWater(city, dressing.solids);
-  parkWater.fountains.splice(0, parkWater.fountains.length, ...water.fountains);
-  parkWater.sprinklers.splice(0, parkWater.sprinklers.length, ...water.sprinklers);
-  steamLook.replan(planSteamVents(city.seed));
-  pigeons.remap(city);
-  cityLife.remap({ avoid: cityAvoid(), busStops: dressing.street.busStops, vendors: dressing.street.vendors });
-  progress.remap();
-  progress.opening.useStage(openingStage(cityLife, population, dressing.street.busStops, playerMoved));
-  testTools.remap();
-  // Traffic and passers-by now inside a building or a prop go (not what police, scenes or jobs own); upkeep fills the streets again.
-  const keep = new Set([player.driving, player.lastDriven, ...activityCars]);
-  for (const v of [...vehicles]) if (!keep.has(v) && !v.police && !v.ambient && insideSolid(v.sim.x, v.sim.z, 1)) population.retireVehicle(v);
-  for (const ped of [...population.crowd]) if (ped.agent.street && insideSolid(ped.agent.s.x, ped.agent.s.z, 0.3)) population.removePed(ped);
-  if (!player.driving && insideSolid(player.ped.x, player.ped.z, 0.3)) respawnPlayer();
-  maintainPopulation(true, false);
-  try {
-    const url = new URL(location.href);
-    if (ACTIVE_MAP === SHIPPED_MAP) url.searchParams.delete('map');
-    else url.searchParams.set('map', 'local');
-    url.searchParams.delete('look');
-    history.replaceState(history.state, '', url.toString());
-  } catch {
-    // No history (a sandboxed frame): a reload plays the shipped map.
-  }
-}
-
-// MAP EDITOR (TEST → MAP, desktop): the city top-down, the map edits and what relies on what (ui/mapEditor.ts).
-// VIEW IN 3D rebuilds the city in place (game/liveMap.ts) and looks at it in observe mode; play goes on there.
-liveMap = new LiveMap({ city, ramps, pickups, dressing, collision, rampGrid, knockables, look, radar, signals, remap: remapGame }, ACTIVE_MAP);
-const live = liveMap;
+// MAP EDITOR (TEST → MAP, desktop): the map file top-down, its roads, shapes, lots, props and content (ui/graphEditor.ts).
 // Loaded the first time it's opened (desktop only, behind TEST), so its code isn't parsed at boot.
-let mapEditor: MapEditor | null = null;
-let mapEditorLoad: Promise<MapEditor> | null = null;
-const loadMapEditor = (): Promise<MapEditor> =>
-  (mapEditorLoad ??= import('./ui/mapEditor').then(({ MapEditor }) => (mapEditor = new MapEditor(document.body, {
-  audio,
-  shipped: SHIPPED_MAP,
-  get gameMap() {
-    return live.edits;
-  },
-  inputs: { pickups, ramps },
-  navigate: (url) => {
-    progress.progress.flush();
-    location.href = url;
-  },
-  viewLive: (edits, at) => {
-    const r = live.apply(edits);
-    console.info(`map editor: city rebuilt live, ${r.chunks} chunks in ${r.ms.toFixed(0)} ms`);
-    if (!observe) return;
-    if (frontDoor.inTitle) observe.enterFromTitle();
-    else observe.enterFromRun();
-    const cam = observe.cam;
-    cam.x = at.x;
-    cam.z = at.z;
-    cam.vx = cam.vz = 0;
-    hud.score.notice('YOUR EDITS, LIVE', 'progress');
-  },
-}))).catch((err: unknown) => {
-    // Offline before the service worker had it: let the next try load it again.
-    mapEditorLoad = null;
-    hud.score.notice("MAP EDITOR DIDN'T LOAD", 'progress');
-    throw err;
-  }));
-// A map file's world (Low Key, the test lake, a player's map) has the graph editor (ui/graphEditor.ts), loaded the same way.
 let graphEditor: GraphEditor | null = null;
 let graphEditorLoad: Promise<GraphEditor> | null = null;
 const loadGraphEditor = (): Promise<GraphEditor> =>
@@ -2505,7 +2416,7 @@ const loadGraphEditor = (): Promise<GraphEditor> =>
       throw err;
     }));
 async function openMapEditor(): Promise<void> {
-  const editor = await (GRAPH_WORLD ? loadGraphEditor() : loadMapEditor()).catch(() => null);
+  const editor = await loadGraphEditor().catch(() => null);
   if (!editor || editor.isOpen) return;
   if (!paused) setPaused(true);
   frontDoor.openPanel(editor);
@@ -2564,9 +2475,7 @@ mountTestCorner(
         showFocus: () => input.lastDevice !== 'touch',
         at: () => player.position,
         notice: (text) => hud.score.notice(text, 'progress'),
-        // The grid City's editor, or a map file's (by the world: openMapEditor).
         openEditor: () => void openMapEditor(),
-        editorKind: GRAPH_WORLD ? 'graph' : 'grid',
         openLook: () => {
           setPaused(false);
           void openLookPanel();
@@ -2611,7 +2520,7 @@ observe = new ObserveMode({
   moved: () => maintainPopulation(true, false),
   offered: () => progress.offer.observe,
 });
-// The map editor's VIEW IN 3D reloads on ?map=local&look=x,z: observe mode over that spot once the title is up.
+// The map editor's VIEW IN 3D reloads on ?edit=1&look=x,z: observe mode over that spot once the title is up.
 const editorLook = editorLookAt(location.search);
 if (editorLook) {
   let tries = 0;
@@ -2708,25 +2617,12 @@ expose('events', events);
 expose('setQualityTier', setQualityTier);
 /** Observe mode: enterFromTitle(), enterFromRun(), exit(), cam (height, yaw…), next(), spawn(id), held(v). */
 exposeGetter('observe', () => observe);
-/**
- * The map editor (TEST → MAP): open() pauses and opens it; editor.edits, changes, problems, undo(), back();
- * districts() (what districtOf says now, block by block: the editor must leave it as it was); parse(text) reads a map file;
- * live: VIEW IN 3D's rebuild in place (game/liveMap.ts).
- */
+/** The map editor (TEST → MAP): open() pauses and opens it; editor (null until first opened: open() resolves once it is). */
 expose('mapEditor', {
-  /** null until the editor is first opened (open() resolves once it is). */
   get editor() {
-    return GRAPH_WORLD ? graphEditor : mapEditor;
+    return graphEditor;
   },
   open: openMapEditor,
-  districts: () => city.blocks.map((b) => districtOf(b.bx, b.bz)).join(),
-  parse: (text: string) => parseMapEdits(JSON.parse(text)),
-  /** The committed map file. */
-  shipped: SHIPPED_MAP,
-  /** VIEW IN 3D's live rebuild: edits (what the city shows), dirty (rebuilt live), apply(edits). */
-  get live() {
-    return liveMap;
-  },
 });
 /** The PLAY button: closes the title and starts a fresh run. */
 expose('startGame', () => frontDoor.play());

@@ -54,9 +54,8 @@ and every new program is compiled behind the current frame.
   blocks round it, and the core comes out block for block the same: it's
   generated first from the seed's stream, the ring from its own, and
   hand-placed spots are written in core blocks (`core()`,
-  `corePavement`). `tests/cityCore.test.ts` pins the core's fingerprint at
-  any size. A trial size saves under `curbside.save.city24`.
-- **Map edits** (`world/mapEdits.ts`, `game/mapAnchors.ts`, W3-D
+  `pavement`). A trial size saves under `curbside.save.city24`.
+- **Map edits** (`world/mapEdits.ts`, W3-D
   groundwork; `docs/W3D_MAP.md`): the owner's edits to the generated city
   live in `src/world/maps/city.json` (bundled; empty today), read by
   `parseMapEdits` (never throws, reports what it drops) and applied by
@@ -66,11 +65,7 @@ and every new program is compiled behind the current frame.
   district for `districtOf`/`districtAt` everywhere), a building style
   (another district's look for its buildings and pavement, `Block.style`,
   the district kept for the game) and a variant reroll, in core blocks. An edited block is rebuilt from its own stream, so other blocks
-  don't move. `collectAnchors` lists everything tied to a place (spots,
-  jobs' spawns and routes, races, hangouts, ramps, bus stops);
-  `dependentsOf` says what relies on a block, road segment or junction and
-  `checkAnchors` what an edit breaks. `tests/mapAnchors.test.ts` runs the
-  checks on the committed map. The dressing is placed block by block from
+  don't move. The dressing is placed block by block from
   streams keyed by core block (`keyedStream`), and the building plans and
   shopfront furniture by where each building stands (`buildingStream`), so
   an edit moves nothing outside its own block (`tests/mapLocality.test.ts`)
@@ -88,87 +83,16 @@ and every new program is compiled behind the current frame.
   `placeCityRamps` (ids `ramp-<n>`) and `placePackages` (`pkg-<n>`) apply
   moves, turns and removals (`world/spotEdits.ts`), defaulting to
   `ACTIVE_MAP`; the dressing reads `city.edits`. A spot entry with `add`
-  adds a new ramp, kicker, gang hangout or package (`addedSpots`; ids from
-  `newSpotId`, past every generated one). `spotRules(id)` says what may
-  move or go (and whether the city generates it). **Props**:
+  adds a new ramp, kicker, gang hangout or package (`addedSpots`). **Props**:
   `placeStreetProps` removes a generated prop of the edit's kind within
   `PROP_MATCH` (its room stays claimed) and adds props last
-  (`propEditable`: not lamps or traffic lights). **Checks**:
-  `checkMapEdits(city, edits, anchors, { street })` adds to `checkAnchors`
-  courses over closed roads or against one-ways, drive routes that can't
-  get round, bus stops cut off, crossings traffic can't reach or leave,
-  bad spot and prop edits (an added spot reusing an id or with the wrong
-  kind of id, a package count other than 40), each naming the edit at fault; `editsOn` lists
-  the edits on a pick (`tests/mapEditsApply.test.ts`).
-- **Map editor** (`ui/mapEditor.ts`, logic in `game/mapEditorState.ts`;
-  TEST → MAP → MAP EDITOR on the City, desktop only; on a map file's
-  world the same button opens the graph editor, [map-editor.md](map-editor.md); its code loads the first time it
-  opens, so `await __ub.mapEditor.open()` before reading `.editor`): the city top-down on a canvas
-  (drag or arrows to pan, wheel to zoom), every anchor as a labelled icon
-  and, zoomed in, the street props. Click a block (kind, district,
-  building style, REROLL, height), a road (open, closed, one-way, FLIP), a
-  crossing, a spot (drag to move, Del removes where `spotRule` allows,
-  ramps turn) or a prop (remove, put back); click again in the same place
-  for what's stacked under it (`picksAt`, `nextPick`). PLACE adds a street
-  prop or a new spot (stunt ramp, kicker, gang hangout, hidden package). The selection's dependents
-  (`dependentsOf`) are drawn (courses and job routes as lines) and listed;
-  `problemsFor` runs every check after each edit and turns breakages red.
-  Ctrl+Z / Ctrl+Shift+Z, edits saved locally (`curbside.map.local`), CHANGES
-  against the shipped file with REVERT and RESET ALL, EXPORT (downloads and
-  copies `city.json` to commit as `src/world/maps/city.json`), VIEW IN 3D
-  and PLAY ON EDITS. The preview puts the game's district repaints back
-  after every build.
-  VIEW IN 3D rebuilds the running city in place (`game/liveMap.ts`): the
-  city's blocks, buildings and trees (in place, so every holder sees
-  them), districts and road rules, ramps, dressing, collision and
-  knockables (`StaticGrid.reset`, `Knockables.replace`), and through
-  `Look.rebuildCity` the ground's lot texture and contact shadows, the
-  building plans, the city mesh's changed 256 m chunks only
-  (`CityMesh.rebuild` hashes each chunk's contents), every static prop
-  (`WorldProps.rebuild`), the searchlights, neon reflections and smoke
-  occluders, then the radar (`refreshMap`). Same materials, so no new
-  shader programs. Observe mode opens over the selection. The edits become
-  the page's map first (`setActiveMap`, `world/shippedMap.ts`: a live
-  binding, with `onActiveMap` for what's derived from it, `SAFEHOUSE` and
-  `ACTIVE_FRENZIES`), and after the world `main.ts remapGame` has every
-  system that placed things at boot place them again: pickups
-  (`PickupMesh.refresh`), the game modes (`ProgressDirector.remap`: what's
-  running stops as on quitting, then each `Mode.remap`: the docks, jobs and
-  phones, the opening's job, frenzy tokens, packages, hangouts and crews),
-  heat's spray bays and station and their blips, the city's life
-  (`CityLife.remap`: shelters, carts, keep-outs, the hospital, car-park
-  bays, then each `Scene.remap`), park water, steam vents, pigeons' landing
-  map and the TEST teleports; cars and people now inside something solid
-  go, and upkeep fills the streets again. So play goes on on the edits with
-  no reload, and the URL says `?map=local` (a reload keeps them). PLAY ON
-  EDITS still reloads on them.
-- **IMPORT** (map editor bar, or a file dropped on the editor): a city.json
-  read by `importMapText` (`game/mapEditorState.ts`: not JSON, no
-  `version` or an unknown one is refused with the reason; anything else
-  goes through `parseMapEdits`) replaces the local edits as one undo step;
-  the entries it skipped are listed under IMPORT: SKIPPED
-  (`tests/mapImport.test.ts`).
-- **Map editor, round 3: spots** (`game/mapSpots.ts`, `systems/storyEdits.ts`,
-  `game/sceneHosts.ts`, `ui/mapEditorSpots.ts`; `tests/mapSpots.test.ts`;
-  docs/W3D_MAP.md *Round 3*): PLACE adds payphones (`phone-<n>`), frenzy
-  tokens (`fz-<n>`, with their own goal, target, seconds and gift:
-  `frenzyList(edits)` / `ACTIVE_FRENZIES` is what every frenzy count
-  reads) and pickups of any kind (`pickup-<n>`; the generated crates are
-  `pickup-0..58`, `placePickups`). A phone's panel lists the jobs it rings
-  for and MOVES A JOB HERE; a story spot's panel picks the phone its job
-  RINGS FROM (the optional `jobs` section). Every story job's spots move
-  (spot edits on the inventory's `story:<job>/<path>` ids, applied in
-  `buildMissions`; drive routes and race steps drag crossing by
-  crossing, snapping, collect steps point by point; parked cars turn).
-  The docks yard, the spray bays, the station and the hospital drag to
-  another block of their shape (the optional `landmarks` section; the
-  blocks they fit are ringed while dragging) and take their props and
-  keep-out with them. Shop doors and road works are zoomed-in anchors; a
-  block or road lists what the run-time scenes could pick there (CAN
-  HOST). The checks add a job on a missing phone, an added phone no job
-  rings, a phone both arcs ring, a frenzy outside its goal's limits
-  (`frenzyLimits.ts`), a parked car off the road or a pavement spot in
-  it, a landmark that doesn't fit where it's moved.
+  (`propEditable`: not lamps or traffic lights) (`tests/mapEditsApply.test.ts`).
+- **The grid City's editor** (W3-D, rounds 1–3: blocks, roads, spots,
+  props, story spots, landmarks, streets; VIEW IN 3D's live rebuild) went
+  with stage 5: The City plays from its map file and edits in the graph
+  editor ([map-editor.md](map-editor.md)). Its design notes are in
+  `docs/W3D_MAP.md`; the grid generator still reads `city.json`'s edits
+  until the grid code goes.
 - **Streets** (map edits round 3; `docs/W3D_MAP.md` *Round 3: streets*): a
   road entry `{ "a", "b", "pedestrian": true }` paves it over (no traffic:
   `RoadRules` shuts both lanes, so every router keeps off; bollards across
@@ -183,11 +107,8 @@ and every new program is compiled behind the current frame.
   `mergedAway`, `blockSpan`), filled from a stream of their own so the rest
   of the city is unchanged. The ground reads a per-block road map
   (`uRoadMap`, skipped by a uniform with no street edits); the lamps along
-  a removed road go, posts and light (`uDarkLamps`, 8 merges). Editor: the
-  road panel's STREET row (PEDESTRIAN, REMOVE; REMOVE refused with a reason
-  on the ring or for an L, and putting a removed road back cuts its merge
-  along that whole line: `removeRoad`, `restoreRoad`); a merged block is
-  selected and edited as one (`tests/mapStreets.test.ts`).
+  a removed road go, posts and light (`uDarkLamps`, 8 merges)
+  (`removeRoad`, `restoreRoad`; `tests/mapStreets.test.ts`).
 - **Placement** (`world/streetProps.ts`, `world/landmarkProps.ts`,
   `world/dressing.ts`; pure, tested, from the city seed): street lamps
   with the arm over the road (the analytic night lighting follows the new

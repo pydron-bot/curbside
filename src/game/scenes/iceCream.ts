@@ -91,7 +91,7 @@ export class IceCream implements Scene {
     life.clock.define('iceCream', { every: [90, 180], cap: 1, first: 45, range: SHOW_RANGE, hold: IN_PLAY });
     this.driver = { drive: (v, obstacles) => this.drive(v, obstacles) };
     this.nice = new Uint8Array(BLOCKS_PER_SIDE * BLOCKS_PER_SIDE);
-    this.remap();
+    this.place();
   }
 
   get running(): number {
@@ -125,7 +125,8 @@ export class IceCream implements Scene {
     }
   }
 
-  remap(): void {
+  /** Its places on the city. */
+  private place(): void {
     const city = this.life.d.city;
     const bytes = lotBytes(city);
     this.nice.fill(0);

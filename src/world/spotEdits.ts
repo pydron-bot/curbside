@@ -3,8 +3,7 @@
  * spots: the placement functions (game/modes/places.ts, game/gangs.ts,
  * world/ramps.ts) run their spots through here, so markers, the radar, the
  * rules and the dressing's keep-clear lists all see the edited places.
- * Which spots may be moved or removed is game/mapAnchors.ts spotRules; the
- * spots the edits add (`add`) are listed by addedSpots. Pure.
+ * The spots the edits add (`add`) are listed by addedSpots. Pure.
  */
 import type { AddedSpotKind, MapEdits, SpotEdit } from './mapEdits';
 
@@ -24,7 +23,7 @@ export function spotEdit(edits: MapEdits, id: string): SpotEdit | undefined {
  */
 export function editSpot<T extends { id: string; x: number; z: number }>(s: T, edits: MapEdits, removable: boolean): T | null {
   const e = spotEdit(edits, s.id);
-  // An added spot reusing this id is a map problem (mapAnchors' checks), not an edit of this one.
+  // An added spot reusing this id is a map problem, not an edit of this one.
   if (!e || e.add) return s;
   if (e.removed) return removable ? null : s;
   return e.x !== undefined && e.z !== undefined ? { ...s, x: e.x, z: e.z } : s;

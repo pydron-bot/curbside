@@ -14,7 +14,7 @@
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type City, type Rect } from '../../world/city';
 import type { MapEdits } from '../../world/mapEdits';
 import { mulberry32 } from '../../world/random';
-import { ACTIVE_MAP, SHIPPED_MAP } from '../../world/shippedMap';
+import { ACTIVE_MAP } from '../../world/shippedMap';
 import { addedSpots, editSpot, idNumber } from '../../world/spotEdits';
 import { len2 } from '../../core/len';
 import { content } from '../content';
@@ -71,13 +71,9 @@ export function placePackages(edits: MapEdits = ACTIVE_MAP): HiddenPackage[] {
   return out;
 }
 
-/**
- * Package indices a save may keep: the shipped map's and this page's (a
- * VIEW IN 3D preview of local edits shares the save, so a package the edits
- * remove isn't pruned from it).
- */
+/** Package indices a save may keep: the map's. */
 export function knownPackageIndices(): number[] {
-  return [...new Set([...placePackages(SHIPPED_MAP), ...placePackages(ACTIVE_MAP)].map((p) => p.index))];
+  return placePackages().map((p) => p.index);
 }
 
 /** Keep packages apart, m. */

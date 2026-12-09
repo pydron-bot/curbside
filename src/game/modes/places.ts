@@ -13,7 +13,7 @@ import { cornerPoint } from '../../systems/crowd';
 import { core, type City } from '../../world/city';
 import { bayFor, placeSprayShops, type SprayShop } from '../../world/landmarks';
 import { landmarkEdit, type MapEdits } from '../../world/mapEdits';
-import { ACTIVE_MAP, onActiveMap } from '../../world/shippedMap';
+import { ACTIVE_MAP } from '../../world/shippedMap';
 import { addedSpots, editSpot } from '../../world/spotEdits';
 import { content, type Spot } from '../content';
 
@@ -30,20 +30,14 @@ export function pavement(bx: number, bz: number, edge: number, t: number): { x: 
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
 }
 
-/** `pavement` round core block (bx, bz): the same place in a bigger city. */
-export function corePavement(bx: number, bz: number, edge: number, t: number): { x: number; z: number } {
-  return pavement(core(bx), core(bz), edge, t);
-}
-
 /** The safehouse door (where the map edits moved it), or null on a map without one. */
 export function placeSafehouse(edits: MapEdits = ACTIVE_MAP): Spot | null {
   const s = content().safehouse;
   return s ? editSpot({ id: 'safehouse', x: s.x, z: s.z }, edits, false) : null;
 }
 
-/** The safehouse door in the map this page plays (a live binding: it follows setActiveMap). */
-export let SAFEHOUSE: Spot | null = placeSafehouse();
-onActiveMap((edits) => (SAFEHOUSE = placeSafehouse(edits)));
+/** The safehouse door in the map this page plays. */
+export const SAFEHOUSE: Spot | null = placeSafehouse();
 
 export function placePayphones(edits: MapEdits = ACTIVE_MAP): Spot[] {
   // A phone the edits remove is gone (the checks make sure no job still rings it).

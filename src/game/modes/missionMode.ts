@@ -1117,17 +1117,6 @@ export class MissionMode implements Mode {
     for (const a of this.arcs) this.syncRingBlip(a, null);
   }
 
-  /** The jobs and phones again, on the active map (after reset(): no job is running). */
-  remapJobs(docks: { x: number; z: number } | null): void {
-    for (const a of this.arcs) this.syncRingBlip(a, null);
-    this.clearBlips();
-    this.near = null;
-    this.missions = buildMissions(docks, SAFEHOUSE);
-    this.phones = placePayphones();
-    this.phoneById = new Map(this.phones.map((p) => [p.id, p]));
-    this.arcs = arcPhones(this.missions);
-  }
-
   /** Debug labels: the job's people (story characters by name) and cars by their tags. */
   describe(out: LabelSink): void {
     for (const m of this.pedList) {

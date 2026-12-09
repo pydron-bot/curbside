@@ -25,7 +25,7 @@ import { len2 } from '../core/len';
 export type RampKind = 'ramp' | 'kicker';
 
 export interface Ramp {
-  /** Its anchor id ('ramp-<n>', game/mapAnchors.ts), from placeCityRamps. */
+  /** Its spot id ('ramp-<n>'), from placeCityRamps. */
   id?: string;
   kind: RampKind;
   /** Centre of the footprint. */

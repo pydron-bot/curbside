@@ -89,7 +89,7 @@ export class Buses implements Scene {
   private readonly driver: SceneDriver;
 
   constructor(private readonly life: SceneCtx) {
-    this.remap();
+    this.place();
     // A bus brought in now and then while people wait and none is about.
     life.clock.define('bus', { every: [45, 90], cap: 1, first: 25, range: STOP_RANGE, hold: IN_PLAY });
     this.driver = { drive: (v, obstacles, dt) => this.drive(v, obstacles, dt) };
@@ -124,7 +124,8 @@ export class Buses implements Scene {
     }
   }
 
-  remap(): void {
+  /** Its places on the city. */
+  private place(): void {
     this.byLane.clear();
     for (const s of this.life.stops) if (!this.byLane.has(stopKey(s))) this.byLane.set(stopKey(s), s);
   }

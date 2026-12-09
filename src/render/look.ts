@@ -3,8 +3,7 @@ import { planBuildings, type BuildingPlan } from '../world/buildingPlans';
 import type { City, Rect } from '../world/city';
 import { createCityMesh, graphLayout, type CityMesh } from '../world/cityMesh';
 import type { StreetProps } from '../world/streetProps';
-import type { Landmarks } from '../world/landmarkProps';
-import { createGround, refreshGround } from '../world/ground';
+import { createGround } from '../world/ground';
 import type { Pickup } from '../world/pickups';
 import type { CameraRig } from './cameraRig';
 import { CharacterBodies } from './characterBodies';
@@ -123,27 +122,6 @@ export class Look {
   seeThrough = true;
   /** Metres added to the fog's near and far each frame (Observe mode's high camera; 0 in play). */
   fogPush = 0;
-
-  /**
-   * The map editor's live rebuild (W3-D): the ground's lots and shadows, the
-   * building plans (in place: `plans` keeps its identity), the city's chunks
-   * that changed, every static prop and the night glows that come from the
-   * buildings, all for `city` (already regenerated in place). Same materials,
-   * so nothing compiles; returns how many 256 m chunks were rebuilt.
-   */
-  rebuildCity(city: City, streetProps: StreetProps, landmarks: Landmarks): number {
-    if (!this.city) return 0;
-    refreshGround(this.ground, city);
-    const plans = this.plans as BuildingPlan[];
-    plans.splice(0, plans.length, ...planBuildings(city));
-    const n = this.city.rebuild(city, plans);
-    this.props.rebuild(streetProps, plans, landmarks);
-    this.searchlights = planSearchlights(city.buildings, plans);
-    this.neon = neonSources(city.buildings, plans);
-    this.lowFx.setBuildings(city.buildings);
-    this.warmedUp = false;
-    return n;
-  }
 
   constructor(
     private readonly renderer: WebGLRenderer,

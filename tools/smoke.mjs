@@ -545,6 +545,9 @@ async function mapEditorCheck(page, label) {
   check(!after.open && after.paused, `${label}: Esc closes the editor to the paused run (${JSON.stringify(after)})`);
 }
 
+/** What the best-moment card must stay clear of on WASTED: its title, numbers and timer, the pause button, the corners' HUD and the thumbs. */
+const MOMENT_CLEAR_OF = ['.wasted-title', '.wasted-stats', '.wasted-timer', '.hud-pause', '#radar', '#score', '#wanted', '.tbtn', '.stick-base', '.aim-base', '.pedal-pad'];
+
 /**
  * The best-moment picture (V2-16): a stamp (the longest name) photographed
  * as it lands, then WASTED: the picture and caption show inside the view,

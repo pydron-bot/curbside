@@ -110,12 +110,6 @@ export class PackageMode implements Mode {
     this.sinceHurt = 0;
   }
 
-  remap(): void {
-    for (const pk of this.packages) this.ctx.unblip(blipId(pk));
-    this.blipsOn = false;
-    this.packages = placePackages();
-  }
-
   /** Scanner: every package not yet found on the radar (free roam only). */
   private syncBlips(): void {
     const want = this.ctx.freeRoam && this.ctx.progress.has('scanner');

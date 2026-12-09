@@ -112,8 +112,8 @@ export class PickupMesh {
     this.mesh.name = 'pickups';
   }
 
-  /** The pickups list changed in place (the map editor's live rebuild): their colours and count again. */
-  refresh(): void {
+  /** The pickups' colours and count. */
+  private refresh(): void {
     this.colours = this.pickups.map((p) => new Color(COLORS[p.kind]));
     this.colours.forEach((c, i) => i < this.capacity && this.mesh.setColorAt(i, c));
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;

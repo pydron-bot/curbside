@@ -1,6 +1,6 @@
 /**
- * Undo / redo over immutable snapshots (the map editors': the grid's
- * MapEdits, the graph editor's map files). A snapshot is just the object.
+ * Undo / redo over immutable snapshots (the map editor's map files). A
+ * snapshot is just the object.
  */
 export class History<T> {
   private past: T[] = [];

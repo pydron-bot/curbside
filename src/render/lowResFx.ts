@@ -111,17 +111,7 @@ export class LowResFx {
     uProj: { value: new Vector2(-1, -2) },
   };
 
-  private occluders: Group;
-
-  /** The map editor's live rebuild: new occluders for new buildings (the same box and material). */
-  setBuildings(buildings: ReadonlyArray<Rect & { height: number }>): void {
-    const old = this.occluders;
-    const first = old.children[0] as InstancedMesh | undefined;
-    this.occluders = buildingBoxes(buildings, first?.geometry, first?.material as ShaderMaterial | undefined);
-    for (const m of old.children as InstancedMesh[]) m.dispose();
-    old.removeFromParent();
-    this.scene.add(this.occluders);
-  }
+  private readonly occluders: Group;
 
   /** `buildings`: boxes from the ground up to `height`, the occluders the offscreen pass knows. */
   constructor(

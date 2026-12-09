@@ -79,7 +79,7 @@ export class Buskers implements Scene {
   constructor(private readonly life: SceneCtx) {
     life.clock.define('busker', { every: [50, 100], cap: 1, first: 35, range: START_RING[1], hold: HOLD });
     for (let i = 0; i < TIP_MAX; i++) this.tips.push({ fromX: 0, fromZ: 0, toX: 0, toZ: 0, age: TIP_FLIGHT });
-    this.remap();
+    this.place();
   }
 
   get running(): number {
@@ -102,7 +102,8 @@ export class Buskers implements Scene {
     }
   }
 
-  remap(): void {
+  /** Its places on the city. */
+  private place(): void {
     const life = this.life;
     const city = life.d.city;
     this.spots.length = 0;

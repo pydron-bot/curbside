@@ -384,15 +384,6 @@ export class Heat {
   }
 
   /** A fresh run (or the title): nobody's wanted, the police clear the street. */
-  /** The spray bays and the station again, where the active map puts them (the map editor's live rebuild). */
-  remap(): void {
-    this.shops = placeSprayShops(this.deps.city);
-    this.station = placeStation(this.deps.city);
-    this.ctx.station = this.station;
-    this.shop = null;
-    this.sprayProgress = 0;
-  }
-
   reset(): void {
     this.wanted.clear('reset');
     this.police.reset();

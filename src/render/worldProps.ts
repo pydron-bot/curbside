@@ -249,25 +249,6 @@ export class WorldProps {
     if (this.loaded) this.addLandmarks();
   }
 
-  /**
-   * The map editor's live rebuild: every static prop again, from new street
-   * props, building plans and landmarks (knocked ones stand back up).
-   */
-  rebuild(streetProps: StreetProps, plans: readonly BuildingPlan[], landmarks: Landmarks): void {
-    this.streetProps = streetProps;
-    this.plans = plans;
-    this.signalData = signalData(streetProps);
-    this.signalDown = new Uint8Array(this.signalData.length / SIGNAL_STRIDE);
-    this.handles.clear();
-    if (this.models) for (const f of [this.lamps, this.street, this.roofs, this.trees, this.landmarks]) f.clearStatic();
-    // setLandmarks re-adds the landmarks; the rest go back in first (the landmarks share the street family).
-    if (this.models) {
-      this.addStreet();
-      this.addRoofs(this.models);
-    }
-    this.setLandmarks(landmarks);
-  }
-
   /** A street prop (or a landmark's cone) knocked flying: hide it until restore(). */
   knock(id: number): void {
     const h = this.handles.get(id);

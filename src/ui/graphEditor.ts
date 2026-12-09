@@ -11,8 +11,7 @@
  * on it (a player's map kept on this device, world/customMaps.ts).
  *
  * The logic is game/graphEditor.ts (edits), graphEditorPick.ts (geometry,
- * hit-testing) and graphEditorChecks.ts; this draws and wires it. The grid
- * City has its own editor (ui/mapEditor.ts) until stage 5.
+ * hit-testing) and graphEditorChecks.ts; this draws and wires it.
  */
 import type { GameAudio } from '../audio/gameAudio';
 import { History } from '../game/editHistory';

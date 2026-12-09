@@ -6,14 +6,12 @@
  * editor's REMOVE and put-back, and the checks.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkMapEdits, collectAnchors, blockAt, roadAt } from '../src/game/mapAnchors';
-import { describeChange, removeRefusal, roadState, roadsInsideMerge, setRoad } from '../src/game/mapEditorState';
 import { cornerPoint } from '../src/systems/crowd';
 import { blocksBeside, innerRoads, planMerges, removeRoad, restoreRoad } from '../src/world/blockMerge';
-import { BLOCK_SIZE, CORE_OFFSET, blockSpan, generateCity, mergedAway, type City } from '../src/world/city';
+import { BLOCK_SIZE, CORE_OFFSET, blockSpan, generateCity, mergedAway } from '../src/world/city';
 import { districtAt, districtOf } from '../src/world/districts';
 import { dressCity } from '../src/world/dressing';
-import { NO_EDITS, diffMapEdits, parseMapEdits, serializeMapEdits, withPedestrianRoad, type MapEdits, type RoadEdit } from '../src/world/mapEdits';
+import { NO_EDITS, parseMapEdits, serializeMapEdits, type MapEdits, type RoadEdit } from '../src/world/mapEdits';
 import { generatePickups } from '../src/world/pickups';
 import { placeCityRamps } from '../src/world/ramps';
 import { RoadRules, STREET_PEDESTRIAN, STREET_REMOVED, STREET_ROAD, roadRules } from '../src/world/roadRules';
@@ -35,7 +33,7 @@ const edits = (roads: RoadEdit[], more: Partial<MapEdits> = {}): MapEdits => ({ 
 const SQUARE = [gone([-2, -3], [-2, -2]), gone([-2, -2], [-2, -1]), gone([-3, -2], [-2, -2]), gone([-2, -2], [-1, -2])];
 
 describe('the file', () => {
-  it('reads, writes canonically and diffs pedestrian streets and removed roads', () => {
+  it('reads and writes pedestrian streets and removed roads canonically', () => {
     const { edits: e, problems } = parseMapEdits({
       version: 2,
       seed: 1337,
@@ -53,10 +51,6 @@ describe('the file', () => {
     expect(text).toContain('{ "a": [1, -1], "b": [1, 0], "removed": true }');
     expect(parseMapEdits(JSON.parse(text)).edits).toEqual(e);
     expect(serializeMapEdits(parseMapEdits(JSON.parse(text)).edits)).toBe(text);
-    const diff = diffMapEdits(NO_EDITS, e);
-    expect(diff.map(describeChange)).toEqual(['Road 1,-1–1,0: removed (blocks merged)', 'Road 1,1–2,1: pedestrian street', 'Road 3,3–3,4: pedestrian street']);
-    expect(withPedestrianRoad(NO_EDITS, [2, 1], [1, 1]).roads).toEqual([ped([1, 1], [2, 1])]);
-    expect(withPedestrianRoad(e, [1, 1], [2, 1], false).roads).toHaveLength(2);
   });
 });
 
@@ -136,29 +130,13 @@ describe('merged blocks', () => {
     expect(rules.merges).toEqual([]);
   });
 
-  it("the editor's REMOVE merges or refuses, and putting a road back cuts the merge along its line", () => {
+  it('removing a road merges or refuses, and putting one back is a no-op where nothing was removed', () => {
     const one = removeRoad(NO_EDITS, [1, -1], [1, 0], MAX_NODE);
     expect('edits' in one && one.edits.roads).toEqual([gone([1, -1], [1, 0])]);
     expect(removeRoad(NO_EDITS, [8, 0], [8, 1], MAX_NODE)).toEqual({ refused: expect.stringContaining('outer ring') });
     // 2×1 beside a single block above one of its halves: an L.
     const e1 = (one as { edits: MapEdits }).edits;
     expect(removeRoad(e1, [0, -1], [1, -1], MAX_NODE)).toEqual({ refused: expect.stringContaining('L-shaped') });
-    expect(removeRefusal(e1, [0, -1], [1, -1])).toContain('L-shaped');
-    // Two 2×1s stacked: removing between them makes the 2×2 and takes the last inner road with it.
-    let e = setRoad(NO_EDITS, [-2, -3], [-2, -2], 'removed');
-    e = setRoad(e, [-2, -2], [-2, -1], 'removed');
-    e = setRoad(e, [-3, -2], [-2, -2], 'removed');
-    expect(new RoadRules(e.roads, MAX_NODE).merges).toEqual([{ ix: -3, iz: -3, w: 2, h: 2 }]);
-    expect(e.roads).toHaveLength(4);
-    expect(roadState(e, [-2, -2], [-1, -2]).mode).toBe('removed');
-    // Back to open: the merge is cut along that whole line, two 2×1s (side by side) left.
-    const back = setRoad(e, [-2, -2], [-1, -2], 'open');
-    expect(new RoadRules(back.roads, MAX_NODE).merges).toEqual([{ ix: -3, iz: -3, w: 2, h: 1 }, { ix: -3, iz: -2, w: 2, h: 1 }]);
-    // Or made a pedestrian street.
-    const paved = setRoad(e, [-2, -3], [-2, -2], 'pedestrian');
-    expect(roadState(paved, [-2, -3], [-2, -2]).mode).toBe('pedestrian');
-    expect(roadState(paved, [-2, -2], [-2, -1]).mode).toBe('open');
-    expect(new RoadRules(paved.roads, MAX_NODE).merges).toEqual([{ ix: -3, iz: -3, w: 1, h: 2 }, { ix: -2, iz: -3, w: 1, h: 2 }]);
     expect(restoreRoad(NO_EDITS, [0, 0], [1, 0], MAX_NODE)).toEqual(NO_EDITS);
   });
 
@@ -217,11 +195,6 @@ describe('merged blocks', () => {
     expect(cornerPoint(8, 7, 0)).toEqual({ x: 9.5, z: -54.5 });
     expect(cornerPoint(9, 7, 1)).toEqual({ x: 118.5, z: -54.5 });
     expect(cornerPoint(8, 7, 2)).toEqual({ x: 118.5, z: -9.5 });
-    // The inventory: a point on the old road is the merge's block, not a road.
-    expect(roadAt(64, -32)).toBeNull();
-    expect(blockAt(64, -32)).toEqual({ bx: 8, bz: 7 });
-    expect(blockAt(100, -20)).toEqual({ bx: 8, bz: 7 });
-    expect(roadAt(96, 64)).toEqual({ kind: 'segment', a: [1, 1], b: [2, 1] });
   });
 
   it('come out the same at any size from the same file (core blocks)', () => {
@@ -229,69 +202,5 @@ describe('merged blocks', () => {
     const city = generateCity(1337, e);
     const lead = city.blocks.find((b) => b.merge && !mergedAway(b))!;
     expect([lead.bx - CORE_OFFSET, lead.bz - CORE_OFFSET]).toEqual([5, 5]);
-  });
-});
-
-describe('checks', () => {
-  function check(map: MapEdits): { city: City; problems: ReturnType<typeof checkMapEdits> } {
-    const city = generateCity(1337, map);
-    const ramps = placeCityRamps(1337, map);
-    const d = dressCity(city, generatePickups(1337), ramps);
-    const anchors = collectAnchors(city, { ramps, busStops: d.street.busStops, edits: map });
-    return { city, problems: checkMapEdits(city, map, anchors, { street: d.street }) };
-  }
-
-  it('the committed map and a clean merge and pedestrian street pass; crossings with no road left are no problem', () => {
-    // Somewhere no course, route or spot uses: the far south-west.
-    const quiet = edits([gone([-7, 6], [-7, 7]), ped([-6, 6], [-6, 7]), ped([-6, 7], [-5, 7])]);
-    const { problems } = check(quiet);
-    expect(problems.filter((p) => p.id.startsWith('road') || p.id === 'roads')).toEqual([]);
-  });
-
-  it('flags a refused removal, a course down a pedestrian street or a removed road, and a spot on a removed road', () => {
-    const { problems } = check(edits([gone([0, -1], [1, -1]), gone([1, -1], [1, 0]), gone([8, 0], [8, 1])]));
-    const text = problems.map((p) => p.problem);
-    expect(text.some((t) => t.includes("can't be removed") && t.includes('outer ring'))).toBe(true);
-    // (0, -1)–(1, -1) and (1, -1)–(1, 0) join three blocks in an L.
-    expect(text.filter((t) => t.includes("don't make a rectangle"))).toHaveLength(2);
-    // Races: find a course leg and pave it.
-    const base = check(NO_EDITS);
-    const anyCourse = collectAnchors(base.city, { ramps: placeCityRamps(1337, NO_EDITS), busStops: [] }).find((a) => a.route)!;
-    const [p, q] = [anyCourse.route![0], anyCourse.route![1]];
-    const step: N = [p[0] + Math.sign(q[0] - p[0]), p[1] + Math.sign(q[1] - p[1])];
-    const paved = check(edits([ped([p[0], p[1]], step)]));
-    expect(paved.problems.some((x) => x.id === anyCourse.id && x.problem.includes('pedestrian street'))).toBe(true);
-    const blockEdit = check(edits([gone([1, -1], [1, 0])], { blocks: [{ at: [9 - CORE_OFFSET, 7 - CORE_OFFSET], kind: 'park' }] }));
-    expect(blockEdit.problems.some((x) => x.problem.includes('part of the merged block'))).toBe(true);
-  });
-});
-
-describe('live rebuild', () => {
-  it("VIEW IN 3D's in-place rebuild takes a merge and a pedestrian street (the changed chunks only)", async () => {
-    const { createCityMesh } = await import('../src/world/cityMesh');
-    const { planBuildings } = await import('../src/world/buildingPlans');
-    const plain = generateCity(1337);
-    const mesh = createCityMesh(plain, planBuildings(plain));
-    const edited = generateCity(1337, edits([gone([1, -1], [1, 0]), ped([1, 1], [2, 1])]));
-    const n = mesh.rebuild(edited, planBuildings(edited));
-    expect(n).toBeGreaterThan(0);
-    expect(n).toBeLessThanOrEqual(4);
-    generateCity(1337);
-    expect(mesh.rebuild(generateCity(1337), planBuildings(generateCity(1337)))).toBe(n);
-  });
-});
-
-describe('roadsInsideMerge (the merged block panel’s PUT BACK list)', () => {
-  it('lists the removed roads inside the merge, not those on its edge or elsewhere', () => {
-    const map: MapEdits = {
-      ...NO_EDITS,
-      roads: [
-        { a: [1, 0], b: [1, 1], removed: true },
-        { a: [0, 0], b: [1, 0], closed: true },
-        { a: [5, 5], b: [5, 6], removed: true },
-      ],
-    };
-    // City blocks 8..9 × 8 (the 16-block city): world x 0..128, z 0..64.
-    expect(roadsInsideMerge(map, { bx: 8, bz: 8, w: 2, h: 1 })).toEqual([{ a: [1, 0], b: [1, 1] }]);
   });
 });

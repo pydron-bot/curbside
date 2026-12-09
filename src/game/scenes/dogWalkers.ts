@@ -95,10 +95,11 @@ export class DogWalkers implements Scene {
   constructor(private readonly life: SceneCtx) {
     life.clock.define('dogWalk', { ...WALK_CLOCK });
     life.clock.define('dogBolt', { ...BOLT_CLOCK, hold: BUSY });
-    this.remap();
+    this.place();
   }
 
-  remap(): void {
+  /** Its places on the city. */
+  private place(): void {
     this.parks = new Uint8Array(BLOCKS_PER_SIDE * BLOCKS_PER_SIDE);
     for (const b of this.life.d.city.blocks) if (b.kind === 'park') this.parks[b.bx * BLOCKS_PER_SIDE + b.bz] = 1;
   }

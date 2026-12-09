@@ -81,8 +81,7 @@ export class Knockables {
     this.replace(items);
   }
 
-  /** Replace every item, all standing (the map editor's live rebuild). */
-  replace(items: readonly KnockableItem[]): void {
+  private replace(items: readonly KnockableItem[]): void {
     this.cells.clear();
     this.items = items.slice();
     this.knockedAt = new Float64Array(this.items.length).fill(-1);

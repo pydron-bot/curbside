@@ -58,7 +58,7 @@ export class ExportMode implements Mode {
 
   constructor(
     private readonly ctx: ModeCtx,
-    private readonly city: City,
+    city: City,
   ) {
     this.docks = placeDocks(city);
     this.list = exportList(ctx.progress.data.exports.lists);
@@ -202,14 +202,6 @@ export class ExportMode implements Mode {
     if (player.driving === v) player.exit();
     this.ctx.deps.population.retireVehicle(v);
     if (player.lastDriven === v) player.lastDriven = null;
-  }
-
-  /** The docks again, where the active map puts them (after reset()). */
-  remap(): void {
-    this.ctx.unblip('docks');
-    this.blip = '';
-    this.parked = null;
-    this.docks = placeDocks(this.city);
   }
 
   /** '$' at the docks in free roam; pulsing with an arrow while you drive a wanted car. */

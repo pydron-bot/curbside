@@ -13,7 +13,7 @@
  *   trees) and building height (a scale), in core blocks;
  * - roads: a road between two neighbouring crossings (centred nodes, as
  *   races use) closed to traffic, or one-way from `a` to `b`;
- * - spots: a hand-placed spot (an anchor id from game/mapAnchors.ts: the
+ * - spots: a hand-placed spot (by id: the
  *   safehouse, payphones, frenzy tokens, hangouts, ramps, hidden packages)
  *   moved or removed, or a new ramp, kicker, hangout or package added
  *   (`add`, with a new id: `ramp-<n>`, `<gang>-<n>`, `pkg-<n>`);
@@ -69,7 +69,7 @@ export interface RoadEdit {
   removed?: boolean;
 }
 
-/** Spots the map can add (game/mapAnchors.ts spotRules: what each is and its id). */
+/** Spots the map can add. */
 export type AddedSpotKind = 'ramp' | 'kicker' | 'hangout' | 'package' | 'phone' | 'frenzy' | 'pickup';
 export const ADDED_SPOT_KINDS: readonly AddedSpotKind[] = ['ramp', 'kicker', 'hangout', 'package', 'phone', 'frenzy', 'pickup'];
 
@@ -77,7 +77,7 @@ export const ADDED_SPOT_KINDS: readonly AddedSpotKind[] = ['ramp', 'kicker', 'ha
 export const PICKUP_ITEMS: readonly PickupKind[] = ['pistol', 'smg', 'shotgun', 'health', 'armour', 'ammo', 'grenade', 'molotov', 'rocket', 'horn', 'taser', 'stinger', 'smoke'];
 
 export interface SpotEdit {
-  /** An anchor id (game/mapAnchors.ts): 'safehouse', 'phone-docks', 'fz-drift', 'vipers-0', 'ramp-3', 'pkg-12'... */
+  /** A spot id: 'safehouse', 'phone-docks', 'fz-drift', 'vipers-0', 'ramp-3', 'pkg-12'... */
   id: string;
   /** A new spot of this kind, not one the city generates (it needs x and z; `removed` doesn't apply: drop the entry). */
   add?: AddedSpotKind;
@@ -86,7 +86,7 @@ export interface SpotEdit {
   z?: number;
   /** Turned to (radians, vehicle convention), where the spot has a facing. */
   heading?: number;
-  /** Taken out of the city (only spots the game can do without: mapAnchors decides). */
+  /** Taken out of the city. */
   removed?: boolean;
   /** A story job's drive route or race step moved: its crossings [ix, iz], in order (as many as it had). */
   nodes?: ReadonlyArray<readonly [number, number]>;
@@ -425,7 +425,6 @@ const COMPARE: { [S in MapSection]: (a: NonNullable<MapEdits[S]>[number], b: Non
   jobs: (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   landmarks: (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
 };
-const compare = (section: MapSection) => COMPARE[section] as (a: object, b: object) => number;
 
 function sortEdits(e: MapEdits): MapEdits {
   return {
@@ -496,39 +495,6 @@ export function entryKey(section: MapSection, e: object): string {
   }
 }
 
-export interface MapEditChange {
-  section: MapSection;
-  /** entryKey of the entry. */
-  key: string;
-  /** In the base (the committed file); undefined if it wasn't edited there. */
-  before?: MapEntry;
-  /** In the local edits; undefined if it was reverted. */
-  after?: MapEntry;
-}
-
-const sameEntry = (section: MapSection, a: object, b: object) => oneLine(ordered(section, a)) === oneLine(ordered(section, b));
-
-/** What local edits change against the committed file, entry by entry, in the file's order (what the editor's diff lists and can revert). */
-export function diffMapEdits(base: MapEdits, local: MapEdits): MapEditChange[] {
-  const out: MapEditChange[] = [];
-  const b = sortEdits(base);
-  const l = sortEdits(local);
-  for (const section of MAP_SECTIONS) {
-    const before = new Map(((b[section] ?? []) as readonly object[]).map((e) => [entryKey(section, e), e]));
-    const after = new Map(((l[section] ?? []) as readonly object[]).map((e) => [entryKey(section, e), e]));
-    // Every key once, in the file's order (by whichever side holds it).
-    const entries = new Map<string, object>([...before, ...after]);
-    const keys = [...entries.keys()].sort((x, y) => compare(section)(entries.get(x)!, entries.get(y)!));
-    for (const k of keys) {
-      const x = before.get(k) as MapEditChange['before'];
-      const y = after.get(k) as MapEditChange['after'];
-      if (x && y && sameEntry(section, x, y)) continue;
-      out.push({ section, key: k, before: x, after: y });
-    }
-  }
-  return out;
-}
-
 /** Put `entry` in `section` in place of any entry with the same key (none: just remove it), returning new edits. */
 export function withEntry(edits: MapEdits, section: MapSection, key: string, entry?: MapEntry): MapEdits {
   const list = ((edits[section] ?? []) as readonly object[]).filter((e) => entryKey(section, e) !== key);
@@ -542,95 +508,6 @@ export function withEntry(edits: MapEdits, section: MapSection, key: string, ent
 /** An entry of any section. */
 export type MapEntry = BlockEdit | RoadEdit | SpotEdit | PropEdit | JobEdit | LandmarkEdit;
 
-/** Undo one change of a diff: the entry goes back to what the base had. */
-export function revertChange(local: MapEdits, change: MapEditChange): MapEdits {
-  return withEntry(local, change.section, change.key, change.before);
-}
-
-/** Set (or with `edit` undefined or changing nothing, clear) one block's edit, returning new edits (the editor's undo keeps the old ones). */
-export function withBlockEdit(edits: MapEdits, at: readonly [number, number], edit?: Omit<BlockEdit, 'at'>): MapEdits {
-  const entry = edit && blockChanges(edit) ? { ...edit, at: [at[0], at[1]] as const } : undefined;
-  return withEntry(edits, 'blocks', `${at[0]},${at[1]}`, entry);
-}
-
-/** Close a road, make it one-way a → b, or (neither) open it as generated. */
-export function withRoadEdit(edits: MapEdits, a: Node, b: Node, edit?: { closed?: boolean; oneWay?: boolean }): MapEdits {
-  const key = roadKey(a, b);
-  if (edit?.closed) {
-    const [p, q] = key.split('|').map((n) => n.split(',').map(Number) as [number, number]);
-    return withEntry(edits, 'roads', key, { a: p, b: q, closed: true });
-  }
-  if (edit?.oneWay) return withEntry(edits, 'roads', key, { a: [a[0], a[1]], b: [b[0], b[1]], oneWay: true });
-  return withEntry(edits, 'roads', key);
-}
-
-/** Move, turn or remove a spot; with no edit, put it back where it was generated. */
-export function withSpotEdit(edits: MapEdits, id: string, edit?: Omit<SpotEdit, 'id'>): MapEdits {
-  const moved = edit && (edit.removed || edit.x !== undefined || edit.heading !== undefined);
-  const entry: SpotEdit | undefined = !moved
-    ? undefined
-    : edit.removed
-      ? { id, removed: true }
-      : { id, ...(edit.x !== undefined && edit.z !== undefined ? { x: tenth(edit.x), z: tenth(edit.z) } : {}), ...(edit.heading !== undefined ? { heading: hundredth(edit.heading) } : {}) };
-  return withEntry(edits, 'spots', id, entry);
-}
-
-/** Add a new spot (or with `entry` undefined, drop the added spot `id`). */
-export function withAddedSpot(edits: MapEdits, id: string, entry?: { add: AddedSpotKind; x: number; z: number; heading?: number; frenzy?: FrenzySpec; pickup?: PickupKind }): MapEdits {
-  const e: SpotEdit | undefined = entry && {
-    id,
-    add: entry.add,
-    x: tenth(entry.x),
-    z: tenth(entry.z),
-    ...(entry.heading !== undefined ? { heading: hundredth(entry.heading) } : {}),
-    ...(entry.pickup !== undefined ? { pickup: entry.pickup } : {}),
-    ...(entry.frenzy !== undefined ? { frenzy: frenzySpec(entry.frenzy) } : {}),
-  };
-  return withEntry(edits, 'spots', id, e);
-}
-
-/** Add a prop, or mark a generated one removed; `undo` drops the edit at that kind and place instead. */
-export function withPropEdit(edits: MapEdits, prop: PropEdit, undo = false): MapEdits {
-  const entry: PropEdit = prop.removed
-    ? { kind: prop.kind, x: tenth(prop.x), z: tenth(prop.z), removed: true }
-    : { kind: prop.kind, x: tenth(prop.x), z: tenth(prop.z), ...(prop.heading !== undefined ? { heading: hundredth(prop.heading) } : {}) };
-  return withEntry(edits, 'props', propKey(entry), undo ? undefined : entry);
-}
-
-// --- Round 3: story spots, jobs' phones, landmarks ---
-
-/** A frenzy spec with its keys in the file's order (goal, target, seconds, gift). */
-function frenzySpec(f: FrenzySpec): FrenzySpec {
-  return { goal: f.goal, target: f.target, seconds: f.seconds, ...(f.gift ? { gift: f.gift } : {}) };
-}
-
-/**
- * A story job's spot edit (round 3): a point moved (x, z, and a turn for a
- * parked car), or a route's crossings or a collect step's points replaced.
- * With nothing in `edit`, the spot is back as the job was written.
- */
-export function withStorySpotEdit(edits: MapEdits, id: string, edit: Pick<SpotEdit, 'x' | 'z' | 'heading' | 'nodes' | 'points'> = {}): MapEdits {
-  const entry: SpotEdit = {
-    id,
-    ...(edit.x !== undefined && edit.z !== undefined ? { x: tenth(edit.x), z: tenth(edit.z) } : {}),
-    ...(edit.heading !== undefined ? { heading: hundredth(edit.heading) } : {}),
-    ...(edit.nodes ? { nodes: edit.nodes.map((n) => [n[0], n[1]] as const) } : {}),
-    ...(edit.points ? { points: edit.points.map((q) => [tenth(q[0]), tenth(q[1])] as const) } : {}),
-  };
-  const changes = entry.x !== undefined || entry.heading !== undefined || entry.nodes !== undefined || entry.points !== undefined;
-  return withEntry(edits, 'spots', id, changes ? entry : undefined);
-}
-
-/** Ring job `id` from payphone `phone` (undefined: the phone it was written for). */
-export function withJobPhone(edits: MapEdits, id: string, phone?: string): MapEdits {
-  return withEntry(edits, 'jobs', id, phone ? { id, phone } : undefined);
-}
-
-/** Move landmark `id` to core block `at` (undefined: where the city puts it). */
-export function withLandmark(edits: MapEdits, id: LandmarkId, at?: readonly [number, number]): MapEdits {
-  return withEntry(edits, 'landmarks', id, at ? { id, at: [at[0], at[1]] } : undefined);
-}
-
 /** The block landmark `id` is moved to, if the edits move it. */
 export function landmarkEdit(edits: MapEdits | undefined, id: LandmarkId): LandmarkEdit | undefined {
   return edits?.landmarks?.find((l) => l.id === id);
@@ -639,12 +516,4 @@ export function landmarkEdit(edits: MapEdits | undefined, id: LandmarkId): Landm
 /** The phone the edits ring job `id` from, if they move it. */
 export function jobPhone(edits: MapEdits | undefined, id: string): string | undefined {
   return edits?.jobs?.find((j) => j.id === id)?.phone;
-}
-
-/** Pave a road over as a pedestrian street (round 3); with `on` false, open it as generated. Removing a road merges blocks: world/blockMerge.ts removeRoad. */
-export function withPedestrianRoad(edits: MapEdits, a: Node, b: Node, on = true): MapEdits {
-  const key = roadKey(a, b);
-  if (!on) return withEntry(edits, 'roads', key);
-  const [p, q] = key.split('|').map((n) => n.split(',').map(Number) as [number, number]);
-  return withEntry(edits, 'roads', key, { a: p, b: q, pedestrian: true });
 }
