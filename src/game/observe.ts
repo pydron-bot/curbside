@@ -7,7 +7,8 @@
  * spawns out of at a wide zoom. No three.js.
  */
 import type { QualityTierName } from '../render/quality';
-import { HALF_EXTENT, type Rect } from '../world/city';
+import type { Rect } from '../world/city';
+import { WORLD_BOUNDS, WORLD_INSET } from '../world/worldBounds';
 import { len2 } from '../core/len';
 
 /** Lowest the camera goes over open street, m (on foot in play it's 20–31). */
@@ -79,9 +80,12 @@ export function clampHeight(h: number, tier: QualityTierName, floor = 0): number
   return Math.min(hi, Math.max(OBSERVE_MIN_HEIGHT, floor, h));
 }
 
-/** A focus coordinate kept over the city (out to the ring road). */
-export function clampToCity(v: number): number {
-  return Math.max(-HALF_EXTENT, Math.min(HALF_EXTENT, v));
+/** A focus coordinate kept over the city (out to the ring road), or a graph map's land and roads. */
+export function clampToCity(v: number, axis: 'x' | 'z' = 'x'): number {
+  const b = WORLD_BOUNDS;
+  const lo = (axis === 'x' ? b.minX : b.minZ) + WORLD_INSET;
+  const hi = (axis === 'x' ? b.maxX : b.maxZ) - WORLD_INSET;
+  return Math.max(lo, Math.min(hi, v));
 }
 
 /**
@@ -188,7 +192,7 @@ export class ObserveCamera {
   /** Inside the city, off the roofs (`floor`, roofFloor), under the tier's cap; then this frame's velocity. */
   clamp(dt: number, tier: QualityTierName, floor = 0): void {
     this.x = clampToCity(this.x);
-    this.z = clampToCity(this.z);
+    this.z = clampToCity(this.z, 'z');
     this.height = clampHeight(this.height, tier, floor);
     // Wrapped, so a long spin can't lose precision.
     this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));

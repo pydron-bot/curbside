@@ -30,7 +30,7 @@ import { lineOfSight, sees } from './sight';
 import { createDaze, driveDazed, stepDaze, type Daze, type SmokeView } from './smoke';
 import { knockDown, resumeWalking, spawnPed, type PedRole } from './crowd';
 import { createPursuit, drivePursuit, isPursuitHopeless, type PursuitDriver, type PursuitTarget } from './pursuit';
-import { CRUISE_SPEED, TURN_SPEED, createDriver, rerouteAi, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
+import { CRUISE_SPEED, TURN_SPEED, createDriver, onLanes, rerouteAi, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 import { searchRadius } from './wanted';
 
@@ -1004,8 +1004,9 @@ export function policeSpawnPoint(
     const v = DIR_VEC[dir];
     const ix = Math.round(sx / BLOCK_SIZE) + v.x;
     const iz = Math.round(sz / BLOCK_SIZE) + v.z;
-    if (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE) continue;
-    const spawned = spawnAi(ix, iz, dir, 0.2 + rand() * 0.6, rand);
+    // A road graph: the lane nearest the point itself (anywhere on the map), heading the player's way.
+    if (!onLanes() && (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE)) continue;
+    const spawned = onLanes() ? spawnAiAt(sx, sz, Math.atan2(dx, dz), rand) : spawnAi(ix, iz, dir, 0.2 + rand() * 0.6, rand);
     if (!spawned) continue;
     const d = len2(spawned.x - px, spawned.z - pz);
     if (d < lo * 0.85 || d > hi * 1.15) continue;

@@ -140,6 +140,11 @@ export function aimLanes(ai: AiDriver, x: number, z: number): boolean {
   return true;
 }
 
+/** On a road graph: spawns go on the lane nearest a point itself, not the grid's 64 m lattice. */
+export function onLanes(): boolean {
+  return laneHooks !== null;
+}
+
 /** Drive on another map's roads from now on (boot only). */
 export function useLanes(hooks: LaneHooks): void {
   laneHooks = hooks;

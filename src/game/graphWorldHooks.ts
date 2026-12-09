@@ -10,6 +10,7 @@ import { islandMapPainter } from '../ui/islandMap';
 import { useRouter } from '../ui/radarRoute';
 import { graphRoute } from '../ui/graphRoute';
 import { GraphSignals } from '../world/graphSignals';
+import { useWorldBounds, worldHalfSide } from '../world/worldBounds';
 import { useLanes } from '../systems/traffic';
 import { laneHooks } from '../systems/laneDriver';
 import { useRoadblocks } from '../systems/police';
@@ -28,7 +29,8 @@ import { useIslandScenes } from './islandScenes';
 /** Install the world's hooks; returns its traffic lights (the glows and the walkers' crossings read them). */
 export function useGraphWorld(world: IslandWorld): GraphSignals {
   const g = world.island.graph;
-  useMapPainter(islandMapPainter(world.island));
+  useWorldBounds(world.island.bounds);
+  useMapPainter(islandMapPainter(world.island), worldHalfSide());
   const signals = new GraphSignals(g);
   useLanes(laneHooks(g, signals));
   useRouter((px, pz, tx, tz, out) => graphRoute(g, px, pz, tx, tz, out));

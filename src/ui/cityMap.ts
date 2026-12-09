@@ -12,12 +12,12 @@ import { RoadRules } from '../world/roadRules';
 
 /** Dark ground drawn beyond the walls, m. */
 export const MAP_MARGIN = 30;
-/** Half the map's extent in metres (it's centred on the world origin). */
-export const MAP_EXTENT = WORLD_LIMIT + MAP_MARGIN;
 /** The map canvas's side is kept to this, px (a bigger city, W3-A, draws a little coarser rather than a 40 MB canvas). */
 const MAP_MAX_PX = 2048;
+/** Half the map's extent in metres (it's centred on the world origin): the city's walls, or a graph map's bounds (useMapPainter). */
+export let MAP_EXTENT = WORLD_LIMIT + MAP_MARGIN;
 /** Map resolution: about native for a ~100 px radar at 2x showing ±60 m (1.5 for the core city). */
-export const MAP_PX_PER_M = Math.min(1.5, MAP_MAX_PX / (2 * MAP_EXTENT));
+export let MAP_PX_PER_M = Math.min(1.5, MAP_MAX_PX / (2 * MAP_EXTENT));
 
 const ASPHALT = '#211f30';
 const LANE = 'rgba(255, 46, 136, 0.26)';
@@ -43,9 +43,11 @@ export const DISTRICT_HUE: Readonly<Record<District, number>> = {
 /** Another map's painter (Low Key: ui/islandMap.ts), drawing in world metres. */
 let painter: ((ctx: CanvasRenderingContext2D) => void) | null = null;
 
-/** Draw another map instead of the city's grid (set once, at boot). */
-export function useMapPainter(paint: (ctx: CanvasRenderingContext2D) => void): void {
+/** Draw another map instead of the city's grid, over `half` m either side of the origin (set once, at boot). */
+export function useMapPainter(paint: (ctx: CanvasRenderingContext2D) => void, half: number): void {
   painter = paint;
+  MAP_EXTENT = half + MAP_MARGIN;
+  MAP_PX_PER_M = Math.min(1.5, MAP_MAX_PX / (2 * MAP_EXTENT));
 }
 
 export function renderCityMap(city: City, pxPerM = MAP_PX_PER_M): HTMLCanvasElement {

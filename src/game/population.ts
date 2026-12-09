@@ -22,7 +22,7 @@ import { faceAlong, nearestWalk, type Walks } from '../systems/sidewalks';
 import type { DamageState } from '../systems/damage';
 import type { PursuitDriver } from '../systems/pursuit';
 import type { WeaponKind } from '../systems/weapons';
-import { isHopeless, spawnAi, type AiDriver, type Obstacle } from '../systems/traffic';
+import { isHopeless, onLanes, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from '../systems/traffic';
 import { newSimClock, type SimClock } from '../systems/simLod';
 import { rollTrait } from '../systems/driverTraits';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type Rect } from '../world/city';
@@ -628,10 +628,13 @@ export class Population {
       const ahead = speed > 3 && this.rand() < TRAFFIC_AHEAD_BIAS;
       const a = ahead ? heading + (this.rand() * 2 - 1) * AHEAD_SPREAD : this.rand() * Math.PI * 2;
       const r = lo + this.rand() * (hi - lo);
-      const ix = Math.round((ctx.x + Math.cos(a) * r) / BLOCK_SIZE);
-      const iz = Math.round((ctx.z + Math.sin(a) * r) / BLOCK_SIZE);
-      if (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE) continue;
-      const spawned = spawnAi(ix, iz, pick(DIRS, this.rand), this.rand(), this.rand);
+      const sx = ctx.x + Math.cos(a) * r;
+      const sz = ctx.z + Math.sin(a) * r;
+      const ix = Math.round(sx / BLOCK_SIZE);
+      const iz = Math.round(sz / BLOCK_SIZE);
+      // A road graph: the lane nearest the point, anywhere on the map; the grid: a lattice segment on it.
+      if (!onLanes() && (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE)) continue;
+      const spawned = onLanes() ? spawnAiAt(sx, sz, this.rand() * Math.PI * 2, this.rand) : spawnAi(ix, iz, pick(DIRS, this.rand), this.rand(), this.rand);
       if (!spawned) continue;
       const d = len2(spawned.x - ctx.x, spawned.z - ctx.z);
       if (d < lo || d > hi) continue;

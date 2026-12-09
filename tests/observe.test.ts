@@ -22,6 +22,7 @@ import {
   type PickPed,
 } from '../src/game/observe';
 import { HALF_EXTENT, generateCity, type Rect } from '../src/world/city';
+import { useWorldBounds } from '../src/world/worldBounds';
 import { EventBus } from '../src/core/events';
 import { CityLife, type CityLifeDeps } from '../src/game/cityLife';
 import { random } from './helpers';
@@ -295,5 +296,15 @@ describe('observe time nudge', () => {
       h = at;
     }
     expect(seen.size).toBe(6);
+  });
+});
+
+describe('the observe camera on a graph map', () => {
+  it('keeps the focus inside the map\'s own bounds, each axis its own', () => {
+    useWorldBounds({ minX: -825, minZ: -439, maxX: 851, maxZ: 223 });
+    expect(clampToCity(900, 'x')).toBe(851);
+    expect(clampToCity(-900, 'x')).toBe(-825);
+    expect(clampToCity(300, 'z')).toBe(223);
+    expect(clampToCity(-300, 'z')).toBe(-300);
   });
 });
