@@ -187,7 +187,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   `game/graphWorldHooks.ts`. **0.61.0**, stage 2b:
   bridges and overpasses, edges with a `deck`
   ([decks.md](systems/decks.md)); the test lake has one of each.
-  **Stage 3** (branch `claude/content`, not released yet): content as data
+  **0.62.0**, stage 3: content as data
   ([map-files.md](systems/map-files.md) *Content*). The City's story,
   payphones, frenzies, packages, races, gang and places are
   `maps/cityContent.json`; the tables are gone. Low Key has a starter set

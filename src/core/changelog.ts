@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.62.0',
+    date: '2026-12-09',
+    title: 'Odd Jobs',
+    notes: [
+      'Low Key has things to do: a safehouse with the shop, four payphones, two street races (NORTH SHORE RUN and SEAGRAPE LOOP), four frenzies and ten hidden packages.',
+      'A new caller, RICO, rings Low Key\'s payphones with three jobs: SHORE LEAVE, HOT WHEELS and NOISE COMPLAINT.',
+      'The tow job on Low Key now has its own yard at the marina instead of pointing at the City\'s docks.',
+      'Missions, races and the rest of the City\'s content are now map data, so new maps can bring their own. The City plays the same as before.',
+    ],
+  },
+  {
     version: '0.61.0',
     date: '2026-12-09',
     title: 'Overpass',

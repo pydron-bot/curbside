@@ -47,7 +47,7 @@ Each stage is its own branch and release, smoke-tested.
    same interface. **2b:** bridges and overpasses: edges with a height
    profile, decks drawn and solid, lookups, collision and the sim by
    level, water and roads underneath.
-3. **Content as data.** *(on `claude/content`, not released)* A `content` section (payphones, frenzies, packages,
+3. **Content as data.** *(0.62.0)* A `content` section (payphones, frenzies, packages,
    races as checkpoint lists, gangs, arcs, jobs with steps) and its loader;
    the City's 24 jobs written out as data, the story wiring (opening job,
    side-modes gate, shop unlock, Vex's contracts, Pike's stop) as job
