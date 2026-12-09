@@ -56,13 +56,16 @@ const THREAT: Record<Islander['temper'], readonly [number, number]> = {
 export interface Remembered {
   mood: Mood;
   flags: number;
+  /** Shot at, hurt or threatened by the player minutes ago (game/islandMemoryHooks.ts `afraid`): they won't stop. */
+  afraid?: boolean;
 }
 const NOBODY: Remembered = { mood: 'neutral', flags: 0 };
 /** Anything that makes a cold mood a grudge. */
 const BAD = F_ROBBED | F_THREATENED | F_HURT | F_HOSPITAL | F_WITNESS | F_HEARD;
 
-/** Their opening, by what they remember: won't talk, a grudge, fond, again, or hello. */
+/** Their opening, by what they remember: too scared, won't talk, a grudge, fond, again, or hello. */
 export function openingCue(r: Remembered): TalkCue {
+  if (r.afraid) return 'scared';
   if (r.mood === 'hostile') return 'refuseTalk';
   if (r.mood === 'cold' || (r.flags & (F_ROBBED | F_HOSPITAL) && r.mood === 'neutral')) return 'greetGrudge';
   if (r.mood === 'warm' || r.mood === 'fan') return 'greetFond';
@@ -164,7 +167,11 @@ export class Conversation {
    */
   open(hour: number, canGift = false): TalkTurn {
     const cue = openingCue(this.remembered);
-    if (canGift && this.remembered.mood === 'fan') return this.turn('gift', hour, 'gift', giftOf(this.who, this.rand));
+    if (canGift && this.remembered.mood === 'fan' && cue !== 'scared') return this.turn('gift', hour, 'gift', giftOf(this.who, this.rand));
+    if (cue === 'scared') {
+      this.ended = true;
+      return this.turn(cue, hour, 'flee', 0);
+    }
     if (cue === 'refuseTalk') {
       this.ended = true;
       return this.turn(cue, hour, 'end', 0);

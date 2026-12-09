@@ -447,4 +447,20 @@ export const TALK_LINES: TalkBank = {
     { text: 'Whoa. Awkward, man. Real awkward. Hi, I guess.', temper: 'laidback' },
     { text: 'YOU. Do you know what this bed costs a night?', temper: 'chatty' },
   ],
+
+  scared: [
+    { text: 'You! Get away from me! GET AWAY!' },
+    { text: 'No no no, not you again! Help!' },
+    { text: 'Stay back! I saw what you did!' },
+    { text: 'Don\'t shoot! I\'m going! I\'m going!' },
+    { text: 'You almost killed me! Stay away!' },
+    { text: 'Nope! Not talking! Running!' },
+    { text: 'Somebody call the sheriff! It\'s them!' },
+    { text: 'I-I\'m sorry, I can\'t, I have to go! Please!', temper: 'friendly' },
+    { text: 'You?! Again?! Leave me alone!', temper: 'grumpy' },
+    { text: 'AAH! No! Please! Not again!', temper: 'nervous' },
+    { text: 'Whoa, whoa, man, I\'m out. Way out.', temper: 'laidback' },
+    { text: 'Oh no oh no oh no, you\'re the one who, no, bye!', temper: 'chatty' },
+    { text: 'I came here for a vacation, not a war! Help!', role: 'tourist' },
+  ],
 };

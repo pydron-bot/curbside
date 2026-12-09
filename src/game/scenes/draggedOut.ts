@@ -144,7 +144,8 @@ export class DraggedOut implements Scene {
       if (now < (this.triedFolk.get(id) ?? -Infinity)) continue;
       this.triedFolk.set(id, now + GRUDGE_RETRY);
       const temper = folk.temper(c);
-      if (life.d.rand() >= grudgeDragChance(folk.mood(c), temper)) continue;
+      // Shot at or hurt by the player lately: they keep clear of them.
+      if (folk.afraid?.(c) || life.d.rand() >= grudgeDragChance(folk.mood(c), temper)) continue;
       life.borrow(c);
       const outcome = dragOutcome(grudgeOdds(temper!), true, life.d.rand);
       this.drag = { who: c, source: 'grudge', own: null, trait: 'normal', car, outcome, phase: 'run', timer: 0 };

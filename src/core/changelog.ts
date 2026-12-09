@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.53.0',
+    date: '2026-12-09',
+    title: 'Long Memories',
+    notes: [
+      'Shoot at someone and they remember it, even if you missed. Punches count too, and so does a bullet flying close by.',
+      'Anyone you\'ve shot at, hit or threatened stays scared of you for a few minutes. They run again when you come near, won\'t stop to talk, and won\'t wave, help or ask you for a lift.',
+    ],
+  },
+  {
     version: '0.52.0',
     date: '2026-12-09',
     title: 'Welcome to Low Key',

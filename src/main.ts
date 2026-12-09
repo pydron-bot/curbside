@@ -68,7 +68,7 @@ import { CITY_TALK_LINES } from './game/cityTalkLines';
 import { buildCitizens } from './game/citizens';
 import { TownsfolkView } from './game/townsfolk';
 import { IslanderMemory } from './game/islanderMemory';
-import { IslandMemoryHooks } from './game/islandMemoryHooks';
+import { FEAR, IslandMemoryHooks } from './game/islandMemoryHooks';
 import { flashCar } from './systems/passersBy';
 import { usePigeonSpots } from './systems/pigeons';
 import { inRect } from './world/islandExtras';
@@ -769,6 +769,7 @@ const islandScenes: ReadonlySet<CityScene> | null =
   lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
 // An islander or citizen the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
+expose('memoryHooks', memoryHooks);
 // Fans never phone the police on the player: they film it instead.
 if (islanders)
   Medics.of(cityLife)!.admitted = (ped) => {
@@ -2015,7 +2016,7 @@ const islandBarks = barks
       people: islanders?.people,
       // The one being talked to answers on the talk panel, not in a bubble.
       quiet: () => islandTalk?.target?.islander ?? -1,
-      // A hostile islander the player wronged phones it in (scenes/witnesses.ts).
+      afraid: (id) => memoryHooks?.afraid(id) ?? false,
       justOut: (id) => (islanders!.justOut(id, look.time.hour) ? islanders!.dischargeAt[id] : 0),
       rand,
     })
@@ -2046,6 +2047,8 @@ const islandTalk =
         hospital: cityLife.hospitalDoor,
         patients: () => islanders.patients(look.time.hour),
         stayOf: (id) => islanders.dischargeAt[id],
+        afraid: (id) => memoryHooks?.afraid(id) ?? false,
+        scare: (id) => memoryHooks?.scare(id, FEAR),
         rand,
       })
     : null;
@@ -2055,7 +2058,7 @@ if (islandTalk && talkPanel) {
 }
 expose('talk', islandTalk);
 // The scenes' view of the townsfolk (game/townsfolk.ts): who drags the player out, helps, warns or grasses.
-if (barks && townMemory) cityLife.d.folk = new TownsfolkView(islanders.people, townMemory, barks, () => look.time.hour, islanders.places);
+if (barks && townMemory) cityLife.d.folk = new TownsfolkView(islanders.people, townMemory, barks, () => look.time.hour, islanders.places, (id) => memoryHooks?.afraid(id) ?? false);
 const frontDoor = new FrontDoor(document.body, document.getElementById('paused')!, input, audio, {
   startGame,
   enterTitle,

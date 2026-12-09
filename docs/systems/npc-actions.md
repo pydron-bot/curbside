@@ -139,6 +139,12 @@ scene end to end on the real city). Three city scenes act them out
   player floors them while they run, `deps.reward` pays it back
   (`POCKET BACK`). Witnesses don't report that (`Witnesses.isThief`).
   `force()` starts one.
+- **Afraid** (0.53.0, `Townsfolk.afraid`, from `IslandMemoryHooks`; see
+  [low-key.md](low-key.md) *Memory*): someone the player shot at, hurt or
+  threatened in the last few minutes keeps clear of them: no help, waves,
+  gifts, cheers, tow calls, kickings, payback, misdirection, lift requests
+  or drag-outs (townsfolkActs `calm`). They can still grass and point the
+  player out.
 - **Keeping quiet** (`scenes/witnesses.ts`): a witness who is warm or a fan
   (`keepsQuiet`) looks away, and the next nearest makes the call. If
   everyone who saw it keeps quiet, `report()` still says true, and heat

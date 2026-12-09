@@ -27,6 +27,8 @@ export interface Townsfolk {
   feel(c: CrowdPed, delta: number): void;
   /** Where they live (`home`) or work (`work`, null without a job); null for a stranger. */
   placeOf(c: CrowdPed, which: 'home' | 'work'): Place | null;
+  /** Afraid of the player just now (shot at, hurt or threatened lately: game/islandMemoryHooks.ts)? */
+  afraid?(c: CrowdPed): boolean;
 }
 
 export class TownsfolkView implements Townsfolk {
@@ -36,7 +38,12 @@ export class TownsfolkView implements Townsfolk {
     private readonly barks: Barks,
     private readonly hour: () => number,
     private readonly places: readonly Place[] = [],
+    private readonly fear: (id: number) => boolean = () => false,
   ) {}
+
+  afraid(c: CrowdPed): boolean {
+    return c.islander !== undefined && this.fear(c.islander);
+  }
 
   mood(c: CrowdPed): Mood | null {
     return c.islander === undefined ? null : this.memory.mood(c.islander, this.hour());

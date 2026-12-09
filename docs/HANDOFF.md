@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-09)
 
-- **Live:** **0.52.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.53.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -99,6 +99,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   and a welcome sign the first time a run starts on Low Key
   ([low-key.md](systems/low-key.md) *Welcome sign*). **Ask the owner**
   how the sign reads on the phone and whether 4 s is long enough.
+  **0.53.0** (branch `claude/npc-memory`), from the owner's "I shot at
+  one, they ran away, stopped, I talked to them and it was like nothing
+  happened": being shot at (hit or miss), punched or caught close to
+  gunfire now counts in memory, and leaves them afraid for a few minutes
+  (they bolt when you come near, won't stop to talk, do nothing friendly;
+  [low-key.md](systems/low-key.md) *Memory*). **Ask the owner** whether
+  5 minutes of fear is right, and what else people forget.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

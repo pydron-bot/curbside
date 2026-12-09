@@ -228,7 +228,7 @@ export class TownsfolkActs implements Scene {
     const folk = life.d.folk!;
     const at = life.d.player.ped;
     for (const c of life.d.population.crowd) {
-      if (c.islander === undefined || !passer(c) || this.helpTried.has(c)) continue;
+      if (c.islander === undefined || !this.calm(c) || this.helpTried.has(c)) continue;
       if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > HELP_REACH) continue;
       this.helpTried.add(c);
       if (life.d.rand() >= helpChance(folk.mood(c), folk.temper(c))) continue;
@@ -253,7 +253,7 @@ export class TownsfolkActs implements Scene {
     if (!cop) return;
     const folk = d.folk!;
     for (const c of d.population.crowd) {
-      if (c.islander === undefined || !passer(c)) continue;
+      if (c.islander === undefined || !this.calm(c)) continue;
       if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > WARN_REACH || !warns(folk.mood(c))) continue;
       if (!folk.say(c, 'warnCops', true)) continue;
       this.warnAt = life.now + WARN_GAP;
@@ -261,6 +261,11 @@ export class TownsfolkActs implements Scene {
       this.done.warned++;
       return;
     }
+  }
+
+  /** Free to act and not afraid of the player just now (shot at or hurt lately: they keep clear, whatever their mood). */
+  private calm(c: CrowdPed): boolean {
+    return passer(c) && !(this.life.d.folk?.afraid?.(c) ?? false);
   }
 
   /** Someone with a score to settle sees the player and gets their phone out. */
@@ -296,7 +301,7 @@ export class TownsfolkActs implements Scene {
     const folk = d.folk!;
     for (const c of d.population.crowd) {
       const id = c.islander;
-      if (id === undefined || !passer(c)) continue;
+      if (id === undefined || !this.calm(c)) continue;
       if (len2(c.agent.s.x - v.sim.x, c.agent.s.z - v.sim.z) > VANDAL_REACH) continue;
       const mood = folk.mood(c);
       const temper = folk.temper(c);
@@ -362,7 +367,7 @@ export class TownsfolkActs implements Scene {
     const folk = d.folk!;
     for (const c of d.population.crowd) {
       const id = c.islander;
-      if (id === undefined || !passer(c)) continue;
+      if (id === undefined || !this.calm(c)) continue;
       if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > reach) continue;
       const odds = waveChance(folk.mood(c));
       if (odds <= 0 || !this.turn(id, WAVE_RETRY) || d.rand() >= odds) continue;
@@ -421,7 +426,7 @@ export class TownsfolkActs implements Scene {
     const folk = d.folk!;
     for (const c of d.population.crowd) {
       const id = c.islander;
-      if (id === undefined || !passer(c) || !misleads(folk.mood(c))) continue;
+      if (id === undefined || !this.calm(c) || !misleads(folk.mood(c))) continue;
       const s = c.agent.s;
       const dist = len2(s.x - at.x, s.z - at.z);
       if (dist > MISLEAD_REACH || !this.copNear(s.x, s.z, MISLEAD_COPS) || !this.turn(id, MISLEAD_RETRY)) continue;
@@ -449,7 +454,7 @@ export class TownsfolkActs implements Scene {
     let cheers = 0;
     let tutted = false;
     for (const c of d.population.crowd) {
-      if (c.islander === undefined || !passer(c)) continue;
+      if (c.islander === undefined || !this.calm(c)) continue;
       if (len2(c.agent.s.x - x, c.agent.s.z - z) > STUNT_SEEN) continue;
       const r = stuntReaction(folk.mood(c), folk.temper(c), d.rand);
       if (r === 'cheer' && cheers < STUNT_CHEERS && this.doing.length < MAX_DOING) {
@@ -480,7 +485,7 @@ export class TownsfolkActs implements Scene {
     const folk = d.folk!;
     for (const c of d.population.crowd) {
       const id = c.islander;
-      if (id === undefined || !passer(c) || !gives(folk.mood(c))) continue;
+      if (id === undefined || !this.calm(c) || !gives(folk.mood(c))) continue;
       if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > GIFT_REACH || !this.turn(id, GIFT_RETRY)) continue;
       if (d.rand() >= GIFT_ODDS) continue;
       this.giftAt = life.now + GIFT_GAP;
@@ -498,7 +503,7 @@ export class TownsfolkActs implements Scene {
     const folk = d.folk!;
     for (const c of d.population.crowd) {
       const id = c.islander;
-      if (id === undefined || !passer(c) || !folk.has(c, F_HOSPITAL)) continue;
+      if (id === undefined || !this.calm(c) || !folk.has(c, F_HOSPITAL)) continue;
       if (len2(c.agent.s.x - at.x, c.agent.s.z - at.z) > PAYBACK_REACH) continue;
       if (!paysBack(folk.mood(c), folk.temper(c)) || !this.turn(id, PAYBACK_RETRY)) continue;
       if (d.rand() >= PAYBACK_ODDS) continue;

@@ -343,7 +343,19 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   (later ones +2, once a day), tip +15, robbed -45, threatened -30,
   knocked down by the player -35 (`pedDown`, matched to the nearest
   downed islander), taken to hospital within 4 min of that -25, saw the
-  player shoot or carjack -6 (the nearest 3, once per 20 s each). The
+  player shoot or carjack -6 (the nearest 3, once per 20 s each). Since
+  0.53.0 (tested in `tests/memoryHooks.test.ts`): shot at -40 and
+  `F_THREATENED` (up and about within 2.5 m of a player's shot's line, out
+  to 45 m, hit or miss; once per 15 s each), punched -20 and `F_HURT` (a
+  landed punch's nearest within 2 m who isn't knocked down), and gunfire
+  within 9 m a close call -12 for everyone there, not just the nearest 3.
+  **Fear** (`IslandMemoryHooks.afraid`/`scare`, sim seconds, not saved):
+  shot at, punched, knocked down or threatened in talk, 300 s (`FEAR`); a
+  close call, 120 s. While afraid they bolt (`fleeing` bark) when the
+  player comes within 12 m (IslandBarks `SHY_RANGE`), open a conversation
+  with `scared` (one line, effect `flee`, no fan's gift), and do none of
+  the townsfolk acts but grassing and pointing out (`Townsfolk.afraid`,
+  townsfolkActs `calm`, drag-outs, lifts). The
   robbed, threatened, hurt and hospitalised's circle (family under the same
   roof, coworkers) takes 35% and `F_HEARD`. Attitudes ease toward 0 by 10 a
   game day (computed when read); flags stay. `mood`: hostile ≤ -50, cold ≤

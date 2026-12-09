@@ -470,4 +470,20 @@ export const CITY_TALK_LINES: TalkBank = {
     { text: 'Oh. Awkward, mate. Proper awkward. Hiya, I suppose.', temper: 'laidback' },
     { text: 'YOU. Do you know how long the waiting list was?', temper: 'chatty' },
   ],
+
+  scared: [
+    { text: 'You! Get away from me! GET AWAY!' },
+    { text: 'No no no, not you again! Help!' },
+    { text: 'Stay back! I saw what you did!' },
+    { text: 'Don\'t shoot! I\'m going! I\'m going!' },
+    { text: 'You nearly killed me! Stay away!' },
+    { text: 'Nope! Not talking! Legging it!' },
+    { text: 'Someone call the police! It\'s them!' },
+    { text: 'S-sorry, I can\'t, I have to go! Please!', temper: 'friendly' },
+    { text: 'You?! Again?! Leave me alone!', temper: 'grumpy' },
+    { text: 'AAH! No! Please! Not again!', temper: 'nervous' },
+    { text: 'Whoa, whoa, mate, I\'m off. Well off.', temper: 'laidback' },
+    { text: 'Oh no oh no oh no, you\'re the one who, no, bye!', temper: 'chatty' },
+    { text: 'I came here for a city break, not this! Help!', role: 'tourist' },
+  ],
 };

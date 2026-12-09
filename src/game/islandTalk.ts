@@ -61,6 +61,9 @@ export interface IslandTalkDeps {
   /** Who's in hospital now, and when each gets out (game hours). */
   patients?: () => readonly number[];
   stayOf?: (id: number) => number;
+  /** Is `id` afraid of the player just now, and give them a fright (game/islandMemoryHooks.ts)? */
+  afraid?: (id: number) => boolean;
+  scare?: (id: number) => void;
   rand: () => number;
 }
 
@@ -115,7 +118,7 @@ export class IslandTalk {
     this.target = c;
     const hour = this.d.hour();
     const m = this.d.memory;
-    const remembered = { mood: m.mood(who.id, hour), flags: m.flags[who.id] };
+    const remembered = { mood: m.mood(who.id, hour), flags: m.flags[who.id], afraid: this.d.afraid?.(who.id) ?? false };
     this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, remembered);
     this.closing = 0;
     this.after = 'none';
@@ -131,6 +134,12 @@ export class IslandTalk {
     // Talking counts for something, unless they won't.
     if (!this.conversation.ended) m.talked(who.id, hour);
     else this.closing = LAST_WORD;
+    // Too scared to stop: they're off at once, the line left hanging.
+    if (opening.effect === 'flee') {
+      this.after = 'flee';
+      const pl = this.d.player();
+      this.release(pl.x, pl.z);
+    }
     this.d.view.show(who, opening, this.d.cash() >= TIP, this.conversation.ended);
   }
 
@@ -210,6 +219,8 @@ export class IslandTalk {
         break;
     }
     if (conv.ended) this.closing = LAST_WORD;
+    // Threatened: afraid of the player for a while after (they won't stop to talk again).
+    if (turn.effect === 'robbed' || turn.effect === 'flee' || turn.effect === 'fight') this.d.scare?.(conv.who.id);
     // Runners and fighters don't wait for the panel: they go now, the line stays up a moment.
     if (this.after !== 'none') this.release(pl.x, pl.z);
     this.d.view.show(conv.who, turn, this.d.cash() >= TIP, conv.ended, visiting);

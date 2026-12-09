@@ -13,6 +13,8 @@
  * - The player walked into them: bumped.
  * - Wanted and walking past: wanted.
  * - Shots or a carjack nearby: the nearest few say gunfire / carjack.
+ * - Afraid of the player (`afraid`: shot at, hurt or threatened lately)
+ *   and the player within SHY_RANGE: fleeing, and off they go again.
  * - Fleeing: fleeing, now and then. Up again after being knocked down
  *   with the player close: hurt.
  * - Just out of hospital (`justOut`), seeing the player: discharged, once a
@@ -58,6 +60,8 @@ const RECOGNISE = 7;
 const RECOGNISE_GAP = 40;
 /** Barks happen this far from the player at most (off-screen talk is wasted), m. */
 const RANGE = 32;
+/** Someone afraid of the player (shot at, hurt, threatened lately) backs off when they come this close, m. */
+const SHY_RANGE = 12;
 
 export interface IslandBarksDeps {
   crowd: readonly CrowdPed[];
@@ -74,6 +78,8 @@ export interface IslandBarksDeps {
   people?: readonly Islander[];
   /** When `id` was last discharged from hospital (game hours) if that was within the last few hours, else 0. */
   justOut?: (id: number) => number;
+  /** Is `id` afraid of the player just now (game/islandMemoryHooks.ts `afraid`)? */
+  afraid?: (id: number) => boolean;
   /** Cars people stop to look at (passersBy.flashCar). */
   flash(v: Vehicle): boolean;
   rand: () => number;
@@ -132,6 +138,12 @@ export class IslandBarks {
         continue;
       }
       if (a.mode !== 'walk') continue;
+      // Shot at or hurt lately: the player coming close sends them off again.
+      if (d2 < SHY_RANGE * SHY_RANGE && this.d.afraid?.(id)) {
+        scare(a, pl.x, pl.z, 4);
+        this.say(c, 'fleeing', true);
+        continue;
+      }
       // Just out of hospital: they say so once, the first time they see the player.
       const out = d2 < (RECOGNISE * 1.5) ** 2 ? (this.d.justOut?.(id) ?? 0) : 0;
       if (out > 0 && this.outSaid.get(id) !== out) {

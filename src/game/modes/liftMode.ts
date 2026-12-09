@@ -116,7 +116,7 @@ export class LiftMode implements Mode {
       const dz = s.z - car.sim.z;
       const d = len2(dx, dz);
       if (d < ASK_RANGE[0] || d > ASK_RANGE[1] || (dx * fx + dz * fz) / d < ASK_AHEAD) continue;
-      if (deps.rand() >= asksForLift(folk.mood(c)) || !this.destination(c)) continue;
+      if (folk.afraid?.(c) || deps.rand() >= asksForLift(folk.mood(c)) || !this.destination(c)) continue;
       // Stood at the kerb, waving (an officer's "stand here", at their own spot).
       c.agent.mode = 'arrest';
       c.agent.goalX = s.x;

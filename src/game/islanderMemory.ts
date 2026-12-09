@@ -34,6 +34,12 @@ export const DELTA = {
   hurt: -35,
   hospital: -25,
   witness: -6,
+  /** Saw it from close by (gunfire within CLOSE_WITNESS, game/islandMemoryHooks.ts). */
+  closeCall: -12,
+  /** Shot at: in the line of fire, hit or not. */
+  shotAt: -40,
+  /** Punched (a knock-down counts as hurt instead). */
+  punched: -20,
   /** Visited in hospital (the first visit of a stay). */
   visit: 10,
 } as const;
