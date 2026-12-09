@@ -185,8 +185,8 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   (`world/worldBounds.ts`); graph spawns on the nearest lane; one-way,
   closed and pedestrian roads, stop junctions, `major` roads, `barrier`
   dead ends (the causeways are data now). The graph hooks are installed in
-  `game/graphWorldHooks.ts`. Stage 2b (branch `claude/bridges`, not
-  released yet): bridges and overpasses, edges with a `deck`
+  `game/graphWorldHooks.ts`. **0.61.0**, stage 2b:
+  bridges and overpasses, edges with a `deck`
   ([decks.md](systems/decks.md)); the test lake has one of each. Next is
   stage 3 (content as data).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,

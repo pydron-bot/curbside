@@ -15,6 +15,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.61.0',
+    date: '2026-12-09',
+    title: 'Overpass',
+    notes: [
+      'Maps can now have bridges and overpasses: raised roads with ramps, solid sides and columns, traffic over and under them, and the water still under a bridge. Drive under one and a window opens in the deck so you can see your car. Low Key has none yet; they\'re ready for the map editor.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-12-09',
     title: 'Door Gunner',
