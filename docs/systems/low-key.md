@@ -469,6 +469,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
     any palm, tree, lamp or pole (their crowns would swallow a cart);
     solid boxes.
   - Reactions (photos, shoves) needed nothing.
+  - *Rings of onlookers* (any `Gathering` crowd: fights, arguments,
+    buskers, shoots): a place out in the road is pulled back across to
+    the kerb on the ring's side, 0.6 m off the road (`offRoad` in
+    gathering.ts, on a road graph only), so a ring on a 3 m sidewalk lines
+    the kerb; at a corner, in toward the middle until it's off the road.
 - **Kerbside scenes** (`world/kerbside.ts` through `useKerbs`, tested in
   `tests/kerbside.test.ts`; null on the grid, so the city's paths are
   untouched): `kerbPose`/`inLane` put a car at the kerb or in a lane,
@@ -515,8 +520,7 @@ road queries allocates.
 ## Gaps
 
 - A race's finish line isn't drawn (nor is the grid's junction).
-- No hidden packages (Stage 5). An argument's or a fight's ring of
-  onlookers can stand out in the road (a 3 m sidewalk).
+- No hidden packages (Stage 5).
 - No marked crossing at a junction of two roads (a bend), over a causeway
   or an arm too short for one at each end; walkers there go round.
   Mid-block only jaywalkers cross. A walker reads a turner from where it's
