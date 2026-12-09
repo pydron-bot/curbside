@@ -261,8 +261,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   system) and listens for the player's `shot` and `carjack`: hello the first
   time the player stops by someone on foot, smalltalk after (rain when it's
   raining), bumped, wanted, speeding past, admire (a flash car rolling up),
-  nearMiss (crowd.ts `dodged`, consumed here since Reactions doesn't run on
-  the island), fleeing now and then, hurt on getting up with the player
+  nearMiss (Reactions reads crowd.ts `dodged`, shakes a fist and hands
+  islanders on through `onDodge`, so the two never race), fleeing now and then, hurt on getting up with the player
   near, gunfire and carjack for the nearest two witnesses. `Barks` picks
   the line: fits the speaker (temper ×3, local or tourist, a job for
   `{place}` lines, the hour), never the line they said last, fills in

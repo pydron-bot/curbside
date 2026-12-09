@@ -177,6 +177,7 @@ import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audi
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
 import { Medics } from './game/scenes/medics';
+import { Reactions } from './game/scenes/reactions';
 import { Seaside } from './game/scenes/seaside';
 import { Boats } from './systems/boats';
 import { SeasideLook } from './render/island/seasideLook';
@@ -1958,6 +1959,8 @@ const islandBarks = barks
   : null;
 const speech = barks && islanders ? new SpeechOverlay(app, { camera: () => rig.camera, barks, people: islanders.people, crowd: population.crowd }) : null;
 if (islandBarks) frameSystems.add('islandBarks', 'sim', (dt) => !attract.active && islandBarks.update(dt));
+// Near misses: Reactions reads crowd.ts `dodged` (a fist shaken) and hands islanders on to their barks.
+if (islandBarks) Reactions.of(cityLife)!.onDodge = (c) => islandBarks.nearMiss(c);
 expose('barks', barks);
 // Low Key: talking to islanders (game/islandTalk.ts) on the talk panel (ui/talkPanel.ts).
 const talkPanel = islanders ? new TalkPanel(document.body) : null;

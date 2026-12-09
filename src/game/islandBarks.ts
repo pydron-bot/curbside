@@ -8,7 +8,8 @@
  *   first time, smalltalk after (rain instead when it's raining).
  * - The player's car past within SPEED_RANGE at SPEEDING m/s: speeding; a
  *   flash car rolling up slowly: admire.
- * - They leapt clear of the player's car (crowd.ts `dodged`): nearMiss.
+ * - They leapt clear of the player's car: nearMiss (`nearMiss`, called by
+ *   Reactions, which reads crowd.ts `dodged` for both).
  * - The player walked into them: bumped.
  * - Wanted and walking past: wanted.
  * - Shots or a carjack nearby: the nearest few say gunfire / carjack.
@@ -129,15 +130,6 @@ export class IslandBarks {
         continue;
       }
       if (d2 > RANGE * RANGE) continue;
-      // Leapt clear of the player's car (Reactions takes these in the city; on the island it's ours).
-      if (a.dodged) {
-        const mine = car !== null && a.dodged === car.sim;
-        a.dodged = null;
-        if (mine) {
-          this.say(c, 'nearMiss', true);
-          continue;
-        }
-      }
       if (a.mode === 'flee') {
         if (rand() < FLEE_CHANCE) this.say(c, 'fleeing', true);
         continue;
@@ -187,6 +179,13 @@ export class IslandBarks {
     if (m.has(id, F_HOSPITAL)) return 'hospitalBy';
     if (m.has(id, F_ROBBED)) return 'robbedBy';
     return 'grudge';
+  }
+
+  /** `c` leapt clear of the player's car (Reactions' `onDodge`). */
+  nearMiss(c: CrowdPed): void {
+    if (c.islander === undefined || c.islander === (this.d.quiet?.() ?? -1)) return;
+    const pl = this.d.player();
+    if ((c.agent.s.x - pl.x) ** 2 + (c.agent.s.z - pl.z) ** 2 < RANGE * RANGE) this.say(c, 'nearMiss', true);
   }
 
   /** Hostile, and wronged by the player in person: they call the police (once a game day). */

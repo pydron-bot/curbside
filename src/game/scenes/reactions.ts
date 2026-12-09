@@ -93,6 +93,14 @@ interface Dodger {
 export class Reactions implements Scene {
   /** Runs on Low Key too. */
   readonly island = true;
+  /** Someone leapt clear of the player's car (the only reader of crowd.ts `dodged`; Low Key's barks listen here). */
+  onDodge: ((c: CrowdPed) => void) | null = null;
+
+  /** The director's reactions scene. */
+  static of(life: SceneCtx): Reactions | null {
+    for (const s of life.scenes) if (s instanceof Reactions) return s;
+    return null;
+  }
   readonly kind = 'reactions';
   readonly acts: Act[] = [];
   readonly snaps: Snap[] = [];
@@ -216,6 +224,7 @@ export class Reactions implements Scene {
       if (!a.dodged) continue;
       const car = a.dodged;
       a.dodged = null;
+      if (car === mine) this.onDodge?.(c);
       if (car !== mine || !a.street || a.scene || a.role !== 'civilian' || !life.d.playing() || this.dodgers.length >= MAX_REACTIONS * 2) continue;
       let known = false;
       for (const d of this.dodgers) if (d.c === c) known = true;
