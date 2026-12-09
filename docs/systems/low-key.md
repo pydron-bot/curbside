@@ -476,8 +476,18 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   rage use `sameLane`/`toJunction` (trafficScenes.ts) for the lane graph;
   races run to a finish junction 280–520 m off (`finishLine`), no RACE
   CRASHER. Turf borders are where the crew changes along a pavement
-  (`graphTurfBorders`). Tows take only cars on the carriageway and line up
-  on the side with more room (the median counts).
+  (`graphTurfBorders`). Tows line up on the side with more room (the
+  median counts) for a car on the carriageway; a parked car off it (a car
+  park, a driveway) is towed from the kerb if it's within 14 m of a
+  mid-block kerb lane with a clear line (no wall, furniture or other car:
+  `kerbFor`): the truck stops there facing the way it came, its tail level
+  with the car, and winches it out across the pavement.
+- **Parking**: the island's own spots (`parked`, PARKED in main.ts) are
+  filled at the start and on respawn, then topped up out of view in the
+  35–150 m ring as the player goes round (`cityLife.maintainSpots`), so
+  tows and thefts don't empty the car parks. Cars in them are flagged
+  `parked` (alarms, reactions and tows treat them as parked; the player's
+  winch, like the grid's, won't take them).
 - **Bus stops** (`world/islandStops.ts`, from islandWorld.ts): up to ten
   shelters (nine on seed 1337) at the middle of the longest boulevard and
   street lanes, 140 m apart, 28 m from junctions, clear of the stations,
@@ -495,9 +505,6 @@ road queries allocates.
 
 ## Gaps
 
-- Tows don't take cars from car parks or driveways (every parked car is
-  in one), so the island's tows are wrecks and abandoned cars; a towed car
-  trails wide round corners.
 - Races have no RACE CRASHER and end at a junction, not a line.
 - No pigeons' perches or packages. Nobody jaywalks over the boulevard;
   there are no carts on THE STRIP; an argument's or a fight's ring of

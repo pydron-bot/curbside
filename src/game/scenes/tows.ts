@@ -16,7 +16,7 @@
  * while you're wanted (your pursuit's wrecks get towed too).
  */
 import { isBike, type VehicleControls } from '../../entities/vehicle';
-import { towPose, towPriority, winch, type Pose, type TowLook } from '../../systems/emergency';
+import { TowTrail, towPose, towPriority, winch, type Pose, type TowLook } from '../../systems/emergency';
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import type { Obstacle } from '../../systems/traffic';
 import type { SceneDriver, Vehicle } from '../population';
@@ -25,7 +25,7 @@ import { FireCrews } from './fireCrews';
 import { ServiceRun, holdStill, pullIn, stopped, type ServiceSpec } from './service';
 import type { LabelSink } from '../debugLabels';
 import { kerbGraph } from '../../world/kerbside';
-import type { RoadGraph, RoadHit } from '../../world/roadGraph';
+import type { Pose as GraphPose, RoadGraph, RoadHit } from '../../world/roadGraph';
 
 /** Cars this close to the player may be towed, m. */
 export const TOW_RANGE = 110;
@@ -41,6 +41,12 @@ const LINE_SIDE = 3;
 const LINE_UP = 12;
 /** A towed car is retired with its truck once both are unseen and far, or after this long towing unseen, s. */
 const TOW_FOR = 40;
+/** A car parked off the road (a car park, a driveway) is winched out to a truck at the kerb from at most this far, m. */
+const WINCH_REACH = 14;
+/** The truck stops this far in from the kerb, m. */
+const KERB_IN = 1.8;
+/** The winch line wants this much room either side (a car's half width and a bit), m. */
+const LINE_ROOM = 1.1;
 /** Most tows at once. */
 export const MAX_TOWS = 1;
 
@@ -71,6 +77,10 @@ export interface Tow {
   from: Pose;
   /** Metres still to go lining up (pullIn). */
   left: { m: number };
+  /** A car off the road: where the truck stops for it at the kerb (and which way it faces); else null. */
+  kerb: Pose | null;
+  /** Where the truck's been, for the car on the hook to follow. */
+  trail: TowTrail;
 }
 
 export class Tows implements Scene, SceneDriver {
@@ -141,7 +151,8 @@ export class Tows implements Scene, SceneDriver {
     if (!car || this.tows.length >= cap || this.towing(car)) return false;
     const run = ServiceRun.call(this.life, TOW_TRUCK, car.sim.x, car.sim.z);
     if (!run) return false;
-    this.tows.push({ run, truck: run.v, car, stage: 'drive', timer: 0, rear: false, spot: { x: 0, z: 0, heading: 0 }, from: { x: 0, z: 0, heading: 0 }, left: { m: 99 } });
+    const kerb = this.kerbFor(car);
+    this.tows.push({ run, truck: run.v, car, stage: 'drive', timer: 0, rear: false, spot: { x: 0, z: 0, heading: 0 }, from: { x: 0, z: 0, heading: 0 }, left: { m: 99 }, kerb, trail: new TowTrail() });
     return true;
   }
 
@@ -170,7 +181,8 @@ export class Tows implements Scene, SceneDriver {
       life.clock.defer('tow', life.now, 8);
       return;
     }
-    const run = ServiceRun.call(life, TOW_TRUCK, car.sim.x, car.sim.z);
+    const kerb = this.kerbFor(car);
+    const run = ServiceRun.call(life, TOW_TRUCK, kerb?.x ?? car.sim.x, kerb?.z ?? car.sim.z);
     if (!run) {
       life.clock.defer('tow', life.now, 4);
       return;
@@ -186,6 +198,8 @@ export class Tows implements Scene, SceneDriver {
       spot: { x: 0, z: 0, heading: 0 },
       from: { x: 0, z: 0, heading: 0 },
       left: { m: 99 },
+      kerb,
+      trail: new TowTrail(),
     });
   }
 
@@ -204,9 +218,9 @@ export class Tows implements Scene, SceneDriver {
       if (isBike(v.archetype) || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) continue;
       // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
       if (life.accidents.waiting(v)) continue;
-      // On a road graph, only cars on the carriageway (or its kerb): the truck would wedge itself on the pavement
-      // getting into a car park or a driveway, and couldn't back out with a car on the hook.
-      if (g && !onCarriageway(g, v.sim.x, v.sim.z)) continue;
+      // On a road graph, a car off the carriageway (a car park, a driveway) only if it's parked and the truck can
+      // winch it out from the kerb: it would wedge itself on the pavement getting in, and couldn't back out.
+      if (g && !onCarriageway(g, v.sim.x, v.sim.z) && (!v.parked || !this.kerbFor(v))) continue;
       // The car the player just left stays put for them, unless it's a wreck.
       if (v === p.lastDriven && !v.damage.wrecked) continue;
       // A crash left in the lane (scenes/accidents.ts, a dumped getaway car) goes first, like a wreck.
@@ -239,7 +253,7 @@ export class Tows implements Scene, SceneDriver {
       // A fire may have caught it since: leave it for the fire truck.
       if (t.run.phase === 'drive') {
         if (car.damage.burning) t.run.leave();
-        else t.run.goTo(car.sim.x, car.sim.z);
+        else t.run.goTo(t.kerb?.x ?? car.sim.x, t.kerb?.z ?? car.sim.z);
       }
       const phase = t.run.step(dt);
       if (phase === 'done' || phase === 'failed') {
@@ -284,16 +298,17 @@ export class Tows implements Scene, SceneDriver {
       if (t.timer >= WINCH_SECONDS) {
         t.stage = 'tow';
         t.timer = 0;
+        t.trail.clear();
         // Off as calm traffic, the car in tow.
         life.release(truck);
       }
       return true;
     }
-    // Towing: the car trails on the hook.
+    // Towing: the car rides on the hook along the truck's own path (not cutting the corners).
     this.pose.x = cs.x;
     this.pose.z = cs.z;
     this.pose.heading = cs.heading;
-    towPose(ts, truckReach, carReach, this.pose, this.pose, t.rear);
+    t.trail.ride(ts, ts.vx * Math.sin(ts.heading) + ts.vz * Math.cos(ts.heading), truckReach, carReach, this.pose, t.rear);
     cs.x = this.pose.x;
     cs.z = this.pose.z;
     cs.heading = this.pose.heading;
@@ -311,6 +326,43 @@ export class Tows implements Scene, SceneDriver {
   }
 
   /**
+   * A car off the carriageway on a road graph: the point in the kerb lane
+   * of the road nearest it, facing the way that lane runs, if it's within
+   * WINCH_REACH mid-block and the winch line there is clear (no wall,
+   * no street furniture, no other car); else null. Null for a car on the
+   * road, or on the grid.
+   */
+  private kerbFor(car: Vehicle): Pose | null {
+    const g = kerbGraph();
+    const cs = car.sim;
+    if (!g || onCarriageway(g, cs.x, cs.z)) return null;
+    const h = g.nearest(cs.x, cs.z, WINCH_REACH + 8, HIT);
+    if (!h || h.node >= 0) return null;
+    const E = g.edges[h.edge];
+    // Mid-block: room for the truck and the car on the hook either way, clear of the junctions.
+    if (h.s < 12 || h.s > E.length - 12) return null;
+    g.centre(h.edge, h.s, CENTRE);
+    const side = h.lateral >= 0 ? 1 : -1;
+    const off = side * (E.width / 2 - KERB_IN);
+    // Right of a→b is (−tz, tx); traffic in the right-hand lane runs a→b.
+    const kx = CENTRE.x - CENTRE.tz * off, kz = CENTRE.z + CENTRE.tx * off;
+    const lx = kx - cs.x, lz = kz - cs.z;
+    const reach = Math.hypot(lx, lz);
+    if (reach > WINCH_REACH) return null;
+    // The line from the car to the kerb lane: clear of walls, furniture and other cars.
+    const solid = this.life.d.solid;
+    for (let d = (cs.body?.reach ?? 2.4) * 0.5; d < reach - 1; d += 1) {
+      const x = cs.x + (lx / reach) * d, z = cs.z + (lz / reach) * d;
+      if (solid?.(x, z, LINE_ROOM)) return null;
+      for (const v of this.life.d.vehicles) {
+        if (v === car || !v.mesh.root.visible) continue;
+        if (Math.hypot(v.sim.x - x, v.sim.z - z) < (v.sim.body?.reach ?? 2.4) * 0.6 + LINE_ROOM) return null;
+      }
+    }
+    return { x: kx, z: kz, heading: side > 0 ? Math.atan2(CENTRE.tx, CENTRE.tz) : Math.atan2(-CENTRE.tx, -CENTRE.tz) };
+  }
+
+  /**
    * Arrived by the car: take the wheel from the run and pull in just beyond
    * it, tail to it, facing the way the truck is already going (so it's
    * hooked by the nose or by the back). The line runs LINE_SIDE m off the
@@ -320,6 +372,22 @@ export class Tows implements Scene, SceneDriver {
     const { truck, car } = t;
     const cs = car.sim;
     t.run.end();
+    if (t.kerb) {
+      // Off the road: at the kerb, its tail level with the car, hooking the end that faces the road. Facing the
+      // way it came along the road (against the lane, if it came that way: it's only stopping there).
+      const k = t.kerb;
+      const h = Math.cos(truck.sim.heading - k.heading) >= 0 ? k.heading : k.heading + Math.PI;
+      const d = (truck.sim.body?.reach ?? 3.2) + 0.5;
+      t.spot.x = k.x + Math.sin(h) * d;
+      t.spot.z = k.z + Math.cos(h) * d;
+      t.spot.heading = h;
+      t.rear = (k.x - cs.x) * Math.sin(cs.heading) + (k.z - cs.z) * Math.cos(cs.heading) < 0;
+      t.stage = 'line';
+      t.timer = 0;
+      t.left.m = 99;
+      truck.scene = this;
+      return;
+    }
     t.rear = Math.cos(truck.sim.heading - cs.heading) < 0;
     const h = t.rear ? cs.heading + Math.PI : cs.heading;
     const d = (cs.body?.reach ?? 2.4) + (truck.sim.body?.reach ?? 3.2) + 0.9;
@@ -370,6 +438,7 @@ export class Tows implements Scene, SceneDriver {
 }
 
 const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const CENTRE: GraphPose = { x: 0, z: 0, tx: 0, tz: 1 };
 
 /** On the road or its kerb (a metre and a half over), junctions included? */
 function onCarriageway(g: RoadGraph, x: number, z: number): boolean {

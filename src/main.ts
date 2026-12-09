@@ -699,9 +699,10 @@ const cityLife = new CityLife({
 expose('cityLife', cityLife);
 /** How much of the city the player has seen (systems/inViewMeter.ts): per-kind seconds in view, starts, seen, unseen. */
 expose('inView', () => cityLife.inViewMeter.report());
-// Kerbside parking upkeep is the grid city's (Low Key parks its PARKED list); both maps stock the stations' bays.
+// Kerbside parking upkeep is the grid city's; Low Key tops up its own PARKED spots out of view; both maps stock the stations' bays.
 maintainCity = (seed) => {
   if (!lowKey) cityLife.maintain(seed);
+  else if (!seed) cityLife.maintainSpots(PARKED);
   cityLife.maintainBays();
 };
 // Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).

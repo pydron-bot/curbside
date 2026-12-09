@@ -50,7 +50,7 @@ import type { WeaponKind } from '../systems/weapons';
 import type { Rect } from '../world/city';
 import { WeaponDrops } from '../world/drops';
 import type { SignalView } from '../world/signals';
-import { PARKED_COUNT, inRect, trafficPaint, type CrowdPed, type Population, type Vehicle } from './population';
+import { PARKED_COUNT, inRect, trafficPaint, type CrowdPed, type ParkingSpot, type Population, type Vehicle } from './population';
 import {
   carParkBays,
   pickBay,
@@ -514,6 +514,25 @@ export class CityLife {
       const archetype = PARK_MIX[Math.floor(rand() * PARK_MIX.length)];
       const v = pop.parkCar({ archetype, paint: trafficPaint(archetype, rand), x, z, heading }, scale);
       if (v) have++;
+    }
+  }
+
+  /**
+   * Low Key's parking (its fixed spots, world/lowKey.ts `parked`): a few
+   * spots tried each call, ones in the PARK_RING round the focus and out
+   * of view get their car back (towed, taken, or recycled when the player
+   * went off). The grid's kerbs are maintain()'s.
+   */
+  maintainSpots(spots: readonly ParkingSpot[]): void {
+    if (spots.length === 0) return;
+    const at = this.d.focus();
+    const rand = this.d.rand;
+    const [lo, hi] = PARK_RING;
+    for (let t = 0; t < PARK_TRIES; t++) {
+      const s = spots[Math.floor(rand() * spots.length)];
+      const d = Math.hypot(s.x - at.x, s.z - at.z);
+      if (d < lo || d > hi || inRect(s.x, s.z, this.view, 6)) continue;
+      this.d.population.parkSpot(s);
     }
   }
 

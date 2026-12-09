@@ -27,7 +27,7 @@
  * events (and pedDown for the hosed). No allocation per step bar events.
  */
 import { forwardSpeed, isBike, speed, type VehicleControls } from '../../entities/vehicle';
-import { winch, type Pose } from '../../systems/emergency';
+import { TowTrail, winch, type Pose } from '../../systems/emergency';
 import {
   CHIME_DRAW,
   CHIME_LEAVE,
@@ -111,6 +111,8 @@ export class ServiceTools implements Scene {
   private rear = false;
   private readonly from: Pose = { x: 0, z: 0, heading: 0 };
   private readonly pose: Pose = { x: 0, z: 0, heading: 0 };
+  /** Where the truck's been since the car came up: the car rides along it. */
+  private readonly trail = new TowTrail();
   private readonly hook = { x: 0, z: 0 };
   private readonly end = { rear: false };
   private readonly look: HookLook = { towable: false, wrecked: false, burning: false, parked: false, busy: false, reach: 0, delivered: false };
@@ -341,7 +343,16 @@ export class ServiceTools implements Scene {
     }
     const cs = car.sim;
     this.winchUp = Math.min(1, this.winchUp + dt / HOOK_SECONDS);
-    towedPose(ts, ts.body?.reach ?? 3.5, cs.body?.reach ?? 2.4, cs, this.rear, this.from, winch(this.winchUp), this.pose);
+    if (this.winchUp < 1) {
+      towedPose(ts, ts.body?.reach ?? 3.5, cs.body?.reach ?? 2.4, cs, this.rear, this.from, winch(this.winchUp), this.pose);
+      this.trail.clear();
+    } else {
+      // Up: along the truck's own path (pushed straight back when it reverses).
+      this.pose.x = cs.x;
+      this.pose.z = cs.z;
+      this.pose.heading = cs.heading;
+      this.trail.ride(ts, forwardSpeed(ts), ts.body?.reach ?? 3.5, cs.body?.reach ?? 2.4, this.pose, this.rear);
+    }
     cs.x = this.pose.x;
     cs.z = this.pose.z;
     cs.heading = this.pose.heading;
