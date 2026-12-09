@@ -393,6 +393,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   (boats, buoy, shark) loads with props.glb on Low Key only
   (`WorldProps`' `extra`). New surfaces: `lamp_glow` / `lantern_glow` glow
   as lamps, `window_glow` lights warm at night (`SURF.window`).
+- **Lived-in clutter** (`world/islandClutter.ts`): the yards, shops,
+  boathouses, beach and verges, last of the dressing; see
+  [world.md](world.md) *Lived-in clutter*.
 - **Grass** (`render/island/grassGlsl.ts`, shared by the ground and the
   boulevard's median): lush, bluer and sun-bleached stretches; dry patches,
   more toward the sand, where the turf thins to sandy soil between the

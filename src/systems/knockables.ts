@@ -47,6 +47,14 @@ const DRAG: Readonly<Record<string, number>> = {
   traffic_barrel: 0.02,
   shopping_cart: 0.02,
   traffic_cone: 0.01,
+  pallets: 0.06,
+  lawn_chairs: 0.03,
+  bicycle: 0.03,
+  cardboard_boxes: 0.02,
+  trash_bags: 0.02,
+  potted_plant: 0.03,
+  cooler: 0.02,
+  lawn_flamingo: 0.01,
 };
 const CELL = 16;
 

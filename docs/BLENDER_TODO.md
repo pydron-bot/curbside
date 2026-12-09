@@ -1073,3 +1073,23 @@ Things the code side needs to know:
 `SURF.lens`, dark glass, lit by glows as the junction runs), the shark's
 tail wagging on its bone. Changes to these roots now show up with no code
 change, as long as the names, origins and `wire_*` empties stay put.
+
+### Lived-in props (0.54.0, code side; `props.glb`)
+
+Sixteen small roots made by `blender/generators/props.py` for the clutter
+pass (docs/systems/world.md *Lived-in clutter*), all in the `street`
+family; budgets in `check_assets.py` (`LIVED_IN`). `paint` takes the
+instance tint (cooler, surfboards, kayak, bicycle). The kayak lies along
++Y (game −Z), the hedge along X (2.8 m), the bike along Y.
+
+| root | tris | | root | tris |
+|---|---|---|---|---|
+| `shrub` | 56 | | `pallets` | 90 |
+| `shrub_flower` | 138 | | `lawn_flamingo` | 64 |
+| `hedge` | 24 | | `cooler` | 30 |
+| `palmetto` | 52 | | `surfboards` | 40 |
+| `agave` | 42 | | `kayak` | 40 |
+| `potted_plant` | 70 | | `lawn_chairs` | 88 |
+| `trash_bags` | 76 | | `lobster_traps` | 76 |
+| `cardboard_boxes` | 60 | | `bicycle` | 58 |
+

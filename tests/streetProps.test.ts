@@ -3,6 +3,7 @@ import { SAFEHOUSE, placeDocks, placePayphones } from '../src/game/modes/places'
 import { generatePickups } from '../src/world/pickups';
 import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK, generateCity } from '../src/world/city';
 import { StaticGrid, circleVsRect } from '../src/world/collision';
+import { CLUTTER_KINDS } from '../src/world/clutter';
 import { dressCity } from '../src/world/dressing';
 import { inShop, placeSprayShops, placeStation } from '../src/world/landmarks';
 import { placeKickers, placeRamps } from '../src/world/ramps';
@@ -47,7 +48,7 @@ describe('street furniture', () => {
     const lots = new Set(street.vendors.filter((v) => v.setting !== 'kerb').map((v) => `${v.x},${v.z}`));
     for (const p of street.props) {
       if (p.kind === 'tree_round' || p.kind === 'tree_tall' || p.kind === 'palm' || p.kind === 'dumpster') continue;
-      if (ROAD_KINDS.has(p.kind) || lots.has(`${p.x},${p.z}`)) continue;
+      if (ROAD_KINDS.has(p.kind) || CLUTTER_KINDS.has(p.kind) || lots.has(`${p.x},${p.z}`)) continue; // clutter: tests/clutter.test.ts
       const d = fromCentreline(p.x, p.z);
       if (FRONT_KINDS.has(p.kind)) {
         // Against a shopfront: a person's width clear of the walking line.
@@ -104,7 +105,8 @@ describe('street furniture', () => {
     expect(street.solids.length).toBe(street.props.filter((p) => solidKinds.has(p.kind)).length + 3 * shelters);
     // The knockables are the small things, each a real prop.
     const light = ['hydrant', 'trash_bin', 'newspaper_box', 'mailbox', 'bench', 'parking_meter', 'recycling_bin', 'bike_rack', 'shopping_cart', 'cafe_table'];
-    for (const k of street.knockables) expect([...light, 'traffic_cone', 'traffic_barrel', 'work_barrier', 'roadwork_sign']).toContain(street.props[k.prop].kind);
+    const clutter = ['potted_plant', 'trash_bags', 'cardboard_boxes', 'pallets'];
+    for (const k of street.knockables) expect([...light, ...clutter, 'traffic_cone', 'traffic_barrel', 'work_barrier', 'roadwork_sign']).toContain(street.props[k.prop].kind);
     // Benches block people as their box, long side along the kerb, and stay
     // clear of the line walkers follow down the pavement.
     const walkLine = ROAD_WIDTH / 2 + SIDEWALK / 2;

@@ -56,6 +56,14 @@ REQUIRED_ROOTS["props.glb"] |= set(LOW_KEY_PROPS)
 PROP_BUDGET_OVERRIDE["fire_station"] = 600
 NEEDS_GLOW |= {"fire_station"}
 REQUIRED_ROOTS["props.glb"] |= {"fire_station"}
+# Lived-in (round 3): foliage and clutter in the street family's one draw, hundreds of them: tight.
+LIVED_IN = {
+    "shrub": 110, "shrub_flower": 140, "hedge": 60, "palmetto": 120, "agave": 60, "potted_plant": 70,
+    "trash_bags": 120, "cardboard_boxes": 60, "pallets": 120, "lawn_flamingo": 80, "cooler": 30,
+    "surfboards": 50, "kayak": 50, "lawn_chairs": 90, "lobster_traps": 80, "bicycle": 60,
+}
+PROP_BUDGET_OVERRIDE.update(LIVED_IN)
+REQUIRED_ROOTS["props.glb"] |= set(LIVED_IN)
 # Named child nodes the code reads (wire anchors, the shark's bones).
 REQUIRED_NODES = {
     "power_pole": {"wire_l", "wire_c", "wire_r"},

@@ -23,6 +23,7 @@
 import { planBuildings, type BuildingPlan } from './buildingPlans';
 import { BLOCKS_PER_SIDE, BLOCK_SIZE, CORE_OFFSET, HALF_EXTENT, blockInterior, blockSpan, inCoreBlock, mergedAway, spanInterior, type Block, type Building, type City, type Rect } from './city';
 import type { District } from './districts';
+import { placeClutter } from './clutter';
 import { placeFrontages } from './frontages';
 import { keyedStream, mulberry32 } from './random';
 import { placeRoadworks, type Roadworks } from './roadworks';
@@ -79,6 +80,23 @@ export const STREET_PROP_KINDS = [
   'skip',
   'mini_digger',
   'portable_toilet',
+  // Lived-in (world/clutter.ts, world/islandClutter.ts): foliage and clutter on both maps.
+  'shrub',
+  'shrub_flower',
+  'hedge',
+  'palmetto',
+  'agave',
+  'potted_plant',
+  'trash_bags',
+  'cardboard_boxes',
+  'pallets',
+  'lawn_flamingo',
+  'cooler',
+  'surfboards',
+  'kayak',
+  'lawn_chairs',
+  'lobster_traps',
+  'bicycle',
 ] as const;
 export type StreetPropKind = (typeof STREET_PROP_KINDS)[number];
 
@@ -262,6 +280,14 @@ const KNOCK_RADIUS: Partial<Record<StreetPropKind, number>> = {
   traffic_barrel: 0.3,
   work_barrier: 0.92,
   roadwork_sign: 0.58,
+  potted_plant: 0.32,
+  trash_bags: 0.5,
+  cardboard_boxes: 0.5,
+  pallets: 0.6,
+  lawn_flamingo: 0.35,
+  cooler: 0.35,
+  lawn_chairs: 0.9,
+  bicycle: 0.5,
 };
 /** Long furniture people (and cars) meet as a box (half-sizes, m), clear of the walk line or the lane. */
 const KNOCK_BOX: Partial<Record<StreetPropKind, readonly [number, number]>> = {
@@ -298,6 +324,16 @@ const ROOM: Partial<Record<StreetPropKind, number>> = {
   skip: 1.4,
   mini_digger: 1.4,
   portable_toilet: 0.7,
+  shrub: 0.75,
+  shrub_flower: 0.75,
+  hedge: 1.4,
+  potted_plant: 0.35,
+  trash_bags: 0.55,
+  cardboard_boxes: 0.5,
+  pallets: 0.75,
+  lawn_chairs: 1.0,
+  kayak: 1.6,
+  lobster_traps: 0.9,
 };
 const NO_ROOM: ReadonlySet<StreetPropKind> = new Set(['tree_round', 'tree_tall', 'palm']);
 /** Bucket size for the taken-room lookup, m. */
@@ -385,7 +421,8 @@ export function placeStreetProps(city: City, opts: StreetPropOptions = {}): Stre
   // at any city size (W3-A).
   const busStops = placeBusStops(city, placer, roadworks);
   const vendors = placeVendors(city, placer);
-  placeFrontages(city, opts.plans ?? planBuildings(city), placer);
+  const plans = opts.plans ?? planBuildings(city);
+  placeFrontages(city, plans, placer);
 
   // The core city's kerbs and alleys, then a bigger city's ring.
   for (const ring of [false, true]) {
@@ -393,6 +430,8 @@ export function placeStreetProps(city: City, opts: StreetPropOptions = {}): Stre
     dressBlocks(city, blocks, clear, put);
     placeDumpsters(city, city.buildings.filter((b) => inCoreBlock(...blockOf(b)) !== ring), clear, put);
   }
+  // The lived-in touches last (shrubs, hedges, pots, bags and boxes), so nothing above moves for them.
+  placeClutter(city, plans, props, placer);
 
   // Map edits (W3-D), after everything generated: barriers across closed roads, then added props.
   const propEditProblems: PropEditProblem[] = removals.filter((r) => !r.used).map((r) => ({ edit: r.edit, problem: `no ${r.edit.kind} within ${PROP_MATCH} m to remove` }));

@@ -19,6 +19,7 @@ import { dressIsland } from './islandDressing';
 import { planSeaside, type SeasidePlan } from './seaside';
 import { islandCarts } from './islandSpots';
 import { placeIslandBusStops } from './islandStops';
+import { clutterIsland, type Taken } from './islandClutter';
 import type { StreetProps } from './streetProps';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
@@ -45,7 +46,25 @@ export interface IslandWorld {
 }
 
 /** Knock these flying, as the city's furniture. */
-const KNOCKABLE: Record<string, number> = { hydrant: 0.35, trash_bin: 0.45, mailbox: 0.4, bench: 0.9, beach_umbrella: 0.5, beach_lounger: 0.7 };
+const KNOCKABLE: Record<string, number> = {
+  hydrant: 0.35,
+  trash_bin: 0.45,
+  mailbox: 0.4,
+  bench: 0.9,
+  beach_umbrella: 0.5,
+  beach_lounger: 0.7,
+  // The lived-in clutter (world/islandClutter.ts).
+  potted_plant: 0.35,
+  trash_bags: 0.5,
+  cardboard_boxes: 0.5,
+  pallets: 0.6,
+  lawn_flamingo: 0.35,
+  cooler: 0.35,
+  lawn_chairs: 0.9,
+  bicycle: 0.5,
+};
+/** Trees take more room round their trunks. */
+const TREES = new Set(['tree_round', 'tree_tall', 'palm', 'flame_tree']);
 const PAINTS = ['#c8342b', '#2f6fc0', '#e8b923', '#f2f2f2', '#2fb5a8', '#7a3fb0', '#e86a2b', '#3d8f4a', '#d9d6cc', '#1d1f26', '#9ad0f5', '#f4a3c0'];
 const ARCHETYPES: VehicleArchetype[] = ['sedan', 'sedan', 'compact', 'compact', 'van', 'sports', 'pickup', 'taxi', 'scooter'];
 
@@ -92,6 +111,21 @@ export function buildIslandWorld(seed = 1337): IslandWorld {
   island.props.push(...busStops.props);
   solids.push(...busStops.solids);
   street.busStops = busStops.stops;
+  // The lived-in touches last (world/islandClutter.ts): yards, shop backs, the marina, the beach, the verges.
+  const taken: Taken[] = [
+    ...island.props.map((p) => ({ x: p.x, z: p.z, r: TREES.has(p.kind) ? 1.2 : 0.8 })),
+    ...extras.pickups.map((p) => ({ x: p.x, z: p.z, r: 1.5 })),
+    ...extras.parked.map((p) => ({ x: p.x, z: p.z, r: 2.6 })),
+    ...extras.props.map((p) => ({ x: p.x, z: p.z, r: 4 })),
+    ...carts.vendors.map((v) => ({ x: v.x, z: v.z, r: 2 })),
+  ];
+  const clutter = clutterIsland(island, water, taken, [...solids, ...extras.solids]);
+  for (const p of clutter) {
+    const id = island.props.push(p) - 1;
+    const r = KNOCKABLE[p.kind];
+    if (r !== undefined) street.knockables.push({ prop: id, x: p.x, z: p.z, radius: r });
+    if (r !== undefined) knockables.push({ id, kind: p.kind, x: p.x, z: p.z, radius: r });
+  }
   const landmarks = { props: [...extras.props, ...dressed.landmarks], solids: extras.solids, knockables: [], avoid: [] };
   const dressing: Dressing = { street, landmarks, solids: [...solids, ...extras.solids], knockables };
 

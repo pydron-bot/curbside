@@ -49,6 +49,69 @@ export interface SignalClock {
   readonly time: number;
 }
 
+/** The street family's models: every street prop kind but the lamps and trees (a kind left out doesn't draw). */
+export const STREET_FAMILY = [
+  'traffic_light',
+  'hydrant',
+  'bench',
+  'trash_bin',
+  'bollard',
+  'newspaper_box',
+  'mailbox',
+  'dumpster',
+  'payphone',
+  'road_barrier_long',
+  'traffic_cone',
+  // Street props, round 2 (box stand-ins until props.glb has them: propStandIns.ts).
+  'parking_meter',
+  // Low Key's (BLENDER_TODO §16; island.glb has the buoy).
+  'power_pole',
+  'power_pole_transformer',
+  'pier_lamp',
+  'buoy',
+  'beach_umbrella',
+  'beach_lounger',
+  'traffic_signal_island',
+  'flag_string',
+  'planter',
+  'bike_rack',
+  'recycling_bin',
+  'shopping_cart',
+  'cafe_table',
+  'vending_machine',
+  'atm',
+  'bus_shelter',
+  'food_cart_hotdog',
+  'food_cart_coffee',
+  'fruit_stand',
+  'traffic_barrel',
+  'work_barrier',
+  'roadwork_sign',
+  'steel_plate',
+  'work_trench',
+  'skip',
+  'mini_digger',
+  'portable_toilet',
+  // Lived-in clutter (world/clutter.ts, world/islandClutter.ts).
+  'shrub',
+  'shrub_flower',
+  'hedge',
+  'palmetto',
+  'agave',
+  'potted_plant',
+  'trash_bags',
+  'cardboard_boxes',
+  'pallets',
+  'lawn_flamingo',
+  'cooler',
+  'surfboards',
+  'kayak',
+  'lawn_chairs',
+  'lobster_traps',
+  'bicycle',
+];
+export const TREE_FAMILY = ['tree_round', 'tree_tall', 'palm', 'flame_tree'];
+
 /**
  * Every props.glb model in the world, drawn as seven instanced families
  * (PropBatch): street lamps; street furniture, traffic lights, road works,
@@ -69,55 +132,9 @@ export interface SignalClock {
  */
 export class WorldProps {
   readonly lamps = new PropBatch('lamps', ['streetlamp'], 700);
-  readonly street = new PropBatch(
-    'street',
-    [
-      'traffic_light',
-      'hydrant',
-      'bench',
-      'trash_bin',
-      'bollard',
-      'newspaper_box',
-      'mailbox',
-      'dumpster',
-      'payphone',
-      'road_barrier_long',
-      'traffic_cone',
-      // Street props, round 2 (box stand-ins until props.glb has them: propStandIns.ts).
-      'parking_meter',
-      // Low Key's (BLENDER_TODO §16; island.glb has the buoy).
-      'power_pole',
-      'power_pole_transformer',
-      'pier_lamp',
-      'buoy',
-      'beach_umbrella',
-      'beach_lounger',
-      'traffic_signal_island',
-      'flag_string',
-      'planter',
-      'bike_rack',
-      'recycling_bin',
-      'shopping_cart',
-      'cafe_table',
-      'vending_machine',
-      'atm',
-      'bus_shelter',
-      'food_cart_hotdog',
-      'food_cart_coffee',
-      'fruit_stand',
-      'traffic_barrel',
-      'work_barrier',
-      'roadwork_sign',
-      'steel_plate',
-      'work_trench',
-      'skip',
-      'mini_digger',
-      'portable_toilet',
-    ],
-    1100,
-  );
+  readonly street = new PropBatch('street', STREET_FAMILY, 1400);
   readonly roofs = new PropBatch('roofs', ['ac_unit', 'vent', 'water_tank', 'satellite_dish', 'rooftop_door', 'antenna'], 1400);
-  readonly trees = new PropBatch('trees', ['tree_round', 'tree_tall', 'palm', 'flame_tree'], 400, { receiveShadows: false, sway: true });
+  readonly trees = new PropBatch('trees', TREE_FAMILY, 400, { receiveShadows: false, sway: true });
   readonly landmarks = new PropBatch(
     'landmarks',
     // Then Low Key's: its boats (island.glb), lighthouse, lifeguard towers and the pier's jump; the firehouse (both maps).

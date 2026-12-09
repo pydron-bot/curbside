@@ -220,6 +220,32 @@ and every new program is compiled behind the current frame.
   anything placed before it (a bucketed room check, `world/kerbs.ts`
   `Placer`); kerb things stay a metre off the line people walk down,
   wall things a person's width.
+- **Lived-in clutter** (`world/clutter.ts`, `world/islandClutter.ts`,
+  tested in `tests/clutter.test.ts`; 0.54.0): sixteen small props.glb
+  models in the `street` family (no draw added; `CLUTTER_KINDS`), placed
+  after all the other furniture from streams of their own (per block, per
+  building, per dumpster), so nothing that was there moves and a map edit
+  stays in its block. City: shrubs and flowering bushes in clumps on the
+  parks' grass (`onParkGrass` mirrors ground.ts's park shader: off the
+  gravel ring, the diagonals, the flower bed and a court; out from under
+  the canopies), clipped hedges on some park edges with a gap mid-side,
+  big pots on the corners of 60% of open plazas, pairs of pots beside
+  some shopfronts (none industrial), bin bags and boxes beside the alley
+  dumpsters, pallets, boxes and bags on the waste lots (about 1,100 props
+  in all). Low Key (`clutterIsland`, after the bus stops, clear of every
+  prop, pickup, parked car, cart and building box, the rotated `obb`
+  where there is one, and of the roads' sidewalks segment by segment):
+  front planting and palmettos in the yards, pots at doors, bikes,
+  flamingo pairs, agaves, lawn chairs, bin bags out by the sidewalk,
+  kayaks and surfboards at houses near the water; pots or palmettos at
+  shop corners and boxes, pallets and bags out the back; lobster traps,
+  pallets and a cooler round the boathouses; coolers by a third of the
+  beach umbrellas, kayaks and boards on the sand; agaves and palmettos
+  along the verges (about 1,000; some 20 ms of the island's build).
+  Pots, bags, boxes, pallets, flamingos, coolers, chairs and bikes are
+  knockables; the planting is drawn only. Every street prop kind has to
+  be in `STREET_FAMILY` or `TREE_FAMILY` (`render/worldProps.ts`) or it
+  never draws; the clutter test checks.
 - **Road works** (`world/roadworks.ts`): 18 sites round the city, each
   closing the strip of road between the kerb and a traffic lane for 20–26
   m of a block: a ROAD WORK A-frame facing the traffic, a taper of four

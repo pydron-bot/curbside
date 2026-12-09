@@ -11,6 +11,7 @@ import { SAFEHOUSE, placeDocks, placeFrenzyTokens, placePayphones } from '../src
 import { buildMissions } from '../src/systems/missionsData';
 import { CORE_BLOCKS, CORE_OFFSET, generateCity } from '../src/world/city';
 import { planBuildings } from '../src/world/buildingPlans';
+import { CLUTTER_KINDS } from '../src/world/clutter';
 import { dressCity } from '../src/world/dressing';
 import { placeSprayShops, placeStation } from '../src/world/landmarks';
 import { generatePickups } from '../src/world/pickups';
@@ -71,7 +72,8 @@ describe('the core city (today’s 16 × 16) at any size', () => {
     expect.soft(hash(ramps.filter((r) => inCore(r.x, r.z)))).toBe('c64427e3');
     expect.soft(hash(pickups.filter((p) => inCore(p.x, p.z)))).toBe('3dc964cd');
     const d = dressCity(city, pickups, ramps);
-    const props = d.street.props.filter((p) => inCore(p.x, p.z)).map((p) => [p.kind, p.x, p.z, p.heading, p.scale, p.tint ?? '']);
+    // The lived-in clutter comes last and moves nothing: the furniture before it keeps its fingerprint.
+    const props = d.street.props.filter((p) => inCore(p.x, p.z) && !CLUTTER_KINDS.has(p.kind)).map((p) => [p.kind, p.x, p.z, p.heading, p.scale, p.tint ?? '']);
     props.sort((a, b) => (a[1] as number) - (b[1] as number) || (a[2] as number) - (b[2] as number) || String(a[0]).localeCompare(String(b[0])));
     // Re-pinned for the fire station (its model; two bollards and a lamp off its driveway, a newspaper box out of a cruiser bay).
     expect.soft(hash(props)).toBe('e56fcde7');

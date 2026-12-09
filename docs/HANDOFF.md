@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-09)
 
-- **Live:** **0.53.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.54.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -106,6 +106,15 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   (they bolt when you come near, won't stop to talk, do nothing friendly;
   [low-key.md](systems/low-key.md) *Memory*). **Ask the owner** whether
   5 minutes of fear is right, and what else people forget.
+  **0.54.0** (branch `claude/lived-in`), from the owner's "small shrubs or
+  foliage other than trees and grass, other random items that make the
+  area feel lived in": sixteen small models (shrubs, hedges, palmettos,
+  agaves, pots, bin bags, boxes, pallets, flamingos, coolers, surfboards,
+  kayaks, lawn chairs, lobster traps, bikes) placed through both maps'
+  parks, plazas, shopfronts, alleys, yards, shops, marina, beach and
+  verges, in the street family (no draw added; [world.md](systems/world.md)
+  *Lived-in clutter*). **Ask the owner** whether it's too much or too
+  little anywhere, and what else a street of theirs would have.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

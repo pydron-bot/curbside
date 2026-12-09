@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.54.0',
+    date: '2026-12-09',
+    title: 'Lived In',
+    notes: [
+      'Both maps look lived in: shrubs, flowering bushes and clipped hedges in the City\'s parks, potted plants on the plazas and outside shops, bin bags and boxes by the dumpsters, junk on the waste lots.',
+      'Low Key\'s yards have palmettos, agaves, pink flamingos, lawn chairs and bikes; kayaks and surfboards by the houses near the water; lobster traps round the boathouses; coolers under the beach umbrellas.',
+      'Drive through the pots, bags, boxes, pallets, flamingos, coolers, chairs and bikes and they go flying.',
+    ],
+  },
+  {
     version: '0.53.0',
     date: '2026-12-09',
     title: 'Long Memories',

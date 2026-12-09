@@ -235,7 +235,7 @@ describe('an empty lot', () => {
     const inLot = (p: { x: number; z: number }) => p.x > r.minX && p.x < r.maxX && p.z > r.minZ && p.z < r.maxZ;
     const junk = d.street.props.filter(inLot).map((p) => p.kind);
     expect(junk.length).toBeGreaterThan(2);
-    expect(junk.every((k) => ['dumpster', 'traffic_barrel', 'shopping_cart', 'traffic_cone', 'trash_bin'].includes(k))).toBe(true);
+    expect(junk.every((k) => ['dumpster', 'traffic_barrel', 'shopping_cart', 'traffic_cone', 'trash_bin', 'pallets', 'cardboard_boxes', 'trash_bags'].includes(k))).toBe(true);
     expect(d.street.vendors.filter((v) => Math.abs(v.x - (r.minX + r.maxX) / 2) < 36 && Math.abs(v.z - (r.minZ + r.maxZ) / 2) < 36 && inLot({ x: v.x, z: v.z }))).toEqual([]);
   });
 });

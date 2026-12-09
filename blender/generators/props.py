@@ -162,6 +162,22 @@ def mats():
         "lighthouse_red": material("lighthouse_red", (192, 32, 26), 0.6),
         "lantern_glow": material("lantern_glow", (255, 234, 178), 0.2),
         "wood_light": material("wood_light", (176, 128, 80), 0.9),
+        # Lived-in (round 3): foliage and clutter on both maps.
+        "leaf_light": material("leaf_light", (104, 162, 72), 0.85),
+        "leaf_olive": material("leaf_olive", (88, 118, 54), 0.85),
+        "flower_white": material("flower_white", (240, 236, 226), 0.7),
+        "flower_yellow": material("flower_yellow", (246, 204, 60), 0.7),
+        "terracotta": material("terracotta", (186, 96, 60), 0.9),
+        "bag_black": material("bag_black", (34, 36, 40), 0.4),
+        "bag_grey": material("bag_grey", (70, 74, 80), 0.4),
+        "cardboard": material("cardboard", (176, 138, 92), 0.95),
+        "cardboard_dark": material("cardboard_dark", (150, 114, 74), 0.95),
+        "tape": material("tape", (214, 196, 150), 0.6),
+        "pallet_wood": material("pallet_wood", (188, 154, 106), 0.95),
+        "flamingo_pink": material("flamingo_pink", (246, 116, 168), 0.6),
+        "agave_blue": material("agave_blue", (112, 152, 130), 0.8),
+        "palmetto": material("palmetto", (66, 128, 66), 0.85),
+        "trap_mesh": material("trap_mesh", (72, 108, 98), 0.8),
     }
 
 
@@ -1154,6 +1170,227 @@ def fire_station(m):
     return parts
 
 
+# ---------------------------------------------------------------- lived-in (round 3)
+# Foliage and clutter on both maps (src/world/clutter.ts, src/world/islandClutter.ts). Small and
+# low-poly: there are hundreds of them in the street family's one draw. Seen from above, so the
+# tops carry the look.
+
+def shrub(m):
+    # A round bush about 1.5 m across and 1 m high: three clumps in two greens.
+    return [
+        _blob("shrub_a", 0.0, 0.0, 0.5, 0.75, 0.7, 0.5, 301, m["leaf"], n=9),
+        _blob("shrub_b", 0.35, 0.3, 0.42, 0.5, 0.45, 0.42, 302, m["leaf_light"], n=8),
+        _blob("shrub_c", -0.35, -0.25, 0.4, 0.48, 0.5, 0.38, 303, m["leaf_dark"], n=8),
+    ]
+
+
+def shrub_flower(m):
+    # The bush in bloom (hibiscus on the island, roses in the city): pink and white heads on top.
+    parts = [
+        _blob("shrub_flower_a", 0.0, 0.0, 0.5, 0.75, 0.7, 0.5, 311, m["leaf_dark"], n=9),
+        _blob("shrub_flower_b", -0.3, 0.3, 0.42, 0.5, 0.45, 0.4, 312, m["leaf"], n=8),
+    ]
+    heads = [(0.25, -0.2, 0.95, "flowers"), (-0.3, 0.1, 0.9, "flowers"), (0.05, 0.4, 0.88, "flower_white"),
+             (0.4, 0.25, 0.8, "flowers"), (-0.1, -0.45, 0.82, "flower_white")]
+    for i, (x, y, z, mat) in enumerate(heads):
+        parts.append(ico(f"shrub_flower_head{i}", 0.13, (x, y, z), m[mat], subdiv=1, scale=(1, 1, 0.6)))
+    return parts
+
+
+def hedge(m):
+    # A clipped hedge 2.8 m long (along X), 0.8 m deep, 1 m high, a little lumpy along the top.
+    import random
+
+    rnd = random.Random(321)
+    pts = []
+    for x in (-1.4, -0.7, 0.0, 0.7, 1.4):
+        for y in (-0.4, 0.4):
+            pts.append((x, y, 0.0))
+            pts.append((x * 0.98, y * 0.9, 0.9 + rnd.uniform(-0.05, 0.08)))
+    body = hull("hedge_body", pts, m["leaf_dark"])
+    top = hull("hedge_top", [(x, y * 0.8, 0.92 + rnd.uniform(0, 0.06)) for x in (-1.3, 1.3) for y in (-0.4, 0.4)]
+               + [(0, 0, 1.02)], m["leaf"])
+    return [body, top]
+
+
+def palmetto(m):
+    # A saw palmetto: fans of stiff leaves on short stalks, waist high, from one clump.
+    parts = [_blob("palmetto_base", 0.0, 0.0, 0.15, 0.3, 0.3, 0.2, 331, m["trunk"], n=6)]
+    for i in range(7):
+        a = 360 * i / 7 + (17 if i % 2 else 0)
+        rise = 0.75 + 0.15 * (i % 3)
+        fan_leaf = hull(f"palmetto_leaf{i}", [(0, 0, 0.2), (0.75, -0.38, rise), (0.95, 0.0, rise + 0.08),
+                                               (0.75, 0.38, rise), (0.35, 0.0, 0.55)],
+                        m["palmetto"] if i % 2 else m["leaf_light"])
+        rotate(fan_leaf, (0, 0, a), pivot=(0, 0, 0))
+        parts.append(fan_leaf)
+    return parts
+
+
+def agave(m):
+    # A century plant: a rosette of thick pointed blue-green leaves, knee high.
+    parts = []
+    for i in range(9):
+        a = 360 * i / 9
+        tilt = 0.55 if i % 2 else 0.85
+        leaf = hull(f"agave_leaf{i}", [(0, -0.07, 0.05), (0, 0.07, 0.05), (0.08, 0, 0.18),
+                                       (0.75, 0, 0.12 + tilt * 0.6)], m["agave_blue"])
+        rotate(leaf, (0, 0, a), pivot=(0, 0, 0))
+        parts.append(leaf)
+    parts.append(hull("agave_heart", [(0.1, 0, 0.05), (-0.1, 0, 0.05), (0, 0.1, 0.05), (0, -0.1, 0.05), (0, 0, 0.6)],
+                      m["agave_blue"]))
+    return parts
+
+
+def potted_plant(m):
+    # A terracotta pot by a door, a leafy plant in it.
+    return [
+        prism("potted_plant_pot", [(0.0, 0.22), (0.5, 0.3), (0.56, 0.32)], [m["terracotta"], m["terracotta"]],
+              m["trench"], verts=8),
+        _blob("potted_plant_leaves", 0.0, 0.0, 0.85, 0.45, 0.45, 0.42, 341, m["leaf_light"], n=9),
+        _blob("potted_plant_leaves2", 0.12, -0.1, 1.0, 0.25, 0.25, 0.25, 342, m["leaf"], n=6),
+    ]
+
+
+def trash_bags(m):
+    # A heap of bin bags put out for collection, one grey among the black, knots on top.
+    bags = [(0.0, 0.0, 0.32, 0.38, "bag_black", 351), (0.55, 0.15, 0.27, 0.33, "bag_black", 352),
+            (-0.45, 0.25, 0.26, 0.3, "bag_grey", 353), (0.2, 0.5, 0.24, 0.3, "bag_black", 354)]
+    parts = []
+    for i, (x, y, r, h, mat, seed) in enumerate(bags):
+        parts.append(_blob(f"trash_bags_bag{i}", x, y, h * 0.55, r, r * 0.9, h * 0.5, seed, m[mat], n=7))
+        parts.append(hull(f"trash_bags_knot{i}", [(x - 0.06, y, h * 0.95), (x + 0.05, y - 0.04, h * 0.95),
+                                                  (x, y + 0.06, h * 0.95), (x, y, h * 1.12)], m[mat]))
+    return parts
+
+
+def cardboard_boxes(m):
+    # Flattened and whole boxes stacked against a wall: three cartons, tape across the tops.
+    return [
+        open_box("cardboard_boxes_a", (0.6, 0.5, 0.45), (0, 0, 0.225), m["cardboard"]),
+        open_box("cardboard_boxes_a_tape", (0.6, 0.08, 0.01), (0, 0, 0.455), m["tape"]),
+        rotate(open_box("cardboard_boxes_b", (0.45, 0.4, 0.35), (0.05, 0.02, 0.625), m["cardboard_dark"]), (0, 0, 14)),
+        open_box("cardboard_boxes_c", (0.5, 0.45, 0.4), (0.62, 0.1, 0.2), m["cardboard_dark"]),
+        open_box("cardboard_boxes_c_tape", (0.08, 0.45, 0.01), (0.62, 0.1, 0.405), m["tape"]),
+        rotate(open_box("cardboard_boxes_flat", (0.9, 0.7, 0.03), (-0.6, -0.1, 0.015), m["cardboard"]), (0, 0, -20)),
+    ]
+
+
+def pallets(m):
+    # Three pallets in a stack, slats on top (1.2 x 1.0 m).
+    # The lower two as plain blocks (only their sides show); the top one in slats.
+    parts = [open_box(f"pallets_under{k}", (1.2, 1.0, 0.13), (0.02 * k, 0, k * 0.15 + 0.065), m["pallet_wood"] if k else m["wood"])
+             for k in range(2)]
+    for k in (2,):
+        z = k * 0.15
+        for i, x in enumerate((-0.5, 0.0, 0.5)):
+            parts.append(open_box(f"pallets_block{k}_{i}", (0.12, 1.0, 0.1), (x, 0, z + 0.05), m["wood"]))
+        for i, y in enumerate((-0.4, -0.13, 0.13, 0.4)):
+            parts.append(open_box(f"pallets_slat{k}_{i}", (1.2, 0.18, 0.03), (0, y, z + 0.115), m["pallet_wood"]))
+    rotate(parts[-1], (0, 0, 6), pivot=(0, 0, 0))
+    return parts
+
+
+def _flamingo(m, name, x, y, turn):
+    body = _blob(f"{name}_body", 0, 0, 0.62, 0.2, 0.11, 0.1, 361, m["flamingo_pink"], n=6)
+    neck = hull(f"{name}_neck", [(0.12, -0.02, 0.62), (0.12, 0.02, 0.62), (0.2, 0, 0.95), (0.16, 0, 0.95)], m["flamingo_pink"])
+    head = hull(f"{name}_head", [(0.16, -0.03, 0.93), (0.16, 0.03, 0.93), (0.22, 0, 1.0), (0.3, 0, 0.9)], m["flamingo_pink"])
+    legs = open_box(f"{name}_legs", (0.02, 0.06, 0.55), (0, 0, 0.275), m["dark"])
+    parts = [body, neck, head, legs]
+    for p in parts:
+        rotate(p, (0, 0, turn), pivot=(0, 0, 0))
+        p.data.transform(Matrix.Translation((x, y, 0)))
+    return parts
+
+
+def lawn_flamingo(m):
+    # A pair of plastic lawn flamingos on wire legs, the Keys' own garden gnome.
+    return _flamingo(m, "lawn_flamingo_a", -0.25, 0.0, 20) + _flamingo(m, "lawn_flamingo_b", 0.3, 0.25, 150)
+
+
+def cooler(m):
+    # A cooler box: body in the instance's paint, a white lid and handle.
+    return [
+        open_box("cooler_body", (0.62, 0.38, 0.36), (0, 0, 0.18), m["paint"]),
+        open_box("cooler_lid", (0.64, 0.4, 0.07), (0, 0, 0.395), m["white"]),
+        open_box("cooler_handle", (0.3, 0.05, 0.04), (0, 0, 0.45), m["white"]),
+    ]
+
+
+def surfboards(m):
+    # Two boards stood up in a rack or the sand, tails down, leaning back a little; painted, a white stripe.
+    parts = []
+    for i, (x, lean) in enumerate(((-0.3, -10), (0.3, -14))):
+        board = hull(f"surfboards_board{i}", [(-0.25, 0, 0.0), (0.25, 0, 0.0), (-0.27, 0, 1.0), (0.27, 0, 1.0),
+                                               (0, 0, 2.1), (-0.2, 0.05, 0.4), (0.2, -0.05, 1.5)], m["paint"])
+        stripe = open_box(f"surfboards_stripe{i}", (0.06, 0.11, 1.6), (0, 0, 1.0), m["white"])
+        for p in (board, stripe):
+            rotate(p, (lean, 0, 0), pivot=(0, 0, 0))
+            p.data.transform(Matrix.Translation((x, 0.2, 0)))
+            parts.append(p)
+    return parts
+
+
+def kayak(m):
+    # A sit-on-top kayak (3.6 m along Y) pulled up on the grass or sand; painted, a dark seat well.
+    hull_pts = [(0, -1.8, 0.18), (0, 1.8, 0.2), (-0.36, -0.6, 0.05), (0.36, -0.6, 0.05), (-0.36, 0.6, 0.05),
+                (0.36, 0.6, 0.05), (-0.34, -0.5, 0.3), (0.34, -0.5, 0.3), (-0.34, 0.5, 0.3), (0.34, 0.5, 0.3),
+                (0, -0.2, 0.0), (0, 0.2, 0.0)]
+    return [
+        hull("kayak_hull", hull_pts, m["paint"]),
+        open_box("kayak_seat", (0.4, 0.6, 0.02), (0, 0.1, 0.305), m["dark"]),
+        open_box("kayak_paddle", (0.04, 2.2, 0.02), (0.15, -0.2, 0.33), m["dark"]),
+    ]
+
+
+def _chair(m, name, x, y, turn):
+    parts = [
+        open_box(f"{name}_seat", (0.46, 0.44, 0.05), (0, 0, 0.4), m["white"]),
+        rotate(open_box(f"{name}_back", (0.46, 0.05, 0.45), (0, 0.22, 0.62), m["white"]), (-12, 0, 0), pivot=(0, 0.22, 0.42)),
+        open_box(f"{name}_legs", (0.44, 0.4, 0.38), (0, 0, 0.19), m["white"]),
+    ]
+    for p in parts:
+        rotate(p, (0, 0, turn), pivot=(0, 0, 0))
+        p.data.transform(Matrix.Translation((x, y, 0)))
+    return parts
+
+
+def lawn_chairs(m):
+    # Two white plastic chairs either side of a little table, turned to each other.
+    return _chair(m, "lawn_chairs_a", -0.6, 0.0, 70) + _chair(m, "lawn_chairs_b", 0.6, 0.05, -75) + [
+        prism("lawn_chairs_table", [(0.0, 0.06), (0.5, 0.06), (0.52, 0.32)], [m["white"], m["white"]], m["white"], verts=6),
+    ]
+
+
+def lobster_traps(m):
+    # Wire lobster traps stacked by the water, a pair of floats on top.
+    parts = []
+    stack = [(0.0, 0.0, 0.0, 0), (0.95, 0.05, 0.0, 4), (0.45, 0.0, 0.42, -6)]
+    for i, (x, y, z, turn) in enumerate(stack):
+        t = open_box(f"lobster_traps_trap{i}", (0.9, 0.6, 0.4), (x, y, z + 0.2), m["trap_mesh"])
+        rim = open_box(f"lobster_traps_rim{i}", (0.92, 0.08, 0.06), (x, y, z + 0.41), m["wood"])
+        rotate(t, (0, 0, turn), pivot=(x, y, 0))
+        rotate(rim, (0, 0, turn), pivot=(x, y, 0))
+        parts += [t, rim]
+    for name, (x, y), mat in (("a", (0.3, 0.1), "cone_orange"), ("b", (0.6, -0.1), "white")):
+        parts.append(hull(f"lobster_traps_float_{name}", [(x - 0.12, y, 0.92), (x + 0.12, y, 0.92), (x, y - 0.12, 0.92),
+                                                          (x, y + 0.12, 0.92), (x, y, 0.75), (x, y, 1.1)], m[mat]))
+    return parts
+
+
+def bicycle(m):
+    # A beach cruiser on its kickstand (1.7 m along Y): painted frame, fat dark tyres, a basket.
+    return [
+        open_box("bicycle_wheel_f", (0.06, 0.66, 0.66), (0, -0.62, 0.33), m["dark"]),
+        open_box("bicycle_wheel_b", (0.06, 0.66, 0.66), (0, 0.62, 0.33), m["dark"]),
+        hull("bicycle_frame", [(0, -0.6, 0.35), (0, 0.6, 0.35), (0, -0.45, 0.85), (0, 0.15, 0.8),
+                               (0.03, 0, 0.5), (-0.03, 0, 0.5)], m["paint"]),
+        open_box("bicycle_bars", (0.62, 0.05, 0.05), (0, -0.5, 0.98), m["metal"]),
+        open_box("bicycle_seat", (0.18, 0.26, 0.06), (0, 0.25, 0.86), m["dark"]),
+        open_box("bicycle_basket", (0.34, 0.26, 0.2), (0, -0.78, 0.86), m["wood_light"]),
+    ]
+
+
 PROPS = {
     "streetlamp": streetlamp, "traffic_light": traffic_light, "hydrant": hydrant, "bench": bench,
     "trash_bin": trash_bin, "dumpster": dumpster, "bollard": bollard, "newspaper_box": newspaper_box,
@@ -1180,6 +1417,11 @@ PROPS = {
     "lighthouse": lighthouse, "pier_ramp": pier_ramp,
     # The fire station (both maps).
     "fire_station": fire_station,
+    # Lived-in (round 3): foliage and clutter, both maps.
+    "shrub": shrub, "shrub_flower": shrub_flower, "hedge": hedge, "palmetto": palmetto, "agave": agave,
+    "potted_plant": potted_plant, "trash_bags": trash_bags, "cardboard_boxes": cardboard_boxes, "pallets": pallets,
+    "lawn_flamingo": lawn_flamingo, "cooler": cooler, "surfboards": surfboards, "kayak": kayak,
+    "lawn_chairs": lawn_chairs, "lobster_traps": lobster_traps, "bicycle": bicycle,
 }
 
 
