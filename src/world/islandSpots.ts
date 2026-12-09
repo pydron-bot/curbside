@@ -12,7 +12,7 @@ import type { Kerb } from '../systems/incidents';
 import type { Crossing } from '../systems/passersBy';
 import type { Rect } from './city';
 import type { District } from './districts';
-import { SIDEWALK_W, SIGNS, insidePoly, obbRect, polyDistance, type LowKeyIsland, type Lot, type Pad } from './lowKey';
+import { SIDEWALK_W, SIGNS, insidePoly, lowKeyAreaOf, obbRect, polyDistance, type LowKeyIsland, type Lot, type Pad } from './lowKey';
 import type { Pose, RoadGraph, RoadHit } from './roadGraph';
 import type { ShopSpot } from './shopSpots';
 import type { VendorKind, VendorSpot } from './streetStops';
@@ -221,9 +221,10 @@ const CART: Readonly<Record<VendorKind, readonly [number, number]>> = {
   food_cart_coffee: [0.75, 0.4],
   fruit_stand: [1.0, 0.5],
 };
-/** Carts by the beach and on the boulevard, at least this far apart, m. */
+/** Carts by the beach, on the boulevard down THE STRIP and in SEAGRAPE, at least CART_GAP m apart. */
 const CARTS_BEACH = 3;
-const CARTS_BOULEVARD = 3;
+const CARTS_STRIP = 3;
+const CARTS_SEAGRAPE = 1;
 const CART_GAP = 90;
 const BEACH_KINDS: readonly VendorKind[] = ['food_cart_hotdog', 'fruit_stand', 'food_cart_coffee'];
 const BOULEVARD_KINDS: readonly VendorKind[] = ['food_cart_coffee', 'food_cart_hotdog', 'fruit_stand'];
@@ -231,7 +232,7 @@ const BOULEVARD_KINDS: readonly VendorKind[] = ['food_cart_coffee', 'food_cart_h
 /**
  * A few food carts just behind the sidewalk, serving it (the island has no
  * kerbside pavement wide enough to stand one on): by the beach and in the
- * gaps between the boulevard's shops. The models (street props), their
+ * gaps between the boulevard's shops, most down THE STRIP. The models (street props), their
  * solids, and the spots for the vendors' scene (game/scenes/vendors.ts).
  */
 export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) => boolean): { vendors: VendorSpot[]; props: StreetProp[]; solids: Rect[] } {
@@ -239,11 +240,12 @@ export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) 
   const props: StreetProp[] = [];
   const solids: Rect[] = [];
   const verges = islandVerges(island, 1.1, 9, clear);
-  const take = (beach: boolean, n: number, kinds: readonly VendorKind[]) => {
+  const areaOf = lowKeyAreaOf(island);
+  const take = (beach: boolean, n: number, kinds: readonly VendorKind[], area?: District) => {
     let k = 0;
     for (const v of verges) {
       if (k >= n) return;
-      if (v.beach !== beach || vendors.some((c) => len2(c.x - v.x, c.z - v.z) < CART_GAP)) continue;
+      if (v.beach !== beach || (area && areaOf(v.x, v.z) !== area) || vendors.some((c) => len2(c.x - v.x, c.z - v.z) < CART_GAP)) continue;
       const kind = kinds[k % kinds.length];
       const [half, depth] = CART[kind];
       const fx = Math.sin(v.heading);
@@ -270,7 +272,8 @@ export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) 
     }
   };
   take(true, CARTS_BEACH, BEACH_KINDS);
-  take(false, CARTS_BOULEVARD, BOULEVARD_KINDS);
+  take(false, CARTS_STRIP, BOULEVARD_KINDS, 'downtown');
+  take(false, CARTS_SEAGRAPE, BOULEVARD_KINDS, 'residential');
   return { vendors, props, solids };
 }
 

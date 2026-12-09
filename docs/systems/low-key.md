@@ -463,10 +463,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
     sidewalk every 15 m along the boulevard and on the sand side of the
     beach roads, off the car parks and lawns' buildings and furniture;
     the watchers stand on the sidewalk.
-  - *Food carts* (`islandCarts`, in `dressing.street.vendors`): six just
-    behind the sidewalk, serving it, three on the beach roads, three in the
-    gaps between the boulevard's shops (90 m apart; none on THE STRIP,
-    whose shops leave no gap), solid boxes.
+  - *Food carts* (`islandCarts`, in `dressing.street.vendors`): seven just
+    behind the sidewalk, serving it, 90 m apart: three on the beach roads,
+    three in the gaps down THE STRIP and one in SEAGRAPE, 3.5 m clear of
+    any palm, tree, lamp or pole (their crowns would swallow a cart);
+    solid boxes.
   - Reactions (photos, shoves) needed nothing.
 - **Kerbside scenes** (`world/kerbside.ts` through `useKerbs`, tested in
   `tests/kerbside.test.ts`; null on the grid, so the city's paths are
@@ -514,7 +515,7 @@ road queries allocates.
 ## Gaps
 
 - A race's finish line isn't drawn (nor is the grid's junction).
-- No hidden packages (Stage 5). There are no carts on THE STRIP; an argument's or a fight's ring of
+- No hidden packages (Stage 5). An argument's or a fight's ring of
   onlookers can stand out in the road (a 3 m sidewalk).
 - No marked crossing at a junction of two roads (a bend), over a causeway
   or an arm too short for one at each end; walkers there go round.
