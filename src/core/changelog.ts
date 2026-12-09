@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.64.0',
+    date: '2026-12-09',
+    title: 'Full Map',
+    notes: [
+      'MAP in the pause menu opens a full map of wherever you are: named areas, your position, the safehouse, payphones, jobs, races and your route. Drag or pinch to look around; tap the target to jump back to yourself.',
+      'The pause menu\'s TEST button no longer sits on top of the PAUSED title.',
+      'The map editor is quiet while you work: no more sound on every edit.',
+      'The title screen\'s tour now plays one scene at a time, and a burst hydrant is set up out of sight before the camera arrives.',
+    ],
+  },
+  {
     version: '0.63.1',
     date: '2026-12-09',
     title: 'Smooth Cuts',
