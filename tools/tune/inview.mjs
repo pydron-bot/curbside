@@ -34,7 +34,8 @@ await page.addInitScript(({ seed, save }) => {
   const t0 = Date.UTC(2026, 0, 1);
   Date.now = () => t0;
   window.requestAnimationFrame = () => 0;
-  localStorage.setItem('curbside.settings', JSON.stringify({ godMode: true }));
+  // God mode isn't saved (it's per launch): the TEST menu turns it on after load.
+  localStorage.setItem('curbside.settings', JSON.stringify({ testTools: true }));
   // Past the cold open (it holds the loud scenes off while it plays).
   localStorage.setItem('curbside.save', JSON.stringify(save));
 }, { seed: opt.seed, save: VETERAN_SAVE });
@@ -45,6 +46,7 @@ await page.waitForTimeout(1500);
 await page.evaluate(() => {
   const u = window.__ub;
   u.startGame();
+  if (!u.player.invulnerable) u.testTools.god();
   const B = 64;
   const MAX = 8;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

@@ -78,7 +78,7 @@ for (const tier of TIERS) {
         Date.now = () => t0;
         // Frames only when the harness steps them (__ub.stepFrame).
         window.requestAnimationFrame = () => 0;
-        localStorage.setItem('curbside.settings', JSON.stringify({ quality: tier, godMode: true, destruction: 'auto', perfOverlay: 'full' }));
+        localStorage.setItem('curbside.settings', JSON.stringify({ quality: tier, testTools: true, destruction: 'auto', perfOverlay: 'full' }));
         localStorage.setItem('curbside.save', JSON.stringify(save));
       },
       { tier, seed: opt.seed, save: VETERAN_SAVE },
@@ -93,6 +93,8 @@ for (const tier of TIERS) {
         u.destruction.preload();
         await u.destruction.whenReady();
         u.startGame();
+        // God mode isn't saved (it's per launch): on from the TEST menu.
+        if (!u.player.invulnerable) u.testTools.god();
         for (let i = 0; i < 20; i++) u.stepFrame(stepMs);
         u.look.time.hour = time === 'night' ? 23 : 13;
         if (u.look.lowFx) u.look.lowFx.mode = fx;

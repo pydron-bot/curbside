@@ -27,7 +27,7 @@ describe('settings: sanitising what was stored', () => {
       perfOverlay: 'full',
       destruction: 'desktop',
       character: 'female',
-      godMode: true,
+      godMode: false,
       testTools: true,
       debugLabels: true,
       scanner: false,
@@ -85,11 +85,14 @@ describe('settings: sanitising what was stored', () => {
     expect(sanitizeSettings({ scanner: false }).scanner).toBe(false);
   });
 
-  it('god mode left on from before the TEST menu turns the menu on, so it can be turned off', () => {
-    expect(sanitizeSettings({ godMode: true }).testTools).toBe(true);
-    expect(sanitizeSettings({ godMode: false }).testTools).toBe(false);
-    // Once the player has chosen, it stays as they chose.
-    expect(sanitizeSettings({ godMode: true, testTools: false }).testTools).toBe(false);
+  it('god mode is never read back: saved on, the next launch takes damage and can be busted', () => {
+    // The owner's report: god mode left on from an earlier session, "no damage" and "can't arrest me".
+    expect(sanitizeSettings({ godMode: true, testTools: true }).godMode).toBe(false);
+    expect(sanitizeSettings({ godMode: true, testTools: false }).godMode).toBe(false);
+    expect(sanitizeSettings({ godMode: true }).godMode).toBe(false);
+    // The TEST menu stays as the player chose (god mode alone no longer turns it on).
+    expect(sanitizeSettings({ godMode: true, testTools: true }).testTools).toBe(true);
+    expect(sanitizeSettings({ godMode: true }).testTools).toBe(false);
   });
 
   it('switches must be booleans', () => {

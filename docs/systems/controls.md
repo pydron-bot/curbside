@@ -41,8 +41,9 @@ the pause card's corner (it costs the card no row) opens a tabbed sheet of
 big buttons, keyboard / pad navigable, Back to the pause menu, ▶ to play.
 Each button acts at once and says what it did (a strip on the sheet and the
 HUD feed). PLAYER: god mode (hits land but take no health, the police never
-cuff you, the heart turns gold; it moved here from Settings, same
-`settings.godMode`), heal and full armour, every weapon full, wanted 0–5,
+cuff you, the heart turns gold; `settings.godMode`, for this launch only:
+never read back from storage, since one left on from an earlier session
+read as "no damage, can't be arrested"), heal and full armour, every weapon full, wanted 0–5,
 clear. CARS: spawn any of the 19 vehicles beside you (on the nearest lane;
 GET IN puts you in it), repair the car you're in, flip / unstick (onto the
 nearest clear lane). WORLD: dawn / noon / golden hour / dusk / midnight,
