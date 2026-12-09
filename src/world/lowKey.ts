@@ -127,6 +127,8 @@ export interface LowKeyIsland {
   hospital: IslandHospital | null;
   /** Collision: buildings (rotated: `obb`), tree trunks, posts, the causeways' end barriers. */
   obstacles: Rect[];
+  /** The street lamps' posts among `obstacles` (by index into `props`): a car at speed knocks one down (systems/poles.ts). */
+  posts: Array<{ prop: number; rect: Rect }>;
   /** Everything worth drawing, with a margin: the ground and the sea extend past it. */
   bounds: Rect;
 }
@@ -777,7 +779,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
 }
 
 /** What an island is made of: the rest (lamp heads, collision, the causeways' ends, bounds) follows from it. */
-export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'roadEnds' | 'bounds' | 'coast' | 'beach'>;
+export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'posts' | 'roadEnds' | 'bounds' | 'coast' | 'beach'>;
 
 /** Trees and palms stand on a trunk (collision), m either side. */
 const TRUNK_HALF = 0.4;
@@ -798,14 +800,17 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
   const beach = shapes.find((s) => s.kind === 'sand')?.poly ?? new Float32Array(0);
   const lamps: number[] = [];
   const obstacles: Rect[] = lots.map((l) => obbRect({ cx: l.x, cz: l.z, hx: l.w / 2, hz: l.d / 2, rot: l.rot }));
-  for (const p of props) {
+  const posts: LowKeyIsland['posts'] = [];
+  props.forEach((p, i) => {
     if (TREE_KINDS.has(p.kind)) obstacles.push({ minX: p.x - TRUNK_HALF, minZ: p.z - TRUNK_HALF, maxX: p.x + TRUNK_HALF, maxZ: p.z + TRUNK_HALF });
     else if (p.kind === 'streetlamp') {
       // The arm reaches out the way the lamp faces.
       lamps.push(p.x + Math.sin(p.heading) * LAMP_ARM, p.z + Math.cos(p.heading) * LAMP_ARM);
-      obstacles.push({ minX: p.x - POST_HALF, minZ: p.z - POST_HALF, maxX: p.x + POST_HALF, maxZ: p.z + POST_HALF });
+      const rect = { minX: p.x - POST_HALF, minZ: p.z - POST_HALF, maxX: p.x + POST_HALF, maxZ: p.z + POST_HALF };
+      obstacles.push(rect);
+      posts.push({ prop: i, rect });
     }
-  }
+  });
   // Barriers: across the road just short of a dead end marked so (the causeways'
   // far ends: the mainland's bridges are out), a little past either edge; and
   // across both ends of a closed or pedestrian road, kerb to kerb (the
@@ -856,7 +861,7 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
   for (const s of shapes) if (s.kind === 'land') for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
   for (const n of graph.nodes) add(n.x, n.z);
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
-  return { ...parts, coast, beach, lamps, obstacles, roadEnds, bounds };
+  return { ...parts, coast, beach, lamps, obstacles, posts, roadEnds, bounds };
 }
 
 /** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */

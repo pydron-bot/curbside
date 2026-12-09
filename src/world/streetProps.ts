@@ -35,6 +35,7 @@ import { generateStreetLamps } from './streetLamps';
 import { placeBusStops, placeVendors, type BusStop, type VendorSpot } from './streetStops';
 import { len2 } from '../core/len';
 import { PROP_MATCH, type PropEdit, type RoadEdit } from './mapEdits';
+import type { PoleItem } from '../systems/poles';
 
 export const STREET_PROP_KINDS = [
   'streetlamp',
@@ -151,11 +152,20 @@ export interface Knockable {
   hz?: number;
 }
 
+/** A pole that's solid but snaps under a fast car (systems/poles.ts): which prop, and its box in the collision grid. */
+export interface Pole {
+  /** Index into StreetProps.props. */
+  prop: number;
+  rect: Rect;
+}
+
 export interface StreetProps {
   props: StreetProp[];
   /** Solid footprints for the collision grid (lamp posts, signal poles, bollards, dumpsters...). */
   solids: Rect[];
   knockables: Knockable[];
+  /** Poles a car at speed knocks down (systems/poles.ts): which prop, and its box among `solids`. */
+  poles: Pole[];
   /** Road-works sites at the kerb (roadworks.ts): traffic keeps to its lane past them. */
   roadworks: Roadworks[];
   /** Food carts and fruit stands, with where their customers stand (streetStops.ts). */
@@ -375,6 +385,8 @@ const ROOM: Partial<Record<StreetPropKind, number>> = {
   old_fridge: 0.9,
 };
 const NO_ROOM: ReadonlySet<StreetPropKind> = new Set(['tree_round', 'tree_tall', 'palm']);
+/** Solid, but a car at speed knocks them down (systems/poles.ts POLE_KINDS). */
+const POLES: ReadonlySet<StreetPropKind> = new Set(['streetlamp', 'traffic_light']);
 /** Bucket size for the taken-room lookup, m. */
 const ROOM_CELL = 4;
 
@@ -382,6 +394,7 @@ export function placeStreetProps(city: City, opts: StreetPropOptions = {}): Stre
   const props: StreetProp[] = [];
   const solids: Rect[] = [];
   const knockables: Knockable[] = [];
+  const poles: Pole[] = [];
   const avoid = opts.avoid ?? [];
   const keepOut = opts.keepOut ?? [];
   const reserve = opts.reserve ?? [];
@@ -433,7 +446,9 @@ export function placeStreetProps(city: City, opts: StreetPropOptions = {}): Stre
     if (half) {
       const hx = (turned ? half[1] : half[0]) * scale;
       const hz = (turned ? half[0] : half[1]) * scale;
-      solids.push({ minX: x - hx, minZ: z - hz, maxX: x + hx, maxZ: z + hz });
+      const rect = { minX: x - hx, minZ: z - hz, maxX: x + hx, maxZ: z + hz };
+      solids.push(rect);
+      if (POLES.has(kind)) poles.push({ prop: i, rect });
     }
     for (const r of SOLID_RECTS[kind] ?? []) solids.push(turnRect(x, z, heading, r));
     const r = KNOCK_RADIUS[kind];
@@ -487,7 +502,7 @@ export function placeStreetProps(city: City, opts: StreetPropOptions = {}): Stre
       propEditProblems.push({ edit: e, problem: known ? `a ${e.kind} can't be ${e.removed ? 'removed' : 'added'} (the city's lighting and signals plan them)` : `unknown prop kind "${e.kind}"` });
     } else if (!e.removed) put(e.kind, e.x, e.z, e.heading ?? 0);
   }
-  return { props, solids, knockables, roadworks, vendors, busStops, propEditProblems };
+  return { props, solids, knockables, poles, roadworks, vendors, busStops, propEditProblems };
 }
 
 /** Closed-road barriers stand this far into the road from its crossing's centre: past the stop line and the people's crossing, m. */
@@ -741,4 +756,12 @@ function placeDumpsters(city: City, buildings: readonly Building[], clear: (x: n
       }
     }
   }
+}
+
+/** The street's poles as systems/poles.ts takes them (ids: the props' indices, as the knockables'). */
+export function polesOf(street: StreetProps): PoleItem[] {
+  return street.poles.map(({ prop, rect }) => {
+    const p = street.props[prop];
+    return { id: prop, kind: p.kind, x: p.x, z: p.z, heading: p.heading, rect };
+  });
 }

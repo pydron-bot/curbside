@@ -340,6 +340,11 @@ export class Look {
     this.city?.setBreaches(on);
   }
 
+  /** A city street lamp's halo (its head at x, z) off or back on: its post was knocked down (Low Key's lamps have none). */
+  setLampHalo(x: number, z: number, on: boolean): void {
+    this.city?.setLampHalo(x, z, on);
+  }
+
   /**
    * Have `source` add faked lights every frame, drawn with all the other
    * glows (no extra draw call). Returns a function that removes it.

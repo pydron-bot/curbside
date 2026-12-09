@@ -195,8 +195,10 @@ export class WorldProps {
   /** Knockable id → [family, handle], once the statics are in. */
   private readonly handles = new Map<number, [PropBatch, number]>();
   private readonly loadedHooks: Array<() => void> = [];
-  /** The traffic lights, for their lens glows: x, z, heading, cycle offset, east-west (1/0). */
+  /** The traffic lights, for their lens glows (signalData). */
   private signalData: Float32Array;
+  /** Traffic lights knocked down (1 per signalData entry): no lens glows. */
+  private signalDown: Uint8Array;
   /** Scratch for the signals' reflections. */
   private readonly glint: Glint = { x: 0, z: 0, heading: 0, length: 0 };
   /** Wall lamps on landmarks (the station's blue lamp, the safehouse's light): x, y, z, kind (0 police, 1 warm). */
@@ -210,6 +212,7 @@ export class WorldProps {
   ) {
     this.families = [this.lamps, this.street, this.roofs, this.trees, this.landmarks, this.things, this.debris];
     this.signalData = signalData(streetProps);
+    this.signalDown = new Uint8Array(this.signalData.length / SIGNAL_STRIDE);
     PropModels.load(publicUrl('assets/props.glb'), publicUrl('assets/pickups.glb'), publicUrl('assets/debris.glb'), ...extra).then(
       (models) => this.useModels(models),
       (err) => console.error('Failed to load the props models', err),
@@ -254,6 +257,7 @@ export class WorldProps {
     this.streetProps = streetProps;
     this.plans = plans;
     this.signalData = signalData(streetProps);
+    this.signalDown = new Uint8Array(this.signalData.length / SIGNAL_STRIDE);
     this.handles.clear();
     if (this.models) for (const f of [this.lamps, this.street, this.roofs, this.trees, this.landmarks]) f.clearStatic();
     // setLandmarks re-adds the landmarks; the rest go back in first (the landmarks share the street family).
@@ -273,6 +277,12 @@ export class WorldProps {
   restore(id: number): void {
     const h = this.handles.get(id);
     if (h) h[0].setHidden(h[1], false);
+  }
+
+  /** A traffic light (street prop `id`) knocked down or stood back up: its lenses' glows go out or come back. */
+  setSignalDown(id: number, down: boolean): void {
+    const d = this.signalData;
+    for (let o = 0, n = 0; o < d.length; o += SIGNAL_STRIDE, n++) if (d[o + 5] === id) this.signalDown[n] = down ? 1 : 0;
   }
 
 
@@ -301,10 +311,10 @@ export class WorldProps {
     const time = this.signals?.time ?? 0;
     const night = worldUniforms.uNight.value;
     const d = this.signalData;
-    for (let o = 0; o < d.length; o += 5) {
+    for (let o = 0, n = 0; o < d.length; o += SIGNAL_STRIDE, n++) {
       const x = d[o];
       const z = d[o + 1];
-      if (x < view.minX - 4 || x > view.maxX + 4 || z < view.minZ - 4 || z > view.maxZ + 4) continue;
+      if (this.signalDown[n] || x < view.minX - 4 || x > view.maxX + 4 || z < view.minZ - 4 || z > view.maxZ + 4) continue;
       const light = signalAt(d[o + 4] > 0.5, time + d[o + 3]);
       const k = light === 'red' ? 0 : light === 'amber' ? 1 : 2;
       const [r, g, b] = LENS_RGB[k];
@@ -414,10 +424,14 @@ export class WorldProps {
   }
 }
 
-/** The traffic lights, for their lens glows: x, z, heading, cycle offset, east-west (1/0) each. */
+/** Floats per traffic light in signalData. */
+const SIGNAL_STRIDE = 6;
+
+/** The traffic lights, for their lens glows: x, z, heading, cycle offset, east-west (1/0), street prop index each. */
 function signalData(streetProps: StreetProps): Float32Array {
-  const lights = streetProps.props.filter((p) => p.kind === 'traffic_light');
-  const out = new Float32Array(lights.length * 5);
-  lights.forEach((p, i) => out.set([p.x, p.z, p.heading, p.phase, p.eastWest ? 1 : 0], i * 5));
-  return out;
+  const out: number[] = [];
+  streetProps.props.forEach((p, i) => {
+    if (p.kind === 'traffic_light') out.push(p.x, p.z, p.heading, p.phase, p.eastWest ? 1 : 0, i);
+  });
+  return new Float32Array(out);
 }

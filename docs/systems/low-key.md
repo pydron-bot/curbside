@@ -47,7 +47,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   table of 12 m cells, the 8 nearest that reach each cell. On the island
   `ubStreetLight` (render/shaderLib.ts) reads it from `uLampGrid` instead of
   walking the city's lattice, and `lampsNear` reads it on the CPU. The city
-  compiles the lattice as before.
+  compiles the lattice as before. A lamp post a car knocks down
+  (`systems/poles.ts`, [world.md](world.md) *Poles*) is put out by uniform
+  (`uOutLamps`), not by rewriting the table.
 - **Collision**: a `Rect` can carry an `obb` (a rotated box inside its
   bounds); `StaticGrid` meets the box (`circleVsObbInto`). The island's
   buildings use it.
