@@ -322,7 +322,7 @@ export class GraphEditor implements Panel {
     });
     this.placeEl.addEventListener('change', () => {
       this.placing = this.placeEl.value || null;
-      if (this.placing) this.setTool('select', false);
+      if (this.placing) this.setTool('select');
       this.placeEl.blur();
       this.syncTools();
       this.redraw();
@@ -491,14 +491,12 @@ export class GraphEditor implements Panel {
 
   undo(): void {
     if (this.history?.undo()) {
-      this.d.audio.ui('back');
       this.changed();
     }
   }
 
   redo(): void {
     if (this.history?.redo()) {
-      this.d.audio.ui('click');
       this.changed();
     }
   }
@@ -507,7 +505,6 @@ export class GraphEditor implements Panel {
   private tryCommit(r: MapFile | { error: string }): boolean {
     if ('error' in r) {
       this.say(r.error);
-      this.d.audio.ui('fail');
       return false;
     }
     return this.commit(r);
@@ -549,7 +546,6 @@ export class GraphEditor implements Panel {
     }
     this.disarm();
     const sel = this.sel;
-    const ui = () => this.d.audio.ui('confirm');
     switch (act) {
       case 'undo':
         return this.undo();
@@ -575,7 +571,6 @@ export class GraphEditor implements Panel {
         const dpt = Math.round(Number(v('depth')) || 800);
         const m = this.newMap(v('name'), w, dpt, (arg as NewMapStart) || 'island');
         this.say(`NEW MAP ${m.name.toUpperCase()} · ${Math.max(200, Math.min(MAP_MAX_EXTENT, w))} × ${Math.max(200, Math.min(MAP_MAX_EXTENT, dpt))} M`);
-        this.d.audio.ui('success');
         return;
       }
       case 'openShipped': {
@@ -584,7 +579,7 @@ export class GraphEditor implements Panel {
         removeCustomMap(m.id);
         this.openMap(m, { base: m, shipped: m.id });
         this.say(`OPENED ${m.name.toUpperCase()} AS SHIPPED`);
-        return ui();
+        return;
       }
       case 'openKept': {
         const m = this.readKept(arg);
@@ -592,13 +587,13 @@ export class GraphEditor implements Panel {
         const shipped = shippedMap(m.id);
         this.openMap(m, { base: shipped ?? m, shipped: shipped ? m.id : null });
         this.say(`OPENED ${m.name.toUpperCase()}`);
-        return ui();
+        return;
       }
       case 'deleteKept': {
         removeCustomMap(arg);
         if (map.id === arg && !this.doc?.shipped) this.openWorld('lowkey');
         this.refresh();
-        return ui();
+        return;
       }
       case 'select': {
         const s = JSON.parse(arg) as GraphSel;
@@ -623,11 +618,11 @@ export class GraphEditor implements Panel {
       case 'revert': {
         const c = this.changes[Number(arg)];
         if (c && this.doc) this.commit(revertChange(this.doc.base, map, c.key));
-        return ui();
+        return;
       }
       case 'resetAll':
         if (this.doc) this.commit(this.doc.base);
-        return ui();
+        return;
       case 'delete':
         if (sel) this.deleteSelected();
         return;
@@ -636,13 +631,13 @@ export class GraphEditor implements Panel {
         return;
       case 'control':
         if (sel?.kind === 'node') this.commit(setNode(map, sel.id, { control: (arg || null) as 'signal' | 'stop' | null }));
-        return ui();
+        return;
       case 'barrier':
         if (sel?.kind === 'node') this.commit(setNode(map, sel.id, { barrier: arg === '1' }));
-        return ui();
+        return;
       case 'style':
         if (sel?.kind === 'edge') this.commit(setEdgeStyle(map, sel.id, arg as RoadKind));
-        return ui();
+        return;
       case 'lanes':
       case 'way': {
         if (sel?.kind !== 'edge') return;
@@ -651,34 +646,34 @@ export class GraphEditor implements Panel {
         const n = act === 'lanes' ? Number(arg) : Math.max(e.lanes[0], e.lanes[1]);
         const way = act === 'way' ? (arg as OneWay) : oneWayOf(e);
         this.commit(setLanes(map, sel.id, n, way));
-        return ui();
+        return;
       }
       case 'flip': {
         const e = sel?.kind === 'edge' ? edgeById(map, sel.id) : undefined;
         if (e) this.commit(setEdge(map, e.id, { lanes: [e.lanes[1], e.lanes[0]] }));
-        return ui();
+        return;
       }
       case 'access':
         if (sel?.kind === 'edge') this.commit(setEdge(map, sel.id, { access: (arg || null) as MapEdge['access'] | null }));
-        return ui();
+        return;
       case 'major':
         if (sel?.kind === 'edge') this.commit(setEdge(map, sel.id, { major: arg === '1' }));
-        return ui();
+        return;
       case 'deck':
         if (sel?.kind === 'edge') this.commit(setDeck(map, sel.id, arg ? Number(arg) : null));
-        return ui();
+        return;
       case 'straighten':
         if (sel?.kind === 'edge') this.commit(straighten(map, sel.id));
-        return ui();
+        return;
       case 'surfaceKind':
         if (sel?.kind === 'shape') this.commit(setSurfaceKind(map, sel.id, arg as SurfaceKind));
-        return ui();
+        return;
       case 'areaStyle':
         if (sel?.kind === 'shape') this.commit(setArea(map, sel.id, { style: arg as District }));
-        return ui();
+        return;
       case 'order':
         if (sel?.kind === 'shape') this.commit(reorderShape(map, sel.of, sel.id, Number(arg) as -1 | 1));
-        return ui();
+        return;
       case 'fill':
       case 'clearFill': {
         if (sel?.kind !== 'shape') return;
@@ -697,15 +692,15 @@ export class GraphEditor implements Panel {
           this.commit(r.map);
           this.say(`${r.added} ${kind.replace(/_/g, ' ').toUpperCase()} PUT IN`);
         }
-        return ui();
+        return;
       }
       case 'lotKind':
         if (sel?.kind === 'item' && sel.list === 'lots') this.commit(setItem(map, 'lots', sel.i, { kind: arg as LotKind }));
-        return ui();
+        return;
       case 'wall':
       case 'roof':
         if (sel?.kind === 'item' && sel.list === 'lots') this.commit(setItem(map, 'lots', sel.i, { [act]: Number(arg) }));
-        return ui();
+        return;
       case 'toggle': {
         // An item's boolean field (a pad's bays, a pier's lamp, a place's shelter).
         if (sel?.kind !== 'item') return;
@@ -713,11 +708,11 @@ export class GraphEditor implements Panel {
         if (!it) return;
         const on = !it[arg];
         this.commit(setItem(map, sel.list, sel.i, { [arg]: sel.list === 'places' && !on ? null : on }));
-        return ui();
+        return;
       }
       case 'reverse':
         if (sel?.kind === 'race') this.commit(reverseRace(map, sel.i));
-        return ui();
+        return;
       case 'endChain':
         return this.endChain();
       case 'finishDraft':
@@ -844,7 +839,6 @@ export class GraphEditor implements Panel {
     b.classList.add('armed');
     b.dataset.label = b.textContent ?? '';
     b.textContent = 'PRESS AGAIN';
-    this.d.audio.ui('click');
     this.armTimer = window.setTimeout(() => this.disarm(), CONFIRM_MS);
   }
 
@@ -865,11 +859,10 @@ export class GraphEditor implements Panel {
     const parent: GraphSel | null = sel.kind === 'via' ? { kind: 'edge', id: sel.edge } : sel.kind === 'vertex' ? { kind: 'shape', of: sel.of, id: sel.id } : sel.kind === 'racePoint' ? { kind: 'race', i: sel.race } : null;
     if (this.tryCommit(deleteSelection(map, sel))) {
       this.select(parent && this.map && selectionExists(this.map, parent) ? parent : null);
-      this.d.audio.ui('confirm');
     }
   }
 
-  private setTool(t: Tool, sound = true): void {
+  private setTool(t: Tool): void {
     this.tool = t;
     this.chain = null;
     this.draft = [];
@@ -877,7 +870,6 @@ export class GraphEditor implements Panel {
       this.placing = null;
       this.placeEl.value = '';
     }
-    if (sound) this.d.audio.ui('click');
     this.syncTools();
     this.refresh();
   }
@@ -931,7 +923,6 @@ export class GraphEditor implements Panel {
     }
     if ('error' in r) {
       this.say(r.error);
-      this.d.audio.ui('fail');
       return;
     }
     this.draft = [];
@@ -939,7 +930,6 @@ export class GraphEditor implements Panel {
     this.tool = 'select';
     this.syncTools();
     this.select(r.sel);
-    this.d.audio.ui('success');
   }
 
   private exportFile(): void {
@@ -965,7 +955,6 @@ export class GraphEditor implements Panel {
     this.exportEl.closest<HTMLElement>('section')!.hidden = false;
     const errors = this.checks.filter((c) => c.level === 'error').length;
     this.say(`${name.toUpperCase()} SAVED & COPIED${errors ? ` · ${errors} CHECK${errors === 1 ? '' : 'S'} TO FIX` : ''}`);
-    this.d.audio.ui('success');
   }
 
   /** A map file picked or dropped: the same map's id is one undo step; another map opens. */
@@ -997,13 +986,11 @@ export class GraphEditor implements Panel {
     sec.querySelector('.me-import-list')!.innerHTML = r.problems.map((s) => `<li>${esc(s)}</li>`).join('');
     sec.hidden = r.problems.length === 0;
     this.say(`IMPORTED ${name.toUpperCase()}${r.problems.length ? ` · ${r.problems.length} SKIPPED` : ''}`);
-    this.d.audio.ui('success');
     return true;
   }
 
   private importFailed(why: string): void {
     this.say(`NOT IMPORTED · ${why}`);
-    this.d.audio.ui('fail');
   }
 
   /** PLAY ON (VIEW IN 3D: in observe mode over the selection): reload the game on this map. */
@@ -1079,7 +1066,7 @@ export class GraphEditor implements Panel {
         this.placing = null;
         this.placeEl.value = '';
         this.syncTools();
-      } else if (this.tool !== 'select') this.setTool('select', false);
+      } else if (this.tool !== 'select') this.setTool('select');
       else if (this.sel) this.select(null);
       else if (this.sideMode !== 'map') {
         this.sideMode = 'map';
@@ -1261,7 +1248,6 @@ export class GraphEditor implements Panel {
           this.say(`JOINED TO ${onto}`);
           this.commit(next);
           this.select({ kind: 'node', id: onto });
-          this.d.audio.ui('confirm');
           return;
         }
       }
@@ -1273,7 +1259,6 @@ export class GraphEditor implements Panel {
         else if (gh.what === 'vertex' && (s?.kind === 'shape' || s?.kind === 'vertex')) this.select({ kind: 'vertex', of: s.of, id: s.id, i: gh.j });
         else if (gh.what === 'racePoint' && (s?.kind === 'race' || s?.kind === 'racePoint')) this.select({ kind: 'racePoint', race: s.kind === 'race' ? s.i : s.race, i: gh.j });
       } else if (g.mode === 'move' && !sameSel(g.sel, this.sel)) this.select(g.sel);
-      this.d.audio.ui('confirm');
       this.redraw();
       return;
     }
@@ -1291,7 +1276,6 @@ export class GraphEditor implements Panel {
     const again = last !== null && Math.hypot(w.x - last.x, w.z - last.z) * this.view.scale <= CLICK_SLOP * 2;
     this.lastClick = w;
     const hit = again ? nextPick(stack, this.sel) : (stack[0] ?? null);
-    this.d.audio.ui('click');
     if (hit) this.sideMode = 'map';
     this.select(hit);
     const n = stack.findIndex((x) => sameSel(x, hit));
@@ -1305,12 +1289,10 @@ export class GraphEditor implements Panel {
     const r = place(map, opt.what, w);
     if ('error' in r) {
       this.say(r.error);
-      this.d.audio.ui('fail');
       return;
     }
     this.commit(r.map);
     this.select(r.sel);
-    this.d.audio.ui('confirm');
   }
 
   /** ROAD: a click on a junction, on a road (a junction put on it) or on open ground (a new one), joined to the last. */
@@ -1346,7 +1328,6 @@ export class GraphEditor implements Panel {
     this.commit(next);
     this.syncTools();
     this.refresh();
-    this.d.audio.ui('click');
   }
 
   private draftClick(w: Point): void {
@@ -1356,7 +1337,6 @@ export class GraphEditor implements Panel {
     this.draft.push(w);
     this.syncTools();
     this.redraw();
-    this.d.audio.ui('click');
   }
 
   private wheel(e: WheelEvent): void {

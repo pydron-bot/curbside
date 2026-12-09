@@ -50,6 +50,7 @@ onTap(el, fn, { clickOnly? })                            // a button that works 
 radar.setBlip(id, { x, z, kind?, colour?, icon?, pulse?, edgeArrow?, size? })
 radar.removeBlip(id)
 radar.setWaypoint(x, z) / radar.clearWaypoint()          // route along the roads + rim arrow when off-radar
+radar.allBlips / radar.waypointAt / radar.mapImage()     // read only: what the pause menu's MAP draws
 hud.score.notice(text, kind?)                            // a feed line without points
 scanner.setEnabled(on)                                   // the police scanner's lines and pings (City life, Police scanner)
 haptics.pulse(strength0to1, ms)                          // also fired by crash / explosion / shot / hurt events;
@@ -58,6 +59,55 @@ haptics.pulse(strength0to1, ms)                          // also fired by crash 
 
 Kinds: `objective`, `enemy`, `police`, `pickup`, `friend`, `shop`, `race`,
 `marker` (each has a default colour).
+
+## The pause menu
+
+`PauseOverlay` (`ui/pauseOverlay.ts`, styles in `menu.css`): the title
+row, RESUME, a grid of buttons three to a row (SETTINGS, HOW TO PLAY,
+MAP, then other systems' `addButton`s: DIAGNOSTICS, PROGRESS, SHOP,
+OBSERVE), and RESTART / QUIT TO TITLE on a row of their own. A short last
+row's buttons share it (flex-wrap); under 560 px wide, two to a row. The
+card is 540 px wide at most. The title row is a three-column grid: the
+title in the middle, the corner's buttons (`addCorner` TEST,
+`addCornerButton` REPORT BUG) in the right-hand column, whose minimum is
+their width; the left column gives way first, so the title moves over
+instead of being covered. Checked at 1280×720, 852×393 and 852×340 with
+the safe areas (four rows of buttons with everything on still fit at
+852×340).
+
+**MAP** (`ui/fullMap.ts`; the pure parts, `ui/fullMapModel.ts`, tested in
+`tests/fullMapModel.test.ts`; `mountFullMap` wires it from `main.ts`): the
+whole map as a sheet over the pause menu, the size of the safe area. It
+draws the radar's own picture of the map (`Radar.mapImage()`: the City's
+grid from `cityMap.ts`, a graph map's from `islandMap.ts` through
+`useMapPainter`), the areas' names (a map file's areas at the inside point
+furthest from their edges, `polyLabelSpot`; the City's districts by
+sampling `areaNameAt`, `sampledLabels`), every radar blip (`Radar.allBlips`,
+drawn with the radar's `blipMark`), the waypoint and its route along the
+roads, the police's search area, and the player's arrow. A 2D canvas,
+drawn only when the view changes (the game is paused): no draw calls,
+nothing per frame. It opens centred on the player, 380 m across the
+shorter side (`OPEN_SPAN`; no further out than 1 px per m, so a phone opens
+closer), and zooms from the whole map (`scaleLimits`) to 6 px per m. Along
+a side where the whole map fits, it's centred. KEY lists what's on the map
+now (`mapKey`: you, the waypoint, then each kind of marker once, in
+`RADAR_LEGEND`'s order; a letter with two meanings is told apart by kind
+or colour); it starts open on screens 1000 px wide or more. Not a
+teleport: a tap does nothing. Silent but for opening (`click`) and
+closing (`back`), like the other sheets.
+
+| | Mouse & keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Move | drag, arrows / WASD | one-finger drag | stick / d-pad |
+| Zoom | wheel, + / −, the buttons | pinch, the buttons | A: closer, then the whole map |
+| Back to you | 0 or C, the target button | the target button | |
+| Close | Esc, Backspace, × | × | B or Start |
+
+```ts
+__ub.fullMap.isOpen / .state            // the view: cx, cz (m), scale (CSS px per m), width, height
+```
+
+## Title highlights
 
 **Title highlights** (`game/attractHighlights.ts`; when and which is
 `ui/attractShow.ts`, pure and tested; the camera is `ui/titleCamera.ts`).
@@ -89,10 +139,19 @@ again). Close by and on screen (the camera wandered over) it glides there;
 otherwise the city fades out over 0.3 s (`.title-fade`, under the menu),
 the camera jumps and the streets are filled round it, and it fades back in
 over 0.5 s. A caption fades in for ~4.5 s under the version, top right
-(`POLICE CHASE` / `NEON MILE`: the district). A scene the show moved on
-from is reset once nothing of it (its subject, any scene person or car) is
-in view, else in the dark of the next cut; the fire, the turf war and the
-dogs wind down by themselves. Highlights start only with the title open
+(`POLICE CHASE` / `NEON MILE`: the district). A highlight the show moved
+on from before it was over, and any other the show set off (a race's
+police chase; not the City's own buses and ice cream van), is ended (`Leftovers`, pure) at once if nothing of it (its
+subject, its fire, any scene person or car) is in view, else as soon as
+that's so or in the dark of the cut to the next (which fades rather than
+glides while one is kept), so two never play on screen at once and
+nothing vanishes in view: most are reset; the turf war and the runaway dog
+are called off (`callOff`: the crews walk off, the walker goes; their
+scenes are more than the highlight); the stray dogs' runner is done by
+then. The burst main bursts the hydrant nearest the staging spot that's
+at least 16 m outside the view (`Knockables.nearest`'s `skip`, via
+`CityLife.inSight`), else a water main out of view, else it's skipped.
+Highlights start only with the title open
 (not under Settings or How to play). PLAY stops the show, clears `featured` and resets every scene with
 the run (no title actors, no stars).
 **Framing:** what the camera follows sits in the middle of the free area

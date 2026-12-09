@@ -152,6 +152,7 @@ import { Haptics } from './ui/haptics';
 import { Hud, createHudFrame, gaugeTopSpeed, type CarHud } from './ui/hud';
 import { mouseGround, updateMouseAim } from './ui/mouseAim';
 import { Radar } from './ui/radar';
+import { mountFullMap } from './ui/fullMap';
 import { ThreatIndicators } from './ui/threats';
 import { enterGameMode } from './ui/titleScreen';
 import { WantedHud } from './ui/wantedHud';
@@ -697,8 +698,8 @@ const cityLife = new CityLife({
   solid: (x, z, r) => collision.touches(x, z, r),
   // A scene's consequence started through the TEST menu's starter (V2-10: a crash's tow, the alarm by the shots).
   follow: (id, x, z, cause) => testTools.starter.follow(id, x, z, cause),
-  knockHydrant: (x, z, range) => {
-    const k = look.props.loaded ? knockables.nearest('hydrant', x, z, range) : null;
+  knockHydrant: (x, z, range, skip) => {
+    const k = look.props.loaded ? knockables.nearest('hydrant', x, z, range, skip) : null;
     if (!k || !knockables.knock(k)) return null;
     knockProp(k, null);
     return k;
@@ -2359,6 +2360,12 @@ DefaultLoadingManager.onProgress = (url) => {
   resolution.holdOff(2);
 };
 addDiagnosticsButton(diagnostics, frontDoor, () => input.lastDevice !== 'touch');
+// MAP in the pause menu (ui/fullMap.ts): the whole map, its names and the radar's markers.
+const fullMap = mountFullMap(frontDoor, audio, radar, graphWorld ? graphWorld.island.areas : null, () => {
+  const at = player.position;
+  return { x: at.x, z: at.z, heading: player.driving ? player.driving.sim.heading : player.ped.heading };
+}, () => input.lastDevice);
+expose('fullMap', fullMap);
 
 /** The player was put somewhere new (TEST teleports, the cold open): like a release from custody, the camera there, the streets filled round it. */
 function playerMoved() {

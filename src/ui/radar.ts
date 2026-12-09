@@ -27,6 +27,8 @@ export interface BlipOptions {
 }
 
 type Blip = Required<Omit<BlipOptions, 'colour' | 'icon'>> & { colour: string; icon: string };
+/** A blip as the radar holds it (the pause menu's map draws them too). */
+export type RadarBlip = Readonly<Blip>;
 
 export const BLIP_COLOURS: Record<BlipKind, string> = {
   objective: '#ffd23f',
@@ -53,7 +55,7 @@ const RANGE_CAR = 95;
 const RANGE_PER_MPS = 2.6;
 const RANGE_MAX = 190;
 const MAX_DPR = 2;
-const WAYPOINT = '#ffd23f';
+export const WAYPOINT = '#ffd23f';
 
 /**
  * A circular north-up radar (the camera never rotates, so north-up matches
@@ -140,6 +142,21 @@ export class Radar {
     this.waypoint = null;
   }
 
+  /** Every blip, for the pause menu's map (read only). */
+  get allBlips(): readonly RadarBlip[] {
+    return this.blipList;
+  }
+
+  /** The waypoint, if one is set. */
+  get waypointAt(): { readonly x: number; readonly z: number } | null {
+    return this.waypoint;
+  }
+
+  /** The whole map's picture (cityMap.ts, MAP_PX_PER_M px per m over ±MAP_EXTENT), shared with the pause menu's map. */
+  mapImage(): HTMLCanvasElement {
+    return (this.map ??= renderCityMap(this.city));
+  }
+
   /**
    * Per frame: the player's position, heading (vehicle convention) and
    * speed (m/s), and the car they're driving (not drawn as traffic).
@@ -152,7 +169,7 @@ export class Radar {
     this.acc += dt;
     if (this.acc < 1 / RATE) return;
     this.acc = 0;
-    if (!this.map) this.map = renderCityMap(this.city);
+    this.mapImage();
     if (this.cssSize === 0 && !this.resize()) return;
     this.draw(this.ctx, x, z, heading, driving);
   }
@@ -237,19 +254,7 @@ export class Radar {
     }
 
     // The player: an arrow pointing along their heading.
-    ctx.setTransform(Math.cos(heading), -Math.sin(heading), Math.sin(heading), Math.cos(heading), R, R);
-    ctx.beginPath();
-    ctx.moveTo(0, 7 * d);
-    ctx.lineTo(5 * d, -5 * d);
-    ctx.lineTo(0, -2.5 * d);
-    ctx.lineTo(-5 * d, -5 * d);
-    ctx.closePath();
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    ctx.lineWidth = 1.6 * d;
-    ctx.stroke();
-    ctx.fill();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    playerArrow(ctx, R, R, heading, d);
     ctx.restore();
 
     // Off-radar blips and the waypoint ride the rim, pointing their way.
@@ -345,18 +350,40 @@ export class Radar {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    dot(ctx, x, y, r, b.colour, d);
-    if (b.icon) {
-      ctx.fillStyle = '#111';
-      ctx.font = `900 ${Math.round(r * 1.35)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(b.icon, x, y + 0.5 * d);
-    }
+    blipMark(ctx, x, y, r, b.colour, b.icon, d);
   }
 }
 
-function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string, d: number): void {
+/** The player's arrow at (x, y) canvas px, pointing along `heading` (vehicle convention), `d` px per CSS px. */
+export function playerArrow(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, d: number): void {
+  ctx.setTransform(Math.cos(heading), -Math.sin(heading), Math.sin(heading), Math.cos(heading), x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, 7 * d);
+  ctx.lineTo(5 * d, -5 * d);
+  ctx.lineTo(0, -2.5 * d);
+  ctx.lineTo(-5 * d, -5 * d);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+  ctx.lineWidth = 1.6 * d;
+  ctx.stroke();
+  ctx.fill();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/** A blip: its dot of radius r canvas px, with its letter if it has one. */
+export function blipMark(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string, icon: string, d: number): void {
+  dot(ctx, x, y, r, colour, d);
+  if (!icon) return;
+  ctx.fillStyle = '#111';
+  ctx.font = `900 ${Math.round(r * 1.35)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(icon, x, y + 0.5 * d);
+}
+
+/** A blip's dot: filled, with a dark rim. */
+export function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string, d: number): void {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = colour;
@@ -367,7 +394,7 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col
 }
 
 /** The waypoint's flag. */
-function flag(ctx: CanvasRenderingContext2D, x: number, y: number, d: number): void {
+export function flag(ctx: CanvasRenderingContext2D, x: number, y: number, d: number): void {
   dot(ctx, x, y, 5 * d, WAYPOINT, d);
   ctx.beginPath();
   ctx.arc(x, y, 1.8 * d, 0, Math.PI * 2);

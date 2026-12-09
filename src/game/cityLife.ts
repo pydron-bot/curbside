@@ -209,8 +209,8 @@ export interface CityLifeDeps {
   throwRider?(v: Vehicle): void;
   /** Is there a wall or street furniture (a lamppost, a bollard) within `r` m of (x, z)? Someone on their phone walks into it. */
   solid?(x: number, z: number, r: number): boolean;
-  /** Knock over the standing hydrant nearest (x, z) within `range` m (as a car would): where it stood, or null. */
-  knockHydrant?(x: number, z: number, range: number): { x: number; z: number } | null;
+  /** Knock over the standing hydrant nearest (x, z) within `range` m (as a car would), passing over any `skip` rules out: where it stood, or null. */
+  knockHydrant?(x: number, z: number, range: number, skip?: (x: number, z: number) => boolean): { x: number; z: number } | null;
   /**
    * Start `id` round (x, z) as the next link of `cause`'s chain, using only
    * what's there (SceneStarter.follow: a crash's tow, the alarm by the

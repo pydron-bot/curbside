@@ -28,8 +28,8 @@ export interface PauseActions {
 const CONFIRM_MS = 3000;
 
 /**
- * The pause screen: a menu (Resume, Settings, How to play, Restart, Quit to
- * title) over the frozen game; it also offers a waiting app update ("restart
+ * The pause screen: a menu (Resume, Settings, How to play, Map, Restart, Quit
+ * to title) over the frozen game; it also offers a waiting app update ("restart
  * now") and doubles as the "reloading graphics" notice while the WebGL
  * context is lost. Keyboard / pad navigable via MenuNav; Restart and Quit ask
  * for a second press.
@@ -45,6 +45,8 @@ export class PauseOverlay implements Panel {
   private readonly resumeBtn: HTMLButtonElement;
   private readonly grid: HTMLElement;
   private readonly corner: HTMLElement;
+  private readonly mapBtn: HTMLButtonElement;
+  private openMap: (() => void) | null = null;
   private reason: PauseReason = 'paused';
   private armed: HTMLButtonElement | null = null;
   private armTimer = 0;
@@ -59,11 +61,15 @@ export class PauseOverlay implements Panel {
     el.classList.add('ui-overlay');
     const card = document.createElement('div');
     card.className = 'pause-card ui-card';
-    // Small icon buttons in the card's top corner (testing tools): they cost the menu no height.
+    // The title with small buttons (testing tools) beside it, in one row: they push the
+    // title over rather than sit on it, and cost the menu no height of their own.
+    const head = document.createElement('div');
+    head.className = 'pause-head';
     this.corner = document.createElement('div');
     this.corner.className = 'pause-corner';
     this.title = document.createElement('div');
     this.title.className = 'pause-title';
+    head.append(this.title, this.corner);
     this.hint = document.createElement('div');
     this.hint.className = 'pause-hint';
     this.menu = document.createElement('div');
@@ -73,13 +79,19 @@ export class PauseOverlay implements Panel {
     this.resumeBtn = menuButton('RESUME', { icon: 'play', primary: true, className: 'pause-resume' });
     const settings = menuButton('SETTINGS', { icon: 'gear' });
     const howTo = menuButton('HOW TO PLAY', { icon: 'help' });
+    this.mapBtn = menuButton('MAP', { icon: 'map' });
+    this.mapBtn.hidden = true;
     const restart = menuButton('RESTART', { icon: 'restart', className: 'risky' });
     const quit = menuButton('QUIT TO TITLE', { icon: 'exit', className: 'risky' });
+    // Three to a row (a short last row's buttons share it); RESTART and QUIT on a row of their own.
     const grid = document.createElement('div');
     grid.className = 'pause-grid';
-    grid.append(settings, howTo, restart, quit);
+    grid.append(settings, howTo, this.mapBtn);
     this.grid = grid;
-    this.menu.append(this.resumeBtn, grid);
+    const risky = document.createElement('div');
+    risky.className = 'pause-risky';
+    risky.append(restart, quit);
+    this.menu.append(this.resumeBtn, grid, risky);
 
     this.update = menuButton('UPDATE READY — RESTART NOW', { className: 'pause-update' });
     this.update.hidden = true;
@@ -88,12 +100,13 @@ export class PauseOverlay implements Panel {
     const build = document.createElement('div');
     build.className = 'build-id';
     build.textContent = `v${VERSION} · Build ${BUILD_ID}`;
-    card.append(this.corner, this.title, this.hint, this.menu, this.update, this.reload, build);
+    card.append(head, this.hint, this.menu, this.update, this.reload, build);
     el.append(card);
 
     this.nav.add({ el: this.resumeBtn, activate: () => actions.resume() });
     this.nav.add({ el: settings, activate: () => actions.settings() });
     this.nav.add({ el: howTo, activate: () => actions.howTo() });
+    this.nav.add({ el: this.mapBtn, activate: () => this.openMap?.() });
     this.nav.add({ el: restart, activate: () => this.confirm(restart, 'SURE? RESTART', actions.restart) });
     this.nav.add({ el: quit, activate: () => this.confirm(quit, 'SURE? QUIT', actions.quit) });
     this.nav.add({ el: this.update, activate: () => actions.update() });
@@ -139,14 +152,21 @@ export class PauseOverlay implements Panel {
     if (this.reason === 'paused') this.actions.resume();
   }
 
+  /** MAP (ui/fullMap.ts): shown once it has something to open. */
+  setMap(open: () => void): void {
+    this.openMap = open;
+    this.mapBtn.hidden = false;
+  }
+
   /**
-   * Another system's button in the menu grid, before RESTART (e.g. PROGRESS,
-   * SHOP). Hide it with `hidden`: hidden buttons are skipped by navigation.
+   * Another system's button in the menu grid, after the built-in ones and
+   * before RESTART's row (e.g. PROGRESS, SHOP). Hide it with `hidden`:
+   * hidden buttons are skipped by navigation.
    * With `shown`, it shows only while that passes (checked as the menu opens).
    */
   addButton(label: string, icon: IconName, activate: () => void, shown?: () => boolean): HTMLButtonElement {
     const b = menuButton(label, { icon });
-    this.grid.insertBefore(b, this.grid.querySelector('.risky'));
+    this.grid.append(b);
     this.nav.add({ el: b, activate });
     if (shown) {
       if (this.gates.length === 0) onSettingsChange(() => this.refresh());

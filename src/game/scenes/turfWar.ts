@@ -129,6 +129,11 @@ export class TurfWar implements Scene {
     this.flare = null;
   }
 
+  /** The title's show is done with it (out of sight): called off, everyone still up walks off as a passer-by. */
+  callOff(): void {
+    if (this.flare) this.end(this.flare);
+  }
+
   // --- Internals ------------------------------------------------------------------
 
   /** A border in range, out of view at both ends: each crew walks in from its end. */

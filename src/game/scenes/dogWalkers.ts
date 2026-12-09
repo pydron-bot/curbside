@@ -130,6 +130,15 @@ export class DogWalkers implements Scene {
     this.walkers.length = 0;
   }
 
+  /** The title's show is done with the runaway (out of sight): its owner walks on, the dog off the street with them (the other walkers carry on). */
+  callOff(): void {
+    const r = this.runaway;
+    if (!r) return;
+    this.drop(r.w, true);
+    const i = this.walkers.indexOf(r.w);
+    if (i >= 0) this.walkers.splice(i, 1);
+  }
+
   /** Traffic sees a dog loose in the road (main.ts adds these to the drivers' obstacles). */
   obstacles(add: (x: number, z: number, halfWidth: number) => void): void {
     const r = this.runaway;

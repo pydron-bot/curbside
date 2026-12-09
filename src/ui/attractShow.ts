@@ -1,8 +1,8 @@
 /**
  * The title screen's show (pure, tested in tests/attractShow.test.ts): when
  * to cut away from cruising traffic to a city scene and back, which scene
- * comes next, where to set one up out of view first, the fade for a long
- * cut, and where to put the camera so the subject sits in the open screen
+ * comes next, where to set one up out of view first, when to end one it
+ * moved on from, the fade for a long cut, and where to put the camera so the subject sits in the open screen
  * to the right of the menu column.
  *
  * The runtime (game/attractHighlights.ts) starts the scenes and says when
@@ -247,6 +247,67 @@ export function stagingSpot(
   return seen > 0;
 }
 
+// --- Leftovers -------------------------------------------------------------------
+
+/** What the show asks of the city about a highlight it moved on from. */
+export interface LeftoverStage<Id> {
+  /** Is it still going (anything for end() to stop)? */
+  going(id: Id): boolean;
+  /** Would ending it now show (anything of it in view)? */
+  seen(id: Id): boolean;
+  /** End it (out of sight). */
+  end(id: Id): void;
+}
+
+/**
+ * Highlights the show moved on from before they were over: each ended as
+ * soon as nothing of it is in view, else kept till then or the dark of the
+ * cut to the next (endAll), so two never play on screen at once and
+ * nothing vanishes in view.
+ */
+export class Leftovers<Id> {
+  readonly ids: Id[] = [];
+
+  constructor(private readonly stage: LeftoverStage<Id>) {}
+
+  /** The show's done with `id`: ended now if it's out of view. */
+  add(id: Id): void {
+    const st = this.stage;
+    if (this.ids.includes(id) || !st.going(id)) return;
+    if (st.seen(id)) this.ids.push(id);
+    else st.end(id);
+  }
+
+  /** Those over are let go, those out of view ended. */
+  tidy(): void {
+    const st = this.stage;
+    const l = this.ids;
+    for (let i = l.length - 1; i >= 0; i--) {
+      if (!st.going(l[i])) l.splice(i, 1);
+      else if (!st.seen(l[i])) {
+        st.end(l[i]);
+        l.splice(i, 1);
+      }
+    }
+  }
+
+  /** About to start `id` again: ended first if it's left over; false if that would show (not yet). */
+  clear(id: Id): boolean {
+    const i = this.ids.indexOf(id);
+    if (i < 0) return true;
+    if (this.stage.seen(id)) return false;
+    this.stage.end(id);
+    this.ids.splice(i, 1);
+    return true;
+  }
+
+  /** In the dark of a cut: the lot. */
+  endAll(): void {
+    for (const id of this.ids) this.stage.end(id);
+    this.ids.length = 0;
+  }
+}
+
 // --- Cuts ----------------------------------------------------------------------------
 
 /** A long cut: fade the city out over FADE_OUT, move the camera, fade back in over FADE_IN, s. */
@@ -254,6 +315,11 @@ export const FADE_OUT = 0.3;
 export const FADE_IN = 0.5;
 /** Closer than this (m) and on screen, the camera glides over instead of cutting. */
 export const GLIDE_RANGE = 45;
+
+/** Glide to a highlight `dist` m off (close by and on screen, nothing left over in view to end in the dark), or fade across? */
+export function glides(dist: number, onScreen: boolean, leftovers: number): boolean {
+  return leftovers === 0 && onScreen && dist <= GLIDE_RANGE;
+}
 
 /** How dark the city is `t` s into a cut (0 clear, 1 black); smooth at both ends. */
 export function fadeAlpha(t: number): number {

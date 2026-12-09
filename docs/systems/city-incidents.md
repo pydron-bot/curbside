@@ -334,7 +334,7 @@ night and the day's to its day).
 
 ```ts
 // CityLifeDeps (main.ts wires them): award?(kind) → score.award ('cashGrab' | 'wrapped' | 'noRespect'),
-//   throwRider?(v) → main's throwRider, knockHydrant?(x, z, range) → knockables.nearest + knock + knockProp.
+//   throwRider?(v) → main's throwRider, knockHydrant?(x, z, range, skip?) → knockables.nearest + knock + knockProp.
 // Events: crash.prop (the knocked prop's kind); street: cashRun, cashSpill, kebab, funeral, hydrant, conga, action, pyro.
-// Knockables.nearest(kind, x, z, range) · .knock(item); people.ts streetBody(life, onScreen?) · letGo(life, c).
+// Knockables.nearest(kind, x, z, range, skip?) · .knock(item); people.ts streetBody(life, onScreen?) · letGo(life, c).
 ```

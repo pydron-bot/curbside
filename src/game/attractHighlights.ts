@@ -13,15 +13,19 @@
  * for its subject (Scene.subject) and fades a long cut once it's under way.
  *
  * The scene directed is CityLife.featured (nothing holds it off, its people
- * gather), everything else stays held by the title. A scene left running
- * when the show moves on is reset once nothing of it is in view, or in the
- * dark of the next cut; PLAY clears the lot (reset(), then CityLife.reset
- * with the run).
+ * gather), everything else stays held by the title. One the show moves on
+ * from before it's over (and any it set off) is ended (Highlight.end) as
+ * soon as nothing of it is in view, else in the dark of the cut to the
+ * next (a glide becomes a fade for it), so two never play on screen at
+ * once and nothing vanishes in view; PLAY clears the lot (reset(), then
+ * CityLife.reset with the run).
  */
 import { areaNameAt } from '../world/districts';
-import { AttractShow, FADE_IN, FADE_OUT, GLIDE_RANGE, fadeAlpha, stagingSpot, type ShowStage } from '../ui/attractShow';
+import { AttractShow, FADE_IN, FADE_OUT, Leftovers, fadeAlpha, glides, stagingSpot, type ShowStage } from '../ui/attractShow';
 import type { CityLife, Scene, Subject } from './cityLife';
+import { DogWalkers } from './scenes/dogWalkers';
 import { FireCrews } from './scenes/fireCrews';
+import { TurfWar } from './scenes/turfWar';
 import type { SceneId, SceneStarter } from './sceneStarter';
 import { len2 } from '../core/len';
 import { CASH_HOURS, FILM_HOURS, FUNERAL_HOURS, inHours } from '../systems/incidents';
@@ -54,32 +58,37 @@ interface Highlight {
   kind: string;
   /** What starts it (SceneStarter). */
   start: SceneId;
-  /** Reset it once out of view if the show moves on before it's over (false: it winds down by itself). */
-  clear: boolean;
+  /**
+   * How it's ended if the show moves on before it's over: 'reset' its
+   * scene; 'callOff' just this one (the turf war's crews walk off, the
+   * runaway's walker goes: those scenes are more than the highlight);
+   * null: it's always over by then (the dogs' runner flees for 9 s).
+   */
+  end: 'reset' | 'callOff' | null;
   /** Only shown at these hours (the title's clock), wrapping past midnight: the night's incidents at night. */
   hours?: readonly [number, number];
 }
 
 export const HIGHLIGHTS: Readonly<Record<HighlightId, Highlight>> = {
-  chase: { caption: 'POLICE CHASE', kind: 'chase', start: 'chaseCar', clear: true },
-  race: { caption: 'STREET RACE', kind: 'race', start: 'race', clear: true },
-  fire: { caption: 'FIRE CALL', kind: 'fire', start: 'fire', clear: false },
-  turf: { caption: 'TURF WAR', kind: 'turf', start: 'turf', clear: false },
-  accident: { caption: 'FENDER BENDER', kind: 'accident', start: 'accident', clear: true },
-  iceCream: { caption: 'ICE CREAM', kind: 'iceCream', start: 'iceCream', clear: true },
-  bus: { caption: 'NEXT BUS', kind: 'bus', start: 'bus', clear: true },
-  busker: { caption: 'STREET SHOW', kind: 'busker', start: 'busker', clear: true },
-  mugging: { caption: 'MUGGING', kind: 'mugging', start: 'mugging', clear: true },
-  dogs: { caption: 'STRAY DOGS', kind: 'dog', start: 'dogChase', clear: false },
-  cashRun: { caption: 'CASH RUN', kind: 'cashRun', start: 'cashRun', clear: true, hours: CASH_HOURS },
-  kebab: { caption: 'CHUCKING-OUT TIME', kind: 'kebab', start: 'kebab', clear: true, hours: [22, 5] },
-  funeral: { caption: 'FUNERAL', kind: 'funeral', start: 'funeral', clear: true, hours: FUNERAL_HOURS },
-  hydrant: { caption: 'BURST MAIN', kind: 'hydrant', start: 'hydrant', clear: true },
-  conga: { caption: 'CONGA', kind: 'conga', start: 'conga', clear: true, hours: [19, 4] },
-  filmShoot: { caption: 'ON SET', kind: 'filmShoot', start: 'filmShoot', clear: true, hours: FILM_HOURS },
-  shoplift: { caption: 'SHOPLIFTER', kind: 'shoplift', start: 'shoplift', clear: true, hours: [9, 20] },
-  runaway: { caption: 'RUNAWAY DOG', kind: 'dogBolt', start: 'dogBolt', clear: false, hours: [6, 22] },
-  delivery: { caption: 'DINNER RUSH', kind: 'delivery', start: 'delivery', clear: true, hours: [11, 22] },
+  chase: { caption: 'POLICE CHASE', kind: 'chase', start: 'chaseCar', end: 'reset' },
+  race: { caption: 'STREET RACE', kind: 'race', start: 'race', end: 'reset' },
+  fire: { caption: 'FIRE CALL', kind: 'fire', start: 'fire', end: 'reset' },
+  turf: { caption: 'TURF WAR', kind: 'turf', start: 'turf', end: 'callOff' },
+  accident: { caption: 'FENDER BENDER', kind: 'accident', start: 'accident', end: 'reset' },
+  iceCream: { caption: 'ICE CREAM', kind: 'iceCream', start: 'iceCream', end: 'reset' },
+  bus: { caption: 'NEXT BUS', kind: 'bus', start: 'bus', end: 'reset' },
+  busker: { caption: 'STREET SHOW', kind: 'busker', start: 'busker', end: 'reset' },
+  mugging: { caption: 'MUGGING', kind: 'mugging', start: 'mugging', end: 'reset' },
+  dogs: { caption: 'STRAY DOGS', kind: 'dog', start: 'dogChase', end: null },
+  cashRun: { caption: 'CASH RUN', kind: 'cashRun', start: 'cashRun', end: 'reset', hours: CASH_HOURS },
+  kebab: { caption: 'CHUCKING-OUT TIME', kind: 'kebab', start: 'kebab', end: 'reset', hours: [22, 5] },
+  funeral: { caption: 'FUNERAL', kind: 'funeral', start: 'funeral', end: 'reset', hours: FUNERAL_HOURS },
+  hydrant: { caption: 'BURST MAIN', kind: 'hydrant', start: 'hydrant', end: 'reset' },
+  conga: { caption: 'CONGA', kind: 'conga', start: 'conga', end: 'reset', hours: [19, 4] },
+  filmShoot: { caption: 'ON SET', kind: 'filmShoot', start: 'filmShoot', end: 'reset', hours: FILM_HOURS },
+  shoplift: { caption: 'SHOPLIFTER', kind: 'shoplift', start: 'shoplift', end: 'reset', hours: [9, 20] },
+  runaway: { caption: 'RUNAWAY DOG', kind: 'dogBolt', start: 'dogBolt', end: 'callOff', hours: [6, 22] },
+  delivery: { caption: 'DINNER RUSH', kind: 'delivery', start: 'delivery', end: 'reset', hours: [11, 22] },
 };
 const IDS = Object.keys(HIGHLIGHTS) as HighlightId[];
 /** A chase is the scooter this share of the time. */
@@ -107,9 +116,17 @@ export class AttractHighlights implements ShowStage<HighlightId> {
   /** How dark the title's fade is (0..1). */
   fade = 0;
   private cutT = -1;
-  /** Scenes the show moved on from, still running: reset once out of view. */
-  private readonly leftovers: Scene[] = [];
+  /** Highlights the show moved on from before they were over, still in view: ended once out of it, or in the dark of the next cut. */
+  private readonly leftovers = new Leftovers<HighlightId>({
+    going: (id) => this.going(id),
+    seen: (id) => this.seen(id),
+    end: (id) => this.end(id),
+  });
   private tidy = 0;
+  /** Highlights going on their own behind the title (the City's buses and ice cream van): not the show's to end. */
+  private readonly ambient = new Set<HighlightId>();
+  /** Since the show last had nothing going: anything else going is its doing (a race's police chase). */
+  private busy = false;
   private readonly tmp: Subject = { x: 0, z: 0, vx: 0, vz: 0 };
   /** Where the next highlight is set up (CityLife.stage while it's cued). */
   private readonly staged: Subject = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -146,8 +163,10 @@ export class AttractHighlights implements ShowStage<HighlightId> {
       const id = this.show.current!;
       this.caption = `${HIGHLIGHTS[id].caption} · ${areaNameAt(s.x, s.z)}`;
       const at = life.d.focus();
+      // What the last left running ends now if it's out of view; if not, in the dark of a fade (never two on screen).
+      this.leftovers.tidy();
       // Far or off screen: fade across rather than fly (the scenes work round the stage till the camera's there).
-      if (len2(s.x - at.x, s.z - at.z) > GLIDE_RANGE || !life.inView(s.x, s.z, 4)) {
+      if (!glides(len2(s.x - at.x, s.z - at.z), life.inView(s.x, s.z, 4), this.leftovers.ids.length)) {
         this.cutT = 0;
         life.stage = staged;
       }
@@ -159,9 +178,8 @@ export class AttractHighlights implements ShowStage<HighlightId> {
       if (was < FADE_OUT && this.cutT >= FADE_OUT) {
         cue = 'jump';
         life.stage = null;
-        // In the dark: whatever the last left running goes now.
-        for (const s of this.leftovers) s.reset();
-        this.leftovers.length = 0;
+        // In the dark: whatever the last left running ends now.
+        this.leftovers.endAll();
       }
       this.fade = fadeAlpha(this.cutT);
       if (this.cutT >= FADE_OUT + FADE_IN) {
@@ -171,7 +189,7 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     }
     if ((this.tidy -= dt) <= 0) {
       this.tidy = 1;
-      this.tidyLeftovers();
+      this.tidyUp();
     }
     return cue;
   }
@@ -181,7 +199,9 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     this.show.reset();
     this.d.life.featured = null;
     this.d.life.stage = null;
-    this.leftovers.length = 0;
+    this.leftovers.ids.length = 0;
+    this.ambient.clear();
+    this.busy = false;
     this.cutT = -1;
     this.fade = 0;
     this.caption = '';
@@ -197,20 +217,15 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     const { life, starter } = this.d;
     const h = HIGHLIGHTS[id];
     if (h.hours && !inHours(this.d.hour?.() ?? 13, h.hours)) return false;
-    // Its scene still winding down from last time, in view: not yet (resetting it would show).
-    const scene = this.sceneOf(id);
-    const left = scene ? this.leftovers.indexOf(scene) : -1;
-    if (left >= 0) {
-      if (this.seen(scene!)) return false;
-      scene!.reset();
-      this.leftovers.splice(left, 1);
-    }
+    // Still going from last time, in view: not yet (ending it would show).
+    if (!this.leftovers.clear(id)) return false;
     // Set up out of view, where the streets have life; the camera cuts there once it's under way.
     const at = life.d.focus();
     if (!this.stageSpot(at.x, at.z)) return false;
     const kind = id === 'chase' && this.d.rand() < BIKE_CHASE ? 'chaseBike' : h.start;
     life.featured = h.kind;
     life.stage = this.staged;
+    this.busy = true;
     starter.start(kind, this.staged.x, this.staged.z, Math.atan2(at.vx, at.vz));
     if (!starter.ok) life.featured = life.stage = null;
     return starter.ok;
@@ -223,8 +238,9 @@ export class AttractHighlights implements ShowStage<HighlightId> {
   stop(id: HighlightId): void {
     const life = this.d.life;
     life.featured = life.stage = null;
-    const scene = this.sceneOf(id);
-    if (scene && HIGHLIGHTS[id].clear && scene.running > 0 && !this.leftovers.includes(scene)) this.leftovers.push(scene);
+    // Out of view (one that never showed, set up out of it): ended now; else once it is, or in the dark of the next cut.
+    this.leftovers.add(id);
+    this.claim();
   }
 
   // --- Internals ---
@@ -261,20 +277,44 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     }
   }
 
-  /** Scenes the show moved on from: reset once nothing of them is in view (else in the dark of the next cut). */
-  private tidyLeftovers(): void {
-    const l = this.leftovers;
-    for (let i = l.length - 1; i >= 0; i--) {
-      if (l[i].running > 0 && this.seen(l[i])) continue;
-      if (l[i].running > 0) l[i].reset();
-      l.splice(i, 1);
-    }
+  /** Every second: what the show set off while cruising is claimed, leftovers out of view end; with nothing of the show's going, what's going is the city's own. */
+  private tidyUp(): void {
+    const show = this.show;
+    if (this.busy && show.current === null) this.claim();
+    this.leftovers.tidy();
+    if (show.current !== null || this.leftovers.ids.length > 0) return;
+    this.busy = false;
+    this.ambient.clear();
+    for (const id of IDS) if (this.going(id)) this.ambient.add(id);
   }
 
-  /** Might resetting `s` now show something vanish: what it shows, or anyone or any car the scenes have out, in view? */
-  private seen(s: Scene): boolean {
+  /** Anything going that isn't the city's own or the current highlight is left over (what the show set off: a race's chase). */
+  private claim(): void {
+    for (const id of IDS) if (id !== this.show.current && !this.ambient.has(id)) this.leftovers.add(id);
+  }
+
+  /** Is `id` still going (anything for its end to stop)? */
+  private going(id: HighlightId): boolean {
+    const end = HIGHLIGHTS[id].end;
+    const scene = this.sceneOf(id);
+    if (!scene || !end) return false;
+    // Called off: while it has something to show (its scene runs on without it).
+    return end === 'callOff' ? (scene.subject?.(this.tmp) ?? false) : scene.running > 0;
+  }
+
+  /** End `id` (out of sight: what it had out goes, or walks on). */
+  private end(id: HighlightId): void {
+    const scene = this.sceneOf(id);
+    if (HIGHLIGHTS[id].end === 'reset') scene?.reset();
+    else if (scene instanceof TurfWar || scene instanceof DogWalkers) scene.callOff();
+  }
+
+  /** Might ending `id` now show something vanish: what it shows, a fire of its, or anyone or any car the scenes have out, in view? */
+  private seen(id: HighlightId): boolean {
     const life = this.d.life;
-    if (s.subject?.(this.tmp) && life.inView(this.tmp.x, this.tmp.z, 20)) return true;
+    const s = this.sceneOf(id);
+    if (s?.subject?.(this.tmp) && life.inView(this.tmp.x, this.tmp.z, 20)) return true;
+    if (s instanceof FireCrews) for (const f of s.board.fires) if (f.alive && life.inView(f.x, f.z, 10)) return true;
     for (const c of life.people) if (life.inView(c.agent.s.x, c.agent.s.z, 4)) return true;
     for (const v of life.owned) if (v.mesh.root.visible && life.inView(v.sim.x, v.sim.z, 6)) return true;
     return false;

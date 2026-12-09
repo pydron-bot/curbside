@@ -40,6 +40,10 @@ const KID_OUTFITS = [
   { shirt: '#ff6a3a', pants: '#2b2b2b' },
   { shirt: '#3ad0b5', pants: '#7d4fc9' },
 ];
+/** Staged for the title: a hydrant within this of the staging spot, m... */
+const STAGED_RANGE = 45;
+/** ...and at least this far out of view, m (the kids come running from 9 m out; the column's 8 m high). */
+const SIGHT_MARGIN = 16;
 /** A gush every this long while it's going hard, s. */
 const GUSH_EVERY = 3.5;
 /** Cars in the spray are shoved aside this hard, m/s². */
@@ -121,21 +125,30 @@ export class Hydrants implements Scene {
     const life = this.life;
     if (this.bursts.length > 0) return false;
     const at = life.d.focus();
-    // Staged for the title: only one by the staging spot, well out of view.
-    const h = life.d.knockHydrant?.(at.x, at.z, life.stage ? 30 : 70);
+    // Staged for the title: the hydrant nearest the staging spot that's well out of view, else a water main that is (neither: it's skipped).
+    const h = life.d.knockHydrant?.(at.x, at.z, life.stage ? STAGED_RANGE : 70, life.stage ? this.inSight : undefined);
     if (this.bursts.length > 0) return true;
     if (h) {
       this.start(h.x, h.z);
       return true;
     }
     const spots = life.streetMood.spots;
-    const i = life.streetMood.grid.nearest(at.x, at.z, 60, (j) => life.distance(spots[j].x, spots[j].z) > 8 && !life.inSight(spots[j].x, spots[j].z));
+    // Out of view where it bursts: at the kerb, not the shop door.
+    const kerb = (j: number): Kerb => kerbOf(spots[j].x, spots[j].z, spots[j].outX, spots[j].outZ, this.kerb);
+    const i = life.streetMood.grid.nearest(at.x, at.z, 60, (j) => {
+      if (life.distance(spots[j].x, spots[j].z) <= 8) return false;
+      if (!life.stage) return true;
+      const k = kerb(j);
+      return !this.inSight(k.x, k.z);
+    });
     if (i < 0) return false;
-    const s = spots[i];
-    const k = kerbOf(s.x, s.z, s.outX, s.outZ, this.kerb);
+    const k = kerb(i);
     this.start(k.x, k.z);
     return true;
   }
+
+  /** Would a burst at (x, z) show while the title stages it: the kids put down round it, the column, the wet? */
+  private readonly inSight = (x: number, z: number): boolean => this.life.inSight(x, z, SIGHT_MARGIN);
 
   private start(x: number, z: number): Burst {
     const life = this.life;
