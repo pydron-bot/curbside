@@ -1,0 +1,161 @@
+/* --- The pause menu's MAP (ui/fullMap.ts): a sheet as big as the safe area --- */
+#fullmap.ui-sheet .ui-card {
+  width: 100%;
+  height: 100%;
+}
+
+.fullmap-head {
+  gap: 6px;
+  padding: 6px 6px 6px 18px;
+}
+
+.fullmap-head h2 {
+  margin-right: 0;
+}
+
+.fullmap-where {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--neon-cyan);
+  font: italic 900 13px/1 var(--display-font);
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fullmap-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 700 10.5px/1 var(--hud-font);
+  letter-spacing: 0.08em;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.6;
+}
+
+.fullmap-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.fullmap-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fullmap-btn:hover,
+.fullmap-keybtn.on {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.fullmap-keybtn {
+  width: auto;
+  padding: 0 12px;
+  border-radius: 22px;
+  font: italic 900 12px/1 var(--display-font);
+  letter-spacing: 0.08em;
+}
+
+.fullmap-keybtn.on {
+  color: var(--neon-cyan);
+}
+
+.fullmap-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0 0 16px 16px;
+}
+
+.fullmap-body canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.fullmap-body canvas.dragging {
+  cursor: grabbing;
+}
+
+/* What the markers are: over the map's corner, toggled by KEY. */
+.fullmap-key {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: grid;
+  gap: 4px;
+  max-width: min(260px, 45%);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(8 8 14 / 0.84);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  font: 700 11.5px/1.2 var(--hud-font);
+}
+
+.fullmap-key[hidden] {
+  display: none;
+}
+
+.fullmap-key div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fullmap-key i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.8);
+  color: #111;
+  font: 900 10px/1 system-ui, sans-serif;
+  font-style: normal;
+}
+
+@media (max-width: 720px) {
+  .fullmap-hint {
+    visibility: hidden;
+  }
+}
+
+@media (max-height: 360px) {
+  .fullmap-head {
+    padding: 3px 4px 3px 14px;
+  }
+
+  .fullmap-btn,
+  #fullmap .sheet-close {
+    width: 40px;
+    height: 40px;
+  }
+
+  .fullmap-key {
+    font-size: 10.5px;
+    gap: 2px;
+    padding: 6px 8px;
+  }
+}

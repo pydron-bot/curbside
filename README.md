@@ -77,7 +77,7 @@ How each system works, its API and its budget: one file per system in
 | [map-files.md](docs/systems/map-files.md) | Map files: the format (`mapFile.ts`), reading and canonical writing, limits, loading an island from one (`mapIsland.ts`), Low Key's file and the generator |
 | [effects-and-camera.md](docs/systems/effects-and-camera.md) | Particles, marks, debris, fake lights, camera, hit-stop, weather, budgets, low-res smoke; named mayhem (stamps); the best-moment picture |
 | [destruction-test.md](docs/systems/destruction-test.md) | Breachable walls and Rapier rubble (off by default) and its device numbers |
-| [ui.md](docs/systems/ui.md) | Title highlights, observe mode |
+| [ui.md](docs/systems/ui.md) | The pause menu and its MAP (the full map), title highlights, observe mode |
 | [testing.md](docs/systems/testing.md) | Smoke test; tuning harnesses (`tools/tune/`) |
 
 Other docs: [docs/HANDOFF.md](docs/HANDOFF.md) (current state and open work),
