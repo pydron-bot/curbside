@@ -275,7 +275,38 @@ export function buildIslanders(island: LowKeyIsland, seed = island.seed): Island
   // The rest of the locals who don't work.
   const IDLE = ['Retired', 'Retired', 'Retired', 'Between jobs', 'Works from home', 'Fishing guide'];
   for (const p of people) if (p.role === 'local' && p.job < 0) p.title = pick(IDLE, rand);
+  islandLooks(people, seed);
   return people;
+}
+
+/**
+ * The island's own touches on everyone's look, from a stream of their own
+ * (so the roster and its names don't move): sunglasses, visors, bucket hats
+ * and bandanas, loud florals on the tourists, and bucket hats on the people
+ * who work the water.
+ */
+function islandLooks(people: Islander[], seed: number): void {
+  const rand = mulberry32((seed ^ 0x2c71b9) >>> 0);
+  for (const p of people) {
+    const look = p.outfit.look;
+    if (!look) continue;
+    const tourist = p.role === 'tourist';
+    // The stocky body's own hair is its ball cap: no second hat over it.
+    const capped = p.body === 'ped_stocky' && look.hair === 0;
+    if (rand() < (tourist ? 0.45 : 0.2)) look.face = 1;
+    if (rand() < (tourist ? 0.3 : 0.06)) look.pattern = 5;
+    const water = /fish|marina|boat|dive|bait|charter|dock/i.test(p.title);
+    if (capped) continue;
+    const r = rand();
+    if (water && r < 0.55) look.hat = 5;
+    else if (look.hat === 0 || look.hat === 1) {
+      // Beanies are rare in the Keys: most become a visor, a bucket hat or a bandana.
+      if (r < (tourist ? 0.12 : 0.08)) look.hat = 4;
+      else if (r < (tourist ? 0.2 : 0.14)) look.hat = 5;
+      else if (r < (tourist ? 0.22 : 0.19)) look.hat = 6;
+      else if (look.hat === 1) look.hat = 0;
+    }
+  }
 }
 
 /** Is `hour` (0..24) inside [from, to), where `to` may run past 24? */

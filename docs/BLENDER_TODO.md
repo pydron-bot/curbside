@@ -81,11 +81,13 @@ contracts:
 - **Crowd variants** (0.43.0): the crowd bodies (player, player_f, ped_*)
   carry extra hair, hats and bags, each part tagged `variant` = group × 256
   + a mask of the options it shows in (group 0 hair: 0 own, 1 crop, 2 afro,
-  3 bun, 4 bald, 5 long; 1 hat: 0 none, 1 beanie, 2 ball cap, 3 sun hat;
-  2 back: 0 own, 1 backpack, 2 shoulder bag, 3 none). Each person shows one
+  3 bun, 4 bald, 5 long; 1 hat: 0 none, 1 beanie, 2 ball cap, 3 sun hat,
+  4 visor, 5 bucket hat, 6 bandana; 2 back: 0 own, 1 backpack, 2 shoulder
+  bag, 3 none; 3 face: 0 none, 1 sunglasses). Each person shows one
   option per group (characterModel.ts folds the rest away in the vertex
   shader), so the budget counts the most one person can show. Hats and bags
-  use the `accent` palette slot.
+  use the `accent` palette slot; sunglasses the fixed-colour `*_lens` slot
+  (the coat body's `*_badge` is its collar).
 
 ## 1. Character animation clips (highest value)
 

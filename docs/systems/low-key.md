@@ -253,7 +253,11 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   shift one in three), wake and sleep, a share of free time spent out, a
   temper, a body, an outfit (tourists louder, sun hats and bags; shop,
   motel and marina staff in their place's shirt on shift and on the way,
-  `outfitAt`), and a height and build (a scale on the model's root).
+  `outfitAt`), and a height and build (a scale on the model's root). The
+  island's own touches come from a stream of their own (`islandLooks`, so
+  the roster doesn't move): sunglasses (45% of tourists, 20% of locals),
+  visors, bucket hats and bandanas in place of most beanies, loud florals
+  (pattern 5) on 30% of tourists, bucket hats on those who work the water.
   `whereAt(p, hour, day)` says home, work or out (who's out is steady per
   half-hour). `IslanderRoster` (main.ts `islanders`, on `__ub`) tracks who
   is on the street and the day count (`clock`). Population's

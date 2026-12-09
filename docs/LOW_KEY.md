@@ -123,9 +123,8 @@ add:
 
 - **Height and build**: a per-person scale (height 0.92–1.08, width
   0.9–1.15), an instance scale, nearly free.
-- **Island parts** (Blender, the characters.py variants): fishing cap,
-  visor, bandana, sunglasses, a loud shirt pattern (florals/palms in the
-  accent colour, in `CROWD_PATTERN_GLSL`).
+- **Island parts** (done): bucket hat, visor, bandana, sunglasses (a face
+  group), a loud floral shirt pattern (`CROWD_PATTERN_GLSL` 5).
 - **Looks follow roles**: staff of one shop share its colours (the dive
   shop's teal tees), the roadworker wears hi-vis, police and fire their
   uniforms off shift too, tourists the sun hats, backpacks and loud shirts.
