@@ -1,9 +1,9 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
-import { generateLowKey } from '../src/world/lowKey';
 import { graphRoadblockSpot } from '../src/systems/graphRoadblock';
 
 describe('roadblocks on Low Key', () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const g = island.graph;
   const p = { x: 0, z: 0, tx: 0, tz: 1 };
   const nowhere = { minX: 1e6, maxX: 1e6 + 1, minZ: 1e6, maxZ: 1e6 + 1 };

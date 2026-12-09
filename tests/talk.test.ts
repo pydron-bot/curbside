@@ -1,12 +1,12 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/game/barks';
 import { buildIslanders, islandPlaces } from '../src/game/islanders';
 import { Conversation, TIP, acquaintance, threatOutcome, visitCue } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
 import { TALK_CUES } from '../src/game/talkTypes';
-import { generateLowKey } from '../src/world/lowKey';
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 const people = buildIslanders(island);
 let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

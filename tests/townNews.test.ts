@@ -1,3 +1,4 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { Barks, NEWS_BUBBLE, fits } from '../src/game/barks';
@@ -10,9 +11,8 @@ import { NEWS_LINES } from '../src/game/newsLines';
 import { Conversation } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
 import { NEWS_KINDS, SHELF, TOLD_OUT, TownNews, areaName, watchNews, whenSaid } from '../src/game/townNews';
-import { generateLowKey } from '../src/world/lowKey';
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 const people = buildIslanders(island);
 const places = islandPlaces(island);
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);

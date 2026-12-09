@@ -6,7 +6,7 @@ import { crowdSpot } from '../src/world/streetSpots';
 import { SIDEWALK_W } from '../src/world/lowKey';
 
 describe("A ring of onlookers on Low Key's 3 m sidewalks", () => {
-  const { island } = buildIslandWorld(1337);
+  const { island } = buildIslandWorld();
   const g = island.graph;
   const walks = buildWalks(g, SIDEWALK_W / 2);
 

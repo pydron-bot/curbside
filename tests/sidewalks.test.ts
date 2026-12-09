@@ -1,12 +1,13 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { advanceWalk, buildWalks, faceAlong, fleeWalk, nearestWalk, walkOnward, walkSpot, walkTarget } from '../src/systems/sidewalks';
 import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
-import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
+import { SIDEWALK_W } from '../src/world/lowKey';
 import { mulberry32 } from '../src/world/random';
 
 describe("Low Key's sidewalks", () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const g = island.graph;
   const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
   const w = buildWalks(g, SIDEWALK_W / 2, (x, z) => water.wet(x, z));

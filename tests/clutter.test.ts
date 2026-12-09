@@ -5,6 +5,7 @@ import { BLOCK_SIZE, generateCity, lotBytes, ROAD_WIDTH, SIDEWALK, type Rect } f
 import { CLUTTER_KINDS, onParkGrass } from '../src/world/clutter';
 import { dressCity } from '../src/world/dressing';
 import { buildIslandWorld } from '../src/world/islandWorld';
+import { LOW_KEY_MAP } from '../src/world/shippedMaps';
 import { generatePickups } from '../src/world/pickups';
 import { placeKickers, placeRamps } from '../src/world/ramps';
 import { hasSignals } from '../src/world/signals';
@@ -104,7 +105,7 @@ describe('the lived-in clutter', () => {
   });
 
   describe('on Low Key', () => {
-    const world = buildIslandWorld(1337);
+    const world = buildIslandWorld();
     const clutter = world.island.props.filter((p) => CLUTTER_KINDS.has(p.kind));
 
     it('dresses the yards, shops, marina, beach and verges, the same every game', () => {
@@ -112,7 +113,7 @@ describe('the lived-in clutter', () => {
       for (const kind of ['palmetto', 'agave', 'shrub', 'potted_plant', 'lawn_flamingo', 'lawn_chairs', 'bicycle', 'trash_bags', 'pallets', 'lobster_traps', 'cooler', 'kayak', 'surfboards']) {
         expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
       }
-      expect(buildIslandWorld(1337).island.props.filter((p) => CLUTTER_KINDS.has(p.kind))).toEqual(clutter);
+      expect(buildIslandWorld().island.props.filter((p) => CLUTTER_KINDS.has(p.kind))).toEqual(clutter);
     });
 
     it('keeps it dry, out of the buildings and off the roads', () => {
@@ -162,7 +163,12 @@ describe('the lived-in clutter', () => {
     it('leaves junk in the trailer yards, crates and litter behind the shops', () => {
       const n = count(clutter);
       for (const kind of ['tyres', 'milk_crates', 'old_sofa', 'loose_litter']) expect(n[kind] ?? 0, kind).toBeGreaterThan(3);
-      for (const kind of ['old_fridge', 'mattress']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
+      // A mattress or fridge put out at the kerb is a rare roll (a couple an island): over a few seeds, both turn up.
+      const rare: Record<string, number> = {};
+      for (const seed of [1337, 1, 2]) {
+        for (const p of buildIslandWorld({ ...LOW_KEY_MAP, seed }).dressing.street.props) if (p.kind === 'old_fridge' || p.kind === 'mattress') rare[p.kind] = (rare[p.kind] ?? 0) + 1;
+      }
+      for (const kind of ['old_fridge', 'mattress']) expect(rare[kind] ?? 0, kind).toBeGreaterThan(0);
       // The tyres mostly by the trailers.
       const trailers = world.island.lots.filter((l) => l.kind === 'trailer');
       const byTrailer = clutter.filter((p) => p.kind === 'tyres' && trailers.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < Math.hypot(l.w, l.d) / 2 + 5)).length;

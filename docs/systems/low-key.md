@@ -19,6 +19,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   wanders (mostly straight on), `stepToward`/`distancesTo` route (Dijkstra,
   cached per goal). `nearest`/`onRoad` answer "where am I" from a spatial
   hash of the centreline segments. No allocation in the per-step queries.
+- **From a map file** (0.58.0): the game plays `maps/lowkey.json`
+  (`buildIslandWorld(LOW_KEY_MAP)`); the generator below wrote it, and
+  `finishIsland` (lamp heads, collision, road ends, bounds) is shared by
+  both. Format and loading: [map-files.md](map-files.md).
 - **The island** (`world/lowKey.ts`, tested in `tests/lowKey.test.ts`): a
   curvilinear frame along a curving spine (`s` along, `t` to its left).
   The coast is the spine offset by smooth half-widths with noise, rounded

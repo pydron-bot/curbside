@@ -64,7 +64,7 @@ describe('the City station and hospital buildings', () => {
   });
 
   it('leaves Low Key (no blocks) as it places them', () => {
-    const island = buildIslandWorld(1337).city;
+    const island = buildIslandWorld().city;
     const before = { station: island.station, hospital: island.hospital, n: island.buildings.length };
     carveCivic(island);
     expect({ station: island.station, hospital: island.hospital, n: island.buildings.length }).toEqual(before);
@@ -74,7 +74,7 @@ describe('the City station and hospital buildings', () => {
 
 describe('hospitalDoor', () => {
   it('faces from the doors out to the kerb bay', () => {
-    for (const h of [placeHospital(city), placeHospital(plain), placeHospital(buildIslandWorld(1337).city)]) {
+    for (const h of [placeHospital(city), placeHospital(plain), placeHospital(buildIslandWorld().city)]) {
       const d = hospitalDoor(h);
       const fx = Math.sin(d.heading);
       const fz = Math.cos(d.heading);

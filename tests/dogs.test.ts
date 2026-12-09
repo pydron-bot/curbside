@@ -1,8 +1,9 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { CHASE_LEASH, CHASE_TIME, DogPack, FLEE_TIME, type Dog, type DogCar, type DogRunner, type DogWorld } from '../src/systems/dogs';
 import { cornerPoint, useWalks } from '../src/systems/crowd';
 import { buildWalks } from '../src/systems/sidewalks';
-import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
+import { SIDEWALK_W } from '../src/world/lowKey';
 import { generateCity } from '../src/world/city';
 import { random } from './helpers';
 
@@ -174,7 +175,7 @@ describe('stray dogs', () => {
   });
 
   it("on Low Key trot the sidewalks, over the roads at the junctions, and find one again after a scare", () => {
-    const island = generateLowKey(1337);
+    const island = lowKeyIsland();
     const g = island.graph;
     const walks = buildWalks(g, SIDEWALK_W / 2);
     useWalks(walks);

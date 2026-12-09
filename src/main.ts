@@ -255,7 +255,7 @@ const CAMERA_ATTRACT = [34, 46] as const;
 const NEAR_MISS_DIST = 3.4;
 const NEAR_MISS_SPEED = 10;
 /** Low Key, the island (docs/LOW_KEY.md), when this page plays it: its world in place of the grid city's. */
-const lowKey = ISLAND ? buildIslandWorld(1337) : null;
+const lowKey = ISLAND ? buildIslandWorld() : null;
 if (lowKey) useMapPainter(islandMapPainter(lowKey.island));
 /** Low Key's traffic lights, and its drivers on the road graph (systems/laneDriver.ts) in place of the grid. */
 const graphSignals = lowKey ? new GraphSignals(lowKey.island.graph) : null;

@@ -1,0 +1,438 @@
+/**
+ * Map files: a whole map as data (docs/MAP_FORMAT.md). The file stores what
+ * an author decides (roads, land, lots, pads, piers, props, places); what
+ * the game can work out from that (lanes, collision, lamp heads, bounds) is
+ * derived at load (world/mapIsland.ts).
+ *
+ * Reading never throws: anything malformed is dropped with a reason in
+ * `problems`, and a file that isn't a map at all (or is too big to play)
+ * reads as null. Writing is canonical (fixed key order, entries one per
+ * line in file order, numbers rounded), so the same map always writes the
+ * same bytes and a commit's diff reads as the edits.
+ *
+ * Pure: no three.js, no DOM.
+ */
+import type { RoadKind } from './roadGraph';
+import type { LotKind } from './lowKey';
+import { STREET_PROP_KINDS, type StreetPropKind } from './streetProps';
+
+export const MAP_FORMAT = 'curbside-map';
+export const MAP_VERSION = 1;
+/** A map's roads, land and lots must fit in this square (2 × 2 km), m. */
+export const MAP_MAX_EXTENT = 2000;
+/** Caps a shared map can't pass (the iPhone's budget). */
+export const MAP_LIMITS = { nodes: 400, edges: 600, lots: 1500, pads: 1500, props: 12000, surfaces: 64, polyPoints: 4000 } as const;
+
+export type Pt = [number, number];
+
+export interface MapNode {
+  id: string;
+  x: number;
+  z: number;
+  /** Traffic lights. */
+  control?: 'signal';
+}
+
+export interface MapEdge {
+  id: string;
+  a: string;
+  b: string;
+  /** Points the centreline passes through between a and b, in order. */
+  via?: Pt[];
+  style: RoadKind;
+  /** Kerb to kerb, m (the median included). */
+  width: number;
+  median?: number;
+  /** Lanes a→b and b→a (equal until one-way roads: docs/MAP_FORMAT.md stage 2). */
+  lanes: [number, number];
+  /** Speed limit, m/s. */
+  speed?: number;
+}
+
+export interface MapSurface {
+  id: string;
+  kind: 'land';
+  ground: 'grass' | 'sand';
+  /** A closed outline. */
+  poly: Pt[];
+}
+
+export interface MapLot {
+  id: string;
+  kind: LotKind;
+  /** Footprint centre; the front faces (sin rot, cos rot). */
+  x: number;
+  z: number;
+  rot: number;
+  w: number;
+  d: number;
+  h: number;
+  /** Palette indices (lowKey.ts WALLS, ROOFS). */
+  wall: number;
+  roof: number;
+  /** The shop sign's name (lowKey.ts SIGNS), if any. */
+  sign?: string;
+  /** 0..1, small variations. */
+  seed: number;
+}
+
+export interface MapPad {
+  x: number;
+  z: number;
+  rot: number;
+  w: number;
+  d: number;
+  bays: boolean;
+}
+
+export interface MapPier {
+  id: string;
+  x: number;
+  z: number;
+  rot: number;
+  length: number;
+  width: number;
+  lamp: boolean;
+}
+
+export interface MapBoat {
+  x: number;
+  z: number;
+  rot: number;
+  length: number;
+  paint: number;
+}
+
+export interface MapSlip {
+  pier: string;
+  side: 1 | -1;
+  x: number;
+  z: number;
+  rot: number;
+}
+
+export interface MapProp {
+  kind: StreetPropKind;
+  x: number;
+  z: number;
+  heading: number;
+  scale: number;
+}
+
+export interface MapSpot {
+  x: number;
+  z: number;
+  heading: number;
+}
+
+export interface MapBay extends MapSpot {}
+
+export interface MapStation extends MapSpot {
+  bays: MapBay[];
+}
+
+export interface MapPlaces {
+  spawn: MapSpot;
+  police?: MapStation;
+  fire?: MapStation & { frontX: number; frontZ: number };
+  hospital?: MapStation & { bayX: number; bayZ: number };
+}
+
+export interface MapFile {
+  format: typeof MAP_FORMAT;
+  version: typeof MAP_VERSION;
+  /** Saves are kept per map id. */
+  id: string;
+  name: string;
+  author: string;
+  /** Seeds what the game scatters at load (street furniture, clutter, parked cars). */
+  seed: number;
+  surfaces: MapSurface[];
+  roads: { nodes: MapNode[]; edges: MapEdge[] };
+  lots: MapLot[];
+  pads: MapPad[];
+  piers: MapPier[];
+  boats: MapBoat[];
+  slips: MapSlip[];
+  props: MapProp[];
+  /** Cars parked at the start of a life. */
+  parking: MapSpot[];
+  places: MapPlaces;
+}
+
+export interface MapRead {
+  map: MapFile | null;
+  problems: string[];
+}
+
+const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
+const LOT_KINDS: readonly LotKind[] = ['house', 'trailer', 'shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital'];
+const ID = /^[A-Za-z0-9_.-]{1,40}$/;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Read a map file (text or parsed JSON). Never throws. */
+export function parseMapFile(input: unknown): MapRead {
+  const problems: string[] = [];
+  let raw = input;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return { map: null, problems: ['not JSON'] };
+    }
+  }
+  if (!isObj(raw) || raw.format !== MAP_FORMAT) return { map: null, problems: ['not a Curbside map'] };
+  if (raw.version !== MAP_VERSION) return { map: null, problems: [`map version ${String(raw.version)} isn't one this build reads`] };
+  const id = typeof raw.id === 'string' && ID.test(raw.id) ? raw.id : null;
+  if (!id) return { map: null, problems: ['the map has no usable id'] };
+
+  // A list section: each entry checked, the bad ones dropped with a reason.
+  const list = <T>(key: string, cap: number, read: (o: Obj, i: number) => T | string): T[] => {
+    const v = raw[key as keyof typeof raw];
+    if (v === undefined) return [];
+    if (!Array.isArray(v)) {
+      problems.push(`${key}: not a list`);
+      return [];
+    }
+    if (v.length > cap) problems.push(`${key}: ${v.length} entries, over the cap of ${cap}`);
+    const out: T[] = [];
+    v.forEach((e, i) => {
+      if (!isObj(e)) return void problems.push(`${key}[${i}]: not an object`);
+      const r = read(e, i);
+      if (typeof r === 'string') problems.push(`${key}[${i}]: ${r}`);
+      else out.push(r);
+    });
+    return out;
+  };
+  const ids = new Map<string, Set<string>>();
+  const fresh = (group: string, v: unknown): string | null => {
+    if (typeof v !== 'string' || !ID.test(v)) return null;
+    const seen = ids.get(group) ?? new Set<string>();
+    ids.set(group, seen);
+    if (seen.has(v)) return null;
+    seen.add(v);
+    return v;
+  };
+  const pt = (v: unknown): Pt | null => (Array.isArray(v) && v.length === 2 && num(v[0]) && num(v[1]) ? [v[0], v[1]] : null);
+  const pts = (v: unknown, min: number): Pt[] | null => {
+    if (!Array.isArray(v) || v.length < min || v.length > MAP_LIMITS.polyPoints) return null;
+    const out: Pt[] = [];
+    for (const p of v) {
+      const q = pt(p);
+      if (!q) return null;
+      out.push(q);
+    }
+    return out;
+  };
+  const spot = (o: unknown): MapSpot | null => (isObj(o) && num(o.x) && num(o.z) && num(o.heading) ? { x: o.x, z: o.z, heading: o.heading } : null);
+  const nums = (o: Obj, keys: readonly string[]): string | null => {
+    for (const k of keys) if (!num(o[k])) return `${k} isn't a number`;
+    return null;
+  };
+
+  const surfaces = list<MapSurface>('surfaces', MAP_LIMITS.surfaces, (o) => {
+    const sid = fresh('surface', o.id);
+    if (!sid) return 'missing or repeated id';
+    if (o.kind !== 'land') return `unknown kind ${String(o.kind)}`;
+    if (o.ground !== 'grass' && o.ground !== 'sand') return `unknown ground ${String(o.ground)}`;
+    const poly = pts(o.poly, 3);
+    if (!poly) return 'poly needs 3 or more [x, z] points';
+    return { id: sid, kind: 'land', ground: o.ground, poly };
+  });
+
+  const roadsRaw = isObj(raw.roads) ? raw.roads : {};
+  const nodesIn = Array.isArray(roadsRaw.nodes) ? roadsRaw.nodes : [];
+  const edgesIn = Array.isArray(roadsRaw.edges) ? roadsRaw.edges : [];
+  const nodes: MapNode[] = [];
+  nodesIn.slice(0, MAP_LIMITS.nodes).forEach((o, i) => {
+    if (!isObj(o)) return void problems.push(`roads.nodes[${i}]: not an object`);
+    const nid = fresh('node', o.id);
+    if (!nid) return void problems.push(`roads.nodes[${i}]: missing or repeated id`);
+    if (!num(o.x) || !num(o.z)) return void problems.push(`roads.nodes[${i}]: x, z must be numbers`);
+    nodes.push(o.control === 'signal' ? { id: nid, x: o.x, z: o.z, control: 'signal' } : { id: nid, x: o.x, z: o.z });
+  });
+  if (nodesIn.length > MAP_LIMITS.nodes) problems.push(`roads.nodes: over the cap of ${MAP_LIMITS.nodes}`);
+  const nodeIds = ids.get('node') ?? new Set<string>();
+  const edges: MapEdge[] = [];
+  edgesIn.slice(0, MAP_LIMITS.edges).forEach((o, i) => {
+    const where = `roads.edges[${i}]`;
+    if (!isObj(o)) return void problems.push(`${where}: not an object`);
+    const eid = fresh('edge', o.id);
+    if (!eid) return void problems.push(`${where}: missing or repeated id`);
+    if (typeof o.a !== 'string' || !nodeIds.has(o.a) || typeof o.b !== 'string' || !nodeIds.has(o.b)) return void problems.push(`${where}: a and b must be node ids`);
+    if (o.a === o.b && !Array.isArray(o.via)) return void problems.push(`${where}: a loop needs via points`);
+    if (!ROAD_STYLES.includes(o.style as RoadKind)) return void problems.push(`${where}: unknown style ${String(o.style)}`);
+    const bad = nums(o, ['width']);
+    if (bad || (o.width as number) <= 0) return void problems.push(`${where}: width must be a positive number`);
+    const lanes = Array.isArray(o.lanes) && o.lanes.length === 2 && o.lanes.every((n) => Number.isInteger(n) && n >= 1 && n <= 4) ? (o.lanes as [number, number]) : null;
+    if (!lanes) return void problems.push(`${where}: lanes must be [a→b, b→a], 1 to 4 each`);
+    if (lanes[0] !== lanes[1]) return void problems.push(`${where}: lanes must match both ways (one-way roads come later)`);
+    const via = o.via === undefined ? undefined : pts(o.via, 1);
+    if (via === null) return void problems.push(`${where}: via must be [x, z] points`);
+    const e: MapEdge = { id: eid, a: o.a, b: o.b, style: o.style as RoadKind, width: o.width as number, lanes };
+    if (via) e.via = via;
+    if (num(o.median) && o.median > 0) e.median = o.median;
+    if (num(o.speed) && o.speed > 0) e.speed = o.speed;
+    edges.push(e);
+  });
+  if (edgesIn.length > MAP_LIMITS.edges) problems.push(`roads.edges: over the cap of ${MAP_LIMITS.edges}`);
+
+  const lots = list<MapLot>('lots', MAP_LIMITS.lots, (o) => {
+    const lid = fresh('lot', o.id);
+    if (!lid) return 'missing or repeated id';
+    if (!LOT_KINDS.includes(o.kind as LotKind)) return `unknown kind ${String(o.kind)}`;
+    const bad = nums(o, ['x', 'z', 'rot', 'w', 'd', 'h', 'wall', 'roof', 'seed']);
+    if (bad) return bad;
+    const l: MapLot = { id: lid, kind: o.kind as LotKind, x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, h: o.h as number, wall: o.wall as number, roof: o.roof as number, seed: o.seed as number };
+    if (typeof o.sign === 'string' && o.sign.length > 0) l.sign = o.sign.slice(0, 24);
+    return l;
+  });
+  const pads = list<MapPad>('pads', MAP_LIMITS.pads, (o) => nums(o, ['x', 'z', 'rot', 'w', 'd']) ?? { x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, bays: o.bays === true });
+  const piers = list<MapPier>('piers', MAP_LIMITS.pads, (o) => {
+    const pid = fresh('pier', o.id);
+    if (!pid) return 'missing or repeated id';
+    return nums(o, ['x', 'z', 'rot', 'length', 'width']) ?? { id: pid, x: o.x as number, z: o.z as number, rot: o.rot as number, length: o.length as number, width: o.width as number, lamp: o.lamp === true };
+  });
+  const pierIds = ids.get('pier') ?? new Set<string>();
+  const boats = list<MapBoat>('boats', MAP_LIMITS.pads, (o) => nums(o, ['x', 'z', 'rot', 'length', 'paint']) ?? { x: o.x as number, z: o.z as number, rot: o.rot as number, length: o.length as number, paint: o.paint as number });
+  const slips = list<MapSlip>('slips', MAP_LIMITS.pads, (o) => {
+    if (typeof o.pier !== 'string' || !pierIds.has(o.pier)) return 'pier must be a pier id';
+    if (o.side !== 1 && o.side !== -1) return 'side must be 1 or -1';
+    return nums(o, ['x', 'z', 'rot']) ?? { pier: o.pier, side: o.side, x: o.x as number, z: o.z as number, rot: o.rot as number };
+  });
+  const props = list<MapProp>('props', MAP_LIMITS.props, (o) => {
+    if (!(STREET_PROP_KINDS as readonly string[]).includes(o.kind as string)) return `unknown kind ${String(o.kind)}`;
+    return nums(o, ['x', 'z', 'heading']) ?? { kind: o.kind as StreetPropKind, x: o.x as number, z: o.z as number, heading: o.heading as number, scale: num(o.scale) && o.scale > 0 ? o.scale : 1 };
+  });
+  const parking = list<MapSpot>('parking', MAP_LIMITS.pads, (o) => spot(o) ?? 'x, z, heading must be numbers');
+
+  const placesRaw = isObj(raw.places) ? raw.places : {};
+  const spawn = spot(placesRaw.spawn);
+  if (!spawn) return { map: null, problems: [...problems, 'places.spawn: the map needs a spawn'] };
+  const places: MapPlaces = { spawn };
+  const station = (key: string): MapStation | null => {
+    const o = placesRaw[key];
+    if (o === undefined) return null;
+    const s = spot(o);
+    if (!s || !isObj(o)) return void problems.push(`places.${key}: x, z, heading must be numbers`), null;
+    const bays = Array.isArray(o.bays) ? o.bays.map(spot).filter((b): b is MapSpot => b !== null) : [];
+    return { ...s, bays };
+  };
+  const police = station('police');
+  if (police) places.police = police;
+  const fire = station('fire');
+  const fireRaw = placesRaw.fire;
+  if (fire && isObj(fireRaw)) {
+    if (num(fireRaw.frontX) && num(fireRaw.frontZ)) places.fire = { ...fire, frontX: fireRaw.frontX, frontZ: fireRaw.frontZ };
+    else problems.push('places.fire: frontX, frontZ must be numbers');
+  }
+  const hospital = station('hospital');
+  const hosRaw = placesRaw.hospital;
+  if (hospital && isObj(hosRaw)) {
+    if (num(hosRaw.bayX) && num(hosRaw.bayZ)) places.hospital = { ...hospital, bayX: hosRaw.bayX, bayZ: hosRaw.bayZ };
+    else problems.push('places.hospital: bayX, bayZ must be numbers');
+  }
+
+  const map: MapFile = {
+    format: MAP_FORMAT,
+    version: MAP_VERSION,
+    id,
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 40) : id,
+    author: typeof raw.author === 'string' ? raw.author.slice(0, 60) : '',
+    seed: num(raw.seed) ? Math.floor(raw.seed) : 1,
+    surfaces,
+    roads: { nodes, edges },
+    lots,
+    pads,
+    piers,
+    boats,
+    slips,
+    props,
+    parking,
+    places,
+  };
+  const ext = mapExtent(map);
+  if (ext.maxX - ext.minX > MAP_MAX_EXTENT || ext.maxZ - ext.minZ > MAP_MAX_EXTENT) {
+    return { map: null, problems: [...problems, `the map is ${Math.round(ext.maxX - ext.minX)} × ${Math.round(ext.maxZ - ext.minZ)} m, over ${MAP_MAX_EXTENT} × ${MAP_MAX_EXTENT}`] };
+  }
+  return { map, problems };
+}
+
+/** What the map covers: its land, roads and lots (no margin), m. */
+export function mapExtent(map: MapFile): { minX: number; minZ: number; maxX: number; maxZ: number } {
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  const add = (x: number, z: number) => {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  };
+  for (const s of map.surfaces) for (const [x, z] of s.poly) add(x, z);
+  for (const n of map.roads.nodes) add(n.x, n.z);
+  for (const e of map.roads.edges) for (const [x, z] of e.via ?? []) add(x, z);
+  for (const l of map.lots) add(l.x, l.z);
+  add(map.places.spawn.x, map.places.spawn.z);
+  return { minX, minZ, maxX, maxZ };
+}
+
+// --- Writing ---
+
+/** Positions and sizes to the centimetre, angles to a ten-thousandth of a radian. */
+const cm = (v: number) => Math.round(v * 100) / 100;
+const rad = (v: number) => Math.round(v * 1e4) / 1e4;
+const pt2 = ([x, z]: Pt): Pt => [cm(x), cm(z)];
+/** Keys in this order, each value as written (rounded already). */
+const line = (o: Obj): string => JSON.stringify(o);
+const block = (rows: string[], indent: string): string => (rows.length ? `[\n${rows.map((r) => `${indent}  ${r}`).join(',\n')}\n${indent}]` : '[]');
+const spotOut = (s: MapSpot) => ({ x: cm(s.x), z: cm(s.z), heading: rad(s.heading) });
+const stationOut = (s: MapStation) => ({ ...spotOut(s), bays: s.bays.map(spotOut) });
+
+/** The map as canonical text. */
+export function serializeMapFile(map: MapFile): string {
+  const nodes = map.roads.nodes.map((n) => line(n.control ? { id: n.id, x: cm(n.x), z: cm(n.z), control: n.control } : { id: n.id, x: cm(n.x), z: cm(n.z) }));
+  const edges = map.roads.edges.map((e) => {
+    const o: Obj = { id: e.id, a: e.a, b: e.b, style: e.style, width: cm(e.width) };
+    if (e.median) o.median = cm(e.median);
+    o.lanes = e.lanes;
+    if (e.speed) o.speed = cm(e.speed);
+    if (e.via?.length) o.via = e.via.map(pt2);
+    return line(o);
+  });
+  const places: Obj = { spawn: spotOut(map.places.spawn) };
+  if (map.places.police) places.police = stationOut(map.places.police);
+  if (map.places.fire) places.fire = { ...stationOut(map.places.fire), frontX: cm(map.places.fire.frontX), frontZ: cm(map.places.fire.frontZ) };
+  if (map.places.hospital) places.hospital = { ...stationOut(map.places.hospital), bayX: cm(map.places.hospital.bayX), bayZ: cm(map.places.hospital.bayZ) };
+  const sections: Array<[string, string]> = [
+    ['format', JSON.stringify(MAP_FORMAT)],
+    ['version', String(MAP_VERSION)],
+    ['id', JSON.stringify(map.id)],
+    ['name', JSON.stringify(map.name)],
+    ['author', JSON.stringify(map.author)],
+    ['seed', String(map.seed)],
+    ['places', `{\n${Object.entries(places).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }`],
+    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, ground: s.ground, poly: s.poly.map(pt2) })), '  ')],
+    ['roads', `{\n    "nodes": ${block(nodes, '    ')},\n    "edges": ${block(edges, '    ')}\n  }`],
+    [
+      'lots',
+      block(
+        map.lots.map((l) => {
+          const o: Obj = { id: l.id, kind: l.kind, x: cm(l.x), z: cm(l.z), rot: rad(l.rot), w: cm(l.w), d: cm(l.d), h: cm(l.h), wall: l.wall, roof: l.roof };
+          if (l.sign) o.sign = l.sign;
+          o.seed = rad(l.seed);
+          return line(o);
+        }),
+        '  ',
+      ),
+    ],
+    ['pads', block(map.pads.map((p) => line({ x: cm(p.x), z: cm(p.z), rot: rad(p.rot), w: cm(p.w), d: cm(p.d), bays: p.bays })), '  ')],
+    ['piers', block(map.piers.map((p) => line({ id: p.id, x: cm(p.x), z: cm(p.z), rot: rad(p.rot), length: cm(p.length), width: cm(p.width), lamp: p.lamp })), '  ')],
+    ['boats', block(map.boats.map((b) => line({ x: cm(b.x), z: cm(b.z), rot: rad(b.rot), length: cm(b.length), paint: b.paint })), '  ')],
+    ['slips', block(map.slips.map((s) => line({ pier: s.pier, side: s.side, x: cm(s.x), z: cm(s.z), rot: rad(s.rot) })), '  ')],
+    ['parking', block(map.parking.map((s) => line(spotOut(s))), '  ')],
+    ['props', block(map.props.map((p) => line(p.scale === 1 ? { kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading) } : { kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading), scale: rad(p.scale) })), '  ')],
+  ];
+  return `{\n${sections.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`;
+}

@@ -669,8 +669,6 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
 
   // --- Street props ---
   const props: StreetProp[] = [];
-  const lamps: number[] = [];
-  const solids: Rect[] = [];
   const prop = (kind: StreetPropKind, x: number, z: number, heading: number, scale = 1) => props.push({ kind, x, z, heading, scale, phase: rand() * 10, eastWest: false });
   const clearOfLots = (x: number, z: number, r: number) => !boxes.some((b) => len2(b.cx - x, b.cz - z) < Math.max(b.hx, b.hz) + r + 1 && obbOverlap(b, { cx: x, cz: z, hx: r, hz: r, rot: 0 }));
   const padHit = (x: number, z: number) => pads.some((p) => obbOverlap({ cx: p.x, cz: p.z, hx: p.w / 2, hz: p.d / 2, rot: p.rot }, { cx: x, cz: z, hx: 0.6, hz: 0.6, rot: 0 }));
@@ -694,9 +692,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
             const dx = -P.tz * side;
             const dz = P.tx * side;
             prop('streetlamp', P.x - dx * 0.3, P.z - dz * 0.3, headingOf(dx, dz));
-            lamps.push(P.x + dx * (LAMP_ARM - 0.3), P.z + dz * (LAMP_ARM - 0.3));
           }
-          solids.push({ minX: P.x - 0.3, minZ: P.z - 0.3, maxX: P.x + 0.3, maxZ: P.z + 0.3 });
         }
       }
     }
@@ -710,8 +706,6 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
       const x = P.x + nx * off, z = P.z + nz * off;
       if (!onLand(x, z, 1) || !roadClear(x, z, 0.3)) continue;
       prop('streetlamp', x, z, headingOf(-nx, -nz));
-      lamps.push(x - nx * LAMP_ARM, z - nz * LAMP_ARM);
-      solids.push({ minX: x - 0.3, minZ: z - 0.3, maxX: x + 0.3, maxZ: z + 0.3 });
     }
     for (let s = ra + 20; s < E.length - rb; s += 45 + rand() * 40) {
       graph.centre(e, s, P);
@@ -755,12 +749,41 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
   parked.length = 0;
   parked.push(...parkedKept);
 
-  // --- Collision ---
-  const obstacles: Rect[] = [
-    ...boxes.map(obbRect),
-    ...trees.map((t) => ({ minX: t.x - 0.4, minZ: t.z - 0.4, maxX: t.x + 0.4, maxZ: t.z + 0.4 })),
-    ...solids,
-  ];
+  // Spawn: on the boulevard near the middle, heading east.
+  const mid = F.at(L * 0.45, -BOULEVARD_W / 4 - BOULEVARD_MEDIAN / 4);
+  const md = F.dir(L * 0.45);
+  const spawn: ParkSpot = { x: mid.x, z: mid.z, heading: headingOf(md.x, md.z) };
+
+  return finishIsland({ seed, graph, coast, beach, lots, pads, piers, boats, slips, props, parked, spawn, police: stations.police, fire: stations.fire, hospital: stations.hospital });
+}
+
+/** What an island is made of: the rest (lamp heads, collision, the causeways' ends, bounds) follows from it. */
+export type IslandParts = Omit<LowKeyIsland, 'lamps' | 'obstacles' | 'roadEnds' | 'bounds'>;
+
+/** Trees and palms stand on a trunk (collision), m either side. */
+const TRUNK_HALF = 0.4;
+/** A street lamp's post, m either side. */
+const POST_HALF = 0.3;
+const TREE_KINDS: ReadonlySet<string> = new Set(['palm', 'tree_round', 'tree_tall']);
+
+/**
+ * The island from its parts, as the generator and a map file (world/mapIsland.ts) both build it:
+ * lamp heads off the street lamps' arms and the piers' ends, collision (the
+ * lots' walls, trunks, lamp posts, a barrier across each causeway's far
+ * end), and the bounds with a margin.
+ */
+export function finishIsland(parts: IslandParts): LowKeyIsland {
+  const { graph, coast, lots, piers, props } = parts;
+  const lamps: number[] = [];
+  const obstacles: Rect[] = lots.map((l) => obbRect({ cx: l.x, cz: l.z, hx: l.w / 2, hz: l.d / 2, rot: l.rot }));
+  for (const p of props) {
+    if (TREE_KINDS.has(p.kind)) obstacles.push({ minX: p.x - TRUNK_HALF, minZ: p.z - TRUNK_HALF, maxX: p.x + TRUNK_HALF, maxZ: p.z + TRUNK_HALF });
+    else if (p.kind === 'streetlamp') {
+      // The arm reaches out the way the lamp faces.
+      lamps.push(p.x + Math.sin(p.heading) * LAMP_ARM, p.z + Math.cos(p.heading) * LAMP_ARM);
+      obstacles.push({ minX: p.x - POST_HALF, minZ: p.z - POST_HALF, maxX: p.x + POST_HALF, maxZ: p.z + POST_HALF });
+    }
+  }
   // Barriers across the causeways' far ends (the mainland's bridges are out): a
   // line across the road just short of its end, a little past either edge.
   const roadEnds: LowKeyIsland['roadEnds'] = [];
@@ -772,30 +795,22 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     roadEnds.push({ x: P.x, z: P.z, heading, width: E.width });
     obstacles.push(obbRect({ cx: P.x, cz: P.z, hx: E.width / 2 + ROAD_END_OVER, hz: 0.5, rot: heading }));
   }
-
   // Lamps at the piers' ends.
   for (const p of piers) {
     if (!p.lamp) continue;
     lamps.push(p.x + Math.sin(p.rot) * (p.length - 1), p.z + Math.cos(p.rot) * (p.length - 1));
   }
-
-  // Spawn: on the boulevard near the middle, heading east.
-  const mid = F.at(L * 0.45, -BOULEVARD_W / 4 - BOULEVARD_MEDIAN / 4);
-  const md = F.dir(L * 0.45);
-  const spawn: ParkSpot = { x: mid.x, z: mid.z, heading: headingOf(md.x, md.z) };
-
-  const all = [...coastPts];
-  for (const n of graph.nodes) all.push(n.x, n.z);
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-  for (let i = 0; i < all.length; i += 2) {
-    minX = Math.min(minX, all[i]);
-    maxX = Math.max(maxX, all[i]);
-    minZ = Math.min(minZ, all[i + 1]);
-    maxZ = Math.max(maxZ, all[i + 1]);
-  }
+  const add = (x: number, z: number) => {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  };
+  for (let i = 0; i < coast.length; i += 2) add(coast[i], coast[i + 1]);
+  for (const n of graph.nodes) add(n.x, n.z);
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
-
-  return { seed, graph, coast, beach, lots, pads, piers, boats, slips, props, lamps, parked, spawn, roadEnds, police: stations.police, fire: stations.fire, hospital: stations.hospital, obstacles, bounds };
+  return { ...parts, lamps, obstacles, roadEnds, bounds };
 }
 
 /** The police station takes the boulevard shop nearest this far east of the spawn, the fire station one on the north side this far west, m. */

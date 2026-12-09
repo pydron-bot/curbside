@@ -4,7 +4,7 @@ import { Boats, poseAt } from '../src/systems/boats';
 import { LOOP_STEP } from '../src/world/seaside';
 
 describe("Low Key's seaside plan", () => {
-  const world = buildIslandWorld(1337);
+  const world = buildIslandWorld();
   const { water } = world;
   const plan = world.seaside;
 
@@ -87,7 +87,7 @@ describe('Boats under way', () => {
     expect(a.z).toBeCloseTo(b.z, 3);
   });
   it('puts in at the marina now and then, lies there a while, then backs out and goes round again', () => {
-    const world = buildIslandWorld(1337);
+    const world = buildIslandWorld();
     const docked = world.seaside.loops.filter((l) => l.dock);
     expect(docked.length).toBeGreaterThanOrEqual(1);
     for (const l of docked) {

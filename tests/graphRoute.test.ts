@@ -1,9 +1,9 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
-import { generateLowKey } from '../src/world/lowKey';
 import { graphRoute } from '../src/ui/graphRoute';
 
 describe('the radar route on Low Key', () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const g = island.graph;
   const out: number[] = [];
   const p = { x: 0, z: 0, tx: 0, tz: 1 };

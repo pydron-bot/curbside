@@ -1,3 +1,4 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { buildCitizens } from '../src/game/citizens';
 import { CITY_TALK_LINES } from '../src/game/cityTalkLines';
@@ -11,9 +12,8 @@ import { TALK_LINES } from '../src/game/talkLines';
 import { TownNews } from '../src/game/townNews';
 import { planBuildings } from '../src/world/buildingPlans';
 import { generateCity } from '../src/world/city';
-import { generateLowKey } from '../src/world/lowKey';
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 const keyPeople = buildIslanders(island);
 const keyPlaces = islandPlaces(island);
 const city = generateCity(1337);

@@ -11,7 +11,7 @@ import type { RoadHit } from '../src/world/roadGraph';
 import { inFrontOf } from '../src/world/shopSpots';
 
 describe("Low Key's places for the pavement scenes", () => {
-  const world = buildIslandWorld(1337);
+  const world = buildIslandWorld();
   const { island, water } = world;
   const g = island.graph;
   const hit: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
@@ -118,7 +118,7 @@ describe("Low Key's places for the pavement scenes", () => {
 });
 
 describe("Low Key's pigeon perches", () => {
-  const world = buildIslandWorld(1337);
+  const world = buildIslandWorld();
   const { island, water } = world;
 
   it('perches flocks inside a car park, or on a wide pier\'s deck, never in the water', () => {

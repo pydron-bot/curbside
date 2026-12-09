@@ -1,12 +1,13 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { bakeIslandField } from '../src/world/islandField';
 import { placeIslandExtras } from '../src/world/islandExtras';
 import { islandWater } from '../src/world/islandWater';
-import { generateLowKey, SIGN_RESPRAY } from '../src/world/lowKey';
+import { SIGN_RESPRAY } from '../src/world/lowKey';
 import { inShop } from '../src/world/landmarks';
 
 describe("Low Key's pickups, ramps and respray", () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const field = bakeIslandField(island.coast, island.beach, island.bounds);
   const water = islandWater(island, field);
   const x = placeIslandExtras(island, (a, b) => water.wet(a, b));
@@ -62,7 +63,7 @@ describe("Low Key's pickups, ramps and respray", () => {
 
 describe('the starter crates', () => {
   it('are on the spawn side of the road', () => {
-    const island = generateLowKey(1337);
+    const island = lowKeyIsland();
     const field = bakeIslandField(island.coast, island.beach, island.bounds);
     const water = islandWater(island, field);
     const x = placeIslandExtras(island, (a, b) => water.wet(a, b));

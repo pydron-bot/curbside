@@ -1,9 +1,10 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { FLOCK_DROP, MAX_FLOCKS, Pigeons, SETTLE_RANGE, usePigeonSpots, type Pigeon, type PigeonThreat, type PigeonWorld } from '../src/systems/pigeons';
 import { buildWalks, walkSpot } from '../src/systems/sidewalks';
 import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
-import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
+import { SIDEWALK_W } from '../src/world/lowKey';
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, generateCity, type BlockKind } from '../src/world/city';
 import { random } from './helpers';
 
@@ -148,7 +149,7 @@ describe('pigeons', () => {
   });
 
   it('on Low Key, flocks land on the sidewalks, never out on the water', () => {
-    const island = generateLowKey(1337);
+    const island = lowKeyIsland();
     const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
     const walks = buildWalks(island.graph, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
     usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));

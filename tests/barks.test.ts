@@ -1,11 +1,11 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { BARK_LINES } from '../src/game/barkLines';
 import { BARK_CUES } from '../src/game/barkTypes';
 import { BARK_GAP, Barks, MAX_BUBBLES, PERSON_GAP, fillLine, fits } from '../src/game/barks';
 import { TEMPERS, buildIslanders } from '../src/game/islanders';
-import { generateLowKey } from '../src/world/lowKey';
 
-const people = buildIslanders(generateLowKey(1337));
+const people = buildIslanders(lowKeyIsland());
 let seed = 7;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 

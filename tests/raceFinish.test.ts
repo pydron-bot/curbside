@@ -3,7 +3,7 @@ import { buildIslandWorld } from '../src/world/islandWorld';
 import { finishLine, overLine } from '../src/game/scenes/streetRaces';
 
 describe("Low Key's street races finish at a line", () => {
-  const { island } = buildIslandWorld(1337);
+  const { island } = buildIslandWorld();
   const g = island.graph;
 
   it('puts the line across the middle of a long enough road, 280–520 m on, the leader\'s way', () => {

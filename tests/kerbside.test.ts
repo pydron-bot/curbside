@@ -1,8 +1,9 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RoadGraph, laneEdge, laneOf } from '../src/world/roadGraph';
 import { KERB_CAR, KERB_VAN, inLane, kerbAhead, kerbOffset, kerbPose, lotDoors, midBlock, nearestDoor, newKerb, pickKerb, useKerbs } from '../src/world/kerbside';
 import { buildIslandWorld } from '../src/world/islandWorld';
-import { generateLowKey, LOW_KEY_AREAS, lowKeyAreaOf, SIDEWALK_W } from '../src/world/lowKey';
+import { LOW_KEY_AREAS, lowKeyAreaOf, SIDEWALK_W } from '../src/world/lowKey';
 import { graphTurfBorders, isGang } from '../src/systems/turfWar';
 import { sameLane } from '../src/systems/trafficScenes';
 import { createDriver } from '../src/systems/traffic';
@@ -27,7 +28,7 @@ function street(): RoadGraph {
   );
 }
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 
 afterEach(() => useKerbs(null));
 
@@ -182,7 +183,7 @@ describe("Low Key's turf borders", () => {
 });
 
 describe("Low Key's bus stops", () => {
-  const world = buildIslandWorld(1337);
+  const world = buildIslandWorld();
   const g = world.island.graph;
   const stops = world.dressing.street.busStops;
 

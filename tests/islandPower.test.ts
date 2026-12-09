@@ -1,9 +1,9 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
-import { generateLowKey } from '../src/world/lowKey';
 import { placePowerLines } from '../src/world/islandPower';
 
 describe("Low Key's power lines", () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const p = placePowerLines(island, () => true);
 
   it('stand poles down the streets, off the road, wired to their neighbours', () => {

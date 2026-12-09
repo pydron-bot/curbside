@@ -1,13 +1,14 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { GraphSignals } from '../src/world/graphSignals';
 import { bakeIslandField } from '../src/world/islandField';
 import { dressIsland, signalHead } from '../src/world/islandDressing';
 import { islandWater } from '../src/world/islandWater';
-import { generateLowKey, insidePoly } from '../src/world/lowKey';
+import { insidePoly } from '../src/world/lowKey';
 import type { Pose } from '../src/world/roadGraph';
 
 describe("Low Key's set dressing (the §16 models)", () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const field = bakeIslandField(island.coast, island.beach, island.bounds);
   const water = islandWater(island, field);
   const d = dressIsland(island, water);

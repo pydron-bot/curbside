@@ -106,10 +106,13 @@ export class RoadGraph {
   minZ = Infinity;
   maxX = -Infinity;
   maxZ = -Infinity;
+  /** The specs the edges were built from (their via points: map files write these, not the samples). */
+  readonly specs: readonly EdgeSpec[];
   private cells = new Map<number, number[]>();
   private distCache = new Map<number, Float64Array>();
 
   constructor(nodes: readonly NodeSpec[], edges: readonly EdgeSpec[]) {
+    this.specs = edges;
     for (const n of nodes) this.nodes.push({ x: n.x, z: n.z, signal: !!n.signal, edges: [], radius: 0 });
     for (const e of edges) this.addEdge(e);
     for (const n of this.nodes) {

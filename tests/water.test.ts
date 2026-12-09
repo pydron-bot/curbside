@@ -1,7 +1,7 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { BAIL_AFTER, SINK_DEPTH, SINK_SECONDS, SWIM_DEPTH, Sinking, WADE_OUT, standHeight, swimsAt, type SinkSim } from '../src/systems/water';
 import { CAR_DEPTH, islandWater } from '../src/world/islandWater';
-import { generateLowKey } from '../src/world/lowKey';
 import { bakeIslandField, coastDistance } from '../src/world/islandField';
 
 const car = (x: number, vx = 10): { sim: SinkSim } => ({ sim: { x, z: 0, y: 0, vx, vz: 0, yawRate: 0, airborne: false } });
@@ -63,7 +63,7 @@ describe('sinking cars', () => {
 });
 
 describe('Low Key water', () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const field = bakeIslandField(island.coast, island.beach, island.bounds);
   const water = islandWater(island, field);
 

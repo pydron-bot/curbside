@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.58.0',
+    date: '2026-12-09',
+    title: 'Map Files',
+    notes: [
+      'Low Key now loads from a map file: the first step towards making your own maps and sharing them.',
+      'The palms down the boulevard\'s middle are solid now, like every other tree, and the island\'s junk lands in slightly different places.',
+    ],
+  },
+  {
     version: '0.57.1',
     date: '2026-12-09',
     title: 'Island Time',

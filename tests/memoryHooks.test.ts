@@ -1,3 +1,4 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { CLOSE_WITNESS, FEAR, FEAR_CLOSE, IslandMemoryHooks } from '../src/game/islandMemoryHooks';
@@ -6,9 +7,8 @@ import { IslanderRoster, buildIslanders, islandPlaces } from '../src/game/island
 import type { CrowdPed } from '../src/game/population';
 import { Conversation, openingCue } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
-import { generateLowKey } from '../src/world/lowKey';
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 const people = buildIslanders(island);
 /** Someone with family or workmates (their circle hears of it). */
 const victim = people.find((p) => people.some((q) => q.id !== p.id && q.home === p.home && q.last === p.last))!;

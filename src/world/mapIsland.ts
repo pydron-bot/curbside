@@ -1,0 +1,120 @@
+/**
+ * A map file as the island the game plays (world/lowKey.ts's shapes), and
+ * back: `islandFromMap` builds the road graph and finishes the island
+ * (lamp heads, collision, the causeways' ends, bounds: lowKey.ts
+ * finishIsland); `mapFromIsland` writes a generated island out as a map
+ * file (how `maps/lowkey.json` was made, tests/mapFiles.test.ts).
+ *
+ * Pure: no three.js.
+ */
+import { finishIsland, SIGNS, type LowKeyIsland, type Lot } from './lowKey';
+import { mulberry32 } from './random';
+import { RoadGraph, type EdgeSpec, type NodeSpec } from './roadGraph';
+import { MAP_FORMAT, MAP_VERSION, type MapFile, type MapSpot, type Pt } from './mapFile';
+
+const flat = (poly: readonly Pt[]): Float32Array => {
+  const out = new Float32Array(poly.length * 2);
+  poly.forEach(([x, z], i) => {
+    out[i * 2] = x;
+    out[i * 2 + 1] = z;
+  });
+  return out;
+};
+const pairs = (a: ArrayLike<number>): Pt[] => {
+  const out: Pt[] = [];
+  for (let i = 0; i + 1 < a.length; i += 2) out.push([a[i], a[i + 1]]);
+  return out;
+};
+const spot = (s: MapSpot) => ({ x: s.x, z: s.z, heading: s.heading });
+
+/** The island a map file describes. Its first grass outline is the coast, its first sand the beach. */
+export function islandFromMap(map: MapFile): LowKeyIsland {
+  const nodeIndex = new Map(map.roads.nodes.map((n, i) => [n.id, i]));
+  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal' }));
+  const edges: EdgeSpec[] = map.roads.edges.map((e) => ({
+    a: nodeIndex.get(e.a)!,
+    b: nodeIndex.get(e.b)!,
+    via: e.via?.map(([x, z]) => ({ x, z })),
+    kind: e.style,
+    width: e.width,
+    median: e.median ?? 0,
+    lanes: e.lanes[0],
+    speed: e.speed,
+  }));
+  const land = map.surfaces.find((s) => s.kind === 'land' && s.ground === 'grass');
+  const sand = map.surfaces.find((s) => s.kind === 'land' && s.ground === 'sand');
+  const signIndex = new Map(SIGNS.map((s, i) => [s.name, i]));
+  const lots: Lot[] = map.lots.map((l) => ({ kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed }));
+  const pierIndex = new Map(map.piers.map((p, i) => [p.id, i]));
+  // Blink phases aren't map data: seeded here.
+  const phase = mulberry32(map.seed ^ 0x9a5e);
+  const { police, fire, hospital } = map.places;
+  return finishIsland({
+    seed: map.seed,
+    graph: new RoadGraph(nodes, edges),
+    coast: flat(land?.poly ?? []),
+    beach: flat(sand?.poly ?? []),
+    lots,
+    pads: map.pads.map((p) => ({ ...p })),
+    piers: map.piers.map(({ id: _id, ...p }) => p),
+    boats: map.boats.map((b) => ({ ...b })),
+    slips: map.slips.map((s) => ({ pier: pierIndex.get(s.pier)!, side: s.side, x: s.x, z: s.z, rot: s.rot })),
+    props: map.props.map((p) => ({ kind: p.kind, x: p.x, z: p.z, heading: p.heading, scale: p.scale, phase: phase() * 10, eastWest: false })),
+    parked: map.parking.map(spot),
+    spawn: spot(map.places.spawn),
+    police: police ? { ...spot(police), bays: police.bays.map(spot) } : null,
+    fire: fire ? { ...spot(fire), bays: fire.bays.map(spot), frontX: fire.frontX, frontZ: fire.frontZ } : null,
+    hospital: hospital ? { ...spot(hospital), bays: hospital.bays.map(spot), bayX: hospital.bayX, bayZ: hospital.bayZ } : null,
+  });
+}
+
+/**
+ * A generated island as a map file (before buildIslandWorld dresses it: the
+ * dressing, extras and clutter are placed again at load). Road edges keep
+ * the points their curves were built through, not the samples.
+ */
+export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: string; author?: string }): MapFile {
+  const g = island.graph;
+  return {
+    format: MAP_FORMAT,
+    version: MAP_VERSION,
+    id: meta.id,
+    name: meta.name,
+    author: meta.author ?? '',
+    seed: island.seed,
+    places: {
+      spawn: spot(island.spawn),
+      ...(island.police ? { police: { ...spot(island.police), bays: (island.police.bays ?? []).map(spot) } } : {}),
+      ...(island.fire ? { fire: { ...spot(island.fire), bays: (island.fire.bays ?? []).map(spot), frontX: island.fire.frontX, frontZ: island.fire.frontZ } } : {}),
+      ...(island.hospital ? { hospital: { ...spot(island.hospital), bays: (island.hospital.bays ?? []).map(spot), bayX: island.hospital.bayX, bayZ: island.hospital.bayZ } } : {}),
+    },
+    surfaces: [
+      { id: 'island', kind: 'land', ground: 'grass', poly: pairs(island.coast) },
+      ...(island.beach.length >= 6 ? [{ id: 'beach', kind: 'land' as const, ground: 'sand' as const, poly: pairs(island.beach) }] : []),
+    ],
+    roads: {
+      nodes: g.nodes.map((n, i) => (n.signal ? { id: `n${i}`, x: n.x, z: n.z, control: 'signal' as const } : { id: `n${i}`, x: n.x, z: n.z })),
+      edges: g.edges.map((e, i) => {
+        const via = g.specs[i]?.via;
+        return {
+          id: `e${i}`,
+          a: `n${e.a}`,
+          b: `n${e.b}`,
+          style: e.kind,
+          width: e.width,
+          ...(e.median ? { median: e.median } : {}),
+          lanes: [e.lanes, e.lanes] as [number, number],
+          speed: e.speed,
+          ...(via?.length ? { via: via.map((p): Pt => [p.x, p.z]) } : {}),
+        };
+      }),
+    },
+    lots: island.lots.map((l, i) => ({ id: `L${i}`, kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, ...(l.sign >= 0 ? { sign: SIGNS[l.sign].name } : {}), seed: l.seed })),
+    pads: island.pads.map((p) => ({ ...p })),
+    piers: island.piers.map((p, i) => ({ id: `pier${i}`, ...p })),
+    boats: island.boats.map((b) => ({ ...b })),
+    slips: island.slips.map((s) => ({ pier: `pier${s.pier}`, side: s.side as 1 | -1, x: s.x, z: s.z, rot: s.rot })),
+    parking: island.parked.map(spot),
+    props: island.props.map((p) => ({ kind: p.kind, x: p.x, z: p.z, heading: p.heading, scale: p.scale })),
+  };
+}

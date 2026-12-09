@@ -5,6 +5,7 @@
  * over one arm (never through the junction), and a soak of people and lane
  * drivers round a busy signalled crossroads and a plain one.
  */
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { createVehicleState, stepVehicle, VEHICLE_SPECS, type VehicleState } from '../src/entities/vehicle';
 import { pedObstacleWidth, spawnPed, stepCrowdPed, useWalks, type PedAgent } from '../src/systems/crowd';
@@ -16,7 +17,7 @@ import { buildCrosswalks, crossingClear, crossingPoint, stopLineBack, type Cross
 import { GraphSignals } from '../src/world/graphSignals';
 import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
-import { generateLowKey, SIDEWALK_W } from '../src/world/lowKey';
+import { SIDEWALK_W } from '../src/world/lowKey';
 import { mulberry32 } from '../src/world/random';
 import { RoadGraph, type RoadHit } from '../src/world/roadGraph';
 
@@ -46,7 +47,7 @@ function inRoad(g: RoadGraph, x: number, z: number): string | null {
 }
 
 describe("Low Key's crossings", () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const g = island.graph;
   const water = islandWater(island, bakeIslandField(island.coast, island.beach, island.bounds));
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => water.wet(x, z));

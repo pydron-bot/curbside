@@ -174,8 +174,12 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   owner's whole-map files: Low Key from a file, one map engine with
   bridges and overpasses, content as map data with a starter set for Low
   Key, a graph map editor, The City converted, player maps; plan agreed
-  with the owner 2026-12-09, written up in `docs/MAP_FORMAT.md` from
-  stage 1).
+  with the owner 2026-12-09: [MAP_FORMAT.md](MAP_FORMAT.md)).
+  **0.58.0** (branch `claude/map-files`), stage 1: map files
+  ([map-files.md](systems/map-files.md)); Low Key boots from
+  `maps/lowkey.json`, written from the generator. Next is stage 2 (one map
+  engine, one-way and closed roads, junction controls, then 2b bridges and
+  overpasses).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

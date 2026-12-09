@@ -39,7 +39,7 @@ src/entities  vehicle physics (no three.js)
 src/game      player, population, heat, progression (progress*.ts), modes/ (Chaos Run, activities), scenes/ (city life)
 src/systems   gameplay rules, mostly pure and tested (traffic, crowd, police, weapons, missions, scene rules)
 src/render    camera rig, meshes, dynamic resolution
-src/world     city, roads, props, map edits (maps/city.json)
+src/world     city, roads, props, map edits (maps/city.json), map files (maps/lowkey.json)
 src/ui        title/pause/settings menus, touch controls, HUD, radar, radio card, CSS
 src/audio     synthesised sound and music (pure models + Web Audio voices)
 tests/        vitest
@@ -72,6 +72,7 @@ How each system works, its API and its budget: one file per system in
 | [city-stations.md](docs/systems/city-stations.md) | The City's police station and hospital buildings (forecourt bays, the look), ambulances out of the hospital |
 | [npc-actions.md](docs/systems/npc-actions.md) | The townsfolk acting on what they think of you: dragged out of your car (road-ragers, grudges), a hand up, tip-offs, keeping quiet, grasses, the car kicked in, family wading in, pickpockets |
 | [low-key.md](docs/systems/low-key.md) | Low Key, the island map: the road graph (curved roads), the island's generator, land and lamp fields, its drawing, areas, radar, water (sinking cars, swimming), map choice and its save |
+| [map-files.md](docs/systems/map-files.md) | Map files: the format (`mapFile.ts`), reading and canonical writing, limits, loading an island from one (`mapIsland.ts`), Low Key's file and the generator |
 | [effects-and-camera.md](docs/systems/effects-and-camera.md) | Particles, marks, debris, fake lights, camera, hit-stop, weather, budgets, low-res smoke; named mayhem (stamps); the best-moment picture |
 | [destruction-test.md](docs/systems/destruction-test.md) | Breachable walls and Rapier rubble (off by default) and its device numbers |
 | [ui.md](docs/systems/ui.md) | Title highlights, observe mode |
@@ -83,4 +84,5 @@ Other docs: [docs/HANDOFF.md](docs/HANDOFF.md) (current state and open work),
 wave 3), [docs/BLENDER_TODO.md](docs/BLENDER_TODO.md) (GLB contracts),
 [docs/BACKLOG.md](docs/BACKLOG.md) (scoped items with file:line findings),
 [docs/STORY.md](docs/STORY.md), [docs/CRED.md](docs/CRED.md),
-[docs/W3A_CITY.md](docs/W3A_CITY.md), [docs/W3D_MAP.md](docs/W3D_MAP.md).
+[docs/W3A_CITY.md](docs/W3A_CITY.md), [docs/W3D_MAP.md](docs/W3D_MAP.md),
+[docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) (the map files plan and its stages).

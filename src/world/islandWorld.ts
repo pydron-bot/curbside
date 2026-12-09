@@ -1,5 +1,5 @@
 /**
- * Low Key as the game boots it: the island (world/lowKey.ts), its baked
+ * Low Key as the game boots it: the island (its map file, world/mapIsland.ts), its baked
  * land and sand fields, its lamp table, and the shapes the rest of the game
  * already takes for the city: a City (no grid blocks: its buildings are
  * the island's, rotated, so the obstacles carry an `obb`), a Dressing (the
@@ -10,7 +10,10 @@ import type { City } from './city';
 import type { Dressing } from './dressing';
 import { buildLampField, type LampField } from './lampField';
 import { bakeIslandField, type IslandField } from './islandField';
-import { LOW_KEY_AREAS, generateLowKey, lowKeyAreaOf, type LowKeyIsland } from './lowKey';
+import { LOW_KEY_AREAS, lowKeyAreaOf, type LowKeyIsland } from './lowKey';
+import type { MapFile } from './mapFile';
+import { islandFromMap } from './mapIsland';
+import { LOW_KEY_MAP } from './shippedMaps';
 import { useAreas } from './districts';
 import { islandWater, type IslandWater } from './islandWater';
 import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
@@ -83,8 +86,10 @@ const ARCHETYPES: VehicleArchetype[] = ['sedan', 'sedan', 'compact', 'compact', 
 /** A food cart stands at least this far from any of the island's props (a palm's trunk, a lamp), m. */
 const CART_CLEAR = 3.5;
 
-export function buildIslandWorld(seed = 1337): IslandWorld {
-  const island = generateLowKey(seed);
+/** The island world a map file describes (Low Key's, shipped, by default). */
+export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
+  const island = islandFromMap(map);
+  const seed = map.seed;
   const field = bakeIslandField(island.coast, island.beach, island.bounds);
   const b = island.bounds;
   const lamps = buildLampField(island.lamps, b.minX, b.minZ, b.maxX, b.maxZ);

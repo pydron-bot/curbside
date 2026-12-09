@@ -1,3 +1,4 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { IslanderRoster, buildIslanders, islandPlaces } from '../src/game/islanders';
 import { DELTA, EASE_PER_DAY, F_HEARD, F_ROBBED, F_TALKED, IslanderMemory, SPREAD, moodOf, rosterSignature } from '../src/game/islanderMemory';
@@ -6,9 +7,8 @@ import { TALK_LINES } from '../src/game/talkLines';
 import { BARK_LINES } from '../src/game/barkLines';
 import { fits } from '../src/game/barks';
 import { loadSave } from '../src/game/progressSave';
-import { generateLowKey } from '../src/world/lowKey';
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 const people = buildIslanders(island);
 const fresh = () => {
   const roster = new IslanderRoster(people, islandPlaces(island));
@@ -71,7 +71,7 @@ describe('islander memory', () => {
     expect(b.memory.has(withFamily.id, F_ROBBED)).toBe(true);
     expect(b.roster.dischargeAt[7]).toBeCloseTo(a.roster.dischargeAt[7], 1);
     expect(b.memory.load({ ...loaded, sig: 'other' })).toBe(false);
-    expect(rosterSignature(people)).toBe(rosterSignature(buildIslanders(generateLowKey(1337))));
+    expect(rosterSignature(people)).toBe(rosterSignature(buildIslanders(lowKeyIsland())));
   });
 
   it('opens a conversation by what they remember', () => {

@@ -1,8 +1,8 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { IslanderRoster, buildIslanders, fullName, islandPlaces, outfitAt, whereAt, within, worksOn } from '../src/game/islanders';
-import { generateLowKey } from '../src/world/lowKey';
 
-const island = generateLowKey(1337);
+const island = lowKeyIsland();
 const people = buildIslanders(island);
 const locals = people.filter((p) => p.role === 'local');
 const tourists = people.filter((p) => p.role === 'tourist');
@@ -16,7 +16,7 @@ describe('Low Key islanders', () => {
   });
 
   it('are the same people from the same island', () => {
-    const again = buildIslanders(generateLowKey(1337));
+    const again = buildIslanders(lowKeyIsland());
     expect(again.map(fullName)).toEqual(people.map(fullName));
     expect(again.map((p) => p.outfit)).toEqual(people.map((p) => p.outfit));
   });

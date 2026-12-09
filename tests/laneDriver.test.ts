@@ -1,9 +1,9 @@
+import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { VEHICLE_BODIES, VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import { driveLanes, laneHooks, newRoute, routeFrom } from '../src/systems/laneDriver';
 import { createDriver, type Obstacle } from '../src/systems/traffic';
 import { GraphSignals } from '../src/world/graphSignals';
-import { generateLowKey } from '../src/world/lowKey';
 import { mulberry32 } from '../src/world/random';
 import { RoadGraph, type RoadHit } from '../src/world/roadGraph';
 
@@ -34,7 +34,7 @@ function carOn(g: RoadGraph, x: number, z: number, heading: number, seed = 1) {
 }
 
 describe('lane drivers on Low Key', () => {
-  const island = generateLowKey(1337);
+  const island = lowKeyIsland();
   const g = island.graph;
   const signals = new GraphSignals(g);
 
