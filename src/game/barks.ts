@@ -20,6 +20,8 @@ export const PERSON_GAP = 12;
 /** A bubble shows this long, s: a base plus a little per character so longer lines can be read. */
 const SHOW_BASE = 2.2;
 const SHOW_PER_CHAR = 0.045;
+/** Lines anyone said lately that nobody else repeats while another fits. */
+const RECENT = 8;
 /** A line in the speaker's own temper is picked this many times as often as an anyone line. */
 const OWN_TEMPER = 3;
 
@@ -69,6 +71,9 @@ export class Barks {
   private readonly lastLine: Int32Array;
   private time = 0;
   private lastAny = -Infinity;
+  /** The last RECENT lines anyone said (keys, a ring): a busy street doesn't echo one line round the crowd. */
+  private readonly recent = new Int32Array(RECENT).fill(-1);
+  private recentAt = 0;
   /** Lines said so far, for tuning. */
   said = 0;
 
@@ -112,16 +117,20 @@ export class Barks {
     if (!this.canSpeak(id, urgent)) return null;
     const p = this.people[id];
     const lines = this.bank[cue];
-    // One weighted pass: own-temper lines count OWN_TEMPER, anyone lines 1; never the line they said last.
+    // One weighted pass: own-temper lines count OWN_TEMPER, anyone lines 1; never the line they said
+    // last, nor (while there's anything else) one somebody said a moment ago.
     let pick = -1;
-    let total = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (!fits(line, p, hour)) continue;
-      if (this.lastLine[id] === key(cue, i)) continue;
-      const w = line.temper ? OWN_TEMPER : 1;
-      total += w;
-      if (this.rand() * total < w) pick = i;
+    for (let pass = 0; pass < 2 && pick < 0; pass++) {
+      let total = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!fits(line, p, hour)) continue;
+        const k = key(cue, i);
+        if (this.lastLine[id] === k || (pass === 0 && this.recent.includes(k))) continue;
+        const w = line.temper ? OWN_TEMPER : 1;
+        total += w;
+        if (this.rand() * total < w) pick = i;
+      }
     }
     if (pick < 0) return null;
     const text = fillLine(lines[pick].text, p, hour);
@@ -130,6 +139,8 @@ export class Barks {
     this.lastAt[id] = this.time;
     this.lastAny = this.time;
     this.lastLine[id] = key(cue, pick);
+    this.recent[this.recentAt] = key(cue, pick);
+    this.recentAt = (this.recentAt + 1) % RECENT;
     this.said++;
     return bubble;
   }

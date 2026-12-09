@@ -1,5 +1,5 @@
 /**
- * Talking to Low Key's islanders (docs/LOW_KEY.md, *Talking*): one
+ * Talking to the townsfolk (Low Key's islanders, the city's people; docs/LOW_KEY.md, *Talking*): one
  * conversation at a time, the player's choices and the islander's answers.
  * Pure: game/islandTalk.ts opens and closes it, ui/talkPanel.ts shows it.
  *
@@ -10,10 +10,9 @@
  * housemate or a neighbour (the nearest other home).
  */
 import { fillLine, fits } from './barks';
-import type { Islander } from './islanders';
+import type { Islander, Place } from './islanders';
 import type { TalkBank, TalkCue, TalkLine, TalkRel } from './talkTypes';
 import { F_HEARD, F_HOSPITAL, F_HURT, F_ROBBED, F_TALKED, F_THREATENED, F_WITNESS, type Mood } from './islanderMemory';
-import { SIGNS, type Lot } from '../world/lowKey';
 
 export type TalkChoice = 'chat' | 'island' | 'about' | 'work' | 'tip' | 'threaten' | 'bye';
 
@@ -87,7 +86,7 @@ export function walletOf(p: Islander, rand: () => number): number {
 }
 
 /** Someone `p` knows, and how; null if nobody (a lone tourist in a motel room still has neighbours, so rare). */
-export function acquaintance(people: readonly Islander[], lots: readonly Lot[], p: Islander, rand: () => number): { other: Islander; rel: TalkRel } | null {
+export function acquaintance(people: readonly Islander[], lots: readonly Place[], p: Islander, rand: () => number): { other: Islander; rel: TalkRel } | null {
   const family: Islander[] = [];
   const coworkers: Islander[] = [];
   for (const q of people) {
@@ -115,14 +114,14 @@ export function acquaintance(people: readonly Islander[], lots: readonly Lot[], 
   return { other: list[Math.floor(rand() * list.length)], rel };
 }
 
-/** A place worth a word: any business's name ("SHRIMP HUT", "the marina"). */
-function spotName(lots: readonly Lot[], rand: () => number): string {
-  for (let t = 0; t < 30; t++) {
-    const l = lots[Math.floor(rand() * lots.length)];
-    if (l.kind === 'boathouse') return 'the marina';
-    if (l.kind === 'shop' && l.sign >= 0) return SIGNS[l.sign].name;
+/** A place worth a word: any named place ("SHRIMP HUT", "the marina", "Garza's Deli"). */
+function spotName(places: readonly Place[], rand: () => number): string {
+  for (let t = 0; t < 40; t++) {
+    const spot = places[Math.floor(rand() * places.length)].spot;
+    if (spot) return spot;
   }
-  return 'the marina';
+  for (const p of places) if (p.spot) return p.spot;
+  return 'the corner shop';
 }
 
 export class Conversation {
@@ -133,7 +132,7 @@ export class Conversation {
   constructor(
     private readonly bank: TalkBank,
     private readonly people: readonly Islander[],
-    private readonly lots: readonly Lot[],
+    private readonly lots: readonly Place[],
     readonly who: Islander,
     private readonly rand: () => number,
     readonly remembered: Remembered = NOBODY,

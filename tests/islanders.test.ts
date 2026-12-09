@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IslanderRoster, buildIslanders, fullName, outfitAt, whereAt, within, worksOn } from '../src/game/islanders';
+import { IslanderRoster, buildIslanders, fullName, islandPlaces, outfitAt, whereAt, within, worksOn } from '../src/game/islanders';
 import { generateLowKey } from '../src/world/lowKey';
 
 const island = generateLowKey(1337);
@@ -46,7 +46,7 @@ describe('Low Key islanders', () => {
   });
 
   it('put 5-15% of the town out at a busy hour and few in the small hours', () => {
-    const roster = new IslanderRoster(people, island.lots);
+    const roster = new IslanderRoster(people, islandPlaces(island));
     const noon = roster.countOut(12);
     const evening = roster.countOut(18);
     const late = roster.countOut(4);
@@ -79,7 +79,7 @@ describe('Low Key islanders', () => {
   });
 
   it('keeps the admitted off the street until they are discharged', () => {
-    const roster = new IslanderRoster(people, island.lots);
+    const roster = new IslanderRoster(people, islandPlaces(island));
     const id = people.findIndex((p) => whereAt(p, 13, 0) === 'out');
     roster.clock(13);
     const out = roster.admit(id, 13);
@@ -107,7 +107,7 @@ describe('Low Key islanders', () => {
   });
 
   it('picks someone out near a place, never twice, never the dead', () => {
-    const roster = new IslanderRoster(people, island.lots);
+    const roster = new IslanderRoster(people, islandPlaces(island));
     let s = 1;
     const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const seen = new Set<number>();

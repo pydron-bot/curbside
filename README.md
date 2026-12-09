@@ -68,6 +68,7 @@ How each system works, its API and its budget: one file per system in
 | [audio.md](docs/systems/audio.md) | Synthesised sound: unlock, mix, spatial, events; music, stations, stings, chase music, music on foot |
 | [look.md](docs/systems/look.md) | `Look`: draw calls, light, surfaces, neon city, the LOOK panel, phones vs desktop; people (bodies, clips, weapons in hand), pigeons |
 | [world.md](docs/systems/world.md) | Props and families, city size, map edits and the map editor, street furniture, collision, traffic lights, pickups, vehicles, helicopter |
+| [city-people.md](docs/systems/city-people.md) | The City's people: the roster (homes, hotels, jobs from the buildings and awnings), shared with Low Key's barks, talk-to and memory; the city's line banks |
 | [low-key.md](docs/systems/low-key.md) | Low Key, the island map: the road graph (curved roads), the island's generator, land and lamp fields, its drawing, areas, radar, water (sinking cars, swimming), map choice and its save |
 | [effects-and-camera.md](docs/systems/effects-and-camera.md) | Particles, marks, debris, fake lights, camera, hit-stop, weather, budgets, low-res smoke; named mayhem (stamps); the best-moment picture |
 | [destruction-test.md](docs/systems/destruction-test.md) | Breachable walls and Rapier rubble (off by default) and its device numbers |

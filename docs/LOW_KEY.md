@@ -174,8 +174,9 @@ pipeline (Exo Genesis's tools/voice/), a few voices per personality.
 2. **(done)** Barks ([systems/low-key.md](systems/low-key.md) *Barks*).
 3. **(done)** Talk-to with choices ([systems/low-key.md](systems/low-key.md) *Talk-to*).
 4. **(done)** Memory and attitudes, saved ([systems/low-key.md](systems/low-key.md) *Memory*).
-5. Then the grid city: barks and talk-to work there too, with a roster per
-   district or anonymous people as now.
+5. **(done, 0.47.0)** The grid city: a roster of about 3,000 from its
+   buildings and awnings, with the same barks, talk-to and memory and its
+   own lines ([systems/city-people.md](systems/city-people.md)).
 
 ## The grid's reach (for stage 6)
 

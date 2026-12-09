@@ -88,7 +88,7 @@ export interface CrowdPed {
   phone?: boolean;
   /** Their tick clock (systems/simLod.ts); without one they think every step. */
   lod?: SimClock;
-  /** Low Key: which islander this is (game/islanders.ts), if one. */
+  /** Which of the townsfolk this is (game/islanders.ts, game/citizens.ts), if one. */
   islander?: number;
   /** Where their feet are drawn, eased (render/peoplePose.ts: up on a pier, down in the sea), m. */
   standY?: number;
@@ -686,12 +686,12 @@ export class Population {
       if (runsAlongZ) agent.s.x += jitter;
       else agent.s.z += jitter;
       agent.street = true;
-      this.addPed(agent);
+      this.addIslander(agent, ctx.hour ?? 12, ax, az);
     }
   }
 
   /** Low Key: a little group on the island's sidewalk nearest (tx, tz) (systems/sidewalks.ts). */
-  /** Low Key's people: the crowd there is islanders, picked by who's out now near the spot. */
+  /** The townsfolk (Low Key's islanders, the city's people): the crowd is them, picked by who's out now near the spot. */
   useRoster(roster: IslanderRoster | null): void {
     this.roster = roster;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IslanderRoster, buildIslanders } from '../src/game/islanders';
+import { IslanderRoster, buildIslanders, islandPlaces } from '../src/game/islanders';
 import { DELTA, EASE_PER_DAY, F_HEARD, F_ROBBED, F_TALKED, IslanderMemory, SPREAD, moodOf, rosterSignature } from '../src/game/islanderMemory';
 import { Conversation, openingCue, threatOutcome } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
@@ -11,7 +11,7 @@ import { generateLowKey } from '../src/world/lowKey';
 const island = generateLowKey(1337);
 const people = buildIslanders(island);
 const fresh = () => {
-  const roster = new IslanderRoster(people, island.lots);
+  const roster = new IslanderRoster(people, islandPlaces(island));
   return { roster, memory: new IslanderMemory(roster) };
 };
 let seed = 5;
@@ -85,7 +85,7 @@ describe('islander memory', () => {
   });
 
   it('won’t talk when hostile: one line and it’s over', () => {
-    const c = new Conversation(TALK_LINES, people, island.lots, people[0], rand, { mood: 'hostile', flags: F_ROBBED });
+    const c = new Conversation(TALK_LINES, people, islandPlaces(island), people[0], rand, { mood: 'hostile', flags: F_ROBBED });
     const t = c.open(12);
     expect(t.effect).toBe('end');
     expect(t.text.length).toBeGreaterThan(2);

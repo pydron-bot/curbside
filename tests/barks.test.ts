@@ -61,6 +61,17 @@ describe('barks', () => {
     }
   });
 
+  it('doesn’t echo one line round the crowd: several people in a row say different things', () => {
+    const barks = new Barks(BARK_LINES, people, rand);
+    const said: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const b = barks.say(i, 'hello', 13, true)!;
+      said.push(b.text.replace(people[i].first, '{first}'));
+      barks.step(PERSON_GAP);
+    }
+    expect(new Set(said).size).toBe(said.length);
+  });
+
   it('hushes someone knocked down mid-line', () => {
     const barks = new Barks(BARK_LINES, people, rand);
     barks.say(5, 'hello', 12);

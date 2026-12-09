@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.47.0',
+    date: '2026-12-09',
+    title: 'The People of the City',
+    notes: [
+      'Everyone on the city\'s pavements is someone now: about 3,000 people, each with a name, a flat, a job and their own hours. Bakers are up before dawn, the bars on Neon Mile fill at night, and Glass Heights empties after the office crowd goes home.',
+      'Hotel guests wander about with their maps, the shops and cafés have names and staff, and the police station, fire station and hospital have their own crews.',
+      'City folk talk: hellos and grumbles about the Quiet Streets Act, the rain and the roadworks, and shouts when you speed past, nearly run them over or start trouble.',
+      'Walk up to anyone in the city and press TALK: ask how they are, what\'s good round here, who they know, or what they do. Tip them, or demand their cash.',
+      'City folk remember you too: who you helped, robbed or put in hospital, and word gets round their family and workmates. Saved separately from Low Key.',
+      'People nearby no longer all say the same line in a row.',
+    ],
+  },
+  {
     version: '0.46.0',
     date: '2026-12-09',
     title: 'The People of Low Key',

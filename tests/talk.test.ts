@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/game/barks';
-import { buildIslanders } from '../src/game/islanders';
+import { buildIslanders, islandPlaces } from '../src/game/islanders';
 import { Conversation, TIP, acquaintance, threatOutcome } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
 import { TALK_CUES } from '../src/game/talkTypes';
@@ -10,7 +10,7 @@ const island = generateLowKey(1337);
 const people = buildIslanders(island);
 let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const talk = (p = people[0]) => new Conversation(TALK_LINES, people, island.lots, p, rand);
+const talk = (p = people[0]) => new Conversation(TALK_LINES, people, islandPlaces(island), p, rand);
 
 describe('talk', () => {
   it('has lines for everyone, for every cue, at every hour', () => {

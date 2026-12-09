@@ -118,10 +118,10 @@ export class IslandBarks {
         continue;
       }
       if (d2 > RANGE * RANGE) continue;
-      // Leapt clear of the player's car (Reactions takes these in the city; on the island it's ours).
-      if (a.dodged) {
-        const mine = car !== null && a.dodged === car.sim;
-        a.dodged = null;
+      // Leapt clear of the player's car (Reactions has its own copy, `dodged`, for the shaken fist).
+      if (a.dodgedBark) {
+        const mine = car !== null && a.dodgedBark === car.sim;
+        a.dodgedBark = null;
         if (mine) {
           this.say(c, 'nearMiss', true);
           continue;

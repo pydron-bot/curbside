@@ -105,6 +105,8 @@ export interface PedAgent {
   jog?: boolean;
   /** The car they last leapt clear of (dodge): scenes/reactions.ts reads it to shake a fist at the player's. */
   dodged?: VehicleState | null;
+  /** The same, for the townsfolk's barks (game/islandBarks.ts), so a fist and a word both happen. */
+  dodgedBark?: VehicleState | null;
   /**
    * Waiting at the kerb to cross (systems/crowd.ts, *Crossing the road*): 0
    * not, 1 over a north-south road, 2 over an east-west one; the block and
@@ -925,6 +927,7 @@ function dodge(p: PedAgent, v: VehicleState, sp: number) {
   p.fleeX = away ? backX : fz * side;
   p.fleeZ = away ? backZ : -fx * side;
   p.dodged = v;
+  p.dodgedBark = v;
 }
 
 /**

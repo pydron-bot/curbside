@@ -53,14 +53,17 @@ import { graphRoute } from './ui/graphRoute';
 import { graphRoadblockSpot } from './systems/graphRoadblock';
 import { buildWalks, linkCorners, walkSpot } from './systems/sidewalks';
 import { buildCrosswalks } from './world/crosswalks';
-import { IslanderRoster, buildIslanders } from './game/islanders';
+import { IslanderRoster, buildIslanders, islandPlaces } from './game/islanders';
 import { Barks } from './game/barks';
 import { BARK_LINES } from './game/barkLines';
+import { CITY_BARK_LINES } from './game/cityBarkLines';
 import { IslandBarks } from './game/islandBarks';
 import { SpeechOverlay } from './ui/speechOverlay';
 import { TalkPanel } from './ui/talkPanel';
 import { IslandTalk } from './game/islandTalk';
 import { TALK_LINES } from './game/talkLines';
+import { CITY_TALK_LINES } from './game/cityTalkLines';
+import { buildCitizens } from './game/citizens';
 import { IslanderMemory } from './game/islanderMemory';
 import { IslandMemoryHooks } from './game/islandMemoryHooks';
 import { flashCar } from './systems/passersBy';
@@ -413,8 +416,12 @@ const population = new Population(
   rand,
 );
 expose('population', population);
-/** Low Key's people (game/islanders.ts): the crowd there is them. */
-const islanders = lowKey ? new IslanderRoster(buildIslanders(lowKey.island), lowKey.island.lots) : null;
+/** The townsfolk: Low Key's islanders (game/islanders.ts) or the city's people (game/citizens.ts); the crowd is them. */
+const islanders = lowKey ? new IslanderRoster(buildIslanders(lowKey.island), islandPlaces(lowKey.island)) : cityRoster();
+function cityRoster(): IslanderRoster {
+  const town = buildCitizens(city, look.plans);
+  return new IslanderRoster(town.people, town.places);
+}
 population.useRoster(islanders);
 expose('islanders', islanders);
 /** What the islanders remember of the player (game/islanderMemory.ts); loaded from the save once Progress is up. */
@@ -726,7 +733,7 @@ if (lowKey) {
 /** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
   lowKey && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
-// Low Key: an islander the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
+// An islander or citizen the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
 if (islanders)
   Medics.of(cityLife)!.admitted = (ped) => {
@@ -1930,8 +1937,8 @@ expose('labels', {
   overlay: labels,
 });
 labels.bindKey(window);
-// Low Key: the islanders' barks (game/islandBarks.ts) and their speech bubbles (ui/speechOverlay.ts).
-const barks = islanders ? new Barks(BARK_LINES, islanders.people, rand) : null;
+// The townsfolk's barks (game/islandBarks.ts; the city's or the island's lines) and their speech bubbles (ui/speechOverlay.ts).
+const barks = islanders ? new Barks(lowKey ? BARK_LINES : CITY_BARK_LINES, islanders.people, rand) : null;
 const islandBarks = barks
   ? new IslandBarks({
       crowd: population.crowd,
@@ -1954,15 +1961,15 @@ const islandBarks = barks
 const speech = barks && islanders ? new SpeechOverlay(app, { camera: () => rig.camera, barks, people: islanders.people, crowd: population.crowd }) : null;
 if (islandBarks) frameSystems.add('islandBarks', 'sim', (dt) => !attract.active && islandBarks.update(dt));
 expose('barks', barks);
-// Low Key: talking to islanders (game/islandTalk.ts) on the talk panel (ui/talkPanel.ts).
+// Talking to the townsfolk (game/islandTalk.ts) on the talk panel (ui/talkPanel.ts).
 const talkPanel = islanders ? new TalkPanel(document.body) : null;
 const islandTalk =
   islanders && barks && talkPanel
     ? new IslandTalk({
         crowd: population.crowd,
         people: islanders.people,
-        lots: islanders.lots,
-        bank: TALK_LINES,
+        places: islanders.places,
+        bank: lowKey ? TALK_LINES : CITY_TALK_LINES,
         barks,
         memory: townMemory!,
         bus: events,
@@ -2028,7 +2035,7 @@ const progress = new ProgressDirector({
   enterTitle: () => enterTitle(),
 });
 expose('progress', progress);
-// Low Key: the islanders remember the player across sessions (SaveData.town).
+// The townsfolk remember the player across sessions (SaveData.town; each map saves apart).
 if (townMemory) {
   townMemory.load(progress.progress.data.town);
   townMemory.onChange = () => {

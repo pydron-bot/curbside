@@ -18,6 +18,22 @@ export type IslanderRole = 'local' | 'tourist';
 export type Temper = 'friendly' | 'grumpy' | 'nervous' | 'laidback' | 'chatty';
 export const TEMPERS: readonly Temper[] = ['friendly', 'grumpy', 'nervous', 'laidback', 'chatty'];
 
+/**
+ * Somewhere people live or work, by index (an islander's `home` and `job`):
+ * a lot on Low Key, a flat block, a shop or a station in the city. `spot` is
+ * its name when it's worth a mention in talk ("SHRIMP HUT", "Garza's Deli").
+ */
+export interface Place {
+  x: number;
+  z: number;
+  spot?: string | null;
+}
+
+/** Low Key's lots as places (one per lot, same indices): shops by their signs, the marina by name. */
+export function islandPlaces(island: LowKeyIsland): Place[] {
+  return island.lots.map((l) => ({ x: l.x, z: l.z, spot: l.kind === 'boathouse' ? 'the marina' : l.kind === 'shop' && l.sign >= 0 ? SIGNS[l.sign].name : null }));
+}
+
 /** Where someone's day has them: indoors at home, indoors at work, or out on the street. */
 export type Whereabouts = 'home' | 'work' | 'out';
 
@@ -67,7 +83,7 @@ const LAST = [
 ];
 
 /** Staff a workplace takes [min, max], and the job titles it hands out (first is the boss's). */
-interface Workplace {
+export interface Workplace {
   staff: readonly [number, number];
   titles: readonly string[];
   /** Shifts it runs, [start, end] hours. */
@@ -138,32 +154,61 @@ const SCRUBS = '#5fb8b0';
 /** Tourists' shirts: louder than the locals'. */
 const LOUD = ['#ff6f91', '#3fc1c9', '#ffd23f', '#f4f1de', '#ff9f1c', '#7bd389', '#9b5de5', '#ef476f'];
 
-function weighted(weights: readonly number[], rand: () => number): number {
+export function weighted(weights: readonly number[], rand: () => number): number {
   let r = rand() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) if ((r -= weights[i]) <= 0) return i;
   return weights.length - 1;
 }
-const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.floor(rand() * list.length)];
+export const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.floor(rand() * list.length)];
 
-/** Build the island's people from its lots (the same people for the same island and seed). */
-export function buildIslanders(island: LowKeyIsland, seed = island.seed): Islander[] {
-  const rand = mulberry32((seed ^ 0x51a4d3) >>> 0);
-  const people: Islander[] = [];
-  const used = new Set<string>();
+/** A workplace being staffed: its index in the places, what it is, its name on titles and the shirt its staff wear on shift. */
+export interface Hiring {
+  i: number;
+  w: Workplace;
+  /** "LOW TIDE BAR", "the hospital": the part of a title after "at". */
+  name: string;
+  uniform: string | null;
+  /** Staff it wants, and has. */
+  want: number;
+  hired: number;
+}
+
+/**
+ * Makes a town's people on one random stream, in a fixed order, so the same
+ * town comes out of the same seed: households with names, looks and days,
+ * then jobs round the workplaces. Low Key (buildIslanders) and the city
+ * (game/citizens.ts) both build on it.
+ */
+export class TownBuilder {
+  readonly people: Islander[] = [];
+  private readonly used = new Set<string>();
+
+  constructor(
+    readonly rand: () => number,
+    private readonly firsts: readonly string[] = FIRST,
+    private readonly lasts: readonly string[] = LAST,
+    /** Titles of those without a job: [tourists, locals (until `idleTitles`)]. */
+    private readonly idle: readonly [string, string] = ['On holiday', 'Retired'],
+  ) {}
+
   /** A first and last name nobody has yet (`last` given: a family's). */
-  const name = (last?: string): [string, string] => {
+  name(last?: string): [string, string] {
+    const rand = this.rand;
     let f = '';
     let l = '';
     for (let t = 0; t < 60; t++) {
-      f = pick(FIRST, rand);
-      l = last ?? pick(LAST, rand);
-      if (!used.has(f + l)) break;
+      f = pick(this.firsts, rand);
+      l = last ?? pick(this.lasts, rand);
+      if (!this.used.has(f + l)) break;
     }
-    used.add(f + l);
+    this.used.add(f + l);
     return [f, l];
-  };
-  const add = (role: IslanderRole, home: number, last?: string): Islander => {
-    const [first, l] = name(last);
+  }
+
+  add(role: IslanderRole, home: number, last?: string): Islander {
+    const rand = this.rand;
+    const people = this.people;
+    const [first, l] = this.name(last);
     const body = pickCrowdBody(rand);
     const { look, accent } = randomCrowdLook(body, rand);
     const tourist = role === 'tourist';
@@ -186,7 +231,7 @@ export function buildIslanders(island: LowKeyIsland, seed = island.seed): Island
       role,
       home,
       job: -1,
-      title: tourist ? 'On holiday' : 'Retired',
+      title: tourist ? this.idle[0] : this.idle[1],
       shiftStart: 0,
       shiftEnd: 0,
       sleep: tourist ? 23.5 + rand() * 2.5 : 21.5 + rand() * 3,
@@ -202,80 +247,111 @@ export function buildIslanders(island: LowKeyIsland, seed = island.seed): Island
     };
     people.push(p);
     return p;
-  };
-  const household = (role: IslanderRole, home: number, sizes: readonly number[]) => {
-    const n = 1 + weighted(sizes, rand);
+  }
+
+  /** A household of 1 + weighted(sizes) at `home`, most sharing a surname. */
+  household(role: IslanderRole, home: number, sizes: readonly number[]): void {
+    const n = 1 + weighted(sizes, this.rand);
     let family: string | undefined;
     for (let i = 0; i < n; i++) {
-      // Most households share a surname.
-      const p = add(role, home, i > 0 && rand() < 0.75 ? family : undefined);
+      const p = this.add(role, home, i > 0 && this.rand() < 0.75 ? family : undefined);
       family ??= p.last;
     }
-  };
-
-  island.lots.forEach((lot, i) => {
-    if (lot.kind === 'house') {
-      if (rand() < HOLIDAY_LET_SHARE) household('tourist', i, LET_TOURISTS);
-      else household('local', i, HOUSE_LOCALS);
-    } else if (lot.kind === 'trailer') household('local', i, TRAILER_LOCALS);
-    else if (lot.kind === 'motel') {
-      for (let r = 0; r < MOTEL_ROOMS; r++) if (rand() < MOTEL_BOOKED) household('tourist', i, ROOM_TOURISTS);
-    }
-  });
-
-  // Jobs: each workplace takes its staff from the working locals, round-robin
-  // so every place gets someone before any gets its full crew.
-  const workers = people.filter((p) => p.role === 'local' && rand() < WORKING_SHARE);
-  for (let i = workers.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [workers[i], workers[j]] = [workers[j], workers[i]];
   }
-  const places = island.lots
-    .map((lot, i) => ({ lot, i, w: workplaceOf(lot) }))
-    .filter((p): p is { lot: Lot; i: number; w: Workplace } => p.w !== null)
-    .map((p) => ({ ...p, want: p.w.staff[0] + Math.floor(rand() * (p.w.staff[1] - p.w.staff[0] + 1)), hired: 0, uniform: pick(SHIRTS, rand) }));
-  const hire = (p: Islander, place: (typeof places)[number]) => {
+
+  /** The working share of the locals, shuffled: who gets the jobs, in hiring order. */
+  workers(share: number): Islander[] {
+    const rand = this.rand;
+    const workers = this.people.filter((p) => p.role === 'local' && rand() < share);
+    for (let i = workers.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [workers[i], workers[j]] = [workers[j], workers[i]];
+    }
+    return workers;
+  }
+
+  /** `p` takes the next job at `place`: the boss's title first, then round the rest, a shift each in turn. */
+  hire(p: Islander, place: Hiring): void {
+    const rand = this.rand;
     const titles = place.w.titles;
     const t = place.hired === 0 ? titles[0] : titles[1 + ((place.hired - 1) % Math.max(1, titles.length - 1))] ?? titles[0];
     const [start, end] = place.w.shifts[place.hired % place.w.shifts.length];
     p.job = place.i;
-    p.title = `${t} at ${placeName(place.lot)}`;
+    p.title = `${t} at ${place.name}`;
     p.shiftStart = start;
     p.shiftEnd = end;
-    // The shop's own colour on shift (police and fire are the police system's, not the crowd's).
-    p.uniform = place.lot.kind === 'hospital' ? SCRUBS : place.lot.kind === 'shop' || place.lot.kind === 'motel' || place.lot.kind === 'boathouse' ? place.uniform : null;
+    p.uniform = place.uniform;
     // Work round the shift: up a little before it, to bed after it.
     p.wake = start - 1.5 - rand();
     p.sleep = Math.max(p.wake + 15, end + 1.5 + rand() * 2);
     place.hired++;
-  };
-  let w = 0;
-  for (let hiredAny = true; hiredAny && w < workers.length; ) {
-    hiredAny = false;
-    for (const place of places) {
-      if (w >= workers.length) break;
-      if (place.hired >= place.want) continue;
-      hire(workers[w++], place);
-      hiredAny = true;
-    }
   }
+
+  /** Round-robin, so every place gets someone before any gets its full crew. Returns how many were hired. */
+  staff(workers: readonly Islander[], places: readonly Hiring[]): number {
+    let w = 0;
+    for (let hiredAny = true; hiredAny && w < workers.length; ) {
+      hiredAny = false;
+      for (const place of places) {
+        if (w >= workers.length) break;
+        if (place.hired >= place.want) continue;
+        this.hire(workers[w++], place);
+        hiredAny = true;
+      }
+    }
+    return w;
+  }
+
+  /** The locals still without a job get one of `titles` (retired, between jobs...). */
+  idleTitles(titles: readonly string[]): void {
+    for (const p of this.people) if (p.role === 'local' && p.job < 0) p.title = pick(titles, this.rand);
+  }
+}
+
+/** Build the island's people from its lots (the same people for the same island and seed). */
+export function buildIslanders(island: LowKeyIsland, seed = island.seed): Islander[] {
+  const rand = mulberry32((seed ^ 0x51a4d3) >>> 0);
+  const town = new TownBuilder(rand);
+  island.lots.forEach((lot, i) => {
+    if (lot.kind === 'house') {
+      if (rand() < HOLIDAY_LET_SHARE) town.household('tourist', i, LET_TOURISTS);
+      else town.household('local', i, HOUSE_LOCALS);
+    } else if (lot.kind === 'trailer') town.household('local', i, TRAILER_LOCALS);
+    else if (lot.kind === 'motel') {
+      for (let r = 0; r < MOTEL_ROOMS; r++) if (rand() < MOTEL_BOOKED) town.household('tourist', i, ROOM_TOURISTS);
+    }
+  });
+
+  // Jobs: each workplace takes its staff from the working locals.
+  const workers = town.workers(WORKING_SHARE);
+  const places: Hiring[] = island.lots
+    .map((lot, i) => ({ lot, i, w: workplaceOf(lot) }))
+    .filter((p): p is { lot: Lot; i: number; w: Workplace } => p.w !== null)
+    .map((p) => {
+      const want = p.w.staff[0] + Math.floor(rand() * (p.w.staff[1] - p.w.staff[0] + 1));
+      const shirt = pick(SHIRTS, rand);
+      const kind = p.lot.kind;
+      // The shop's own colour on shift (police and fire are the police system's, not the crowd's).
+      const uniform = kind === 'hospital' ? SCRUBS : kind === 'shop' || kind === 'motel' || kind === 'boathouse' ? shirt : null;
+      return { i: p.i, w: p.w, name: placeName(p.lot), uniform, want, hired: 0 };
+    });
+  town.staff(workers, places);
   // The jobs left were the mainland commuters'. With the bridges out they're
   // stuck here, bunking at the motel (the trailers are full).
   const motel = island.lots.findIndex((l) => l.kind === 'motel');
   if (motel >= 0) {
     for (const place of places) {
       while (place.hired < place.want) {
-        const p = add('local', motel);
+        const p = town.add('local', motel);
         p.stranded = true;
         p.outShare *= 0.5;
-        hire(p, place);
+        town.hire(p, place);
       }
     }
   }
   // The rest of the locals who don't work.
-  const IDLE = ['Retired', 'Retired', 'Retired', 'Between jobs', 'Works from home', 'Fishing guide'];
-  for (const p of people) if (p.role === 'local' && p.job < 0) p.title = pick(IDLE, rand);
-  return people;
+  town.idleTitles(['Retired', 'Retired', 'Retired', 'Between jobs', 'Works from home', 'Fishing guide']);
+  return town.people;
 }
 
 /** Is `hour` (0..24) inside [from, to), where `to` may run past 24? */
@@ -350,7 +426,7 @@ export class IslanderRoster {
 
   constructor(
     readonly people: readonly Islander[],
-    readonly lots: readonly Lot[],
+    readonly places: readonly Place[],
   ) {
     this.onStreet = new Uint8Array(people.length);
     this.gone = new Uint8Array(people.length);
@@ -403,10 +479,10 @@ export class IslanderRoster {
       if (this.onStreet[i] || this.gone[i] || this.dischargeAt[i] > now) continue;
       const p = this.people[i];
       if (whereAt(p, hour, day) !== 'out') continue;
-      const home = this.lots[p.home];
+      const home = this.places[p.home];
       let d = (home.x - x) ** 2 + (home.z - z) ** 2;
       if (p.job >= 0) {
-        const job = this.lots[p.job];
+        const job = this.places[p.job];
         d = Math.min(d, (job.x - x) ** 2 + (job.z - z) ** 2);
       }
       // Near their haunts most, but anyone can be anywhere on a 1 km island.

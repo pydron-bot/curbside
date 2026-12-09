@@ -9,12 +9,11 @@
  * handed over (then they hurry off), a fight, or they run.
  */
 import { Conversation, TIP, type TalkChoice, type TalkTurn } from './talk';
-import type { Islander } from './islanders';
+import type { Islander, Place } from './islanders';
 import type { TalkBank } from './talkTypes';
 import type { CrowdPed } from './population';
 import type { Barks } from './barks';
 import type { EventBus } from '../core/events';
-import type { Lot } from '../world/lowKey';
 import { DELTA, F_ROBBED, F_THREATENED, F_TIPPED, type IslanderMemory } from './islanderMemory';
 import { scare } from '../systems/crowd';
 
@@ -36,7 +35,7 @@ export interface TalkView {
 export interface IslandTalkDeps {
   crowd: readonly CrowdPed[];
   people: readonly Islander[];
-  lots: readonly Lot[];
+  places: readonly Place[];
   bank: TalkBank;
   barks: Barks;
   /** What they remember of the player (read at the start, written by what happens). */
@@ -100,7 +99,7 @@ export class IslandTalk {
     const hour = this.d.hour();
     const m = this.d.memory;
     const remembered = { mood: m.mood(who.id, hour), flags: m.flags[who.id] };
-    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.lots, who, this.d.rand, remembered);
+    this.conversation = new Conversation(this.d.bank, this.d.people, this.d.places, who, this.d.rand, remembered);
     this.closing = 0;
     this.after = 'none';
     this.count++;
