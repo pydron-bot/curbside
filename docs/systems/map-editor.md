@@ -26,7 +26,7 @@ here, with DELETE for a kept one).
 | `game/graphEditorPick.ts` | Geometry: sampled curves (`CurveCache`), what's under a point (`picksAt`, top first; `nextPick` goes down the stack), handles and "+" handles (`ghostsOf`), `groundAt`, `RoadIndex` (a 32 m grid of road samples) |
 | `game/graphEditorChecks.ts` | `checkMap` (CHECKS), `mapChanges` / `revertChange` (CHANGES), `roundTrips` |
 | `game/editHistory.ts` | `History<T>`: undo and redo over snapshots, shared with the grid editor (`EditHistory`) |
-| `game/mapView.ts` | The pan and zoom maths, shared with the grid editor |
+| `game/mapView.ts` | The pan and zoom maths, shared with the grid editor and the pause menu's MAP (so it is in the app chunk, not lazy) |
 | `ui/graphEditor.ts`, `ui/graphEditor.css` | The panel: draws on a 2D canvas, wires the tools (reuses `mapEditor.css`) |
 | `world/customMaps.ts` | Maps kept on this device: text in and out, a leaf module |
 | `world/worldMap.ts` | `mapForWorld`, `worldMap()`: the map file this page plays |
@@ -68,6 +68,12 @@ props; click the map to put it there.
   move and turn with their bays; a station can be removed, not added.
 - A payphone or place that a job, arc or another place uses won't
   delete (`usersOf`); a pier takes its slips with it.
+
+**Sound.** Editing is silent: placing, moving, drawing, selecting, the
+tools, the panels, undo and redo, IMPORT / EXPORT and refused edits make
+no sound (the status line says what happened). Only leaving makes one,
+as every sheet does: closing the editor (`back`) and PLAY ON / VIEW IN 3D
+(`confirm`). The grid City's editor (`ui/mapEditor.ts`) is the same.
 
 ## CHECKS and CHANGES
 

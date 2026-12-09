@@ -384,14 +384,12 @@ export class MapEditor implements Panel {
 
   undo(): void {
     if (this.history?.undo()) {
-      this.d.audio.ui('back');
       this.changed(false);
     }
   }
 
   redo(): void {
     if (this.history?.redo()) {
-      this.d.audio.ui('click');
       this.changed(false);
     }
   }
@@ -497,18 +495,18 @@ export class MapEditor implements Panel {
         else if (act === 'reroll') this.commit(rerollBlock(e, sel.bx, sel.bz, base));
         else if (act === 'layout') this.commit(editBlock(e, sel.bx, sel.bz, { variant: undefined }, base));
         else this.commit(editBlock(e, sel.bx, sel.bz, { kind: undefined, district: undefined, style: undefined, variant: undefined, height: undefined }, base));
-        return this.d.audio.ui('confirm');
+        return;
       }
       case 'road':
         if (sel?.kind === 'segment') this.commit(setRoad(e, sel.a, sel.b, arg as RoadMode));
-        return this.d.audio.ui('confirm');
+        return;
       case 'flip':
         if (sel?.kind === 'segment') this.commit(flipRoad(e, sel.a, sel.b));
-        return this.d.audio.ui('confirm');
+        return;
       case 'restoreRoad': {
         const [a, b2] = arg.split('|').map((n) => n.split(',').map(Number) as [number, number]);
         this.commit(setRoad(e, a, b2, 'open'));
-        return this.d.audio.ui('confirm');
+        return;
       }
       case 'pickRoad': {
         const [a, b2] = arg.split('|').map((n) => n.split(',').map(Number) as [number, number]);
@@ -516,18 +514,18 @@ export class MapEditor implements Panel {
       }
       case 'removeSpot':
         if (sel?.kind === 'anchor') this.commit(removeSpot(e, sel.id));
-        return this.d.audio.ui('confirm');
+        return;
       case 'resetSpot':
         if (sel?.kind === 'anchor') this.commit(resetSpot(e, sel.id));
-        return this.d.audio.ui('confirm');
+        return;
       case 'turnSpot':
         return this.turnSelected(Number(arg));
       case 'removeProp':
         if (sel?.kind === 'prop') this.commit(removeProp(e, sel.prop), true);
-        return this.d.audio.ui('confirm');
+        return;
       case 'restoreProp':
         if (sel?.kind === 'prop') this.commit(restoreProp(e, sel.prop), true);
-        return this.d.audio.ui('confirm');
+        return;
       case 'turnProp':
         return this.turnSelected(Number(arg));
       case 'select': {
@@ -544,7 +542,7 @@ export class MapEditor implements Panel {
       case 'revert': {
         const c = this.changes[Number(arg)];
         if (c) this.commit(revertChange(e, c));
-        return this.d.audio.ui('back');
+        return;
       }
       case 'showChange': {
         const c = this.changes[Number(arg)];
@@ -554,7 +552,7 @@ export class MapEditor implements Panel {
       case 'resetAll':
         this.commit(this.d.shipped);
         this.say('BACK TO THE SHIPPED MAP');
-        return this.d.audio.ui('back');
+        return;
       default:
         return this.act3(act, arg);
     }
@@ -571,12 +569,12 @@ export class MapEditor implements Panel {
       case 'r3jobHome': {
         const j = phoneJobs(h.current).find((x) => x.id === arg);
         if (j) this.commit(setJobPhone(h.current, arg, j.written));
-        return this.d.audio.ui('back');
+        return;
       }
       case 'r3resetLandmark':
         this.followLandmark = arg as LandmarkId;
         this.commit(withLandmark(h.current, arg as LandmarkId), true);
-        return this.d.audio.ui('confirm');
+        return;
     }
   }
 
@@ -613,7 +611,6 @@ export class MapEditor implements Panel {
       default:
         return;
     }
-    this.d.audio.ui('confirm');
     // A clamped value shows clamped.
     this.refreshSide();
   }
@@ -636,7 +633,6 @@ export class MapEditor implements Panel {
     b.classList.add('armed');
     b.dataset.label = b.textContent ?? '';
     b.textContent = 'PRESS AGAIN';
-    this.d.audio.ui('click');
     this.armTimer = window.setTimeout(() => this.disarm(), CONFIRM_MS);
   }
 
@@ -682,7 +678,6 @@ export class MapEditor implements Panel {
       const pr = sel.prop;
       this.commit(moveAddedProp(h.current, pr, pr.x, pr.z, pr.heading + delta), true);
     } else return;
-    this.d.audio.ui('click');
   }
 
   private exportFile(): void {
@@ -704,7 +699,6 @@ export class MapEditor implements Panel {
     this.exportEl.closest<HTMLElement>('section')!.hidden = false;
     this.exportEl.scrollIntoView?.({ block: 'nearest' });
     this.say('CITY.JSON SAVED & COPIED · COMMIT AS src/world/maps/city.json');
-    this.d.audio.ui('success');
   }
 
   /** Load a map file: its edits replace the local ones as one undo step; what it couldn't read is listed. */
@@ -725,12 +719,10 @@ export class MapEditor implements Panel {
     sec.hidden = r.skipped.length === 0;
     const n = diffMapEdits(this.d.shipped, r.edits).length;
     this.say(`IMPORTED ${f.name.toUpperCase()} · ${n} CHANGE${n === 1 ? '' : 'S'}${r.skipped.length ? ` · ${r.skipped.length} SKIPPED` : ''} · UNDO TO GO BACK`);
-    this.d.audio.ui('success');
   }
 
   private importFailed(why: string): void {
     this.say(`NOT IMPORTED · ${why}`);
-    this.d.audio.ui('back');
   }
 
   private view3d(): void {
@@ -982,7 +974,6 @@ export class MapEditor implements Panel {
         this.resolveSelection();
         this.refreshSide();
       }
-      this.d.audio.ui('confirm');
       this.redraw();
       return;
     }
@@ -993,7 +984,6 @@ export class MapEditor implements Panel {
       const placed = placeSpot(h.current, kind as AddedSpotKind, w.x, w.z, gang);
       this.commit(placed.edits, true);
       this.selection = { kind: 'anchor', id: placed.id };
-      this.d.audio.ui('confirm');
       this.refreshSide();
       this.redraw();
       return;
@@ -1003,7 +993,6 @@ export class MapEditor implements Panel {
       this.resolveSelection();
       const placed = this.preview?.props.find((q) => q.origin === 'added' && q.kind === this.placing && Math.abs(q.x - w.x) <= 0.1 && Math.abs(q.z - w.z) <= 0.1);
       if (placed) this.selection = { kind: 'prop', prop: placed };
-      this.d.audio.ui('confirm');
       this.refreshSide();
       this.redraw();
       return;
@@ -1014,7 +1003,6 @@ export class MapEditor implements Panel {
     const again = last !== null && Math.hypot(w.x - last.x, w.z - last.z) * this.view.scale <= CLICK_SLOP * 2;
     this.lastClick = w;
     const hit = again ? nextPick(stack, this.selection) : (stack[0] ?? null);
-    this.d.audio.ui('click');
     this.select(hit);
     const n = stack.findIndex((x) => sameSelection(x, hit));
     if (stack.length > 1 && n >= 0) this.say(`${n + 1} OF ${stack.length} HERE · CLICK AGAIN FOR THE NEXT`);
