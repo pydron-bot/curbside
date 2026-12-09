@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.60.0',
+    date: '2026-12-09',
+    title: 'Door Gunner',
+    notes: [
+      'At 5 stars the police helicopter opens fire: a red ring closes on you while the gunner takes aim, then bursts from the door. Keep moving fast; it hits a parked car or someone standing still far more often.',
+      'Drive into a street lamp or a traffic-light pole fast enough and it comes down, and its light goes out. Hit it slowly and you just bump it. They stand back up a minute after you\'ve gone.',
+      'Fixed: god mode stayed on after a reload, so you took no damage and the police couldn\'t arrest you. It now switches off whenever the game reloads.',
+    ],
+  },
+  {
     version: '0.59.0',
     date: '2026-12-09',
     title: 'One Map Engine',
