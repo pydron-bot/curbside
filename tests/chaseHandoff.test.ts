@@ -53,10 +53,11 @@ describe('chase handoff: the decision table', () => {
     [0, true, false, false, 'takeHeat'],
     [0, true, true, true, 'takeHeat'],
     [3, true, true, false, 'takeHeat'],
-    // Nothing done to this chase: it carries on, stars or not, near or far.
+    // Nothing done to this chase: it carries on, unless the player's wanted and close by (then they're the bigger fish).
     [0, false, false, false, 'continue'],
     [0, false, true, false, 'continue'],
-    [2, false, true, false, 'continue'],
+    [2, false, true, false, 'joinPursuit'],
+    [1, false, true, false, 'joinPursuit'],
     [5, false, false, false, 'continue'],
     // Attacked it, but it cost no star (one bump, a stray bullet): shrugged off.
     [0, false, true, true, 'continue'],
@@ -68,6 +69,9 @@ describe('chase handoff: the decision table', () => {
   ];
   it.each(cases)('stars %i, in getaway %s, near %s, crime %s: %s', (stars, playerInGetaway, playerNear, crimeOnThisChase, want) => {
     expect(chaseHandoff({ stars, playerInGetaway, playerNear, crimeOnThisChase })).toBe(want);
+  });
+  it('a suspect already cuffed is not dropped for the player', () => {
+    expect(chaseHandoff({ stars: 2, playerInGetaway: false, playerNear: true, crimeOnThisChase: false, cuffed: true })).toBe('continue');
   });
 
   it('forgives one bump per car, only just after touching the getaway', () => {
@@ -387,21 +391,32 @@ describe('chase handoff: in the city', () => {
     expect(w.shotsAtPlayer).toEqual([]);
   });
 
-  it('a chase the player has nothing to do with runs on while they have 2 stars', () => {
+  it('a chase near a player with 2 stars drops its suspect and comes after them', () => {
     const w = world(21);
     const { c, cars } = startChase(w);
+    // On the pavement by the chase.
+    w.player.ped.x = cars[0].sim.x + 20;
+    w.player.ped.z = cars[0].sim.z;
     w.heat.wanted.force(2);
+    w.step();
+    expect(w.life.chases.joined.joinPursuit).toBe(1);
+    expect(c.phase === 'withdraw' || !w.life.chases.chases.includes(c)).toBe(true);
+    // The cars within reach are the police's pursuit now; none is left orphaned with its siren on.
+    expect(cars.some((v) => w.heat.police.unitOf(v) !== undefined)).toBe(true);
+    w.run(2);
+    expect(w.orphans([c.car!, ...cars])).toEqual([]);
+    expect(w.heat.wanted.level).toBe(2);
+  });
+
+  it('a chase near a player with no stars runs on', () => {
+    const w = world(21);
+    const { c, cars } = startChase(w);
+    w.player.ped.x = cars[0].sim.x + 20;
+    w.player.ped.z = cars[0].sim.z;
     w.run(4);
-    // Same chase, same cars, still the scene's (not the police's), still after the getaway.
     expect(w.life.chases.chases[0]).toBe(c);
     expect(c.phase).not.toBe('withdraw');
-    expect(w.life.chases.joined).toEqual({ takeHeat: 0, turnedOn: 0, breakOff: 0, citizensArrest: 0, haveAGo: 0 });
-    for (const v of cars) {
-      if (!c.units.some((u) => u.v === v)) continue;
-      expect(w.heat.police.unitOf(v)).toBeUndefined();
-      expect(v.scene).toBe(w.life.chases.police);
-    }
-    expect(w.heat.wanted.level).toBe(2);
+    expect(w.life.chases.joined.joinPursuit).toBe(0);
   });
 
   it('attacking a chase cop once you are wanted for it turns its police on you', () => {

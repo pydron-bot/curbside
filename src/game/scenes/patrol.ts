@@ -8,10 +8,12 @@
  * patrolArrives) a player who's wanted and still within STILL_THERE is
  * handed the car for their pursuit (CityLifeDeps.adopt → heat.adopt: a unit
  * from then on, under the usual rules); one who's gone gets nothing, and
- * the officer takes a statement.
+ * the officer takes a statement. On the way (or there, nobody out yet), a
+ * wanted player within HANDOFF_RANGE is handed the car the same way.
  */
 import { COP_OUTFIT } from '../../systems/police';
 import { patrolArrives } from '../../systems/mess';
+import { HANDOFF_RANGE } from '../../systems/chaseHandoff';
 import type { CrowdPed, Vehicle } from '../population';
 import type { SceneCtx } from '../cityLife';
 import { ServiceRun, type ServiceSpec } from './service';
@@ -84,21 +86,32 @@ export class Patrol {
       this.end();
       return 'gone';
     }
+    // Passing a wanted player (nobody out of the car yet): the call can wait.
+    if (!this.officer && life.d.playing() && life.d.stars() > 0) {
+      const at = life.d.player.position;
+      if (len2(at.x - run.v.sim.x, at.z - run.v.sim.z) < HANDOFF_RANGE && this.join()) return 'joined';
+    }
     if (phase !== 'onSite') return 'coming';
     if (!this.arrived) {
       this.arrived = true;
       const at = life.d.player.position;
       const stars = life.d.playing() ? life.d.stars() : 0;
       const d = len2(at.x - run.v.sim.x, at.z - run.v.sim.z);
-      if (patrolArrives(stars, d) === 'joinPursuit' && life.d.adopt?.(run.v, 1)) {
-        // The police own it now: off the director's list (it would retire it once far off).
-        const i = life.owned.indexOf(run.v);
-        if (i >= 0) life.owned.splice(i, 1);
-        this.run = null;
-        return 'joined';
-      }
+      if (patrolArrives(stars, d) === 'joinPursuit' && this.join()) return 'joined';
     }
     return 'onSite';
+  }
+
+  /** Hand the car to the player's pursuit, if the force will take it. */
+  private join(): boolean {
+    const life = this.life;
+    const v = this.run!.v;
+    if (!life.d.adopt?.(v, 1)) return false;
+    // The police own it now: off the director's list (it would retire it once far off).
+    const i = life.owned.indexOf(v);
+    if (i >= 0) life.owned.splice(i, 1);
+    this.run = null;
+    return true;
   }
 
   /** The officer, out of the car's door once it's on site (null before, or once gone). */

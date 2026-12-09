@@ -39,6 +39,7 @@ import {
   type CrashCheck,
 } from '../src/systems/mess';
 import { held } from '../src/systems/cityScenes';
+import { HANDOFF_RANGE } from '../src/systems/chaseHandoff';
 import { HORN_RANGE } from '../src/systems/airHorn';
 import { Score } from '../src/systems/score';
 import { driverFor, type Obstacle } from '../src/systems/traffic';
@@ -387,14 +388,14 @@ describe('your crash becomes their problem', () => {
     const { mine } = crash(gone);
     const g = gone.life.accidents.mine[0];
     gone.run(1.5);
-    // Off down the road before anyone comes (the force's own units may still come for them: not this patrol).
-    mine.sim.z += STILL_THERE + 20;
+    // Off down the road before anyone comes, past where a passing patrol would join in (the force's own units may still come for them: not this patrol).
+    mine.sim.z += HANDOFF_RANGE + 40;
     gone.player.invulnerable = true;
     let gonePatrol: Vehicle | null = null;
     expect(
       gone.run(40, () => {
         const v = g.patrol?.v ?? null;
-        if (v && !gonePatrol && Math.hypot(v.sim.x - mine.sim.x, v.sim.z - mine.sim.z) < STILL_THERE + 40) {
+        if (v && !gonePatrol && Math.hypot(v.sim.x - mine.sim.x, v.sim.z - mine.sim.z) < HANDOFF_RANGE + 60) {
           gonePatrol = v;
           gone.heat.wanted.heat = 1.2;
         }

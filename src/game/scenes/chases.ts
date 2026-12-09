@@ -195,7 +195,7 @@ export class Chases implements Scene {
   /** How each chase ended (tests, __ub): counts by outcome. */
   readonly ended: Record<ChaseEnd, number> = { arrested: 0, down: 0, escaped: 0 };
   /** How the player joined in (tests, __ub): counts. */
-  readonly joined = { takeHeat: 0, turnedOn: 0, breakOff: 0, citizensArrest: 0, haveAGo: 0 };
+  readonly joined = { takeHeat: 0, turnedOn: 0, breakOff: 0, joinPursuit: 0, citizensArrest: 0, haveAGo: 0 };
   /** False: no chase starts at all, staged ones included (the smoke test's fallback). */
   enabled = true;
   private scan = 0;
@@ -610,7 +610,8 @@ export class Chases implements Scene {
     sit.stars = life.d.stars();
     sit.playerInGetaway = c.phase === 'drive' && car !== null && car === life.d.player.driving && car.scene === this.getaway;
     sit.crimeOnThisChase = c.crime;
-    sit.playerNear = c.crime && this.playerNear(c);
+    sit.cuffed = c.phase === 'cuffed';
+    sit.playerNear = sit.stars > 0 && this.playerNear(c);
     switch (chaseHandoff(sit)) {
       case 'takeHeat':
         this.takeHeat(c);
@@ -623,6 +624,11 @@ export class Chases implements Scene {
       case 'breakOff':
         this.joined.breakOff++;
         this.breakOff(c);
+        return;
+      case 'joinPursuit':
+        this.joined.joinPursuit++;
+        this.handOver(c);
+        this.finish(c, 'escaped');
         return;
       case 'continue':
         break;
