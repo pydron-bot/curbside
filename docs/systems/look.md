@@ -181,6 +181,20 @@ the first time it comes into view.
     - *Flyovers* (`render/flyovers.ts`, path tested): a plane or blimp every
       70-140 s by day, drawn as a shadow in `ubCloudShade` from `uFlyer`.
   - *Day out (0.26.0)*:
+    - *Leaves* (0.57.0, `propBatch.ts`, `vPropLeaf`): the trees' leaves
+      and blossom, and the street family's green shrubs and hedges (not
+      green signs or bins: warmer than they are), are textured per
+      fragment in the model's own space: rounded leaf clusters (the
+      nearest jittered point per 0.5 m cell, lit in the middle, shaded
+      where clusters meet), single leaves over them catching the sun on
+      the tops, each plant a touch yellower or bluer. The fine layers
+      fade by the pixel's size. No draw or program added.
+    - *Lawns* (0.57.0, `cityLawn` in `render/island/grassGlsl.ts`, used by
+      `world/ground.ts`): the City's park grass, the suburban verges and
+      the shore beyond the walls: tufts, clover, dry and worn patches,
+      blades in mown stripes 5 m wide (each leaning the other way, so light
+      and dark bands; combed loosely on verges), a gust's sheen, daisies
+      and buttercups. As Low Key's grass, fine layers fade by pixel size.
     - *Swaying trees* (`propBatch.ts` `SWAY`): the `trees` family (made
       with `sway`, a per-family uniform, so still one program) bends
       downwind in gusts rolling across the city, quadratic in height,

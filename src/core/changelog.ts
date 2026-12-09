@@ -15,6 +15,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.57.0',
+    date: '2026-12-09',
+    title: 'Search Area',
+    notes: [
+      'The police search an area round where they last saw you, shown on the radar. Inside it your stars won\'t drop, seen or not; get out of it and stay unseen and they start to fall.',
+      'Patrol cars passing by join in when you\'re wanted, and a police chase that comes near you drops its suspect and comes after you.',
+      'No hiding in the sea: you can shoot and be cuffed in the shallows, officers get out and come for you when their car can\'t get any closer, and they step round walls instead of running into them.',
+      'Tow trucks come more often and take abandoned cars off the verges and lawns too, big vehicles included.',
+      'More junk about: old tyres, mattresses, crates, sofas, fridges and scattered rubbish.',
+      'The City\'s lawns are proper grass (mown stripes, clover, daisies), and trees and bushes on both maps have leafy crowns.',
+    ],
+  },
+  {
     version: '0.56.0',
     date: '2026-12-09',
     title: 'Small Talk',

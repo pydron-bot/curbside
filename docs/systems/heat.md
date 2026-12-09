@@ -24,11 +24,19 @@ seen only by passers-by (no police near) wait for one of them to phone it
 in, 3–5 s, and can be stopped (City life, [*Witnesses*](city-scenes.md)). Civilian crimes stop at 3★; 4–5★ need
 attacks on the police. Below a star, heat fades after 10 quiet seconds.
 A new star (or a witnessed crime) is called in: for 8 s dispatch tracks
-you while units respond, and the evasion clock waits. **Evasion:** once no
-cop has seen you for 1.5 s the stars blink; after 6 s + 3 s per star out
-of sight one star drops, and the clock restarts on the next (3★ ≈ 36 s
-unseen). Sightings and witnessed crimes reset it; the radio keeps units on
-your real position for 2 s after each sighting.
+you while units respond, and the evasion clock waits. **Search area**
+(0.57.0, `searchRadius` in `systems/wanted.ts`; `Heat.searchArea`): a
+circle round where the police last placed you, 70 / 90 / 110 / 140 / 170 m
+across at 1–5★, drawn on the radar (a pulsing red-blue disc,
+`ui/radar.ts` `drawSearch`). Units that have lost you search inside it
+(`PoliceForce.searchSpot`: random points within 0.85 r, a new one on
+arrival or every 20 s). While you're inside it the stars never drop, seen
+or not. **Evasion:** once you're outside the circle and no cop has seen
+you for 1.5 s the stars blink; after 6 s + 3 s per star (the `evading`
+clock) one star drops, and the clock restarts on the next (3★ ≈ 36 s).
+Sightings and witnessed crimes reset it (and move the circle); the radio
+keeps units on your real position for 2 s after each sighting. A
+bystander pointing you out resets it too; a misdirection adds to it.
 
 **Response** (`systems/police.ts`): units by stars 2 / 3 / 4 / 6 / 7 (at
 1–2★ half of them may be a police bike, one officer, never more than one
@@ -58,9 +66,13 @@ car (every ~2 s within 20 m); 5★ adds the helicopter
 (`systems/helicopter.ts`): a shadow and a searchlight that keeps you seen
 while it's on you, flying at 27 m/s so a fast car can outrun it, and
 leaving to refuel for 30 s after every 45 s on station (longer than the
-21 s unseen that drops a star at 5★). Stopped near you, officers get out (crowd peds
+21 s unseen that drops a star at 5★). Stopped near you (or a car that's stood still 2.5 s within 140 m of you
+on foot: it can't get any nearer, as at Low Key's beaches;
+`STALL_SECONDS`), officers get out (crowd peds
 with role 'cop', navy uniforms through the outfit palette): they run you
-down at 5 m/s (you sprint at 6), go for your door if your car is stopped,
+down at 5 m/s (you sprint at 6), stepping round a wall they've stuck on
+for half a second (`stepArrest`'s detour: 2 s along it, keeping to one
+side), go for your door if your car is stopped,
 and shoot from 2★ at someone armed or running (from 3★ on sight), but
 never at someone standing still with empty hands: they come to cuff
 them, so giving up is always a way out alive. When the heat drops, spare

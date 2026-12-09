@@ -2515,7 +2515,8 @@ mountTestCorner(
         showFocus: () => input.lastDevice !== 'touch',
         at: () => player.position,
         notice: (text) => hud.score.notice(text, 'progress'),
-        openEditor: () => void openMapEditor(),
+        // The editor knows the City's block grid only: Low Key's curved streets and lots aren't blocks.
+        ...(ISLAND ? {} : { openEditor: () => void openMapEditor() }),
         openLook: () => {
           setPaused(false);
           void openLookPanel();

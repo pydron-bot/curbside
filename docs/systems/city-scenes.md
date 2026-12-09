@@ -120,13 +120,17 @@ people in).
   where they land. Nothing hurts anyone (a molotov's fire still does).
   Street events: `fire`, `fireTruck`, `hose` (the pump's hiss), `fireOut`.
 - **Tow trucks** (`scenes/tows.ts`; `towPose`, `towPriority`, `winch` in
-  `systems/emergency.ts`): every 45–90 s (`BUSY`: none in a timed race,
+  `systems/emergency.ts`): every 30–60 s (`BUSY`: none in a timed race,
   the cold open or behind the title; less often while wanted) a tow truck (`tow_truck`,
   `#e8b923`, claimed in traffic within 140 m or brought in) comes for a
   car within 110 m: a wreck whose fire is out (the player's included)
   (or a crash or dumped getaway car flagged `towable`) first, then an abandoned car, then, one pick in two, a parked one;
-  never a car still burning, a bike or anything longer than a pickup, an
-  activity's car, or the car the player just left unless it's a wreck. It
+  never a car still burning, a bike or a bus (anything up to a fire
+  engine goes: `MAX_REACH` 6.2 m half-length), an activity's car, or the
+  car the player just left unless it's a wreck. On Low Key a car left off
+  the road (on a verge, a lawn, the sand) counts too (0.57.0; before, only
+  one on the carriageway or at a kerb). First at 20 s, then every
+  30–60 s (0.57.0; was 45–90 s). It
   drives over, then lines up 3 m to the side of the car and just beyond
   it, tail to it, facing the way it came (`pullIn`), so the car goes on
   the hook by its nose or its back; winches it up over 2.5 s (`tow`

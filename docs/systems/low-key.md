@@ -96,8 +96,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   past 6 m (`CAR_DEPTH`): cars drive through the shallows. A car whose
   middle runs into deep water (not flying over it) splashes (`splash` event: sound), slows
   hard, is out of play (no AI, not enterable), its driver bails out at
-  0.6 s, it sinks over 5 s and is retired. On foot in the water the player
-  swims (`SWIM`, under their control, slower than walking; facing the way
+  0.6 s, it sinks over 5 s and is retired. On foot in the shallows (the
+  first 2 m out from the shore, `WADE_OUT`; `swimsAt`) the player wades:
+  slower (`WADE`), but can aim, shoot, punch and be cuffed. Further out
+  the player swims (`SWIM`, under their control, slower than walking; facing the way
   they swim, no aiming, shooting or punching) drawn 1.2 m down so the sea
   hides all but the head and shoulders (`PeoplePose` `swimDepth`, eased);
   rings spread round swimmers and sinking cars (`render/island/ripples.ts`,

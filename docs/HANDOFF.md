@@ -8,7 +8,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 
 ## Where it is (2026-12-09)
 
-- **Live:** **0.56.0** at https://deeek.org/curbside/, deployed by
+- **Live:** **0.57.0** at https://deeek.org/curbside/, deployed by
   `.github/workflows/pages.yml` on every push to `main` (tests → build with
   `CURBSIDE_BASE=/curbside/` → deploy). The `github-pages` environment may
   ask for approval on the Actions run ("Review deployments").
@@ -147,6 +147,21 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   [low-key.md](systems/low-key.md) *Talk-to*). **Ask the owner** whether
   the changing labels are easy enough to find (positions and keys never
   move) and whether anything the player says sounds off.
+  **0.57.0** (branch `claude/water-arrest`), from the owner's reports:
+  a police search area (a circle on the radar round the last sighting;
+  stars hold inside it and only fall outside it, unseen;
+  [heat.md](systems/heat.md)), patrol cars and police chases near a
+  wanted player join in ([city-incidents.md](systems/city-incidents.md)),
+  arrests in and after the water (wading band, officers out of a car
+  that can't get nearer, a detour round walls), tows for abandoned cars
+  anywhere and big vehicles ([city-scenes.md](systems/city-scenes.md)),
+  six new junk props ([world.md](systems/world.md)), City lawns and leafy
+  tree crowns ([look.md](systems/look.md)). The map editor is City-only
+  (it edits the block grid; Low Key's curved roads and lots aren't
+  blocks), so TEST → MAP EDITOR is hidden on Low Key. **Ask the owner**
+  whether the search circle feels the right size (70–170 m by stars),
+  whether tows are now too frequent, and how the grass and trees look on
+  the phone.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

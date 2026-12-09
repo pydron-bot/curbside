@@ -680,6 +680,8 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       varying vec3 vPropLocal;
       varying float vPropSurf;
       flat varying vec4 vPropLamps;
+      varying float vPropLeaf;
+      flat varying vec4 vPropTree;
       ${SIGNAL_GLSL}`,
     );
     shader.vertexShader = replace(shader.vertexShader, 'void main() {', PULL + PULL_LIT + LEAF + ROOF_CUT);
@@ -713,6 +715,13 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       vPropGlow = glow + col * aProp.w * (0.6 + 0.8 * uNight);
       vPropSurf = pSurf;
       vPropLocal = pPos;
+      // Foliage to texture: a tree's leaves and blossom (far redder than its trunk), and the street family's
+      // shrubs and hedges (green, warmer than a green sign or bin, so those stay plain). xy: this plant's
+      // offset into the pattern; z: its hue.
+      bool treeTop = uSway > 0.5 && (pLeaf > 0.5 || pColor.r > pColor.g * 3.5);
+      vPropLeaf = surf == 0 && (treeTop || (pLeaf > 0.5 && pColor.r >= pColor.b * 0.95 && pColor.g > pColor.r * 1.25)) ? 1.0 : 0.0;
+      vec2 tp = instanceMatrix[3].xz;
+      vPropTree = vec4(fract(tp * vec2(0.1031, 0.0973)) * 17.0, fract(tp.x * 0.0619 + tp.y * 0.0371), 0.0);
       vPropLamps = aLamps;
       mat4 propModel = modelMatrix * instanceMatrix;
       vPropWorld = (propModel * vec4(transformed, 1.0)).xyz;
@@ -728,6 +737,8 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       varying vec3 vPropLocal;
       varying float vPropSurf;
       flat varying vec4 vPropLamps;
+      varying float vPropLeaf;
+      flat varying vec4 vPropTree;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
       ${UB_LAMP_LIST}
@@ -740,6 +751,33 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       '#include <color_fragment>',
       `diffuseColor.rgb = vPropColor * ubCloudShade(vPropWorld.xz);
       vec3 propGlow = vPropGlow;
+      if (vPropLeaf > 0.5) {
+        // Leaves: clumps with shaded gaps between, sunlit leaves on the tops, each plant a touch yellower or
+        // bluer. In the model's own space (the pattern sways with the tree), skewed by height so the sides
+        // aren't streaked; the fine leaves fade by the pixel's size (no shimmer on the phone).
+        vec3 lq = vPropLocal + vec3(vPropTree.x, 0.0, vPropTree.y);
+        vec2 q = vec2(lq.x + lq.y * 0.6, lq.z - lq.y * 0.6);
+        float lpx = length(fwidth(q));
+        float fineLeaf = 1.0 - smoothstep(0.05, 0.2, lpx);
+        // Clusters: the nearest of a jittered point per 0.5 m cell, each a ball of leaves lit in the middle and
+        // shaded where it meets the next (fading to their average when a cell is under a pixel).
+        vec2 cq = q * 2.0;
+        vec2 ci = floor(cq);
+        float f1 = 9.0;
+        for (int i = -1; i <= 1; i++)
+          for (int j = -1; j <= 1; j++) {
+            vec2 cc = ci + vec2(float(i), float(j));
+            vec2 d = cc + 0.15 + 0.7 * vec2(ubHash(cc + 11.0), ubHash(cc + 37.0)) - cq;
+            f1 = min(f1, dot(d, d));
+          }
+        float ball = mix(0.55, 1.0 - smoothstep(0.05, 0.55, f1), 1.0 - smoothstep(0.15, 0.45, lpx));
+        float leaf = mix(0.5, ubNoise(q * 9.0 + 3.0), fineLeaf);
+        float lit = smoothstep(0.15, 0.85, ball * 0.65 + leaf * 0.25 + ubNoise(q * 0.9) * 0.2);
+        float up = clamp(normalize(vPropNormal).y, 0.0, 1.0);
+        vec3 lc = diffuseColor.rgb * (0.62 + 0.55 * lit);
+        lc = mix(lc, lc * vec3(1.3, 1.36, 1.0) + vec3(0.012, 0.018, 0.0), smoothstep(0.58, 0.85, leaf) * up * fineLeaf * 0.85);
+        diffuseColor.rgb = lc * mix(vec3(1.07, 1.04, 0.84), vec3(0.9, 1.0, 1.08), vPropTree.z);
+      }
       if (abs(vPropSurf - 9.0) < 0.5) {
         // Ramp deck: yellow-and-black chevrons pointing up the slope (+Z), bright edges.
         float chev = step(0.5, fract(vPropLocal.z * 0.55 + abs(vPropLocal.x) * 0.5));

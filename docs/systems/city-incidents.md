@@ -30,7 +30,14 @@ of the three runs at a time (`incident(life)` in `scenes/chases.ts`).
   mode without an opponent (that would turn them on the player). A chase
   runs on while the player is wanted for something else.
   **Joining in** (`systems/chaseHandoff.ts`, pure and tested; asked first
-  thing every chase step: `continue | takeHeat | turnedOn | breakOff`):
+  thing every chase step: `continue | takeHeat | turnedOn | breakOff |
+  joinPursuit`):
+  - **Joins the pursuit** (0.57.0): while the player is wanted and within
+    80 m (`HANDOFF_RANGE`), a chase (unless it has its suspect cuffed)
+    drops its suspect and its cars come after the player, handed over as
+    under TAKE THE HEAT. A patrol car on its rounds (`scenes/patrol.ts`)
+    does the same: the player wanted and within 80 m, it's adopted as a
+    unit.
   - **TAKE THE HEAT:** get in the getaway and the chase is yours. The
     radio has it at once (`tookGetaway` via `CityLifeDeps.callIn`: at
     least 2★), then the chase cars within 80 m become police units chasing

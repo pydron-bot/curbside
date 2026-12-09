@@ -259,6 +259,18 @@ and every new program is compiled behind the current frame.
   houses and 70% of trailers (by the path if there's no driveway), and
   sometimes gnomes (18%), a bird bath (14%), a wishing well (5%, houses)
   and a FOR SALE `yard_sign` (7%). All are knockables.
+  Litter and junk (0.57.0, six more kinds, `JUNK` in `check_assets.py`):
+  `tyres`, `mattress`, `milk_crates` (tinted, `CRATES`), `old_sofa`
+  (tinted, `SOFAS`), `old_fridge` and `loose_litter` (cans, a cup, a
+  bottle, a packet, paper; drawn only, not knockable). City: on the waste
+  lots (`JUNK`), past a dumpster's bags 55% of the time (`PAST_BAGS`;
+  past the bags, past the boxes, or in front or behind, whichever is
+  clear), and litter by 18% of bins and 35% of bus shelters (`litter`,
+  a stream per bin). Low Key (`junk`, its own stream after everything
+  else): tyres, sofas and fridges in trailer yards (30 / 16 / 8%; a few
+  houses), a mattress or fridge out at the kerb, crates and litter behind
+  shops and motels, crates round the boathouses, litter by 15% of the
+  beach umbrellas.
 - **Road works** (`world/roadworks.ts`): 18 sites round the city, each
   closing the strip of road between the kerb and a traffic lane for 20–26
   m of a block: a ROAD WORK A-frame facing the traffic, a taper of four

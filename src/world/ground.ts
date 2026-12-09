@@ -16,6 +16,7 @@ import { DISTRICTS, DISTRICT_STYLES, PAVINGS } from './districts';
 import { roadRules } from './roadRules';
 import { setDarkLamps } from '../render/shaderLib';
 import { pixelInkGlsl, pixelWordsGlsl } from '../render/pixelFont';
+import { ISLAND_GRASS_GLSL } from '../render/island/grassGlsl';
 
 /** Ground extends one block past the city on every side (ring road, walls, then the water). */
 const GROUND_SIZE = 2 * HALF_EXTENT + 2 * BLOCK_SIZE;
@@ -68,6 +69,7 @@ export function createGround(city: City): Mesh {
       uniform float uStreets;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
+      ${ISLAND_GRASS_GLSL}
       ${GROUND_GLSL}`,
     );
     shader.fragmentShader = replace(
@@ -516,8 +518,7 @@ vec3 paving(vec2 w, vec2 p, float style, float d, float px) {
     c = srgb(0.62, 0.61, 0.57) * (0.95 + 0.06 * ubHash(floor(p / 1.5)));
     c *= 1.0 - (1.0 - slab) * 0.25 * jointFade;
     float verge = ubBand(-d, 0.32, 1.3, px);
-    vec3 grass = srgb(0.28, 0.42, 0.17) * (0.8 + 0.35 * ubNoise(w * 1.7));
-    c = mix(c, grass, verge);
+    c = mix(c, cityLawn(w, 0.0, 0.0), verge);
   }
   // Grime and wear.
   return c * (0.92 + 0.12 * ubNoise(w * 0.35 + 9.0));
@@ -537,8 +538,7 @@ vec3 lot(vec2 w, vec2 lp, vec2 hl, float kind, float seed, float px, inout vec3 
   }
   if (kind < 1.5) {
     // Park: two-tone mown grass, gravel paths (a ring and the diagonals), a flower bed.
-    float stripe = step(0.5, fract(lp.x / 5.0));
-    vec3 c = srgb(0.30, 0.46, 0.18) * (0.82 + 0.3 * ubFbm(w * 0.25)) * (0.95 + 0.07 * stripe);
+    vec3 c = cityLawn(w, lp.x, 1.0);
     float ring = ubBand(edge, -3.4, -1.8, px);
     float diag = ubLine(abs(lp.x) - abs(lp.y), 1.1, px) * step(edge, -2.0);
     float path = max(ring, diag) * step(5.6, length(lp));
@@ -640,7 +640,7 @@ vec3 lot(vec2 w, vec2 lp, vec2 hl, float kind, float seed, float px, inout vec3 
 /** Outside the walls: a grass verge, a rocky shore, then the sea. */
 vec3 shore(vec2 w, float ring, float px, inout vec3 glow) {
   float beyond = ring - (UB_HALF + G_HALF_ROAD);
-  vec3 grass = srgb(0.3, 0.4, 0.2) * (0.8 + 0.3 * ubFbm(w * 0.2));
+  vec3 grass = cityLawn(w, 0.0, 0.0) * 0.9;
   vec3 rock = srgb(0.45, 0.43, 0.4) * (0.7 + 0.5 * ubNoise(w * 1.5));
   float edge = 16.0 + 3.0 * ubNoise(w * 0.08);
   vec3 c = mix(grass, rock, smoothstep(edge - 4.0, edge - 2.0, beyond));
