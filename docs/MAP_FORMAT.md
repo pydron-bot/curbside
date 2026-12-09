@@ -58,7 +58,7 @@ Each stage is its own branch and release, smoke-tested.
    `maps/cityContent.json` (written once from the old tables, the script
    in git history at `tools/content/cityContent.mjs`), Low Key's is in its
    file. Taxi fares and the Chaos Run stay the grid's until stage 5.
-4. **The editor for map files.** *(done on `claude/map-editor`, [map-editor.md](systems/map-editor.md))* Reuses today's view, undo, picks, CHANGES,
+4. **The editor for map files.** *(0.63.0, [map-editor.md](systems/map-editor.md))* Reuses today's view, undo, picks, CHANGES,
    IMPORT/EXPORT and PLAY ON; new tools: NEW MAP, roads (junctions, curve
    handles, edge and junction panels), shapes (land, water, sand, parks,
    areas), lots and pads, props and fills, places, content, checks.

@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.63.0',
+    date: '2026-12-09',
+    title: 'Map Maker',
+    notes: [
+      'A new map editor (desktop, TEST → MAP → MAP EDITOR on Low Key): lay roads with curves, junctions, lights and stop signs, one-way and main roads, and bridges; paint land, sand, water and named areas; place buildings, props, parking, payphones, races, frenzies, packages and the safehouse.',
+      'Start a NEW MAP up to 2 × 2 km, as land or an island, and PLAY ON it straight away. Your maps are kept on this device; EXPORT and IMPORT them as files to share.',
+      'CHECKS lists anything wrong with a map, like roads that cross with no junction or a payphone far from the road; click one to jump to it.',
+    ],
+  },
+  {
     version: '0.62.0',
     date: '2026-12-09',
     title: 'Odd Jobs',

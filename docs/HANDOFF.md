@@ -199,7 +199,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   shelf from the start (no job puts them there). Open: Low Key has no gang
   turf or export bay; collect points aren't snapped (written in place);
   the grid editor still edits the City's content through its map edits.
-  Stage 4 (branch `claude/map-editor`, unreleased): the editor for map
+  **0.63.0**, stage 4: the editor for map
   files ([map-editor.md](systems/map-editor.md)): TEST → MAP → MAP EDITOR
   on Low Key or the test lake, NEW MAP, roads, curves, shapes, areas,
   PLACE, races, CHECKS, PLAY ON (`?world=custom:<id>`, kept in
