@@ -161,6 +161,36 @@ export function npcGun(v: Voice): void {
   thump(v, t, 150 * p, 46, 0.1, 0.8, 0.045);
 }
 
+/**
+ * The helicopter's door gun: a rifle's heavier crack and a deep chest thump
+ * with a longer tail (it rolls down off the roofs).
+ */
+export function doorGun(v: Voice): void {
+  const t = v.t;
+  const p = vary(0.06);
+  const n = v.noise(v.bank.white, t, t + 0.4);
+  const hp = v.filter('highpass', 900 * p, 0.6);
+  const crack = v.gain();
+  v.chain(n, hp, crack, v.input);
+  perc(crack.gain, t, 0.8, 0.001, 0.016);
+  const lp = v.filter('lowpass', 900 * p, 0.9);
+  const body = v.gain();
+  v.chain(n, lp, body, v.input);
+  perc(body.gain, t, 0.85, 0.002, 0.07);
+  thump(v, t, 110 * p, 38, 0.12, 0.95, 0.06);
+}
+
+/**
+ * The door gunner bringing the gun up (the aim warning): a charging handle
+ * racked back and slammed home.
+ */
+export function gunnerRack(v: Voice): void {
+  const t = v.t;
+  noiseHit(v, v.bank.white, t, 'bandpass', 2200, 2.5, 0.7, 0.001, 0.02);
+  noiseHit(v, v.bank.white, t + 0.16, 'bandpass', 1500, 2, 0.9, 0.001, 0.03);
+  thump(v, t + 0.16, 320, 180, 0.03, 0.35, 0.03, 'triangle');
+}
+
 export function gunshot(v: Voice, weapon: WeaponKind | null, byPlayer: boolean): void {
   if (weapon === 'pistol') pistol(v);
   else if (weapon === 'smg') smg(v);

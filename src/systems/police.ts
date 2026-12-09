@@ -2,8 +2,9 @@
  * The police response: units (a car and its officers) that spawn just out of
  * view as the wanted level rises, chase with the pursuit controller, box the
  * player in, get out and run them down on foot, set up roadblocks, and a
- * helicopter at 5 stars. Also what the police can see: line of sight from
- * every car, officer and the helicopter, shared over the radio. A smoke
+ * helicopter at 5 stars (and its door gunner: systems/heliGunner.ts). Also
+ * what the police can see: line of sight from every car, officer and the
+ * helicopter, shared over the radio. A smoke
  * grenade's cloud (systems/smoke.ts) blinds them and confuses the cars that
  * drive into it.
  *
@@ -26,6 +27,7 @@ import type { StaticGrid } from '../world/collision';
 import { DIR_VEC, MAX_NODE, type Dir } from '../world/roads';
 import { carsTouching } from './arrest';
 import { HELI_FROM, HELI_GONE, HELI_REFUEL, HELI_SHIFT, HELI_SPAWN, stepHelicopter, type Helicopter } from './helicopter';
+import { GUNNER_FROM, createGunner, resetGunner, stepGunner, type GunnerView, type HeliGunner } from './heliGunner';
 import { lineOfSight, sees } from './sight';
 import { createDaze, driveDazed, stepDaze, type Daze, type SmokeView } from './smoke';
 import { knockDown, resumeWalking, spawnPed, type PedRole } from './crowd';
@@ -212,6 +214,12 @@ export interface StationDoor {
 /** Fire a shot from (x, z) along unit (dx, dz) (the game traces and resolves it). */
 export type ShootHook = (x: number, z: number, dx: number, dz: number) => void;
 
+/**
+ * The helicopter's door gunner: `aim` as an aim starts (the warning), or a
+ * `round` fired from above the helicopter's ground position (hx, hz) landing at (x, z).
+ */
+export type HeliGunHook = (cue: 'aim' | 'round', hx: number, hz: number, x: number, z: number) => void;
+
 const PARKED: VehicleControls = { throttle: 0, steer: 0, handbrake: true };
 
 export class PoliceForce {
@@ -233,11 +241,14 @@ export class PoliceForce {
     shift: 0,
     refuelling: false,
   };
+  /** The helicopter's door gunner (5 stars). */
+  readonly gunner: HeliGunner = createGunner();
   /** Somebody (any unit, officer or the helicopter) can see the player now. */
   seen = false;
   /** Where the police believe the player is: shared over the radio. */
   readonly target: PursuitTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, inCar: false, seen: false, known: false };
   private readonly byVehicle = new Map<Vehicle, PoliceUnit>();
+  private readonly gunView: GunnerView = { clear: false, hx: 0, hz: 0, x: 0, z: 0, vx: 0, vz: 0 };
   private nextId = 1;
   private spawnIn = FIRST_SPAWN;
   private roadblockIn = ROADBLOCK_EVERY / 2;
@@ -246,6 +257,7 @@ export class PoliceForce {
   constructor(
     private readonly depot: PoliceDepot,
     private readonly shoot: ShootHook,
+    private readonly heliGun?: HeliGunHook,
   ) {}
 
   /** The unit driving `v`, if it's a police car on duty. */
@@ -406,6 +418,7 @@ export class PoliceForce {
     this.strays.length = 0;
     this.heli.active = this.heli.leaving = this.heli.sees = this.heli.refuelling = false;
     this.heli.shift = 0;
+    resetGunner(this.gunner);
     this.seen = false;
     this.target.seen = this.target.known = false;
     this.spawnIn = FIRST_SPAWN;
@@ -939,6 +952,7 @@ export class PoliceForce {
     } else if (!wanted && h.active) h.leaving = true;
     if (!h.active) {
       h.sees = false;
+      resetGunner(this.gunner);
       return;
     }
     stepHelicopter(h, this.target.x, this.target.z, this.target.vx, this.target.vz, s.x, s.z, dt);
@@ -948,6 +962,28 @@ export class PoliceForce {
       h.sees = false;
       if (len2(h.x - s.x, h.z - s.z) > HELI_GONE) h.active = h.leaving = false;
     }
+    this.stepGunner(dt, ctx);
+  }
+
+  /**
+   * The door gunner fires on whoever's in the light at 5 stars, under the
+   * officers' rules: never on someone giving up (still, empty hands, on
+   * foot) or lying on the ground.
+   */
+  private stepGunner(dt: number, ctx: PoliceContext): void {
+    const h = this.heli;
+    const s = ctx.suspect;
+    const surrendering = !s.inCar && !s.armed && len2(s.vx, s.vz) < SURRENDER_SPEED;
+    const v = this.gunView;
+    v.clear = this.stars >= GUNNER_FROM && s.active && h.sees && !s.down && !surrendering;
+    v.hx = h.x;
+    v.hz = h.z;
+    v.x = s.x;
+    v.z = s.z;
+    v.vx = s.vx;
+    v.vz = s.vz;
+    const cue = stepGunner(this.gunner, v, dt, ctx.rand);
+    if (cue !== 'none') this.heliGun?.(cue, h.x, h.z, this.gunner.shotX, this.gunner.shotZ);
   }
 }
 

@@ -25,6 +25,22 @@ const MAX_PITCH = 0.28;
 const BANK_PER_TURN = 0.5;
 const MAX_BANK = 0.35;
 
+/** How high it flies under a camera `cy` m up (it eases toward this), m. */
+export function heliAltitude(cy: number): number {
+  return Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, cy * ALTITUDE_SHARE));
+}
+
+/**
+ * Where something at `y` m over the ground point (x, z) is drawn so that on
+ * screen it sits over that point (on the camera's ray through it), into `out`.
+ */
+export function overGround(x: number, z: number, y: number, cx: number, cy: number, cz: number, out: { x: number; y: number; z: number }): void {
+  const t = cy > y + 1 ? y / cy : 0;
+  out.x = x + (cx - x) * t;
+  out.y = y;
+  out.z = z + (cz - z) * t;
+}
+
 /** What the model follows each frame (the police helicopter's sim state). */
 export interface HeliState {
   active: boolean;
@@ -90,7 +106,7 @@ export class HeliModel {
     }
     this.uniforms.uMainAngle.value = (this.uniforms.uMainAngle.value + MAIN_SPIN * dt) % (Math.PI * 2);
     this.uniforms.uTailAngle.value = (this.uniforms.uTailAngle.value + TAIL_SPIN * dt) % (Math.PI * 2);
-    const want = Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, cy * ALTITUDE_SHARE));
+    const want = heliAltitude(cy);
     this.altitude += (want - this.altitude) * Math.min(1, dt * 1.5);
     // On the camera's ray through (h.x, 0, h.z), at the altitude.
     const t = cy > this.altitude + 1 ? this.altitude / cy : 0;

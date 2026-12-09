@@ -785,6 +785,9 @@ export class GameAudio {
         return this.oneShot('pickup', e, FALLOFF.near, 0.6, 0.1, sfx.cashSpill, 0.3);
       case 'tipOff':
         return; // heard in their own words (the bark)
+      case 'heliAim':
+        // Heard over the rotor: the gun racked overhead, the warning before the first burst.
+        return this.oneShot('gun', e, FALLOFF.rotor, 0.9, 0.2, sfx.gunnerRack, 0.2);
       default: {
         const unhandled: never = e;
         return unhandled;
@@ -1379,6 +1382,15 @@ export class GameAudio {
     const now = this.ctx!.currentTime;
     this.chaos.add(e.byPlayer ? 0.06 : 0.12);
     if (!this.gate.allow(e.byPlayer ? 'shot-player' : 'shot', now, 0.03, 3)) return;
+    if (e.heli) {
+      // From overhead: carries like the rotor, and no whiz (the rounds come down, not past).
+      const v = this.voice(e, FALLOFF.rotor, 0.85, 0.4);
+      if (v) {
+        sfx.doorGun(v);
+        this.commit('gun', v);
+      }
+      return;
+    }
     const level = e.byPlayer ? (e.weapon === 'smg' ? 0.75 : 0.9) : 0.8;
     const v = this.voice(e, e.byPlayer ? FALLOFF.gun : FALLOFF.npcGun, level, 0.35);
     if (v) {

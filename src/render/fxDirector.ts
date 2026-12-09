@@ -25,6 +25,7 @@ import { DrivingFx } from './fxDriving';
 import { HitStop } from './fxMotion';
 import { Rain, WeatherCycle } from './fxWeather';
 import { GLOW, type GlowSprites } from './glowSprites';
+import { heliAltitude, overGround } from './heliModel';
 import type { Look } from './look';
 import { getDevice, getQuality } from './quality';
 import { worldUniforms } from './shaderLib';
@@ -386,6 +387,16 @@ export class FxDirector {
     const power = rocket ? 1.9 : e.weapon === 'shotgun' ? 1.6 : e.weapon === 'smg' ? 0.85 : e.weapon ? 1 : 0.65;
     const fx = this.d.effects;
     const m = this.muzzleAt;
+    if (e.heli) {
+      // The door gun: flashes up at the helicopter (on screen over its ground point), the tracers drop from under it.
+      const c = this.d.rig.camera.position;
+      overGround(e.x, e.z, heliAltitude(c.y) - 1, c.x, c.y, c.z, m);
+      this.shotFrom.x = this.shotFrom.z = NaN;
+      fx.muzzleFlash(m.x, m.z, e.dirX, e.dirZ, 1.2, m.y);
+      this.lastShot = 'npc';
+      this.lastCombat = this.realTime;
+      return;
+    }
     if (this.d.muzzle?.(e, m)) {
       this.shotFrom.x = e.x;
       this.shotFrom.z = e.z;

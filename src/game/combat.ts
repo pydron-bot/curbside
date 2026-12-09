@@ -94,6 +94,15 @@ const NPC_FAR_DAMAGE = 6;
 const NPC_VEHICLE_SHARE = 0.45;
 const NPC_PED_DAMAGE = 20;
 export const NPC_SHOT_RANGE = 26;
+/**
+ * The helicopter's door gun (systems/heliGunner.ts, 5 stars): a round into
+ * the player on foot, a car, another ped; its muzzle this far out from under
+ * the helicopter toward where it fires, m.
+ */
+export const HELI_FOOT_DAMAGE = 6;
+export const HELI_CAR_DAMAGE = 4;
+const HELI_PED_DAMAGE = 20;
+const HELI_DOOR = 2;
 /** Random aim error of NPC shooters, radians; a running target is harder to hit. */
 export const NPC_SPREAD = 0.14;
 const NPC_SPREAD_MOVING = 0.6;
@@ -791,6 +800,43 @@ export class Combat {
       const res = hurtPed(hit.ped.agent, NPC_PED_DAMAGE, sx, sz);
       this.resolve(hit.ped, res, 'shot', sx, sz, false);
     }
+  }
+
+  /**
+   * The helicopter's door gunner fired a round from over (hx, hz) that lands
+   * at (x, z). It comes down from above, so nothing on the street is in its
+   * way: it hits whatever's there (the player, a car, a passer-by, a roof).
+   */
+  heliShoot(hx: number, hz: number, x: number, z: number): void {
+    const d = this.d;
+    const p = d.player;
+    const len = len2(x - hx, z - hz) || 1;
+    const dx = (x - hx) / len;
+    const dz = (z - hz) / len;
+    const ox = hx + dx * HELI_DOOR;
+    const oz = hz + dz * HELI_DOOR;
+    d.bus.emit({ type: 'shot', x: ox, z: oz, dirX: dx, dirZ: dz, weapon: null, byPlayer: false, heli: true });
+    let target: 'ped' | 'vehicle' | 'player' | 'wall' | 'none' = 'none';
+    let police = false;
+    const v = this.carAt(x, z, 0.05);
+    if (!p.driving && p.alive && d.playing() && len2(p.ped.x - x, p.ped.z - z) < PED_HIT_RADIUS) {
+      target = 'player';
+      p.hurt(HELI_FOOT_DAMAGE);
+    } else if (v) {
+      target = 'vehicle';
+      police = isPoliceArchetype(v.archetype) || v.police === true;
+      applyDamage(v.damage, HELI_CAR_DAMAGE);
+    } else {
+      for (const c of d.crowd) {
+        if (c.agent.mode === 'down' || len2(c.agent.s.x - x, c.agent.s.z - z) >= PED_HIT_RADIUS) continue;
+        target = 'ped';
+        // Stray rounds hurt bystanders too (nobody scores for them).
+        this.resolve(c, hurtPed(c.agent, HELI_PED_DAMAGE, hx, hz), 'shot', hx, hz, false);
+        break;
+      }
+      if (target === 'none' && d.grid.touches(x, z, 0.05)) target = 'wall';
+    }
+    d.bus.emit({ type: 'bulletHit', x, z, target, fromX: ox, fromZ: oz, byPlayer: false, police });
   }
 
   // --- Blasts and fire ------------------------------------------------------------

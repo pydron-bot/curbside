@@ -561,6 +561,7 @@ const heat = new Heat({
   award,
   ejectDriver,
   npcShoot,
+  heliShoot: (hx, hz, x, z) => combat.heliShoot(hx, hz, x, z),
   repaint: (v) => look.cars.restyle(v.mesh, v.archetype, v.paint),
   // Resprays cost cash (the progress director sets the price and can refuse).
   pay: (cost) => progress.payRespray(cost),

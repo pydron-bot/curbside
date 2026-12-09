@@ -15,6 +15,8 @@ import { len2 } from '../core/len';
 /** Colours (linear) for the spray bay's light gate: hot pink and cyan. */
 const PINK = [1.0, 0.12, 0.45] as const;
 const CYAN = [0.1, 0.75, 1.0] as const;
+/** The door gunner's aim: laser red. */
+const AIM_RED = [1.0, 0.06, 0.04] as const;
 /** The station's marker: police blue. */
 const BLUE = [0.2, 0.42, 1.0] as const;
 /** Paint flashes cycling over a car in the bay while it's sprayed. */
@@ -46,8 +48,8 @@ const DRESSING: ReadonlyArray<readonly [kind: string, along: number, across: num
 
 /**
  * What the police add to the picture: the helicopter (heli.glb, rotors
- * spinning, one draw call) with its shadow sliding over the streets and its
- * searchlight pool, the Pay 'n' Spray bays' light gates (brighter while
+ * spinning, one draw call) with its shadow sliding over the streets, its
+ * searchlight pool and its door gunner's aim, the Pay 'n' Spray bays' light gates (brighter while
  * wanted, a paint mist while spraying), a blue marker at the police station
  * door, and roadblocks dressed with a sawhorse barrier and cones per car
  * (world props' things: no draw call of their own; the player's car sends
@@ -135,6 +137,7 @@ function drawHeli(glows: GlowSprites, shadows: ContactShadows, heat: Heat, view:
     const flicker = 0.13 + 0.05 * Math.sin(t * 107);
     shadows.add(h.x, h.z, t * 9, 5.2, 5.2, 1.4, flicker);
   }
+  drawGunnerAim(glows, heat, view, t);
   if (!near(h.spotX, h.spotZ, view, SPOT_RADIUS * 1.5)) return;
   // Brighter at night, but a pool you can see by day; never so hot that it
   // bleaches the cars it lights (it's added to everything under it).
@@ -149,6 +152,26 @@ function drawHeli(glows: GlowSprites, shadows: ContactShadows, heat: Heat, view:
     const b = 0.22 * night;
     glows.addUpright(h.spotX, 0, h.spotZ, 0.6, SPOT_RADIUS * 1.2, 14, 0.7 * b, 0.75 * b, 0.85 * b, GLOW.beam);
   }
+}
+
+/**
+ * The door gunner's aim on the ground (5 stars): while aiming, a red ring
+ * closing on the player and blinking faster (the warning before a burst);
+ * while firing, a hot dot where the gun points.
+ */
+function drawGunnerAim(glows: GlowSprites, heat: Heat, view: Rect, t: number): void {
+  const g = heat.police.gunner;
+  if ((g.phase !== 'aim' && g.phase !== 'burst') || !near(g.aimX, g.aimZ, view, 4)) return;
+  const [r, gr, b] = AIM_RED;
+  if (g.phase === 'burst') {
+    glows.addFlat(g.aimX, 0.12, g.aimZ, 0, 2.2, 2.2, r * 0.9, gr * 0.9, b * 0.9, GLOW.disc);
+    return;
+  }
+  const blink = Math.sin(t * (6 + 16 * g.warn)) > -0.2 ? 1 : 0.35;
+  const k = (0.55 + 0.45 * g.warn) * blink;
+  const size = 5 - 3 * g.warn;
+  glows.addFlat(g.aimX, 0.12, g.aimZ, t * 2, size, size, r * k, gr * k, b * k, GLOW.ring);
+  glows.addFlat(g.aimX, 0.12, g.aimZ, 0, 0.8, 0.8, r * k, gr * k, b * k, GLOW.disc);
 }
 
 /**

@@ -66,7 +66,25 @@ car (every ~2 s within 20 m); 5★ adds the helicopter
 (`systems/helicopter.ts`): a shadow and a searchlight that keeps you seen
 while it's on you, flying at 27 m/s so a fast car can outrun it, and
 leaving to refuel for 30 s after every 45 s on station (longer than the
-21 s unseen that drops a star at 5★). Stopped near you (or a car that's stood still 2.5 s within 140 m of you
+21 s unseen that drops a star at 5★). **Door gunner** (5★ only,
+`systems/heliGunner.ts`, pure; `PoliceForce.gunner`): while the light is on
+you (within 32 m), the gunner aims 3 s before the first burst (1.6 s after
+losing you for 2.5 s), a red ring closing on you and blinking faster
+(`heatLook` `drawGunnerAim`) with the gun racked overhead (`heliAim`
+event); then bursts of 5–8 rounds 0.11 s apart, 1.8–3 s pauses. The aim
+point chases where you're going (closes 3.2× its error per s, leads
+0.12 s), so the rounds fall behind a fast car; each round scatters
+σ = 0.45 m + 0.06 m per m/s of your speed. Per round (a minute in the
+light, `tests/heliGunner.test.ts`): on foot standing still about 40% hit,
+running 6%; a car at 5 m/s 75%, 15 m/s 20%, 25 m/s 5%. A round comes down
+from above (`Combat.heliShoot`: nothing on the street is in its way) and
+hits what's where it lands: you on foot 6, a car 4 (yours included), a
+passer-by 20, a roof; a `shot` (`heli: true`: the door-gun sound, the
+muzzle flash up at the helicopter) and a `bulletHit` from under its door
+(the tracer). It holds fire like the officers: not on someone giving up
+or knocked down, nor in smoke (the light finds nothing). A standing car
+is gone in ~15 s, someone standing armed in ~20 s; a car kept above
+20 m/s takes a few hits a minute. Stopped near you (or a car that's stood still 2.5 s within 140 m of you
 on foot: it can't get any nearer, as at Low Key's beaches;
 `STALL_SECONDS`), officers get out (crowd peds
 with role 'cop', navy uniforms through the outfit palette): they run you
@@ -156,8 +174,10 @@ heat.wanted.force(stars)                  // scripted chases, missions
 heat.wanted.clear(reason)                 // e.g. a mission's reward
 heat.called(crime)                        // a witness's call got through (HeatDeps.witnesses held it: City life, Witnesses)
 heat.police.units / .heli / .seen          // read the response
+heat.police.gunner                         // the door gunner: .phase ('idle' | 'aim' | 'burst' | 'pause'), .warn, .aimX/.aimZ
 heat.adopt(v, aboard)                     // a scene's police car joins the pursuit (police.adopt, within the level's unit cap)
 heat.shops / heat.station                 // landmarks (world/landmarks.ts)
 // Bus: { type: 'wanted', level, prev, reason } · { type: 'busted', fine } · { type: 'horn', x, z, duration }
-//      { type: 'respray', x, z, cleared }; pedDown/explosion/bulletHit/enterVehicle carry `cop` / `police` flags.
+//      { type: 'respray', x, z, cleared } · { type: 'heliAim', x, z, toX, toZ } (the door gunner starts aiming)
+//      pedDown/explosion/bulletHit/enterVehicle carry `cop` / `police` flags; `shot.heli`: the door gun.
 ```
