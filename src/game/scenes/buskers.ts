@@ -151,7 +151,7 @@ export class Buskers implements Scene {
   force(): boolean {
     const life = this.life;
     let best: BuskSpot | null = null;
-    for (const s of this.spots) if (!best || life.distance(s.x, s.z) < life.distance(best.x, best.z)) best = s;
+    for (const s of this.spots) if (!life.inSight(s.x, s.z) && (!best || life.distance(s.x, s.z) < life.distance(best.x, best.z))) best = s;
     if (!best) return false;
     const b = this.start(best);
     for (let i = 0; i < 4; i++) {

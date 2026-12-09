@@ -1,12 +1,16 @@
 /**
  * The title screen's show (pure, tested in tests/attractShow.test.ts): when
  * to cut away from cruising traffic to a city scene and back, which scene
- * comes next, the fade for a long cut, and where to put the camera so the
- * subject sits in the open screen to the right of the menu column.
+ * comes next, where to set one up out of view first, the fade for a long
+ * cut, and where to put the camera so the subject sits in the open screen
+ * to the right of the menu column.
  *
  * The runtime (game/attractHighlights.ts) starts the scenes and says when
  * one has something to watch; ui/attract.ts flies the camera.
  */
+
+import type { Rect } from '../world/city';
+import { len2 } from '../core/len';
 
 // --- Rotation ------------------------------------------------------------------
 
@@ -48,6 +52,8 @@ export interface ShowTiming {
   first: readonly [number, number];
   /** A started scene has this long to show something before the next is tried, s. */
   settle: number;
+  /** It's been showing something this long before the camera goes (it's under way when we arrive), s. */
+  preroll: number;
   /** Most time on one highlight, s. */
   watch: readonly [number, number];
   /** Stay on a resolved one this long before cruising on, s. */
@@ -62,6 +68,7 @@ export const SHOW_TIMING: ShowTiming = {
   cruise: [15, 25],
   first: [10, 14],
   settle: 8,
+  preroll: 2,
   watch: [25, 40],
   linger: 3,
   tries: 4,
@@ -85,9 +92,10 @@ export type ShowPhase = 'cruise' | 'cue' | 'watch' | 'linger';
 export type ShowCue = 'cut' | 'release' | null;
 
 /**
- * Cruise → (start a scene) cue → (it shows something) watch → (resolved)
- * linger → cruise; watch also ends after its time. A scene that won't start
- * or never shows anything is skipped for the next.
+ * Cruise → (start a scene, out of view) cue → (it's shown something for
+ * `preroll` s) watch → (resolved) linger → cruise; watch also ends after its
+ * time. A scene that won't start or never shows anything is skipped for the
+ * next.
  */
 export class AttractShow<Id> {
   phase: ShowPhase = 'cruise';
@@ -95,6 +103,8 @@ export class AttractShow<Id> {
   /** Seconds into the phase. */
   age = 0;
   private timer = 0;
+  /** Seconds the cued scene has had something to show. */
+  private shown = 0;
   private failed = 0;
   private readonly rotation: Rotation<Id>;
 
@@ -132,10 +142,13 @@ export class AttractShow<Id> {
       case 'cue': {
         const id = this.current!;
         if (stage.live(id)) {
+          // Not till it's under way: the camera arrives mid-action, not as it's set up.
+          if ((this.shown += dt) < t.preroll) return null;
           this.to('watch', this.pick(t.watch));
           this.failed = 0;
           return 'cut';
         }
+        this.shown = 0;
         if (this.timer > 0) return null;
         // Started but nothing to see: skip it.
         stage.stop(id);
@@ -160,6 +173,7 @@ export class AttractShow<Id> {
       const id = this.rotation.next();
       if (stage.start(id)) {
         this.current = id;
+        this.shown = 0;
         this.to('cue', this.timing.settle);
         return;
       }
@@ -190,6 +204,47 @@ export class AttractShow<Id> {
   private pick([lo, hi]: readonly [number, number]): number {
     return lo + this.rand() * (hi - lo);
   }
+}
+
+// --- Staging ---------------------------------------------------------------------
+
+/** A highlight is set up at least this far outside the ground in view, m (its spots, people and cars round there stay out of it)... */
+export const STAGE_MARGIN = 45;
+/** ...and within this of the camera, m (the streets' life is kept up round it). */
+export const STAGE_REACH = 120;
+
+/** How far (x, z) is outside `r`, m, on the axis it's furthest out on (0 or less: inside). */
+export function outside(x: number, z: number, r: Rect): number {
+  return Math.max(r.minX - x, x - r.maxX, r.minZ - z, z - r.maxZ);
+}
+
+/**
+ * Where to set the next highlight up: one of `points` (where the traffic and
+ * the passers-by are, so on a street with life about) at least `margin` m
+ * outside the ground in view and within `reach` m of the camera at (x, z),
+ * at random; into `out`, false if none is.
+ */
+export function stagingSpot(
+  x: number,
+  z: number,
+  view: Rect,
+  points: readonly { x: number; z: number }[],
+  rand: () => number,
+  out: { x: number; z: number },
+  margin = STAGE_MARGIN,
+  reach = STAGE_REACH,
+): boolean {
+  let seen = 0;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (outside(p.x, p.z, view) < margin || len2(p.x - x, p.z - z) > reach) continue;
+    // One pass, each fit equally likely.
+    if (rand() * ++seen < 1) {
+      out.x = p.x;
+      out.z = p.z;
+    }
+  }
+  return seen > 0;
 }
 
 // --- Cuts ----------------------------------------------------------------------------

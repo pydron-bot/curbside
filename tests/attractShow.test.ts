@@ -7,10 +7,14 @@ import {
   FADE_OUT,
   Rotation,
   SHOW_TIMING,
+  STAGE_MARGIN,
+  STAGE_REACH,
   TitleFraming,
   fadeAlpha,
   freeCentreOffsetPx,
   groundPerPx,
+  outside,
+  stagingSpot,
   type ShowCue,
   type ShowStage,
 } from '../src/ui/attractShow';
@@ -70,9 +74,9 @@ describe('attract show timing', () => {
     const stage = new FakeStage();
     const show = new AttractShow(IDS, random(1));
     const first = until(show, stage, 'cut');
-    // The first comes after the opening wait; it went live at once.
-    expect(first).toBeGreaterThanOrEqual(SHOW_TIMING.first[0]);
-    expect(first).toBeLessThanOrEqual(SHOW_TIMING.first[1] + 0.2);
+    // The first comes after the opening wait; it went live at once, and is cut to once under way.
+    expect(first).toBeGreaterThanOrEqual(SHOW_TIMING.first[0] + SHOW_TIMING.preroll);
+    expect(first).toBeLessThanOrEqual(SHOW_TIMING.first[1] + SHOW_TIMING.preroll + 0.2);
     expect(show.phase).toBe('watch');
     const id = show.current!;
     expect(stage.started).toEqual([id]);
@@ -88,8 +92,8 @@ describe('attract show timing', () => {
     // Then a normal cruise before the next one, a different one.
     stage.live_ = true;
     const gap = until(show, stage, 'cut');
-    expect(gap).toBeGreaterThanOrEqual(SHOW_TIMING.cruise[0]);
-    expect(gap).toBeLessThanOrEqual(SHOW_TIMING.cruise[1] + 0.2);
+    expect(gap).toBeGreaterThanOrEqual(SHOW_TIMING.cruise[0] + SHOW_TIMING.preroll);
+    expect(gap).toBeLessThanOrEqual(SHOW_TIMING.cruise[1] + SHOW_TIMING.preroll + 0.2);
     expect(show.current).not.toBe(id);
   });
 
@@ -139,6 +143,31 @@ describe('attract show timing', () => {
     expect(until(show, stage, 'cut', SHOW_TIMING.cruise[1])).toBeLessThan(Infinity);
   });
 
+  it('cuts only once a highlight has been under way a while, and waits past settle for one that is', () => {
+    const stage = new FakeStage();
+    stage.live_ = false;
+    const show = new AttractShow(IDS, random(4));
+    for (let t = 0; t < SHOW_TIMING.first[1] + 0.2; t += 0.1) if (show.phase === 'cruise') show.step(0.1, stage);
+    expect(show.phase).toBe('cue');
+    // Live just before its settle time runs out: the camera waits the preroll, not the settle.
+    for (let t = 0; t < SHOW_TIMING.settle - 0.5; t += 0.1) show.step(0.1, stage);
+    stage.live_ = true;
+    const t = until(show, stage, 'cut', 10);
+    expect(t).toBeGreaterThanOrEqual(SHOW_TIMING.preroll - 0.05);
+    expect(t).toBeLessThanOrEqual(SHOW_TIMING.preroll + 0.15);
+    expect(stage.stopped).toEqual([]);
+    // Something to show that drops out starts the preroll over.
+    show.reset();
+    stage.live_ = true;
+    for (let t = 0; t < SHOW_TIMING.first[1] + 0.2; t += 0.1) if (show.phase === 'cruise') show.step(0.1, stage);
+    expect(show.phase).toBe('cue');
+    for (let t = 0; t < SHOW_TIMING.preroll - 0.5; t += 0.1) expect(show.step(0.1, stage)).toBeNull();
+    stage.live_ = false;
+    show.step(0.1, stage);
+    stage.live_ = true;
+    expect(until(show, stage, 'cut', 10)).toBeGreaterThanOrEqual(SHOW_TIMING.preroll - 0.05);
+  });
+
   it('starts over from reset (PLAY, back to the title)', () => {
     const stage = new FakeStage();
     const show = new AttractShow(IDS, random(9));
@@ -147,6 +176,43 @@ describe('attract show timing', () => {
     expect(show.phase).toBe('cruise');
     expect(show.current).toBeNull();
     expect(until(show, stage, 'cut')).toBeGreaterThanOrEqual(SHOW_TIMING.first[0]);
+  });
+});
+
+describe('attract staging', () => {
+  const view = { minX: -40, maxX: 40, minZ: -20, maxZ: 20 };
+  it('measures how far a point is outside the view, on its furthest axis', () => {
+    expect(outside(0, 0, view)).toBeLessThan(0);
+    expect(outside(60, 0, view)).toBe(20);
+    expect(outside(0, -70, view)).toBe(50);
+    expect(outside(50, 30, view)).toBe(10);
+  });
+
+  it('sets a highlight up only well out of view and within reach of the camera', () => {
+    const points = [
+      { x: 10, z: 5 }, // on screen
+      { x: 0, z: 50 }, // just off it
+      { x: 0, z: 200 }, // too far
+      { x: 0, z: -80 }, // fits
+      { x: 100, z: 10 }, // fits
+    ];
+    const out = { x: 0, z: 0 };
+    const picked = new Set<string>();
+    const rand = random(11);
+    for (let i = 0; i < 200; i++) {
+      expect(stagingSpot(0, 0, view, points, rand, out)).toBe(true);
+      expect(outside(out.x, out.z, view)).toBeGreaterThanOrEqual(STAGE_MARGIN);
+      expect(Math.hypot(out.x, out.z)).toBeLessThanOrEqual(STAGE_REACH);
+      picked.add(`${out.x},${out.z}`);
+    }
+    // Either of the two that fit, at random.
+    expect([...picked].sort()).toEqual(['0,-80', '100,10']);
+  });
+
+  it('finds nowhere when nothing is far enough out of view', () => {
+    const out = { x: 1, z: 2 };
+    expect(stagingSpot(0, 0, view, [{ x: 0, z: 30 }, { x: 45, z: 0 }], random(1), out)).toBe(false);
+    expect(out).toEqual({ x: 1, z: 2 });
   });
 });
 

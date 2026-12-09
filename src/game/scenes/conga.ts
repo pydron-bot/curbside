@@ -146,7 +146,7 @@ export class Congas implements Scene {
           if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) continue;
           const p = cornerPoint(bx, bz, k, this.p);
           const d = len2(p.x - at.x, p.z - at.z);
-          if (d < 10 || d > best) continue;
+          if (d < 10 || d > best || this.life.inSight(p.x, p.z, 12)) continue;
           best = d;
           pick = [bx, bz, k];
         }
@@ -212,7 +212,7 @@ export class Congas implements Scene {
         const d = life.distance(x, z);
         if (ring) {
           if (d < PICK[0] || d > PICK[1] || life.inView(x, z, 8) || NIGHTLIFE[districtAt(x, z)] < 0.3 || rand() * ++seen >= 1) continue;
-        } else if (d < 10 || d > best) continue;
+        } else if (d < 10 || d > best || life.inSight(x, z, 12)) continue;
         best = d;
         pick = j;
         at = i;

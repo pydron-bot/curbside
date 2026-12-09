@@ -163,31 +163,42 @@ export class Buses implements Scene {
   force(at?: BusStop, back = 40): boolean {
     const life = this.life;
     let best: BusStop | null = at ?? null;
-    if (!best) for (const s of life.stops) if (!best || life.distance(s.x, s.z) < life.distance(best.x, best.z)) best = s;
+    if (!best)
+      for (const s of life.stops) {
+        // Set up for the title out of view (life.stage): no riders or bus put down in sight.
+        const bus = life.stage ? this.inbound(s, back) : null;
+        if (bus && (life.inSight(s.waitX, s.waitZ) || life.inSight(bus.x, bus.z, 12))) continue;
+        if (!best || life.distance(s.x, s.z) < life.distance(best.x, best.z)) best = s;
+      }
     if (!best || life.distance(best.x, best.z) > STOP_RANGE) return false;
     const w = this.waitingAt(best) ?? this.openStop(best);
     // Marked looked at: tendStops won't open a second gathering on it.
     this.looked.add(best);
     for (let i = 0; i < 3; i++) this.seedRider(w);
-    const fx = Math.sin(best.stopHeading);
-    const fz = Math.cos(best.stopHeading);
-    let x = best.stopX - fx * back;
-    let z = best.stopZ - fz * back;
-    let h = best.stopHeading;
-    const g = kerbGraph();
-    if (g && best.lane !== undefined && best.laneS !== undefined) {
-      // On a road graph: back down its lane, round any bend (no nearer the junction than its start).
-      const p = inLane(g, best.lane, Math.max(g.laneStart(best.lane) + 4, best.laneS - back), 1, this.kerb);
-      x = p.x;
-      z = p.z;
-      h = p.heading;
-    }
-    const v = life.placeCar('bus', trafficPaint('bus', life.d.rand), x, z, h);
+    const { x, z, heading } = this.inbound(best, back);
+    const v = life.placeCar('bus', trafficPaint('bus', life.d.rand), x, z, heading);
     const r = this.track(v);
     r.phase = 'pull';
     r.stop = best;
     this.forced = r;
     return true;
+  }
+
+  /** Where a bus `back` m back down the lane from `stop` comes in from (into `spot`). */
+  private inbound(stop: BusStop, back: number): Stand {
+    const out = this.spot;
+    out.x = stop.stopX - Math.sin(stop.stopHeading) * back;
+    out.z = stop.stopZ - Math.cos(stop.stopHeading) * back;
+    out.heading = stop.stopHeading;
+    const g = kerbGraph();
+    if (g && stop.lane !== undefined && stop.laneS !== undefined) {
+      // On a road graph: back down its lane, round any bend (no nearer the junction than its start).
+      const p = inLane(g, stop.lane, Math.max(g.laneStart(stop.lane) + 4, stop.laneS - back), 1, this.kerb);
+      out.x = p.x;
+      out.z = p.z;
+      out.heading = p.heading;
+    }
+    return out;
   }
 
   // --- Driving ------------------------------------------------------------------

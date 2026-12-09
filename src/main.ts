@@ -1774,6 +1774,8 @@ function frame(now: number) {
   const slow = testTools.timeScale;
   // The best-moment picture's share sheet holds WASTED, like a card.
   const simDt = frameSeconds * fx.simScale(frameSeconds) * (observe?.holdsRun ? 1 : progress.simScale()) * slow * moment.simScale();
+  // The title's show ahead of the sim, so whatever a highlight puts down is drawn where it is.
+  if (attract.active && !observe?.active) titleCam.step(frameSeconds);
   loop.maxStepsPerFrame = simStepCap(5);
   const alpha = loop.advance(simDt, simulate);
 

@@ -88,6 +88,22 @@ describe('a featured scene', () => {
     fresh.unfeature();
     expect(life.featured).toBe('bus');
   });
+
+  it("works round the title's staging point while one is set (a highlight set up out of view)", () => {
+    expect(life.d.focus()).toMatchObject({ x: 0, z: 0 });
+    life.stage = { x: 120, z: -60, vx: 0, vz: 0 };
+    expect(life.d.focus()).toBe(life.stage);
+    expect(life.distance(120, -60)).toBe(0);
+    // The view is still the camera's.
+    expect(life.inView(0, 0)).toBe(true);
+    expect(life.inView(120, -60)).toBe(false);
+    // Staged, forced scenes skip what's on screen; in play nothing is "in sight".
+    expect(life.inSight(0, 0)).toBe(true);
+    expect(life.inSight(120, -60)).toBe(false);
+    life.stage = null;
+    expect(life.inSight(0, 0)).toBe(false);
+    expect(life.d.focus()).toMatchObject({ x: 0, z: 0 });
+  });
 });
 
 describe('mission mode: featured scenes and mayhem', () => {

@@ -121,14 +121,15 @@ export class Hydrants implements Scene {
     const life = this.life;
     if (this.bursts.length > 0) return false;
     const at = life.d.focus();
-    const h = life.d.knockHydrant?.(at.x, at.z, 70);
+    // Staged for the title: only one by the staging spot, well out of view.
+    const h = life.d.knockHydrant?.(at.x, at.z, life.stage ? 30 : 70);
     if (this.bursts.length > 0) return true;
     if (h) {
       this.start(h.x, h.z);
       return true;
     }
     const spots = life.streetMood.spots;
-    const i = life.streetMood.grid.nearest(at.x, at.z, 60, (j) => life.distance(spots[j].x, spots[j].z) > 8);
+    const i = life.streetMood.grid.nearest(at.x, at.z, 60, (j) => life.distance(spots[j].x, spots[j].z) > 8 && !life.inSight(spots[j].x, spots[j].z));
     if (i < 0) return false;
     const s = spots[i];
     const k = kerbOf(s.x, s.z, s.outX, s.outZ, this.kerb);

@@ -167,7 +167,7 @@ export class IceCream implements Scene {
     const g = kerbGraph();
     if (g) {
       // On the graph: the nearest kerb.
-      const k = pickKerb(g, p.x, p.z, 10, 60, GRAPH_CLEAR, KERB_VAN, (c) => life.distance(c.x, c.z), this.kerb);
+      const k = pickKerb(g, p.x, p.z, 10, 60, GRAPH_CLEAR, KERB_VAN, (c) => (life.inSight(c.x, c.z, 10) ? -1 : life.distance(c.x, c.z)), this.kerb);
       if (k) {
         best = 0;
         bx = k.x;
@@ -181,7 +181,7 @@ export class IceCream implements Scene {
             if (!segmentValid(ix, iz, dir)) continue;
             const at = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
             const d = Math.hypot(at.x - p.x, at.z - p.z);
-            if (d < 10 || d > best) continue;
+            if (d < 10 || d > best || life.inSight(at.x, at.z, 10)) continue;
             best = d;
             bx = at.x;
             bz = at.z;

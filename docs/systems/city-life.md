@@ -148,6 +148,9 @@ life.clock.start('ice', life.now) // wind the clock (or .defer(kind, now, s): no
 // life.featured = kind: the title's highlight (game/attractHighlights.ts) or a story job's scene (sceneStarter.ts
 //   storyScenes) lifts every hold and the wanted pace for that kind alone;
 // life.lively(kind): d.playing() or featured (use it, not d.playing(), for people gathering to a scene).
+// life.stage = {x, z, vx, vz}: the title setting a highlight up out of view: d.focus() is it while set (a forced
+//   scene's "nearest" picks land there); inView() stays the camera's. life.inSight(x, z, margin): staged and on
+//   screen; a force() skips such picks (a stop, a corner, a kerb, a door; a dog chase's runner is taken out of view).
 // subject?(out): Scene's optional hook for the highlights: where to look (x, z, vx, vz; cityLife watch()), false when over.
 
 // A service vehicle's call-out (scenes/service.ts): ambulance, fire truck, tow truck, police

@@ -229,7 +229,7 @@ export class FilmShoots implements Scene {
           if (!segmentValid(ix, iz, dir)) continue;
           const p = roadPoint(ix, iz, dir, SET_ALONG, SET_OFFSET, this.p);
           const d = life.distance(p.x, p.z);
-          if (forced ? d < 12 || d > 80 : d < PICK[0] || d > PICK[1] || life.inView(p.x, p.z, 12) || districtAt(p.x, p.z) !== FILM_DISTRICT) continue;
+          if (forced ? d < 12 || d > 80 || life.inSight(p.x, p.z, 16) : d < PICK[0] || d > PICK[1] || life.inView(p.x, p.z, 12) || districtAt(p.x, p.z) !== FILM_DISTRICT) continue;
           if (life.crowded(p.x, p.z, SET_HALF[0] + 1) || !clearOf(p.x, p.z, life.d.avoid)) continue;
           let stop = false;
           for (const b of life.stops) if (len2(b.x - p.x, b.z - p.z) < 22) stop = true;
@@ -264,6 +264,7 @@ export class FilmShoots implements Scene {
       SET_OFFSET - ROAD_WIDTH / 2,
       (p) => {
         if (!forced && (life.inView(p.x, p.z, 12) || districtAt(p.x, p.z) !== FILM_DISTRICT)) return -1;
+        if (life.inSight(p.x, p.z, 16)) return -1;
         if (life.crowded(p.x, p.z, SET_HALF[0] + 1) || !clearOf(p.x, p.z, life.d.avoid)) return -1;
         for (const b of life.stops) if (len2(b.x - p.x, b.z - p.z) < 22) return -1;
         return forced ? life.distance(p.x, p.z) : life.d.rand();

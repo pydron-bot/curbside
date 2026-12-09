@@ -7,17 +7,19 @@
  * a burst hydrant, a conga, a film shoot; the street events: a
  * shoplifter, a runaway dog, a delivery rider; the night's only at night),
  * follows it while it plays out and goes back to cruising. When
- * and which is ui/attractShow.ts (pure); this starts the scenes round the
- * camera (game/sceneStarter.ts, shared with the TEST menu), asks each for
- * its subject (Scene.subject) and fades a long cut.
+ * and which is ui/attractShow.ts (pure); this starts the scenes
+ * (game/sceneStarter.ts, shared with the TEST menu) round a spot well out
+ * of view (CityLife.stage), so nothing of one appears on screen, asks each
+ * for its subject (Scene.subject) and fades a long cut once it's under way.
  *
- * One at a time: the scene directed is CityLife.featured (nothing holds it
- * off, its people gather), everything else stays held by the title. A
- * scene left running when the show moves on is reset once it's out of
- * view; PLAY clears the lot (reset(), then CityLife.reset with the run).
+ * The scene directed is CityLife.featured (nothing holds it off, its people
+ * gather), everything else stays held by the title. A scene left running
+ * when the show moves on is reset once nothing of it is in view, or in the
+ * dark of the next cut; PLAY clears the lot (reset(), then CityLife.reset
+ * with the run).
  */
 import { areaNameAt } from '../world/districts';
-import { AttractShow, FADE_IN, FADE_OUT, GLIDE_RANGE, fadeAlpha, type ShowStage } from '../ui/attractShow';
+import { AttractShow, FADE_IN, FADE_OUT, GLIDE_RANGE, fadeAlpha, stagingSpot, type ShowStage } from '../ui/attractShow';
 import type { CityLife, Scene, Subject } from './cityLife';
 import { FireCrews } from './scenes/fireCrews';
 import type { SceneId, SceneStarter } from './sceneStarter';
@@ -82,8 +84,6 @@ export const HIGHLIGHTS: Readonly<Record<HighlightId, Highlight>> = {
 const IDS = Object.keys(HIGHLIGHTS) as HighlightId[];
 /** A chase is the scooter this share of the time. */
 const BIKE_CHASE = 0.25;
-/** A scene left running is reset after this long anyway (winding down where it's seen), s. */
-const LEFTOVER_MAX = 30;
 
 export interface AttractHighlightsDeps {
   life: CityLife;
@@ -107,10 +107,14 @@ export class AttractHighlights implements ShowStage<HighlightId> {
   /** How dark the title's fade is (0..1). */
   fade = 0;
   private cutT = -1;
-  private leftover: Scene | null = null;
-  private leftAge = 0;
+  /** Scenes the show moved on from, still running: reset once out of view. */
+  private readonly leftovers: Scene[] = [];
   private tidy = 0;
   private readonly tmp: Subject = { x: 0, z: 0, vx: 0, vz: 0 };
+  /** Where the next highlight is set up (CityLife.stage while it's cued). */
+  private readonly staged: Subject = { x: 0, z: 0, vx: 0, vz: 0 };
+  /** Where the traffic and the passers-by are (stagingSpot's candidates; reused). */
+  private readonly points: { x: number; z: number }[] = [];
 
   constructor(private readonly d: AttractHighlightsDeps) {
     this.show = new AttractShow(IDS, d.rand);
@@ -127,7 +131,8 @@ export class AttractHighlights implements ShowStage<HighlightId> {
   }
 
   /**
-   * One frame behind the title. 'cut': a highlight came live close by (the
+   * One frame behind the title (before the sim step: what a start puts down
+   * is drawn where it is). 'cut': a highlight is under way close by (the
    * camera glides over); 'jump': mid-fade, put the camera on `subject`
    * now; 'release': back to cruising.
    */
@@ -135,18 +140,29 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     let cue: HighlightCue = this.show.step(dt, this);
     const life = this.d.life;
     if (cue === 'cut') {
+      const staged = life.stage;
+      life.stage = null;
       const s = this.subject;
       const id = this.show.current!;
       this.caption = `${HIGHLIGHTS[id].caption} · ${areaNameAt(s.x, s.z)}`;
       const at = life.d.focus();
-      // Far or off screen: fade across rather than fly.
-      if (len2(s.x - at.x, s.z - at.z) > GLIDE_RANGE || !life.inView(s.x, s.z, 4)) this.cutT = 0;
+      // Far or off screen: fade across rather than fly (the scenes work round the stage till the camera's there).
+      if (len2(s.x - at.x, s.z - at.z) > GLIDE_RANGE || !life.inView(s.x, s.z, 4)) {
+        this.cutT = 0;
+        life.stage = staged;
+      }
     }
     if (this.show.phase === 'linger') this.subject.vx = this.subject.vz = 0;
     if (this.cutT >= 0) {
       const was = this.cutT;
       this.cutT += dt;
-      if (was < FADE_OUT && this.cutT >= FADE_OUT) cue = 'jump';
+      if (was < FADE_OUT && this.cutT >= FADE_OUT) {
+        cue = 'jump';
+        life.stage = null;
+        // In the dark: whatever the last left running goes now.
+        for (const s of this.leftovers) s.reset();
+        this.leftovers.length = 0;
+      }
       this.fade = fadeAlpha(this.cutT);
       if (this.cutT >= FADE_OUT + FADE_IN) {
         this.cutT = -1;
@@ -155,7 +171,7 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     }
     if ((this.tidy -= dt) <= 0) {
       this.tidy = 1;
-      this.tidyLeftover();
+      this.tidyLeftovers();
     }
     return cue;
   }
@@ -164,7 +180,8 @@ export class AttractHighlights implements ShowStage<HighlightId> {
   reset(): void {
     this.show.reset();
     this.d.life.featured = null;
-    this.leftover = null;
+    this.d.life.stage = null;
+    this.leftovers.length = 0;
     this.cutT = -1;
     this.fade = 0;
     this.caption = '';
@@ -180,16 +197,22 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     const { life, starter } = this.d;
     const h = HIGHLIGHTS[id];
     if (h.hours && !inHours(this.d.hour?.() ?? 13, h.hours)) return false;
-    // One at a time: whatever the last left running goes now.
-    if (this.leftover) {
-      this.leftover.reset();
-      this.leftover = null;
+    // Its scene still winding down from last time, in view: not yet (resetting it would show).
+    const scene = this.sceneOf(id);
+    const left = scene ? this.leftovers.indexOf(scene) : -1;
+    if (left >= 0) {
+      if (this.seen(scene!)) return false;
+      scene!.reset();
+      this.leftovers.splice(left, 1);
     }
+    // Set up out of view, where the streets have life; the camera cuts there once it's under way.
+    const at = life.d.focus();
+    if (!this.stageSpot(at.x, at.z)) return false;
     const kind = id === 'chase' && this.d.rand() < BIKE_CHASE ? 'chaseBike' : h.start;
     life.featured = h.kind;
-    const at = life.d.focus();
-    starter.start(kind, at.x, at.z, Math.atan2(at.vx, at.vz));
-    if (!starter.ok) life.featured = null;
+    life.stage = this.staged;
+    starter.start(kind, this.staged.x, this.staged.z, Math.atan2(at.vx, at.vz));
+    if (!starter.ok) life.featured = life.stage = null;
     return starter.ok;
   }
 
@@ -198,15 +221,23 @@ export class AttractHighlights implements ShowStage<HighlightId> {
   }
 
   stop(id: HighlightId): void {
-    this.d.life.featured = null;
+    const life = this.d.life;
+    life.featured = life.stage = null;
     const scene = this.sceneOf(id);
-    if (scene && HIGHLIGHTS[id].clear && scene.running > 0) {
-      this.leftover = scene;
-      this.leftAge = 0;
-    }
+    if (scene && HIGHLIGHTS[id].clear && scene.running > 0 && !this.leftovers.includes(scene)) this.leftovers.push(scene);
   }
 
   // --- Internals ---
+
+  /** A staging spot (stagingSpot) for the camera at (x, z) into `staged`; false if there's none. */
+  private stageSpot(x: number, z: number): boolean {
+    const life = this.d.life;
+    const pts = this.points;
+    pts.length = 0;
+    for (const c of life.d.population.crowd) if (c.agent.street && !c.agent.scene) pts.push(c.agent.s);
+    for (const v of life.d.vehicles) if (v.ai && !v.scene && v.mesh.root.visible) pts.push(v.sim);
+    return stagingSpot(x, z, life.view, pts, this.d.rand, this.staged);
+  }
 
   private sceneOf(id: HighlightId): Scene | null {
     const { life, starter } = this.d;
@@ -230,15 +261,22 @@ export class AttractHighlights implements ShowStage<HighlightId> {
     }
   }
 
-  /** A scene the show moved on from: reset once what it shows is out of view (or it's been too long). */
-  private tidyLeftover(): void {
-    const s = this.leftover;
-    if (!s) return;
-    this.leftAge += 1;
-    if (s.running === 0) this.leftover = null;
-    else if (this.leftAge > LEFTOVER_MAX || (s.subject?.(this.tmp) && !this.d.life.inView(this.tmp.x, this.tmp.z, 20))) {
-      s.reset();
-      this.leftover = null;
+  /** Scenes the show moved on from: reset once nothing of them is in view (else in the dark of the next cut). */
+  private tidyLeftovers(): void {
+    const l = this.leftovers;
+    for (let i = l.length - 1; i >= 0; i--) {
+      if (l[i].running > 0 && this.seen(l[i])) continue;
+      if (l[i].running > 0) l[i].reset();
+      l.splice(i, 1);
     }
+  }
+
+  /** Might resetting `s` now show something vanish: what it shows, or anyone or any car the scenes have out, in view? */
+  private seen(s: Scene): boolean {
+    const life = this.d.life;
+    if (s.subject?.(this.tmp) && life.inView(this.tmp.x, this.tmp.z, 20)) return true;
+    for (const c of life.people) if (life.inView(c.agent.s.x, c.agent.s.z, 4)) return true;
+    for (const v of life.owned) if (v.mesh.root.visible && life.inView(v.sim.x, v.sim.z, 6)) return true;
+    return false;
   }
 }

@@ -173,7 +173,7 @@ export class DogWalkers implements Scene {
     let bestD = 50;
     for (const w of this.walkers) {
       const d = len2(w.dog.x - at.x, w.dog.z - at.z);
-      if (d < bestD && w.owner.agent.mode === 'walk') {
+      if (d < bestD && w.owner.agent.mode === 'walk' && !this.life.inSight(w.dog.x, w.dog.z)) {
         bestD = d;
         best = w;
       }
@@ -218,7 +218,7 @@ export class DogWalkers implements Scene {
       const a = c.agent;
       if (!a.street || a.scene || a.role !== 'civilian' || a.mode !== 'walk' || a.temper !== 'calm' || a.injured || a.burning > 0) continue;
       const d = len2(a.s.x - at.x, a.s.z - at.z);
-      if (d < lo || d > hi || (!seen && life.inView(a.s.x, a.s.z, 4))) continue;
+      if (d < lo || d > hi || (!seen && life.inView(a.s.x, a.s.z, 4)) || life.inSight(a.s.x, a.s.z, 10)) continue;
       // Forced: the nearest; else the first that fits.
       if (!seen) {
         pick = c;

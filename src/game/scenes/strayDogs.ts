@@ -160,7 +160,9 @@ export class StrayDogs implements Scene {
     let best = RUNNER_RANGE;
     for (const c of life.d.population.crowd) {
       const a = c.agent;
-      if (!a.street || a.scene || a.role !== 'civilian' || a.mode !== 'walk' || a.injured || !life.inView(a.s.x, a.s.z, -4)) continue;
+      if (!a.street || a.scene || a.role !== 'civilian' || a.mode !== 'walk' || a.injured) continue;
+      // Someone on screen; while the title stages it (life.stage), someone well out of view, dogs and all.
+      if (life.stage ? life.inView(a.s.x, a.s.z, 16) : !life.inView(a.s.x, a.s.z, -4)) continue;
       const d = len2(a.s.x - at.x, a.s.z - at.z);
       if (d < best) {
         best = d;

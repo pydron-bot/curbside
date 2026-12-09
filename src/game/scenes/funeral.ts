@@ -157,7 +157,7 @@ export class Funerals implements Scene {
     if (g) {
       // On the graph: the nearest stretch of lane with room for the line (k is the middle of it), nose to tail along it.
       const half = (FUNERAL_GAP * (n - 1)) / 2;
-      const k = pickKerb(g, at.x, at.z, 8, 80, half + 6, 0, (p) => (life.crowded(p.x, p.z, FUNERAL_GAP * 1.6) ? -1 : life.distance(p.x, p.z)), this.kerb);
+      const k = pickKerb(g, at.x, at.z, 8, 80, half + 6, 0, (p) => (life.crowded(p.x, p.z, FUNERAL_GAP * 1.6) || life.inSight(p.x, p.z, half + 8) ? -1 : life.distance(p.x, p.z)), this.kerb);
       if (!k) return false;
       const { lane, s } = k;
       const cars: Vehicle[] = [];
@@ -175,7 +175,7 @@ export class Funerals implements Scene {
           // The middle of the line, in its lane.
           const p = roadPoint(ix, iz, dir, 12 + (FUNERAL_GAP * (n - 1)) / 2, ROAD_WIDTH / 4, this.p);
           const d = len2(p.x - at.x, p.z - at.z);
-          if (d < 8 || d > best || life.crowded(p.x, p.z, FUNERAL_GAP * 1.6)) continue;
+          if (d < 8 || d > best || life.crowded(p.x, p.z, FUNERAL_GAP * 1.6) || life.inSight(p.x, p.z, (FUNERAL_GAP * (n - 1)) / 2 + 8)) continue;
           best = d;
           pick = [ix, iz, dir];
         }

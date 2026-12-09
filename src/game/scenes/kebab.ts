@@ -185,7 +185,7 @@ export class Kebabs implements Scene {
     if (this.list.length > 0) return false;
     const at = life.d.focus();
     const spots = life.streetMood.spots;
-    const i = life.streetMood.grid.nearest(at.x, at.z, 90, (j) => spots[j].neon && life.distance(spots[j].x, spots[j].z) > 8);
+    const i = life.streetMood.grid.nearest(at.x, at.z, 90, (j) => spots[j].neon && life.distance(spots[j].x, spots[j].z) > 8 && !life.inSight(spots[j].x, spots[j].z));
     if (i < 0) return false;
     const k = this.start(spots[i]);
     for (let n = 0; n < 4; n++) this.comeOut(k);

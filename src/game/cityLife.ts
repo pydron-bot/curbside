@@ -354,9 +354,19 @@ export class CityLife {
    * ends): nothing holds it off, and its people gather as in play (lively).
    */
   featured: string | null = null;
+  /**
+   * Where the title's show is setting its next highlight up, out of view
+   * (game/attractHighlights.ts): while set, it's the focus the scenes work
+   * round (d.focus()), so a scene started now picks its spots, people and
+   * cars there; inView() stays the camera's.
+   */
+  stage: Subject | null = null;
 
   constructor(d: CityLifeDeps) {
     this.d = d;
+    // Wrapped once, so every scene's d.focus() sees the staging point.
+    const focus = d.focus;
+    d.focus = () => this.stage ?? focus.call(d);
     this.clock = new SceneClock(d.rand);
     this.hospital = placeHospital(d.city);
     this.hospitalDoor = hospitalDoor(this.hospital);
@@ -684,6 +694,15 @@ export class CityLife {
   /** Is (x, z) on screen (with a margin, m)? */
   inView(x: number, z: number, margin = 2): boolean {
     return inRect(x, z, this.view, margin);
+  }
+
+  /**
+   * While the title stages a highlight (stage): is (x, z) on screen, within
+   * `margin` m? A forced scene's "nearest" picks skip it, so nothing's put
+   * down where the camera is looking. Always false otherwise.
+   */
+  inSight(x: number, z: number, margin = 8): boolean {
+    return this.stage !== null && this.inView(x, z, margin);
   }
 
   /**

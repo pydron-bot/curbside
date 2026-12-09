@@ -68,21 +68,32 @@ leader, then the winner), a car fire and its truck (framed together as the
 truck comes in), a turf war, an accident and the argument, the ice cream
 van and its queue, a bus pulling in at a stop, a busker and the crowd, a
 mugging (the mugger), stray dogs after a runner. A shuffled round, never the
-same twice running. The scene is started round the camera with the TEST
-menu's `SceneStarter`; `CityLife.featured` lifts its holds (the title, the
-cold open) and its people gather (`lively`), every other scene
-stays held, so there's one at a time. It's followed through its
-`subject()` until that says it's over (then 3 s more) or for 25–40 s; one
-with nothing to show 8 s after starting, or that won't start, is skipped
-for the next (four refusals in a row: cruise again). Close by and on
-screen the camera glides over; otherwise the city fades out over 0.3 s
-(`.title-fade`, under the menu), the camera jumps and the streets are
-filled round it, and it fades back in over 0.5 s. A caption fades in for
-~4.5 s under the version, top right (`POLICE CHASE` / `NEON MILE`: the
-district). A scene the show moved on from is reset once out of view (or
-after 30 s); the fire, the turf war and the dogs wind down by themselves.
-Highlights start only with the title open (not under Settings or How to
-play). PLAY stops the show, clears `featured` and resets every scene with
+same twice running. **Nothing appears or vanishes on screen:** the scene
+is set up out of view first, round a staging spot (`stagingSpot`, pure:
+where a car of traffic or a passer-by is, at least `STAGE_MARGIN` 45 m
+outside the ground in view and within `STAGE_REACH` 120 m of the camera;
+none: it's skipped). While it's cued, `CityLife.stage` stands in for the
+focus (`d.focus()`), so the TEST menu's `SceneStarter` and the scene's own
+picks (the nearest corner, kerb, stop, door) land round there; `inView`
+stays the camera's (staged, a dog chase takes a runner out of view and a
+bus a stop whose riders and bus are out of sight). `CityLife.featured`
+lifts its holds (the title, the cold open) and its people gather
+(`lively`); every other scene stays held. The show steps before the sim
+(`TitleCamera.step`), so what a start puts down is drawn where it is, not
+for a frame wherever its pooled model was. The camera goes once the scene
+has had something to show for 2 s (`preroll`: it arrives mid-action);
+it's followed through its `subject()` until that says it's over (then 3 s
+more) or for 25–40 s; one with nothing to show 8 s after starting, or that
+won't start, is skipped for the next (four refusals in a row: cruise
+again). Close by and on screen (the camera wandered over) it glides there;
+otherwise the city fades out over 0.3 s (`.title-fade`, under the menu),
+the camera jumps and the streets are filled round it, and it fades back in
+over 0.5 s. A caption fades in for ~4.5 s under the version, top right
+(`POLICE CHASE` / `NEON MILE`: the district). A scene the show moved on
+from is reset once nothing of it (its subject, any scene person or car) is
+in view, else in the dark of the next cut; the fire, the turf war and the
+dogs wind down by themselves. Highlights start only with the title open
+(not under Settings or How to play). PLAY stops the show, clears `featured` and resets every scene with
 the run (no title actors, no stars).
 **Framing:** what the camera follows sits in the middle of the free area
 right of the menu column, not the screen centre: `TitleScreen.menuRight`
@@ -99,7 +110,8 @@ play the rig is as before.
 
 ```ts
 __ub.highlights.show.phase / .current   // 'cruise' | 'cue' | 'watch' | 'linger'; the highlight id
-__ub.highlights.show.timing             // SHOW_TIMING: cruise, first, settle, watch, linger, tries (mutable for a test)
+__ub.highlights.show.timing             // SHOW_TIMING: cruise, first, settle, preroll, watch, linger, tries (mutable for a test)
+__ub.cityLife.stage                     // where a cued highlight is being set up (null otherwise)
 ```
 
 ## Observe mode

@@ -159,7 +159,7 @@ export class Shoplifters implements Scene {
     if (this.lifts.length > 0) return false;
     const at = life.d.focus();
     const spots = life.streetMood.spots;
-    const i = life.streetMood.grid.nearest(at.x, at.z, 45, (j) => life.distance(spots[j].x, spots[j].z) > 6);
+    const i = life.streetMood.grid.nearest(at.x, at.z, 45, (j) => life.distance(spots[j].x, spots[j].z) > 6 && !life.inSight(spots[j].x, spots[j].z));
     if (i < 0) return false;
     this.start(spots[i]);
     return true;

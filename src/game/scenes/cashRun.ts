@@ -187,7 +187,7 @@ export class CashRuns implements Scene {
     const g = kerbGraph();
     if (g) {
       // On the graph: the nearest kerb with room for it.
-      const k = pickKerb(g, at.x, at.z, 10, 80, GRAPH_CLEAR, KERB_VAN, (c) => (life.crowded(c.x, c.z, 4) ? -1 : life.distance(c.x, c.z)), this.kerb);
+      const k = pickKerb(g, at.x, at.z, 10, 80, GRAPH_CLEAR, KERB_VAN, (c) => (life.crowded(c.x, c.z, 4) || life.inSight(c.x, c.z, 10) ? -1 : life.distance(c.x, c.z)), this.kerb);
       if (!k) return false;
       const r = this.track(life.placeCar('van', CASH_PAINT, k.x, k.z, k.heading));
       this.stopAtKerb(r, k);
@@ -205,7 +205,7 @@ export class CashRuns implements Scene {
           if (!segmentValid(ix, iz, dir)) continue;
           const p = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
           const d = len2(p.x - at.x, p.z - at.z);
-          if (d < 10 || d > best || life.crowded(p.x, p.z, 4)) continue;
+          if (d < 10 || d > best || life.crowded(p.x, p.z, 4) || life.inSight(p.x, p.z, 10)) continue;
           best = d;
           pick = [ix, iz, dir];
         }
