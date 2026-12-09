@@ -5,6 +5,8 @@ import {
   AttractShow,
   FADE_IN,
   FADE_OUT,
+  GLIDE_RANGE,
+  Leftovers,
   Rotation,
   SHOW_TIMING,
   STAGE_MARGIN,
@@ -12,9 +14,11 @@ import {
   TitleFraming,
   fadeAlpha,
   freeCentreOffsetPx,
+  glides,
   groundPerPx,
   outside,
   stagingSpot,
+  type LeftoverStage,
   type ShowCue,
   type ShowStage,
 } from '../src/ui/attractShow';
@@ -213,6 +217,91 @@ describe('attract staging', () => {
     const out = { x: 1, z: 2 };
     expect(stagingSpot(0, 0, view, [{ x: 0, z: 30 }, { x: 45, z: 0 }], random(1), out)).toBe(false);
     expect(out).toEqual({ x: 1, z: 2 });
+  });
+});
+
+/** Highlights left running: which are going, which in view, what's been ended. */
+class FakeLeft implements LeftoverStage<Id> {
+  going_ = new Set<Id>();
+  seen_ = new Set<Id>();
+  ended: Id[] = [];
+  going(id: Id): boolean {
+    return this.going_.has(id);
+  }
+  seen(id: Id): boolean {
+    return this.seen_.has(id);
+  }
+  end(id: Id): void {
+    // Ending one that shows would be a vanish on screen.
+    expect(this.seen_.has(id)).toBe(false);
+    this.ended.push(id);
+    this.going_.delete(id);
+  }
+}
+
+describe('attract leftovers', () => {
+  it('ends one the show moved on from at once when it is out of view, and lets one that is over go', () => {
+    const st = new FakeLeft();
+    const l = new Leftovers(st);
+    st.going_.add('chase');
+    l.add('chase');
+    expect(st.ended).toEqual(['chase']);
+    l.add('race'); // already over
+    expect(l.ids).toEqual([]);
+    expect(st.ended).toEqual(['chase']);
+  });
+
+  it('keeps one in view until it is out of it, and drops one that winds down first', () => {
+    const st = new FakeLeft();
+    const l = new Leftovers(st);
+    st.going_.add('fire').add('turf');
+    st.seen_.add('fire').add('turf');
+    l.add('fire');
+    l.add('turf');
+    l.add('fire');
+    expect(l.ids).toEqual(['fire', 'turf']);
+    l.tidy();
+    expect(st.ended).toEqual([]);
+    st.seen_.delete('fire');
+    st.going_.delete('turf'); // over on its own: nothing to end
+    l.tidy();
+    expect(st.ended).toEqual(['fire']);
+    expect(l.ids).toEqual([]);
+  });
+
+  it('ends the lot in the dark of the next cut, whatever is in view', () => {
+    const st = new FakeLeft();
+    const l = new Leftovers(st);
+    st.going_.add('bus').add('chase');
+    st.seen_.add('bus').add('chase');
+    l.add('bus');
+    l.add('chase');
+    // Dark: nothing shows.
+    st.seen_.clear();
+    l.endAll();
+    expect(st.ended).toEqual(['bus', 'chase']);
+    expect(l.ids).toEqual([]);
+  });
+
+  it('starts one again only once what is left of it last time can end unseen', () => {
+    const st = new FakeLeft();
+    const l = new Leftovers(st);
+    st.going_.add('bus');
+    st.seen_.add('bus');
+    l.add('bus');
+    expect(l.clear('race')).toBe(true);
+    expect(l.clear('bus')).toBe(false);
+    st.seen_.delete('bus');
+    expect(l.clear('bus')).toBe(true);
+    expect(st.ended).toEqual(['bus']);
+    expect(l.ids).toEqual([]);
+  });
+
+  it('glides only close by and on screen with nothing left over to end in the dark', () => {
+    expect(glides(GLIDE_RANGE - 1, true, 0)).toBe(true);
+    expect(glides(GLIDE_RANGE + 1, true, 0)).toBe(false);
+    expect(glides(10, false, 0)).toBe(false);
+    expect(glides(10, true, 1)).toBe(false);
   });
 });
 

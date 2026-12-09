@@ -139,10 +139,19 @@ again). Close by and on screen (the camera wandered over) it glides there;
 otherwise the city fades out over 0.3 s (`.title-fade`, under the menu),
 the camera jumps and the streets are filled round it, and it fades back in
 over 0.5 s. A caption fades in for ~4.5 s under the version, top right
-(`POLICE CHASE` / `NEON MILE`: the district). A scene the show moved on
-from is reset once nothing of it (its subject, any scene person or car) is
-in view, else in the dark of the next cut; the fire, the turf war and the
-dogs wind down by themselves. Highlights start only with the title open
+(`POLICE CHASE` / `NEON MILE`: the district). A highlight the show moved
+on from before it was over, and any other the show set off (a race's
+police chase; not the City's own buses and ice cream van), is ended (`Leftovers`, pure) at once if nothing of it (its
+subject, its fire, any scene person or car) is in view, else as soon as
+that's so or in the dark of the cut to the next (which fades rather than
+glides while one is kept), so two never play on screen at once and
+nothing vanishes in view: most are reset; the turf war and the runaway dog
+are called off (`callOff`: the crews walk off, the walker goes; their
+scenes are more than the highlight); the stray dogs' runner is done by
+then. The burst main bursts the hydrant nearest the staging spot that's
+at least 16 m outside the view (`Knockables.nearest`'s `skip`, via
+`CityLife.inSight`), else a water main out of view, else it's skipped.
+Highlights start only with the title open
 (not under Settings or How to play). PLAY stops the show, clears `featured` and resets every scene with
 the run (no title actors, no stars).
 **Framing:** what the camera follows sits in the middle of the free area

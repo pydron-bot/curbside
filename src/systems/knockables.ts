@@ -138,15 +138,15 @@ export class Knockables {
     }
   }
 
-  /** The standing `kind` nearest (x, z) within `range` m, or null (a scene bursting a hydrant). */
-  nearest(kind: string, x: number, z: number, range: number): KnockableItem | null {
+  /** The standing `kind` nearest (x, z) within `range` m, passing over any `skip` says no to, or null (a scene bursting a hydrant). */
+  nearest(kind: string, x: number, z: number, range: number, skip?: (x: number, z: number) => boolean): KnockableItem | null {
     let best: KnockableItem | null = null;
     let bestD = range * range;
     for (let i = 0; i < this.items.length; i++) {
       const k = this.items[i];
       if (k.kind !== kind || this.knockedAt[i] >= 0) continue;
       const d = (k.x - x) ** 2 + (k.z - z) ** 2;
-      if (d < bestD) {
+      if (d < bestD && !skip?.(k.x, k.z)) {
         bestD = d;
         best = k;
       }

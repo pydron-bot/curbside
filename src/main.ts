@@ -699,8 +699,8 @@ const cityLife = new CityLife({
   solid: (x, z, r) => collision.touches(x, z, r),
   // A scene's consequence started through the TEST menu's starter (V2-10: a crash's tow, the alarm by the shots).
   follow: (id, x, z, cause) => testTools.starter.follow(id, x, z, cause),
-  knockHydrant: (x, z, range) => {
-    const k = look.props.loaded ? knockables.nearest('hydrant', x, z, range) : null;
+  knockHydrant: (x, z, range, skip) => {
+    const k = look.props.loaded ? knockables.nearest('hydrant', x, z, range, skip) : null;
     if (!k || !knockables.knock(k)) return null;
     knockProp(k, null);
     return k;

@@ -8,6 +8,8 @@ import { Progress } from '../src/game/progress';
 import { defaultSave } from '../src/game/progressSave';
 import { SCENE_KINDS, storyScenes, type SceneStarter } from '../src/game/sceneStarter';
 import type { DialogueCard } from '../src/ui/progressScreens';
+import { Hydrants } from '../src/game/scenes/hydrants';
+import { Knockables } from '../src/systems/knockables';
 import { generateCity } from '../src/world/city';
 import { random } from './helpers';
 
@@ -103,6 +105,34 @@ describe('a featured scene', () => {
     life.stage = null;
     expect(life.inSight(0, 0)).toBe(false);
     expect(life.d.focus()).toMatchObject({ x: 0, z: 0 });
+  });
+
+  it("bursts the title's hydrant nearest the staging spot that's well out of view, never one on screen", () => {
+    const hydrants = life.scenes.find((s): s is Hydrants => s instanceof Hydrants)!;
+    // On screen: the view's -50..50, and a burst's kids come running from 9 m out.
+    const k = new Knockables([
+      { id: 1, kind: 'hydrant', x: 58, z: 0, radius: 0.25 },
+      { id: 2, kind: 'hydrant', x: 95, z: 0, radius: 0.25 },
+    ]);
+    life.d.knockHydrant = (x, z, range, skip) => {
+      const h = k.nearest('hydrant', x, z, range, skip);
+      return h && k.knock(h) ? h : null;
+    };
+    // At night (no kids playing in it).
+    life.d.hour = () => 23;
+    life.stage = { x: 66, z: 0, vx: 0, vz: 0 };
+    expect(hydrants.force()).toBe(true);
+    expect(hydrants.bursts[0]).toMatchObject({ x: 95, z: 0 });
+    expect(k.isKnocked(1)).toBe(false);
+    hydrants.reset();
+    // Only the one in sight left near: it's left standing (a water main out of view, or nothing).
+    expect(hydrants.force()).toBe(hydrants.bursts.length > 0);
+    expect(k.isKnocked(1)).toBe(false);
+    for (const b of hydrants.bursts) expect(life.inSight(b.x, b.z, 16)).toBe(false);
+    hydrants.reset();
+    life.stage = null;
+    delete life.d.knockHydrant;
+    delete life.d.hour;
   });
 });
 

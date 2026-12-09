@@ -147,4 +147,16 @@ describe('knockable street furniture', () => {
     k.restore(far, (item) => back.push(item.id));
     expect(back).toEqual([2]);
   });
+
+  it('the nearest passes over hydrants a scene rules out (the title: one in view)', () => {
+    const k = new Knockables([
+      { id: 1, kind: 'hydrant', x: 10, z: 0, radius: 0.25 },
+      { id: 2, kind: 'hydrant', x: 4, z: 0, radius: 0.25 },
+      { id: 3, kind: 'hydrant', x: 30, z: 0, radius: 0.25 },
+    ]);
+    const inView = (x: number) => x < 12;
+    expect(k.nearest('hydrant', 0, 0, 40, (x) => inView(x))!.id).toBe(3);
+    expect(k.nearest('hydrant', 0, 0, 20, (x) => inView(x))).toBeNull();
+    expect(k.nearest('hydrant', 0, 0, 40, () => false)!.id).toBe(2);
+  });
 });
