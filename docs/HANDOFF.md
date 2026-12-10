@@ -245,6 +245,21 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   before the cold open on the City (now: after it, or once a map is kept),
   and whether PLAY should go straight into a run after the reload (now: the
   map's title, so the first tap unlocks sound on iOS).
+  **The crossing** (branch `claude/bridge-link`, unreleased, on 0.67.1),
+  from the owner's "connect Low Key to the City via that bridge on the
+  west" ([crossing.md](systems/crossing.md)): Low Key's west causeway and
+  a new causeway off the City's east ring road (`j16_9`) are one bridge
+  with a cut; a sea mist at each end, and through it the page reloads into
+  the other map with the player handed across (car, paint, damage, speed,
+  health, armour, weapons, score, hour, weather; stars a star down, one
+  stays one, units coming in off the bridge). Open from the start, both
+  ways, on foot too; not mid-job. One wallet: cash, the shop's upgrades
+  and CRED moved to `curbside.player`, made once from every map's save
+  (cash added up; [progression.md](systems/progression.md) *One wallet*).
+  Low Key's bridges-out lines rewritten (the east bridge is still out).
+  **Ask the owner** how long the reload feels on the phone, whether the
+  mist bank (140 m) is the right length, whether 1★ should drop to 0, and
+  whether CRED should be shared (it is) or per map.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

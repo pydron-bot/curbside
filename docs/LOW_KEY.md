@@ -58,8 +58,9 @@ and fire stations, the lighthouse; 7 boats.
   more), police 12–15 across the shifts (3 on at once, the three cruiser
   bays), fire 12–15 (4–5 a shift, two engines), the motel 6–10, the marina
   5–10. More jobs than working residents (130–150): the rest would commute
-  over the causeways, and the bridges are out. The trailers are where the
-  stranded staff live, which is a story hook.
+  over the causeways (the west one, to the City, is open since the crossing,
+  [systems/crossing.md](systems/crossing.md); the east one is still out), and
+  the long drive keeps them at the motel through the week, which is a story hook.
 - **Tourists, about 150–250 overnight.** The motel (~22 rooms, ~45 guests),
   ~35 holiday-let houses (~140), plus 100–200 day visitors on a good day.
 - **Peak: 700–900 people**, about 3,000/km², near Key West's real density.

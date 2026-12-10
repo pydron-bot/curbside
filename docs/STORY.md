@@ -107,6 +107,7 @@ speaker in the story has one.
 | industrial | RUSTWATER DOCKS | the docks yard and its phone: the Night Shift's |
 | residential | MAPLE FLATS | the Collector, Pike's bus shelter (Night Shift, and where Pike found the diary for job 11) |
 | — | the outer ring road | Todd's drop (job 10); the convoy's way out (job 12) |
+| — | the Low Key bridge | off the east ring road by the docks, out over the sea into the mist and on to Low Key, the island ([systems/crossing.md](systems/crossing.md)): reopened, so the island's city staff drive it (most bunk at its motel through the week rather than face the fog), and so can you, mid-chase or not. The island's east bridge is still out. |
 
 There are four payphones. The main story (after the cold open) rings from three
 (`phone-oldtown`, which stands just inside Glass Heights by Cobble Row,

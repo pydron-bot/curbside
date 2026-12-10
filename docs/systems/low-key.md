@@ -38,8 +38,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   Roads: the boulevard down the spine (24 m, a 4 m planted median, two
   lanes each way), a street either side, cross streets (some lined up into
   crossroads with lights), loops round both tips, and a causeway off each
-  end over the water (the mainland's bridges are out: the far nodes are
-  `barrier` dead ends, so `roadEnds`, a solid line across each far end, drawn as jersey barriers with flashing barrels
+  end over the water (the far nodes are `barrier` dead ends; the west
+  one links to the City, the crossing: [crossing.md](crossing.md); the
+  east bridge is still out), so `roadEnds`, a solid line across each far end, drawn as jersey barriers with flashing barrels
   in front, islandDressing.ts). Lots are offered along every road side and kept if they're on
   land, off the sand, clear of every road and every other lot (oriented
   boxes, separating axes): shops behind car parks on the boulevard, a
@@ -318,8 +319,8 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   design in [../LOW_KEY.md](../LOW_KEY.md) *The people of Low Key*):
   `buildIslanders(island)` makes the town from the lots and the seed, the
   same people every game (seed 1337: 438; 277 locals, 141 tourists in the
-  holiday-let houses and the motel, 20 *stranded* mainland staff bunking at
-  the motel since the bridges went out; 180 jobs). Each has a name, home
+  holiday-let houses and the motel, 20 city staff (`stranded`) bunking at
+  the motel through the week rather than drive the bridge; 180 jobs). Each has a name, home
   lot, job lot, title and shift (five days in seven; the firehouse's 24-hour
   shift one in three), wake and sleep, a share of free time spent out, a
   temper, a body, an outfit (tourists louder, sun hats and bags; shop,

@@ -75,7 +75,10 @@ works out from it is derived at load. Plan and stages:
 - **Nodes**: `control` `signal` (lights: no arm for a lane nobody drives
   in on) or `stop` (drivers off a minor road stop at the line, then give
   way); `barrier: true` on a dead end puts a barrier across the road 1 m
-  short of it (Low Key's causeways' far ends).
+  short of it (Low Key's causeways' far ends); `link: "<world id>"` on a
+  barrier dead end makes it a crossing to that world (Low Key's west
+  causeway and the City's east bridge: [crossing.md](crossing.md); dropped
+  with a problem on a node without `barrier`).
 - **Surfaces**: the first grass outline is the coast, the first sand the
   beach (one each until stage 2).
 - **Signs** are names from lowKey.ts `SIGNS` (an unknown name draws none).
@@ -151,7 +154,10 @@ areas, the street furniture (café umbrellas and vending machines with
 their colours, the food carts) as props, the park water (a fountain in
 the middle of each open plaza, the grid's sprinklers with their
 headings), the spray shops as `places.sprays`, the six parked cars and
-the City's content. So the buildings' plans, shop signs and
+the City's content. Since the crossing it also has a causeway east off
+the ring road at `j16_9` out over the sea (`bridge`, to the barrier dead
+end `bridge-end`, linked to Low Key), appended after the grid's roads so
+nothing seeded by an edge's index moved. So the buildings' plans, shop signs and
 people are the grid's, and a save from the grid City (packages by index,
 story, unlocks, City memory: its roster signature) carries over
 unchanged. Change it in the map editor.

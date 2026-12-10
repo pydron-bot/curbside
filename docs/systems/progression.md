@@ -401,6 +401,24 @@ are `src/game/modes/*Mode.ts`.
   map with nothing to drive offers neither (no CHAOS RUN on its title, no
   rows for them). A player map with no content is 67% fares, 33% the Chaos
   Run. Tested in `tests/myMaps.test.ts`.
+- **One wallet** (`game/sharedSave.ts`, since the crossing,
+  [crossing.md](crossing.md)): one player goes between the maps, so the
+  cash, the shop's upgrades (TOUGH SKIN, the spray card, the scanner:
+  `SHARED_UNLOCKS`) and CRED (levels and perks) are kept apart from the
+  maps' saves, in `curbside.player`, and shared by every map (the shipped
+  ones, the test lake and players' maps). `loadSave` puts them over the
+  map's record (`applyShared`; the map's own unlocks, its story gates and
+  package perks, stay its own) and `storeSave` writes both, the map's
+  record with `sharedWallet: true` and a copy of the cash for an older
+  build. **Migration**: the first load without `curbside.player` makes it
+  from every map's save found (`migrateShared`): their cash added up (the
+  owner's City wallet plus Low Key's), the upgrades any of them bought,
+  the CRED of the save with the most; each of those saves is then marked
+  as a copy, so a lost shared record is made again (the most any copy
+  says, plus any unmarked save's) without counting cash twice. Weapons,
+  ammo and armour aren't saved (a run's, as before); they cross in the
+  hand-off. Lifetime stats, bests and medals stay per map. Tested in
+  `tests/sharedSave.test.ts`.
 
 Cards (results, calls, the shop on the street) freeze the sim and take the
 input; FrontDoor routes keyboard / pad navigation to them. Free roam's best
