@@ -88,4 +88,5 @@ wave 3), [docs/BLENDER_TODO.md](docs/BLENDER_TODO.md) (GLB contracts),
 [docs/BACKLOG.md](docs/BACKLOG.md) (scoped items with file:line findings),
 [docs/STORY.md](docs/STORY.md), [docs/CRED.md](docs/CRED.md),
 [docs/W3A_CITY.md](docs/W3A_CITY.md), [docs/W3D_MAP.md](docs/W3D_MAP.md),
-[docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) (the map files plan and its stages).
+[docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) (the map files plan and its stages),
+[docs/NORTHRIDGE.md](docs/NORTHRIDGE.md) (the third map, the forest: planned).

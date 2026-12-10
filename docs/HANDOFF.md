@@ -354,6 +354,12 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
 5. **Next features (chosen, not started):** W3-C, four street scenes (QUIET
    PLEASE march, roadworks, bin day with a tipper for Borrowed Blues, delivery
    rush; [V2_PLAN.md](V2_PLAN.md)).
+   **Northridge**, the owner's third map (a forest valley in a mountain
+   ring, 2 × 2 km, a bridge north to a future map): planned on branch
+   `claude/northridge-plan` ([NORTHRIDGE.md](NORTHRIDGE.md), its build
+   stages and the questions for the owner); its models are requested in
+   [BLENDER_TODO.md](BLENDER_TODO.md) §17 for the Blender agent. Stages
+   1–5 can start on stand-ins.
 6. **Known gaps, low priority:** NO KERB, NO CURBSIDE's diggers are
    works-yellow pickups until there's a digger to drive (a GLB per
    [BLENDER_TODO.md](BLENDER_TODO.md) and a `VehicleArchetype`; swap
