@@ -250,9 +250,15 @@ export class CarBatch {
     this.uploadAll = true;
   }
 
-  /** A car of a model left for later is being made: build its model now. */
+  /** A car of a model left out is being made: fetch the models left out, and give their meshes them once in (a placeholder till then). */
   private readyModel(archetype: VehicleArchetype): void {
-    if (this.models?.deferred(archetype)) this.useGeometry(this.meshFor(archetype), archetype);
+    const models = this.models;
+    if (!models?.deferred(archetype)) return;
+    const waiting = [...this.meshes.keys()].filter((a) => models.deferred(a));
+    models.fetchLater(() => {
+      if (this.models !== models) return;
+      for (const a of waiting) this.useGeometry(this.meshFor(a), a);
+    });
   }
 
   /**

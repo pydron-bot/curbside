@@ -52,23 +52,25 @@ export class VehicleModels {
     private readonly seats: Map<string, readonly [number, number, number]>,
     /** vehicle_decals.png, or null if it failed to load (cars then go without markings). */
     readonly decals: Texture | null,
-    /** Roots left unbuilt (`keep` said no): built the first time one is asked for (a test spawn, a car brought over a crossing). */
-    private readonly later: Map<string, Object3D>,
+    /** Roots left out (`keep` said no), and the file to fetch them from if one is ever wanted (a test spawn, a car brought over a crossing). */
+    private readonly later: Set<string>,
+    private readonly url: string,
   ) {}
 
   /** `keep`: which roots to build now (a map leaves the models it never drives for later, e.g. the country's on the City). */
   static async load(url: string, decalsUrl: string, keep: (root: string) => boolean = () => true): Promise<VehicleModels> {
     const [gltf, decals] = await Promise.all([new GLTFLoader().loadAsync(url), loadDecals(decalsUrl)]);
-    const models = new VehicleModels(new Map(), new Map(), new Map(), decals, new Map());
+    const models = new VehicleModels(new Map(), new Map(), new Map(), decals, new Set(), url);
     for (const child of [...gltf.scene.children]) {
-      child.position.set(0, 0, 0); // laid out side by side in Blender
       if (keep(child.name)) models.build(child);
-      else models.later.set(child.name, child);
+      // Not kept: nothing of it held (its arrays would keep the whole file's buffer alive).
+      else models.later.add(child.name);
     }
     return models;
   }
 
   private build(root: Object3D): void {
+    root.position.set(0, 0, 0); // laid out side by side in Blender
     // A bike's `<arch>_seat` empty: where its rider's hips go.
     const seat = root.getObjectByName(`${root.name}_seat`);
     if (seat) {
@@ -82,31 +84,32 @@ export class VehicleModels {
     this.sizes.set(root.name, dimsOf(geo));
   }
 
-  /** Is this archetype's model left for later (not built until asked for)? */
+  /** Is this archetype's model left out (another map's)? */
   deferred(archetype: VehicleArchetype): boolean {
     return this.later.has(archetype);
   }
 
-  private ready(archetype: VehicleArchetype): void {
-    const root = this.later.get(archetype);
-    if (!root) return;
-    this.later.delete(archetype);
-    this.build(root);
+  private fetching: Promise<void> | null = null;
+
+  /** Fetch the file again (from the cache) and build every model left out; `done` once they're in. */
+  fetchLater(done: () => void): void {
+    this.fetching ??= new GLTFLoader().loadAsync(this.url).then((gltf) => {
+      for (const child of [...gltf.scene.children]) if (this.later.has(child.name)) this.build(child);
+      this.later.clear();
+    });
+    this.fetching.then(done, (err) => console.error('Failed to load vehicles.glb again', err));
   }
 
   /** A bike's seat (the rider's hips), in its own frame; undefined for cars. */
   seat(archetype: VehicleArchetype): readonly [number, number, number] | undefined {
-    this.ready(archetype);
     return this.seats.get(archetype);
   }
 
   geometry(archetype: VehicleArchetype): BufferGeometry | undefined {
-    this.ready(archetype);
     return this.geometries.get(archetype);
   }
 
   dims(archetype: VehicleArchetype): CarDims | undefined {
-    this.ready(archetype);
     return this.sizes.get(archetype);
   }
 }
