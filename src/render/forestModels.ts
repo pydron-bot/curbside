@@ -119,6 +119,15 @@ const PIECE: Readonly<Record<string, readonly [string, number]>> = {
   boulder_l: ['#77797a', 2.6],
   rock_cluster: ['#77797a', 2.2],
   crag: ['#77797a', 8],
+  lookout_tower: ['#6a5238', 12],
+  tunnel_portal: ['#a8a49a', 9],
+  mine_entrance: ['#6e6a64', 4],
+  drive_in_screen: ['#d8d8d0', 12],
+  ski_lodge: ['#8a5a3a', 9],
+  chairlift_tower: ['#8a8c8e', 10],
+  covered_bridge: ['#9a2a22', 5],
+  quarry_crusher: ['#d8b020', 5],
+  carving_shop_sign: ['#7a5a3a', 2.5],
 };
 
 const m = new Matrix4();

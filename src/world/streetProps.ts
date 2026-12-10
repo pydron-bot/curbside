@@ -91,6 +91,9 @@ export const STREET_PROP_KINDS = [
   'old_fridge',
   // Northridge's, from forest.glb (world/countryProps.ts): the junkyard, the kerbside, the town, mill and farm, big rocks.
   ...COUNTRY_PROP_KINDS,
+  // Stunt ramps a map sets down itself (Northridge's quarry): world/islandExtras.ts makes them ramps, drawn with the landmarks.
+  'ramp',
+  'kicker',
 ] as const;
 export type StreetPropKind = (typeof STREET_PROP_KINDS)[number];
 
@@ -106,6 +109,8 @@ export interface StreetProp {
   eastWest: boolean;
   /** Colour (sRGB hex) for the model's `paint` surfaces (a vending machine's body). */
   tint?: string;
+  /** Stood this high off the ground (a lift tower up the slope: world/countryProps.ts COUNTRY_RAISED), m. */
+  y?: number;
 }
 
 /** Something a car knocks flying instead of stopping dead at: where, how far it reaches, which prop. */

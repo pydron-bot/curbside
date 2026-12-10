@@ -382,8 +382,8 @@ export class WorldProps {
   private addStreet(): void {
     const tint = new Color();
     this.streetProps.props.forEach((p, i) => {
-      // A map's big country pieces go in with the landmarks (addLandmarks).
-      if (LANDMARK_SET.has(p.kind)) return;
+      // A map's big country pieces go in with the landmarks (addLandmarks); its own ramps with the rest (islandExtras.ts).
+      if (LANDMARK_SET.has(p.kind) || p.kind === 'ramp' || p.kind === 'kicker') return;
       const f = p.kind === 'streetlamp' ? this.lamps : this.trees.kindOf(p.kind) >= 0 ? this.trees : this.street;
       if (p.tint) tint.set(p.tint);
       else tint.setRGB(1, 1, 1);
@@ -421,7 +421,7 @@ export class WorldProps {
       if (p.tint) tint.set(p.tint);
       else tint.setRGB(1, 1, 1);
       // The sawmill's roof opens while you're under it (booth_roof).
-      this.handles.set(i, [this.landmarks, this.landmarks.addStatic(p.kind, p.x, 0, p.z, p.heading, p.scale, p.scale, p.scale, p.phase, p.kind === 'sawmill' ? ROOF_SIGN_HEIGHT : 0, 0, tint.r, tint.g, tint.b)]);
+      this.handles.set(i, [this.landmarks, this.landmarks.addStatic(p.kind, p.x, p.y ?? 0, p.z, p.heading, p.scale, p.scale, p.scale, p.phase, p.kind === 'sawmill' ? ROOF_SIGN_HEIGHT : 0, 0, tint.r, tint.g, tint.b)]);
     });
     l.props.forEach((p, i) => {
       const f = this.landmarks.kindOf(p.kind) >= 0 ? this.landmarks : this.street;

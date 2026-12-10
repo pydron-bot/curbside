@@ -9,7 +9,7 @@ businesses. A ring of mountains (one ground, in sectors) walls it all round.
 
 Run, then `CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts` puts it in
 canonical form. Seeded: the same file every run."""
-import json, math, random, os
+import json, math, random, os, sys
 
 rng = random.Random(4711)
 R = rng.random
@@ -1168,6 +1168,174 @@ jobs = [
                {"kind": "loseHeat", "text": "LOSE THE HEAT"}]},
 ]
 
+
+# --- The owner's picks (docs/BLENDER_TODO.md §17.10; world/countryProps.ts): laid last, so nothing above moves ---
+rng3 = random.Random(1210)
+R3 = rng3.random
+
+
+def foot_normal(x, z):
+    """The outward normal (into the mountains) of the valley's outline nearest (x, z)."""
+    best = None
+    for i in range(len(VALLEY)):
+        a, b = VALLEY[i], VALLEY[(i + 1) % len(VALLEY)]
+        d = seg_dist(x, z, *a, *b)
+        if best is None or d < best[0]:
+            best = (d, a, b)
+    _, a, b = best
+    tx, tz = b[0] - a[0], b[1] - a[1]
+    l = math.hypot(tx, tz)
+    nx, nz = tz / l, -tx / l
+    t = max(0, min(1, ((x - a[0]) * tx + (z - a[1]) * tz) / (l * l)))
+    qx, qz = a[0] + tx * t, a[1] + tz * t
+    return (-nx, -nz) if inside(VALLEY, qx + nx * 3, qz + nz * 3) else (nx, nz)
+
+
+def foot_toward(x, z, dx, dz):
+    """Where a line from (x, z) along (dx, dz) meets the mountains' foot."""
+    l = math.hypot(dx, dz)
+    dx, dz = dx / l, dz / l
+    while inside(VALLEY, x, z):
+        x, z = x + dx * 0.5, z + dz * 0.5
+    return x, z
+
+
+def unit(dx, dz):
+    l = math.hypot(dx, dz)
+    return dx / l, dz / l
+
+
+def facing(dx, dz):
+    """The heading that turns a model's +Z toward (dx, dz)."""
+    return math.atan2(dx, dz)
+
+
+def unput(kinds, x, z, r):
+    """Take placed pieces of `kinds` within r of (x, z) back out (a way in through the guard rail)."""
+    props[:] = [p for p in props if not (p["kind"] in kinds and math.hypot(p["x"] - x, p["z"] - z) < r)]
+
+
+# The tunnel: Ridge Road runs on east into the mountains through a portal (closed: the barrier in its mouth).
+tdx, tdz = unit(pos["re-end"][0] - pos["re-4"][0], pos["re-end"][1] - pos["re-4"][1])
+fx_, fz_ = foot_toward(*pos["re-end"], tdx, tdz)
+node("re-tunnel", fx_ - tdx * 4, fz_ - tdz * 4, barrier=True)
+edge("ridge-e5", "re-end", "re-tunnel", "ridge")
+put("tunnel_portal", fx_ + tdx * 0.5, fz_ + tdz * 0.5, facing(-tdx, -tdz))
+take(fx_, fz_, 12)
+
+# The old mine: a dirt track on from Ridge Road's west end to an adit in the foot, its ore-cart rails running out;
+# a hidden package just inside the mouth.
+mdx, mdz = unit(pos["rw-end"][0] - pos["rw-4"][0], pos["rw-end"][1] - pos["rw-4"][1])
+fx_, fz_ = foot_toward(*pos["rw-end"], mdx, mdz)
+mnx, mnz = foot_normal(fx_, fz_)
+mine_at = (fx_ - mnx * 1.6, fz_ - mnz * 1.6)
+node("mine", fx_ - mnx * 11, fz_ - mnz * 11)
+edge("mine-rd", "rw-end", "mine", "dirt")
+put("mine_entrance", *mine_at, facing(-mnx, -mnz), 1.25)
+take(*mine_at, 6)
+mine_package = (mine_at[0] + mnx * 0.6, mine_at[1] + mnz * 0.6)
+
+# The fire lookout on Lookout Ridge, over the campground.
+for k in range(80):
+    a, r = R3() * 6.28, 40 + R3() * 40
+    x, z = CAMP[0] + math.cos(a) * r, CAMP[1] + math.sin(a) * r
+    if clear_spot(x, z, 6, 8) and valley_room(x, z) > 20:
+        put("lookout_tower", x, z, R3() * 6.28, 0.85)
+        take(x, z, 6)
+        lookout = (x, z)
+        break
+
+# The scenic overlook: a pull-out off Route 9 by the gorge, east side, a rail along the rim, a bench of a table.
+OV = (34, -731)
+add_pad(OV[0], OV[1], math.pi / 2, 10, 28, False)
+take(OV[0], OV[1], 15)
+unput(("guard_rail", "delineator"), 9, OV[1], 14)
+for k in range(7):
+    put("guard_rail", OV[0] - 12 + k * 4, OV[1] - 7, 0)
+put("wood_sign", 12, OV[1] + 7, math.pi / 2)
+put("picnic_table", OV[0] + 10, OV[1] + 2.5, 0.2)
+put("bear_bin", OV[0] + 14.5, OV[1] + 3, 0)
+for a in (-8, -3, 2):
+    parking.append({"x": round(OV[0] + a, 2), "z": round(OV[1] - 2, 2), "heading": round(math.pi, 4)})
+overlook = OV
+
+# The drive-in in Elk Meadow: a gravel lot by a road, the screen at its north end facing the rows.
+best = None
+for gx in range(-420, 421, 15):
+    for gz in range(430, 640, 15):
+        if abs(gx) < 60 or not free(gx, gz, 46):
+            continue
+        gap = road_gap(gx, gz + 34, 40)
+        if road_gap(gx, gz, 60) < 34 or gap < 8 or gap > 20 or valley_room(gx, gz) < 60:
+            continue
+        score = abs(gx + 150) + abs(gz - 520)
+        if best is None or score < best[0]:
+            best = (score, gx, gz)
+_, DX, DZ = best
+surfaces.append({"id": "drive-in", "kind": "gravel", "poly": [[DX - 32, DZ - 30], [DX + 32, DZ - 30], [DX + 32, DZ + 30], [DX - 32, DZ + 30]]})
+put("drive_in_screen", DX, DZ - 26, 0)
+take(DX, DZ, 44)
+for row, rz in enumerate((-6, 6, 18)):
+    for k in range(6):
+        if R3() < 0.8:
+            parking.append({"x": round(DX - 22.5 + k * 9, 2), "z": round(DZ + rz, 2), "heading": round(math.pi, 4)})
+put("wood_sign", DX + 30, DZ + 31, math.pi)
+drive_in = (DX, DZ - 26)
+
+# The ski lodge at the western foot, reached over a dry creek by the covered bridge; its lift up the slope.
+LX, LZ = pos["g126"]
+lnx, lnz = foot_normal(LX, LZ)
+lfx, lfz = foot_toward(LX, LZ, lnx, lnz)
+L = math.hypot(lfx - LX, lfz - LZ)
+at = lambda s, side=0.0: (LX + lnx * s - lnz * side, LZ + lnz * s + lnx * side)
+node("lodge-a", *at(40))
+node("lodge-b", *at(88))
+node("lodge", *at(L - 36))
+edge("lodge-rd", "g126", "lodge-a", "gravel")
+edge("lodge-bridge", "lodge-a", "lodge-b", "gravel", deck={"height": 1.2}, width=5.6)
+edge("lodge-drive", "lodge-b", "lodge", "gravel")
+bx_, bz_ = at(64)
+put("covered_bridge", bx_, bz_, facing(lnx, lnz))
+# The creek: 110 m along the foot, 15 m across, 3 m deep.
+tx_, tz_ = -lnz, lnx
+creek = []
+for k in range(12):
+    s = -55 + k * 10
+    w = 7.5 + 1.2 * math.sin(k * 1.7)
+    creek.append([round(bx_ + tx_ * s + lnx * (w + 2 * math.sin(k * 0.9)), 2), round(bz_ + tz_ * s + lnz * (w + 2 * math.sin(k * 0.9)), 2)])
+for k in range(11, -1, -1):
+    s = -55 + k * 10
+    w = 7.5 + 1.2 * math.cos(k * 1.3)
+    creek.append([round(bx_ + tx_ * s - lnx * (w - 2 * math.sin(k * 0.9)), 2), round(bz_ + tz_ * s - lnz * (w - 2 * math.sin(k * 0.9)), 2)])
+surfaces.append({"id": "creek", "kind": "gorge", "depth": 3, "poly": creek})
+lodge_at = at(L - 14)
+put("ski_lodge", *lodge_at, facing(-lnx, -lnz))
+take(*lodge_at, 14)
+for side in (-9, 9):
+    x, z = at(L - 38, side)
+    parking.append({"x": round(x, 2), "z": round(z, 2), "heading": round(facing(lnx, lnz), 4)})
+for side in (-11, -13.5):
+    x, z = at(L - 16, side)
+    parking.append({"x": round(x, 2), "z": round(z, 2), "heading": round(facing(-lnx, -lnz), 4), "archetype": "snowmobile"})
+for d in (4, 30, 56, 82):
+    x, z = at(L + d, 16)
+    put("chairlift_tower", x, z, facing(lnx, lnz))
+
+# The quarry: the crusher over its heap, the face's rubble, ramps to jump on the floor.
+put("quarry_crusher", 772, -585, 0.4)
+take(772, -585, 10)
+for (x, z, kind, h) in ((690, -610, "talus", 0.6), (820, -540, "talus", 3.6), (700, -505, "rock_slab", 1.2), (800, -612, "rock_cluster", 2.0), (735, -620, "boulder_l", 0.5)):
+    put(kind, x, z, h)
+put("ramp", 705, -560, math.pi / 2 + 0.2)
+put("ramp", 785, -520, -math.pi / 2)
+put("kicker", 740, -600, math.pi / 2)
+
+# The carving shop's sign at the road, beside its bears.
+put("carving_shop_sign", cr["px"] + cfx * 6 + cfz * 8, cr["pz"] + cfz * 6 - cfx * 8, cr["rot"])
+
+packages.append({"x": round(mine_package[0], 2), "z": round(mine_package[1], 2)})
+print("picks: tunnel", [round(v) for v in pos["re-tunnel"]], "mine", [round(v) for v in mine_at], "lookout", [round(v) for v in lookout], "drive-in", drive_in,
+      "lodge", [round(v) for v in lodge_at], "bridge", (round(bx_), round(bz_)), "L", round(L), file=sys.stderr)
 
 # The crossing's road (game/crossing.ts) is the one edge into its linked end: the pass road and the stretch below
 # it are written as one, from the last junction out, long enough for the mist and the run-on (the cut 250 m in from

@@ -25,8 +25,8 @@ describe('the lived-in clutter', () => {
   it('has a model and a family to draw in for every kind (a kind left out of the families never shows)', () => {
     const roots = glbRoots('public/assets/props.glb');
     for (const kind of CLUTTER_KINDS) expect(roots.has(kind), kind).toBe(true);
-    // Northridge's big pieces draw with the landmarks (world/countryProps.ts).
-    const drawn = new Set<string>([...STREET_FAMILY, ...TREE_FAMILY, 'streetlamp', ...COUNTRY_LANDMARK_KINDS]);
+    // Northridge's big pieces draw with the landmarks (world/countryProps.ts), and so do a map's own ramps (islandExtras.ts).
+    const drawn = new Set<string>([...STREET_FAMILY, ...TREE_FAMILY, 'streetlamp', ...COUNTRY_LANDMARK_KINDS, 'ramp', 'kicker']);
     for (const kind of STREET_PROP_KINDS) expect(drawn.has(kind), kind).toBe(true);
   });
 

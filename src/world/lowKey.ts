@@ -108,6 +108,8 @@ export interface GroundShape {
   poly: Float32Array;
   /** 0..1, a city ground's variety (mapFile.ts MapSurface.seed); left out, seeded. */
   seed?: number;
+  /** A gorge's floor, m below the ground (mapFile.ts MapSurface.depth); left out, GORGE_DEPTH. */
+  depth?: number;
 }
 
 /** Is this ground land (grass or a city ground) rather than sand or water? */

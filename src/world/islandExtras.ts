@@ -118,6 +118,8 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
       n++;
     }
   }
+  // The map's own (Northridge's quarry), where it set them down.
+  for (const p of island.props) if (p.kind === 'ramp' || p.kind === 'kicker') ramps.push({ kind: p.kind, x: p.x, z: p.z, heading: p.heading, ...RAMP_SIZES[p.kind] });
   // Off the end of the longest pier wide enough to take a car: into the sea.
   const pier = island.piers.filter((p) => p.width >= 3 && p.length >= 25).sort((a, b) => b.length - a.length)[0];
   if (pier) {

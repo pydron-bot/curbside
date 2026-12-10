@@ -11,12 +11,12 @@ import type { Dressing } from './dressing';
 import { buildLampField, type LampField } from './lampField';
 import { bakeIslandField, RURAL_CELL, type IslandField } from './islandField';
 import { isRuralKind } from './mapFile';
-import { bakeRelief, type Relief } from './relief';
+import { bakeRelief, reliefHeight, type Relief } from './relief';
 import { dressMountainFoot } from './mountainFoot';
 import { stampCountryGround } from './countryGround';
 import { scatterForest, type Forest } from './forest';
 import { obbRect, type LowKeyIsland } from './lowKey';
-import { COUNTRY_KNOCK, COUNTRY_SOLIDS, type CountryPropKind } from './countryProps';
+import { COUNTRY_KNOCK, COUNTRY_RAISED, COUNTRY_SOLIDS, type CountryPropKind } from './countryProps';
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
@@ -245,10 +245,13 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   const relief = bakeRelief(island.shapes, openDeckAt(island));
   // Cliffs, talus and crags along the mountains' foot (world/mountainFoot.ts), before the forest keeps clear of them.
   if (relief) {
-    const foot = dressMountainFoot(relief, island.bounds);
+    // Not over the tunnel's portal or the mine's mouth (set into the foot themselves).
+    const cut = island.props.filter((p) => p.kind === 'tunnel_portal' || p.kind === 'mine_entrance');
+    const foot = dressMountainFoot(relief, island.bounds, cut);
     landmarks.props.push(...foot.props);
     island.obstacles.push(...foot.solids);
   }
+  raiseCountryProps(island, relief);
   // The forest last of all: everything it keeps clear of is placed (and none of the passes above walk its 30,000 trees).
   const forest = scatterForest(island, field, relief, seed);
   if (relief) island.obstacles.push(...relief.walls);
@@ -265,6 +268,12 @@ function countrySolids(island: LowKeyIsland): City['obstacles'] {
     for (const [x, z, hx, hz] of boxes) out.push(obbRect({ cx: p.x + (x * c + z * sn) * k, cz: p.z + (-x * sn + z * c) * k, hx: hx * k, hz: hz * k, rot: p.heading }));
   }
   return out;
+}
+
+/** The props that stand on the slope (countryProps.ts COUNTRY_RAISED): the lift's towers. */
+function raiseCountryProps(island: LowKeyIsland, relief: Relief | null): void {
+  if (!relief) return;
+  for (const p of island.props) if (COUNTRY_RAISED.has(p.kind)) p.y = reliefHeight(relief, p.x, p.z);
 }
 
 /** Is (x, z) on an open bridge's deck (where a gorge's rim gets no wall)? */

@@ -94,6 +94,8 @@ export interface MapSurface {
   poly: Pt[];
   /** 0..1: a city ground's variety (whether a park has a basketball court and which half, a waste lot's old slab); left out, seeded. */
   seed?: number;
+  /** A gorge's floor, m below the ground (GORGE_MIN_DEPTH to GORGE_DEPTH: a dry creek under a bridge); left out, GORGE_DEPTH. */
+  depth?: number;
 }
 export type SurfaceKind = 'land' | 'sand' | 'water' | UrbanGround | RuralGround | Relief;
 export type UrbanGround = 'paved' | 'park' | 'plaza' | 'carpark' | 'waste';
@@ -118,6 +120,9 @@ export type Relief = 'mountain' | 'gorge';
 export const RELIEFS: readonly Relief[] = ['mountain', 'gorge'];
 /** How far a mountain may reach past the rest of the map, m. */
 export const MOUNTAIN_REACH = 400;
+/** A gorge's floor, m below the ground: the default (the ravine) and the shallowest (a dry creek). */
+export const GORGE_DEPTH = 14;
+export const GORGE_MIN_DEPTH = 2;
 /** Is this a rural ground or relief (a map with any is drawn as country: world/islandField.ts)? */
 export const isRuralKind = (k: SurfaceKind): boolean => (RURAL_GROUNDS as readonly string[]).includes(k) || (RELIEFS as readonly string[]).includes(k);
 /** Is this one of the City's grounds? */
@@ -357,6 +362,10 @@ export function parseMapFile(input: unknown): MapRead {
     if (o.seed !== undefined) {
       if (!num(o.seed) || o.seed < 0 || o.seed > 1) problems.push(`surfaces ${sid}: seed must be 0 to 1 (left out)`);
       else surface.seed = o.seed;
+    }
+    if (o.depth !== undefined) {
+      if (o.kind !== 'gorge' || !num(o.depth) || o.depth < GORGE_MIN_DEPTH || o.depth > GORGE_DEPTH) problems.push(`surfaces ${sid}: depth is a gorge's, ${GORGE_MIN_DEPTH} to ${GORGE_DEPTH} m (left out)`);
+      else surface.depth = o.depth;
     }
     return surface;
   });
@@ -662,7 +671,7 @@ export function serializeMapFile(map: MapFile): string {
     ['author', JSON.stringify(map.author)],
     ['seed', String(map.seed)],
     ['places', `{\n${Object.entries(places).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }`],
-    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, ...(s.seed === undefined ? {} : { seed: fine(s.seed) }), poly: s.poly.map(pt2) })), '  ')],
+    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, ...(s.seed === undefined ? {} : { seed: fine(s.seed) }), ...(s.depth === undefined ? {} : { depth: fine(s.depth) }), poly: s.poly.map(pt2) })), '  ')],
     ['areas', block(map.areas.map((a) => line({ id: a.id, name: a.name, style: a.style, poly: a.poly.map(pt2) })), '  ')],
     ['roads', `{\n    "nodes": ${block(nodes, '    ')},\n    "edges": ${block(edges, '    ')}\n  }`],
     [

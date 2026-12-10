@@ -24,7 +24,11 @@ export interface MountainFoot {
   solids: Rect[];
 }
 
-export function dressMountainFoot(relief: Relief, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }): MountainFoot {
+/** No cliff within this of a piece set into the foot (the tunnel's portal, the mine's mouth), m. */
+const CUT_CLEAR = 16;
+
+/** `cut`: pieces set into the foot themselves (the tunnel's portal, the mine): no cliff over them. */
+export function dressMountainFoot(relief: Relief, bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, cut: ReadonlyArray<{ x: number; z: number }> = []): MountainFoot {
   const segs = reliefEdges(relief);
   const props: LandmarkProp[] = [];
   const solids: Rect[] = [];
@@ -46,7 +50,7 @@ export function dressMountainFoot(relief: Relief, bounds: { minX: number; minZ: 
     // Mountains only (a gorge's rim drops away), inside the map (past it nobody comes near).
     if (reliefHeight(relief, mx + nx * 8, mz + nz * 8) <= 0.5) continue;
     if (mx < bounds.minX - 20 || mx > bounds.maxX + 20 || mz < bounds.minZ - 20 || mz > bounds.maxZ + 20) continue;
-    if (near(mx, mz)) continue;
+    if (near(mx, mz) || cut.some((c) => (c.x - mx) ** 2 + (c.z - mz) ** 2 < CUT_CLEAR * CUT_CLEAR)) continue;
     const list = placed.get(key(mx, mz)) ?? [];
     list.push([mx, mz]);
     placed.set(key(mx, mz), list);

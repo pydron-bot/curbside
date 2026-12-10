@@ -78,7 +78,7 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
   return finishIsland({
     seed: map.seed,
     graph: graphFromMap(map),
-    shapes: map.surfaces.map((s) => ({ kind: s.kind, poly: flat(s.poly), ...(s.seed === undefined ? {} : { seed: s.seed }) })),
+    shapes: map.surfaces.map((s) => ({ kind: s.kind, poly: flat(s.poly), ...(s.seed === undefined ? {} : { seed: s.seed }), ...(s.depth === undefined ? {} : { depth: s.depth }) })),
     areas: map.areas.map((a) => ({ name: a.name, style: a.style, poly: flat(a.poly) })),
     lots,
     pads: map.pads.map((p) => ({ ...p })),
@@ -117,7 +117,7 @@ export function mapFromIsland(island: LowKeyIsland, meta: { id: string; name: st
       ...(island.hospital ? { hospital: { ...spot(island.hospital), bays: (island.hospital.bays ?? []).map(spot), bayX: island.hospital.bayX, bayZ: island.hospital.bayZ } } : {}),
       ...(island.sprays?.length ? { sprays: island.sprays.map(spot) } : {}),
     },
-    surfaces: island.shapes.map((s, i) => ({ id: SHAPE_IDS[i] ?? `${s.kind}${i}`, kind: s.kind, poly: pairs(s.poly), ...(s.seed === undefined ? {} : { seed: s.seed }) })),
+    surfaces: island.shapes.map((s, i) => ({ id: SHAPE_IDS[i] ?? `${s.kind}${i}`, kind: s.kind, poly: pairs(s.poly), ...(s.seed === undefined ? {} : { seed: s.seed }), ...(s.depth === undefined ? {} : { depth: s.depth }) })),
     areas: island.areas.map((a, i) => ({ id: `area${i}`, name: a.name, style: a.style, poly: pairs(a.poly) })),
     roads: {
       nodes: g.nodes.map((n, i) => ({

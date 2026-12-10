@@ -28,6 +28,7 @@ export const COUNTRY_STREET_KINDS = [
   'gas_pump',
   'lumber_stack',
   'stump_cut',
+  'carving_shop_sign',
 ] as const;
 
 /** Drawn in the landmarks family (big pieces, and the mountains' foot: world/mountainFoot.ts). */
@@ -52,7 +53,20 @@ export const COUNTRY_LANDMARK_KINDS = [
   'cliff_face_b',
   'talus',
   'crag',
+  // The owner's picks (§17.10): the lookout, the tunnel and the mine in the mountains' foot, the drive-in, the ski
+  // lodge and its lift, the covered bridge, the quarry's crusher.
+  'lookout_tower',
+  'tunnel_portal',
+  'mine_entrance',
+  'drive_in_screen',
+  'ski_lodge',
+  'chairlift_tower',
+  'covered_bridge',
+  'quarry_crusher',
 ] as const;
+
+/** Stood on the mountain's slope where it is, once the relief is baked (world/islandWorld.ts): the lift's towers. */
+export const COUNTRY_RAISED: ReadonlySet<string> = new Set(['chairlift_tower']);
 
 export const COUNTRY_PROP_KINDS = [...COUNTRY_STREET_KINDS, ...COUNTRY_LANDMARK_KINDS] as const;
 export type CountryPropKind = (typeof COUNTRY_PROP_KINDS)[number];
@@ -86,6 +100,17 @@ export const COUNTRY_SOLIDS: Readonly<Partial<Record<CountryPropKind, readonly B
   boulder_l: [[0, 0, 1.4, 1.4]],
   rock_cluster: [[0, 0, 1.7, 1.7]],
   crag: [[0, 0, 2.6, 2.6]],
+  lookout_tower: posts([-2.6, 2.6], [-2.6, 2.6], 0.3),
+  // The portal's wing walls (the mouth between them, closed by the mountain behind); the mine's rock face behind its mouth.
+  tunnel_portal: [[-7.4, -1, 3.5, 3], [7.4, -1, 3.5, 3]],
+  mine_entrance: [[-2.9, -1.4, 1.3, 1.2], [2.9, -1.4, 1.2, 1.2], [0, -2.2, 1.6, 0.4]],
+  drive_in_screen: posts([-9.2, -3, 3, 9.2], [-0.9], 0.3),
+  ski_lodge: [[0, 0, 7, 9]],
+  chairlift_tower: [[0, 0, 0.5, 0.5]],
+  // The bridge's walls (the road runs between them on its deck).
+  covered_bridge: [[-3.4, 0, 0.25, 12], [3.4, 0, 0.25, 12]],
+  quarry_crusher: [[-3.5, 0, 2.2, 2.4], [6, 0, 3, 2.6]],
+  carving_shop_sign: posts([-1.1, 1.1], [0], 0.15),
 };
 
 /** Knocked flying by a car (the circle's radius, m), as the street furniture. */

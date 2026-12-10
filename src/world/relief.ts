@@ -13,13 +13,13 @@
 import type { Rect } from './city';
 import { fill, signedDistance } from './islandField';
 import { obbRect, type GroundShape } from './lowKey';
+import { GORGE_DEPTH } from './mapFile';
 
 /** The samples' spacing, m. */
 export const RELIEF_CELL = 8;
 /** A wall's thickness, m: into the relief from its edge. */
 export const WALL_DEPTH = 4;
-/** The gorge's floor, m below the ground. */
-export const GORGE_DEPTH = 14;
+export { GORGE_DEPTH };
 /** Within this of an edge the distance is measured to the outline itself, m. */
 const BAND = 14;
 
@@ -58,11 +58,11 @@ export function mountainHeight(d: number, x: number, z: number): number {
   return Math.min(96, h * (1 + far * (0.32 * noise(x / 210, z / 210) + 0.12 * noise(x / 60 + 7.3, z / 60 - 2.1))));
 }
 
-/** A gorge's floor `d` m in from its rim: sheer walls, then the creek bed. */
-export function gorgeHeight(d: number): number {
+/** A gorge's floor `d` m in from its rim: sheer walls, then the creek bed (`depth` down; a shallow one's banks as steep). */
+export function gorgeHeight(d: number, depth = GORGE_DEPTH): number {
   if (d <= 0) return 0;
-  const t = Math.min(1, d / 7);
-  return -GORGE_DEPTH * t * t * (3 - 2 * t);
+  const t = Math.min(1, d / (7 * Math.max(0.35, depth / GORGE_DEPTH)));
+  return -depth * t * t * (3 - 2 * t);
 }
 
 /**
@@ -88,7 +88,9 @@ export function bakeRelief(shapes: readonly GroundShape[], open: (x: number, z: 
   const rows = Math.ceil((z1 - z0) / cell) + 2;
   const bounds = { x0: gx, z0: gz, x1: gx + cols * cell, z1: gz + rows * cell };
   const dm = distanceTo(mountains, gx, gz, cell, cols, rows, bounds);
-  const dg = distanceTo(gorges, gx, gz, cell, cols, rows, bounds);
+  // Each depth of gorge on its own (the ravine, a dry creek); where they meet the deeper wins.
+  const depths = [...new Set(gorges.map((s) => s.depth ?? GORGE_DEPTH))];
+  const dgs = depths.map((dd) => distanceTo(gorges.filter((s) => (s.depth ?? GORGE_DEPTH) === dd), gx, gz, cell, cols, rows, bounds) as Float32Array);
   const n = cols * rows;
   const inside = new Float32Array(n);
   const height = new Float32Array(n);
@@ -97,12 +99,16 @@ export function bakeRelief(shapes: readonly GroundShape[], open: (x: number, z: 
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       const m = dm ? dm[i] : -1e6;
-      const g = dg ? dg[i] : -1e6;
+      let g = -1e6, low = 0;
+      for (let k = 0; k < dgs.length; k++) {
+        g = Math.max(g, dgs[k][i]);
+        if (dgs[k][i] > 0) low = Math.min(low, gorgeHeight(dgs[k][i], depths[k]));
+      }
       inside[i] = Math.max(m, g);
       // A mountain over a gorge's end wins.
       if (m > 0) height[i] = mountainHeight(m, gx + (c + 0.5) * cell, gz + (r + 0.5) * cell);
       else if (g > 0) {
-        height[i] = gorgeHeight(g);
+        height[i] = low;
         gorge[i] = 1;
       }
     }
