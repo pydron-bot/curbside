@@ -176,8 +176,10 @@ def gorge_poly():
     top, bot = [], []
     for i in range(0, 41):
         x = -990 + i * 49.5
-        c = GORGE_Z + wobble(x / 160, 9, (1, 0.3), (2.3, 1.2))
-        hw = 19 + wobble(x / 90, 6, (1, 2.0), (1.7, 0.5))
+        # Straight and narrower where Route 9 crosses, so the closure and the bridge's feet stand on the rim's ground.
+        calm = min(1.0, abs(x) / 120)
+        c = GORGE_Z + wobble(x / 160, 9, (1, 0.3), (2.3, 1.2)) * calm
+        hw = min(19 + wobble(x / 90, 6, (1, 2.0), (1.7, 0.5)), 16 + 9 * calm)
         top.append((x, c - hw))
         bot.append((x, c + hw))
     return top + bot[::-1]
