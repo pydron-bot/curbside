@@ -658,7 +658,11 @@ vec3 cityStreet(vec2 w, float u, float v, float hw, float lanes, float oneWay, f
   // Signed along (+ toward the a end's junction) and across, as the grid's a and b.
   float a = nearA ? aa : -aa;
   float b = u;
-  float seg = vMarks.w;
+  // Per-edge constants arrive interpolated (11.99999 as often as 12): round them before
+  // they're hashed or decoded, or the patches, trenches, tar snakes, legends and styled
+  // crossings flip on and off in hairlines across the road.
+  float seg = floor(vMarks.w + 0.5);
+  float marks = floor(vMarks.z + 0.5);
   float laneW = hw / lanes * (1.0 + oneWay);
   float laneB = hw * 0.5;
   // The lane arriving at the nearer junction (traffic keeps right; every lane of a one-way road).
@@ -693,7 +697,7 @@ vec3 cityStreet(vec2 w, float u, float v, float hw, float lanes, float oneWay, f
   // Lane arrows and the odd word on the approach, each lane's own: lu across the lane toward the driver's right.
   float legend = 0.0;
   if (incoming > 0.5 && aa > 13.5 && aa < 27.0 && abs(b) > 1.0) {
-    float code = nearA ? mod(vMarks.z, 64.0) : floor(vMarks.z / 64.0);
+    float code = nearA ? mod(marks, 64.0) : floor(marks / 64.0);
     int kind = int(mod(code, 6.0) + 0.5);
     int word = int(floor(code / 6.0) + 0.5) - 1;
     float lu = (fract(abs(b) / laneW) - 0.5) * laneW;
