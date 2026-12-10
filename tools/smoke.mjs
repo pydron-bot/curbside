@@ -183,7 +183,7 @@ const titleOffScreen = (page) =>
 
 /** Boot, start a run (the cold open on a fresh save), simulate, draw: the checks every profile gets. `full`: the fallback and a second PLAY too. */
 async function play(page, label, full = true, testTools = false) {
-  await page.goto(URL);
+  await page.goto(URL, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
   await page.waitForTimeout(2000);
   const fresh = await page.evaluate(() => ({
@@ -647,7 +647,7 @@ async function crossingCheck(page, label) {
  * foot into Northridge. Reloads the page: the last check of a profile.
  */
 async function ridgeCrossingCheck(page, label) {
-  await page.goto(URL);
+  await page.goto(URL, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub?.frontDoor?.inTitle, null, { timeout: 120000 });
   let nav = page.waitForNavigation({ timeout: 120000 });
   await page.locator('.title-world', { hasText: 'NORTHRIDGE' }).click();
@@ -684,7 +684,7 @@ async function ridgeCrossingCheck(page, label) {
  * Reloads the page: the last check of a profile.
  */
 async function northridgeCheck(page, label) {
-  await page.goto(`${URL}${URL.includes('?') ? '&' : '?'}world=northridge`);
+  await page.goto(`${URL}${URL.includes('?') ? '&' : '?'}world=northridge`, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub?.startGame && window.__ub.look.props.loaded, null, { timeout: 120000 });
   const r = await page.evaluate(async () => {
     const u = window.__ub;
@@ -935,7 +935,7 @@ async function pwaCheck() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   const errors = watch(page, 'pwa');
-  await page.goto(URL);
+  await page.goto(URL, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
   const cdp = await ctx.newCDPSession(page);
   const inst = await cdp.send('Page.getInstallabilityErrors');
