@@ -40,6 +40,23 @@ def mats():
         "pine_light": material("pine_crown_light", (92, 134, 64), 0.9),
         "bark": material("bark", (82, 58, 44), 0.95),
         "bark_pine": material("bark_pine", (158, 92, 54), 0.95),
+        # Undergrowth (the street family: no sway, so colour is free).
+        "fern": material("fern", (78, 156, 62), 0.8),
+        "fern_light": material("fern_light", (118, 184, 76), 0.8),
+        "salal": material("salal", (36, 88, 46), 0.4),
+        "salal_light": material("salal_light", (58, 114, 60), 0.4),
+        "grass": material("grass_tuft", (96, 132, 62), 0.9),
+        "straw": material("grass_straw", (206, 192, 136), 0.9),
+        "lupine": material("lupine", (122, 86, 196), 0.7),
+        "paintbrush": material("paintbrush", (218, 62, 44), 0.7),
+        # Logs, stumps and rocks.
+        "moss": material("moss", (98, 120, 50), 0.95),
+        "wood_end": material("wood_end", (218, 188, 142), 0.9),
+        "wood_ring": material("wood_ring", (176, 134, 90), 0.9),
+        "root_wad": material("root_wad", (70, 56, 44), 0.95),
+        "granite": material("granite", (122, 122, 118), 0.9),
+        "granite_light": material("granite_light", (168, 168, 160), 0.9),
+        "lichen": material("lichen", (192, 198, 150), 0.95),
     }
 
 
@@ -281,9 +298,247 @@ def stand_far(m):
     return [mb.done()]
 
 
+# ---------------------------------------------------------------- 17.2 undergrowth, logs, stumps
+
+def fern(m):
+    # Seven fronds radiating from a low crown, arching out and down: a bright star from above.
+    # Each frond is a folded blade (2 tris) with its rib raised; four short light ones over them.
+    rnd = random.Random(1721)
+    mb = Mesh("fern_mesh")
+    for layer, (count, length, rise, w, mat) in enumerate(((7, 0.62, 0.5, 0.13, "fern"),
+                                                           (3, 0.42, 0.6, 0.11, "fern_light"))):
+        spin = rnd.uniform(0, 2 * math.pi)
+        for i in range(count):
+            a = spin + 2 * math.pi * i / count + rnd.uniform(-0.15, 0.15)
+            ca, sa = math.cos(a), math.sin(a)
+            L = length * rnd.uniform(0.85, 1.05)
+            base = mb.v((0.04 * ca, 0.04 * sa, 0.08))
+            mid = 0.5 * L
+            rib = mb.v((mid * ca, mid * sa, rise))
+            left = mb.v((mid * ca - w * sa, mid * sa + w * ca, rise - 0.12))
+            right = mb.v((mid * ca + w * sa, mid * sa - w * ca, rise - 0.12))
+            tip = mb.v((L * ca, L * sa, rise * 0.35))
+            mb.face((base, right, rib), m[mat])
+            mb.face((base, rib, left), m[mat])
+            mb.face((rib, right, tip), m[mat])
+            mb.face((rib, tip, left), m[mat])
+    return [mb.done()]
+
+
+def salal(m):
+    # A low glossy mound: two overlapping lumpy domes, open below.
+    rnd = random.Random(1722)
+    mb = Mesh("salal_mesh")
+    tuft(mb, rnd, -0.15, 0.1, 0.6, 0.65, 0.55, m["salal"], n=7)
+    tuft(mb, rnd, 0.3, -0.2, 0.55, 0.5, 0.45, m["salal_light"], n=7)
+    return [mb.done()]
+
+
+def tall_grass(m):
+    # A green tuft with pale seed-headed blades leaning out of it.
+    rnd = random.Random(1723)
+    mb = Mesh("tall_grass_mesh")
+    cone(mb, rnd, 0, 0, 0.0, 0.32, 0.35, 6, m["grass"])
+    for i in range(9):
+        a = 2 * math.pi * i / 9 + rnd.uniform(-0.2, 0.2)
+        ca, sa = math.cos(a), math.sin(a)
+        r = rnd.uniform(0.35, 0.5)
+        h = rnd.uniform(0.65, 0.82)
+        base = mb.v((0.05 * ca, 0.05 * sa, 0.1))
+        tip = mb.v((r * ca, r * sa, h))
+        # A blade folded along its length: two thin tris facing up and out.
+        l = mb.v((0.5 * r * ca - 0.05 * sa, 0.5 * r * sa + 0.05 * ca, 0.55 * h))
+        rr = mb.v((0.5 * r * ca + 0.05 * sa, 0.5 * r * sa - 0.05 * ca, 0.55 * h))
+        mb.face((base, rr, tip), m["straw"])
+        mb.face((base, tip, l), m["straw"])
+    return [mb.done()]
+
+
+def wildflowers(m):
+    # Lupine spikes (purple) and paintbrush heads (red) over a low green tuft, 2 m across.
+    rnd = random.Random(1724)
+    mb = Mesh("wildflowers_mesh")
+    tuft(mb, rnd, 0, 0, 0.18, 0.95, 0.2, m["grass"], n=5)
+    for x, y in ((0.4, 0.2), (-0.35, 0.45), (-0.5, -0.3), (0.15, -0.55), (0.65, -0.25)):
+        h = rnd.uniform(0.48, 0.56)
+        cap(mb, ring(mb, x, y, 0.18, [0.14] * 3, rnd.uniform(0, 3)), (x, y, h), m["lupine"])
+    for x, y in ((-0.05, 0.05), (0.3, 0.6), (-0.7, 0.15)):
+        cap(mb, ring(mb, x, y, 0.24, [0.15] * 3, rnd.uniform(0, 3)), (x, y, 0.46), m["paintbrush"])
+    return [mb.done()]
+
+
+def log_tube(mb, rnd, y0, y1, r0, r1, m, sides=6, moss_top=True, cut_ends=(True, True), sink=0.08):
+    """
+    A log lying along Blender Y (game Z) on the ground: an open tube with its bottom side left
+    out, the top side in moss if asked, the ends as pale discs with a darker ring.
+    """
+    def loop(y, r):
+        out = []
+        for i in range(sides):
+            a = -math.pi / 2 + 2 * math.pi * (i + 0.5) / sides
+            out.append(mb.v((r * math.cos(a), y, r - sink + r * math.sin(a))))
+        return out
+
+    lo, hi = loop(y0, r0), loop(y1, r1)
+    for i in range(sides):
+        j = (i + 1) % sides
+        mid_a = -math.pi / 2 + 2 * math.pi * (i + 1) / sides
+        if math.sin(mid_a) < -0.95:  # the side on the ground
+            continue
+        mat = m["moss"] if moss_top and math.sin(mid_a) > 0.95 else m["bark"]
+        mb.face((lo[j], lo[i], hi[i], hi[j]), mat)
+    for end, (ring_loop, y, r, flip) in enumerate(((lo, y0, r0, True), (hi, y1, r1, False))):
+        if not cut_ends[end]:
+            continue
+        inner = [mb.v((0.7 * (v.co.x), y, (r - sink) + 0.7 * (v.co.z - (r - sink)))) for v in ring_loop]
+        for i in range(sides):
+            j = (i + 1) % sides
+            quad = (ring_loop[i], ring_loop[j], inner[j], inner[i])
+            mb.face(quad if flip else quad[::-1], m["wood_ring"])
+        mb.face(inner[::-1] if not flip else inner, m["wood_end"])
+
+
+def log_fallen(m):
+    # 8 m along Z, mossy top, a root wad standing up at the -Z end (Blender +Y), a broken branch.
+    rnd = random.Random(1725)
+    mb = Mesh("log_fallen_mesh")
+    log_tube(mb, rnd, -4.0, 3.4, 0.3, 0.36, m, cut_ends=(True, False))
+    # The root wad: a ragged disc of earth and roots, 2 m across, both faces shown.
+    n = 8
+    rim = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        r = (1.0 if i % 2 == 0 else 0.72) * rnd.uniform(0.85, 1.05)
+        rim.append(mb.v((r * math.cos(a), 3.55 + rnd.uniform(-0.1, 0.1), 0.75 + 0.85 * r * math.sin(a))))
+    front, back = mb.v((0, 3.25, 0.7)), mb.v((0, 3.9, 0.75))
+    for i in range(n):
+        j = (i + 1) % n
+        mb.face((rim[j], rim[i], front), m["root_wad"])
+        mb.face((rim[i], rim[j], back), m["root_wad"])
+    limb(mb, 0.25, -1.0, 0.5, 1.1, -1.6, 0.95, 0.07, m["bark"])
+    return [mb.done()]
+
+
+def log_short(m):
+    rnd = random.Random(1726)
+    mb = Mesh("log_short_mesh")
+    log_tube(mb, rnd, -2.0, 2.0, 0.25, 0.25, m, moss_top=False, sink=0.02)
+    return [mb.done()]
+
+
+def stump(m):
+    # A flared broken stump, its top jagged: tips up and down around a splintered pale middle.
+    rnd = random.Random(1727)
+    mb = Mesh("stump_mesh")
+    sides = 7
+    loops = [ring(mb, 0, 0, 0.0, [0.45 * rnd.uniform(0.9, 1.05) for _ in range(sides)], 0.4),
+             ring(mb, 0, 0, 0.15, [0.33] * sides, 0.4)]
+    top = ring(mb, 0, 0, 0, [0.3] * sides, 0.4,
+               [0.6 if i % 2 == 0 else 0.42 + rnd.uniform(-0.04, 0.04) for i in range(sides)])
+    band(mb, loops[0], loops[1], m["bark"])
+    band(mb, loops[1], top, m["bark"])
+    cap(mb, top, (0.03, -0.02, 0.38), m["wood_ring"])
+    return [mb.done()]
+
+
+def stump_cut(m):
+    # Saw-cut flat at 0.5 m: a pale top with a darker ring, a slightly flared side.
+    rnd = random.Random(1728)
+    mb = Mesh("stump_cut_mesh")
+    sides = 6
+    foot = ring(mb, 0, 0, 0.0, [0.5] * sides, 0.3)
+    rim = ring(mb, 0, 0, 0.5, [0.4] * sides, 0.3)
+    band(mb, foot, rim, m["bark"])
+    inner = ring(mb, 0, 0, 0.5, [0.3] * sides, 0.3)
+    band(mb, rim, inner, m["wood_end"])
+    mb.face(inner, m["wood_ring"])
+    return [mb.done()]
+
+
+# ---------------------------------------------------------------- 17.3 rocks
+
+def rock(name, rnd, cx, cy, sx, sy, sz, n, m, moss=0.0, lichen=1):
+    """
+    A faceted boulder: the convex hull of n jittered points on a squashed dome (sunk a little into
+    the ground), bottom faces dropped. Faces looking up are the lit granite (or moss on `moss` of
+    the top ones), the rest the darker granite, `lichen` side faces in lichen.
+    """
+    bm = bmesh.new()
+    for i in range(n):
+        u = rnd.uniform(0, 2 * math.pi)
+        v = rnd.uniform(-0.25, 1.0)
+        z = sz * max(-0.08, v) * rnd.uniform(0.85, 1.1)
+        k = math.sqrt(max(0.0, 1 - max(0.0, v) ** 2)) * rnd.uniform(0.75, 1.0) + (0.25 if v < 0.3 else 0.1)
+        bm.verts.new((cx + sx / 2 * min(1.0, k) * math.cos(u), cy + sy / 2 * min(1.0, k) * math.sin(u), z))
+    bm.verts.new((cx + rnd.uniform(-0.15, 0.15) * sx, cy + rnd.uniform(-0.15, 0.15) * sy, sz))
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=list(bm.faces))
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.5 or max(v.co.z for v in f.verts) < 0.01],
+                     context="FACES")
+    mats_list = [m["granite"], m["granite_light"], m["moss"], m["lichen"]]
+    sides = []
+    for f in bm.faces:
+        if f.normal.z > 0.55:
+            f.material_index = 2 if moss and rnd.random() < moss else 1
+        else:
+            f.material_index = 0
+            sides.append(f)
+    for f in rnd.sample(sides, min(lichen, len(sides))):
+        f.material_index = 3
+    obj = _mesh_object(name, bm, mats_list)
+    return obj
+
+
+def boulder_s(m):
+    return [rock("boulder_s_mesh", random.Random(1731), 0, 0, 0.9, 0.75, 0.55, 10, m)]
+
+
+def boulder_m(m):
+    return [rock("boulder_m_mesh", random.Random(1732), 0, 0, 1.8, 1.5, 1.1, 22, m, moss=0.4)]
+
+
+def boulder_l(m):
+    return [rock("boulder_l_mesh", random.Random(1733), 0, 0, 3.5, 3.0, 2.2, 44, m, moss=0.35, lichen=3)]
+
+
+def rock_cluster(m):
+    rnd = random.Random(1734)
+    return [rock("rock_cluster_a", rnd, -0.6, 0.3, 2.3, 2.0, 1.6, 22, m, moss=0.4, lichen=2),
+            rock("rock_cluster_b", rnd, 1.05, -0.4, 1.7, 1.5, 1.1, 18, m, lichen=1),
+            rock("rock_cluster_c", rnd, 0.4, 1.3, 1.2, 1.0, 0.7, 14, m, moss=0.5, lichen=1)]
+
+
+def rock_slab(m):
+    # A flat granite outcrop 6 x 4, 0.8 high: a ragged bottom outline and an inset, tilted top.
+    rnd = random.Random(1735)
+    mb = Mesh("rock_slab_mesh")
+    n = 11
+    base, top = [], []
+    for i in range(n):
+        a = 2 * math.pi * i / n + rnd.uniform(-0.12, 0.12)
+        k = rnd.uniform(0.82, 1.0)
+        x, y = 3.0 * k * math.cos(a), 2.0 * k * math.sin(a)
+        base.append(mb.v((x, y, -0.05)))
+        kt = rnd.uniform(0.72, 0.85)
+        top.append(mb.v((x * kt, y * kt, 0.55 + 0.25 * (0.5 + 0.5 * math.cos(a)) + rnd.uniform(-0.06, 0.06))))
+    band(mb, base, top, m["granite"])
+    centre = mb.v((0.3, -0.1, 0.78))
+    for i in range(n):
+        j = (i + 1) % n
+        mat = m["moss"] if i in (2, 3) else m["lichen"] if i == 7 else m["granite_light"]
+        mb.face((top[i], top[j], centre), mat)
+    return [mb.done()]
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
+    "fern": fern, "salal": salal, "tall_grass": tall_grass, "wildflowers": wildflowers,
+    "log_fallen": log_fallen, "log_short": log_short, "stump": stump, "stump_cut": stump_cut,
+    "boulder_s": boulder_s, "boulder_m": boulder_m, "boulder_l": boulder_l, "rock_cluster": rock_cluster,
+    "rock_slab": rock_slab,
 }
 
 

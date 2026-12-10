@@ -79,6 +79,10 @@ NORTHRIDGE = {
     # 17.1 trees (the `forest` family)
     "fir": 160, "spruce": 100, "pine": 160, "fir_young": 50, "fir_stand": 480,
     "fir_far": 30, "pine_far": 30, "stand_far": 120,
+    # 17.2 undergrowth, logs and stumps; 17.3 rocks
+    "fern": 40, "salal": 50, "tall_grass": 24, "wildflowers": 40, "log_fallen": 80, "log_short": 50,
+    "stump": 40, "stump_cut": 30, "boulder_s": 24, "boulder_m": 40, "boulder_l": 80, "rock_cluster": 100,
+    "rock_slab": 60,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)

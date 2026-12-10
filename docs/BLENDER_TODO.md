@@ -1447,3 +1447,36 @@ Things the code side needs to know:
   the brief says.
 - **The pine's crown** is six tufts on three limbs, bare below ~4.6 m; the
   limbs are bark (they sway with the crown, which is harmless at 0.09 m).
+
+**Priority 2, rocks, logs, stumps and undergrowth (2026-12-10): done.**
+All in forest.glb.
+
+| root | tris | budget | family (per §17.2/17.3) |
+|---|---|---|---|
+| `fern` | 40 | 40 | `street`, drawn only |
+| `salal` | 42 | 50 | `street`, drawn only |
+| `tall_grass` | 24 | 24 | `street`, drawn only |
+| `wildflowers` | 39 | 40 | `street`, drawn only |
+| `log_fallen` | 48 | 80 | `street`, solid |
+| `log_short` | 42 | 50 | `street`, solid |
+| `stump` | 35 | 40 | `street` |
+| `stump_cut` | 28 | 30 | `street` |
+| `boulder_s` | 16 | 24 | `street`, drawn only |
+| `boulder_m` | 36 | 40 | `street`, solid |
+| `boulder_l` | 65 | 80 | `landmarks`, solid |
+| `rock_cluster` | 76 | 100 | `landmarks`, solid |
+| `rock_slab` | 33 | 60 | `landmarks`, drawn only |
+
+- **Logs lie along game Z**, origin at their middle. `log_fallen`'s root wad
+  (2 m across, `root_wad`) stands up at its −Z end (game Z −3.9 to −3.25);
+  the cut end is at +Z 4.0. Solid boxes: `log_fallen` 0.75 × 8 (plus the
+  wad, 2 × 0.6), `log_short` 0.5 × 4. The side touching the ground is left
+  out.
+- **Moss, lichen and the lit granite** are their own materials (`moss`,
+  `lichen`, `granite_light` on faces looking up; `granite` on the sides), so
+  the tops read lighter against the forest floor, as asked. Rocks sit 8% of
+  their height into the ground.
+- **Cut ends** (`log_short`, `log_fallen`'s top end, `stump_cut`) are
+  `wood_end` (pale) with a `wood_ring` band.
+- `wildflowers` are `lupine` (purple) spikes and `paintbrush` (red) heads
+  over a `grass_tuft`; `tall_grass` is `grass_straw` blades over the tuft.
