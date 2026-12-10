@@ -50,7 +50,7 @@ import { kerbOf, type Kerb } from '../../systems/incidents';
 import { routeToward } from '../../systems/pursuit';
 import { aimLanes, driveAi, rerouteAi, type Obstacle } from '../../systems/traffic';
 import type { VehicleControls } from '../../entities/vehicle';
-import { BUS_PULL_IN, pickParkingSpot, roadPoint, type RoadSpot } from '../../world/streetSpots';
+import { BUS_PULL_IN, pickParkingSpot, spotLane, type RoadSpot } from '../../world/streetSpots';
 import type { SceneDriver, Vehicle } from '../population';
 import { SCENE_RANGE, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, type LabelSink } from '../debugLabels';
@@ -283,7 +283,7 @@ export class Deliveries implements Scene {
     for (let t = 0; t < 12; t++) {
       const s = pickParkingSpot(x, z, 0, 70, rand, [], this.spot);
       if (!s) continue;
-      const lane = roadPoint(s.ix, s.iz, s.dir, s.along, BUS_PULL_IN, this.p);
+      const lane = spotLane(s, BUS_PULL_IN, this.p);
       const dist = life.distance(lane.x, lane.z);
       if (dist < STOP_RING[0] * 0.5 || dist > STOP_RING[1] + 40) continue;
       // A pick-up that found no shop goes to the door instead (it's carrying, then).

@@ -68,6 +68,20 @@ export function roadPoint(ix: number, iz: number, dir: Dir, along: number, offse
   return out;
 }
 
+/**
+ * The point `offset` m right of the road's centreline beside a parking spot
+ * (pickParkingSpot's): on the grid from its junction, on a map's roads (no
+ * junction: `ix` NaN) from where the car stands, PARK_OFFSET out.
+ */
+export function spotLane(s: RoadSpot, offset: number, out = { x: 0, z: 0 }): { x: number; z: number } {
+  if (Number.isFinite(s.ix)) return roadPoint(s.ix, s.iz, s.dir, s.along, offset, out);
+  // Right of the heading is (−cos h, sin h): back in toward the middle by the difference.
+  const back = PARK_OFFSET - offset;
+  out.x = s.x + Math.cos(s.heading) * back;
+  out.z = s.z - Math.sin(s.heading) * back;
+  return out;
+}
+
 /** Does the segment arriving at (ix, iz) heading `dir` exist (both its ends on the map)? */
 export function segmentValid(ix: number, iz: number, dir: Dir): boolean {
   const v = DIR_VEC[dir];

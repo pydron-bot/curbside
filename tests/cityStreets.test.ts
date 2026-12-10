@@ -5,7 +5,7 @@ import { crosswalkS, stopLineBack } from '../src/world/crosswalks';
 import { laneLegend, ribbonStations } from '../src/render/island/islandPaving';
 import { carParkRects, pavedCells } from '../src/world/cityLots';
 import { bakeIslandField } from '../src/world/islandField';
-import { carParkBays } from '../src/world/streetSpots';
+import { PARK_OFFSET, carParkBays, spotLane, type RoadSpot } from '../src/world/streetSpots';
 import type { City } from '../src/world/city';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { SHIPPED_IDS, cityMap, shippedMap } from '../src/world/shippedMaps';
@@ -148,5 +148,15 @@ describe('TEST teleports on the City', () => {
     const t = snapOnFoot(-30, 12, () => true)!;
     expect(t.x).toBeCloseTo(-30);
     expect(t.z).toBeCloseTo(9.5);
+  });
+});
+
+describe('a parking spot on a map’s roads', () => {
+  it('gives the lane beside it from where the car stands (no grid junction to measure from)', () => {
+    // Heading north (−z) on the east side of a road along x = 0: the kerb is east, the middle west.
+    const s: RoadSpot = { x: PARK_OFFSET, z: 20, heading: Math.PI, ix: NaN, iz: NaN, dir: 0, along: 30 };
+    const p = spotLane(s, 5.6);
+    expect(p.x).toBeCloseTo(5.6);
+    expect(p.z).toBeCloseTo(20);
   });
 });
