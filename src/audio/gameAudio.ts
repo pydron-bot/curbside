@@ -813,7 +813,12 @@ export class GameAudio {
       case 'unhook':
         return this.oneShot('door', e, FALLOFF.near, 0.55, 0.15, (v) => sfx.door(v, false));
       case 'noHook':
+      case 'noTip':
         return this.oneShot('door', e, FALLOFF.near, 0.35, 0.1, (v) => sfx.door(v, true));
+      case 'tip':
+        // The body's ram hissing up, then the load sliding out.
+        this.oneShot('door', e, FALLOFF.near, 0.55, 0.2, sfx.spray);
+        return this.oneShot('crash', e, FALLOFF.crash, 0.5, 0.2, (v) => sfx.crash(v, 2, true));
       default:
         // The rest is heard through what it causes (people knocked flat, the pay's sting).
         return;

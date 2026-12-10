@@ -91,6 +91,10 @@ export function categoryOf(kind: ScoreKind): ChaosCategory {
     // Spinning a car out (systems/pit.ts): car on car; a delivery rider knocked off.
     case 'pit':
     case 'dinnersRuined':
+    // The street scenes (W3-C): a march driven through, cones ploughed, a car on your rubbish.
+    case 'dispersed':
+    case 'diversion':
+    case 'flyTipping':
       return 'smash';
     // Gatecrashing (V2-12): a race won is driving, a van driven off a theft.
     case 'raceCrasher':

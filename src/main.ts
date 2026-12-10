@@ -1213,7 +1213,7 @@ function simulate(dt: number) {
     const c = population.crowd[i];
     addObstacle(c.agent.s.x, c.agent.s.z, pedObstacleWidth(c.agent));
   }
-  cityLife.dogWalks.obstacles(addObstacle);
+  cityLife.obstacles(addObstacle);
   prof.end(P_OBSTACLES);
 
   for (let i = 0; i < vehicles.length; i++) {
@@ -1236,7 +1236,8 @@ function simulate(dt: number) {
       prof.end(P_DRIVE);
     }
     prof.begin(P_PHYSICS);
-    const ground = groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness) : undefined;
+    // Rubbish tipped from a borrowed bin lorry beats the ground's own grip.
+    const ground = cityLife.tools.gripAt(v.sim.x, v.sim.z) ?? (groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness) : undefined);
     const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);

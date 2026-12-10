@@ -62,8 +62,9 @@ const HINTS: Readonly<Record<ToolKind, Readonly<Record<InputDevice, string>>>> =
   hose: { keyboard: 'HOLD J OR CLICK TO HOSE', gamepad: 'HOLD X TO HOSE', touch: 'HOLD HOSE · DRAG IT TO AIM' },
   chime: { keyboard: 'J: CHIME · PARK FOR A QUEUE', gamepad: 'X: CHIME · PARK FOR A QUEUE', touch: 'CHIME, THEN PARK FOR A QUEUE' },
   winch: { keyboard: 'BACK UP TO A WRECK · J TO WINCH', gamepad: 'BACK UP TO A WRECK · X TO WINCH', touch: 'BACK UP TO A WRECK · WINCH' },
+  tip: { keyboard: 'J: TIP RUBBISH · WATCH THEM SKID', gamepad: 'X: TIP RUBBISH · WATCH THEM SKID', touch: 'TIP RUBBISH · WATCH THEM SKID' },
 };
-const TITLES: Readonly<Record<ToolKind, string>> = { hose: 'FIRE TRUCK', chime: 'ICE CREAM VAN', winch: 'TOW TRUCK' };
+const TITLES: Readonly<Record<ToolKind, string>> = { hose: 'FIRE TRUCK', chime: 'ICE CREAM VAN', winch: 'TOW TRUCK', tip: 'BIN LORRY' };
 
 interface Contract {
   car: Vehicle;
@@ -254,7 +255,7 @@ export class ServiceMode implements Mode {
     if (!tools || (!tool && !c)) return false;
     const ui = this.ctx.ui;
     const streak = tool === 'hose' ? this.fireStreak : tool === 'winch' ? this.towStreak : 0;
-    const key = (tool ? ['hose', 'chime', 'winch'].indexOf(tool) + 1 : 0) * 1000 + Math.min(streak, 99) * 2 + (c ? 1 : 0);
+    const key = (tool ? ['hose', 'chime', 'winch', 'tip'].indexOf(tool) + 1 : 0) * 1000 + Math.min(streak, 99) * 2 + (c ? 1 : 0);
     if (this.label.stale(key)) this.label.text = c ? 'TOW CONTRACT' : `${TITLES[tool!]}${streak > 0 ? ` · STREAK ${streak}` : ''}`;
     ui.activity(this.label.text);
     ui.timer(c ? c.left : null, c !== null && c.left <= 15, 0);
