@@ -1,8 +1,7 @@
 import { citySignals, theCity } from './cityWorld';
 /**
- * RACE CRASHER and VAN NICKED (V2-12): the pure rules (joining a race's
- * line, passing its junctions, who's ahead; when a queue's after the van,
- * when it pays, when they give up), then each hook end to end on the real
+ * RACE CRASHER and VAN NICKED (V2-12): the pure rules (joining a race;
+ * when a queue's after the van, when it pays, when they give up), then each hook end to end on the real
  * city, with heat and the city's life stepped together as main.ts's
  * simulate() does: a race joined and won (the prize handed over), a race
  * joined and lost, a city van taken from its queue and driven off, the
@@ -21,15 +20,14 @@ import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
 import { stepCrowdPed } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
-import { JOIN_GAP, JOIN_LEGS_LEFT, JOIN_SPEED, PASS_RADIUS, PRIZE_KEEP, ahead, joinsRace, passes, routeLeg, type RaceNode } from '../src/systems/raceCrasher';
+import { JOIN_GAP, JOIN_LEGS_LEFT, JOIN_SPEED, PRIZE_KEEP, joinsRace } from '../src/systems/raceCrasher';
 import { CHASE_GAP, NICK_OFF, NICK_PAY_QUEUE, NICK_WAIT, chaserVerdict, nickPays, nickStarts, surroundSpot } from '../src/systems/vanNicked';
 import { STAMPS, StampDetector } from '../src/systems/stamps';
 import { STREET_TOPICS, TOPICS } from '../src/systems/scanner';
 import { Score } from '../src/systems/score';
 import { type Obstacle } from '../src/systems/traffic';
-import { BLOCK_SIZE, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { LANE_OFFSET, dirHeading } from '../src/world/roads';
 import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
@@ -37,29 +35,6 @@ const DT = 1 / 60;
 // --- The rules ---------------------------------------------------------------------
 
 describe('race crasher: the rules', () => {
-  // East from (0, 0) to (1, 0) and (2, 0), then south to (2, 1).
-  const route: RaceNode[] = [
-    { ix: 1, iz: 0, dir: 1 },
-    { ix: 2, iz: 0, dir: 1 },
-    { ix: 2, iz: 1, dir: 2 },
-  ];
-  const east = dirHeading(1);
-
-  it('finds the leg a car is on, the race way round, on the road and not the pavement', () => {
-    // In the eastbound lane between (0, 0) and (1, 0): driving to node 0.
-    expect(routeLeg(route, 30, LANE_OFFSET, east)).toBe(0);
-    expect(routeLeg(route, BLOCK_SIZE + 30, LANE_OFFSET, east)).toBe(1);
-    // Going south down x = 128 toward (2, 1).
-    expect(routeLeg(route, 2 * BLOCK_SIZE - LANE_OFFSET, 30, dirHeading(2))).toBe(2);
-    // The wrong way, across it, off the road, off the route.
-    expect(routeLeg(route, 30, LANE_OFFSET, dirHeading(3))).toBe(-1);
-    expect(routeLeg(route, 30, LANE_OFFSET, dirHeading(2))).toBe(-1);
-    expect(routeLeg(route, 30, 14, east)).toBe(-1);
-    expect(routeLeg(route, -30, LANE_OFFSET, east)).toBe(-1);
-    // A little off straight still counts.
-    expect(routeLeg(route, 30, LANE_OFFSET, east + 0.4)).toBe(0);
-  });
-
   it('joins at speed, near a racer, with junctions to go and nobody home yet', () => {
     const ok = { leg: 0, legs: 5, speed: JOIN_SPEED + 2, gap: 10, won: false };
     expect(joinsRace(ok)).toBe(true);
@@ -70,14 +45,6 @@ describe('race crasher: the rules', () => {
     // Not on the run-in.
     expect(joinsRace({ ...ok, leg: 5 - JOIN_LEGS_LEFT })).toBe(true);
     expect(joinsRace({ ...ok, leg: 5 - JOIN_LEGS_LEFT + 1 })).toBe(false);
-  });
-
-  it('passes a junction through its middle, and ranks further on, then nearer', () => {
-    expect(passes(route[0], BLOCK_SIZE, LANE_OFFSET)).toBe(true);
-    expect(passes(route[0], BLOCK_SIZE - PASS_RADIUS - 1, LANE_OFFSET)).toBe(false);
-    expect(ahead(2, 50, 1, 5)).toBe(true);
-    expect(ahead(1, 5, 1, 20)).toBe(true);
-    expect(ahead(1, 20, 1, 5)).toBe(false);
   });
 });
 

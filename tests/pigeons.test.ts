@@ -1,4 +1,4 @@
-import { theCity } from './cityWorld';
+import { restoreCity, theCity } from './cityWorld';
 import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { FLOCK_DROP, MAX_FLOCKS, Pigeons, SETTLE_RANGE, usePigeonSpots, type Pigeon, type PigeonThreat, type PigeonWorld } from '../src/systems/pigeons';
@@ -6,7 +6,6 @@ import { buildWalks, walkSpot } from '../src/systems/sidewalks';
 import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
 import { SIDEWALK_W } from '../src/world/lowKey';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, type BlockKind } from '../src/world/city';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -16,8 +15,11 @@ function world(threats: PigeonThreat[] = [], x = 0, z = 0): PigeonWorld {
   return { view: { minX: x + VIEW.minX, maxX: x + VIEW.maxX, minZ: z + VIEW.minZ, maxZ: z + VIEW.maxZ }, x, z, threats };
 }
 
-function setup(kind: BlockKind = 'buildings', seed = 3, returnShare = 0) {
-  return new Pigeons({ kindAt: () => kind, blocked: () => false }, random(seed), returnShare);
+// The City's spots (its sidewalks, car parks and piers) are where flocks land.
+theCity();
+
+function setup(seed = 3, returnShare = 0) {
+  return new Pigeons({ blocked: () => false }, random(seed), returnShare);
 }
 
 /** Run until the flocks have settled (a few settle intervals). */
@@ -26,7 +28,7 @@ function settle(p: Pigeons, w = world()): void {
 }
 
 describe('pigeons', () => {
-  it('flocks settle near the action but out of view, on the kerb side of the pavement', () => {
+  it('flocks settle near the action but out of view', () => {
     const p = setup();
     settle(p);
     expect(p.flocks.length).toBe(MAX_FLOCKS);
@@ -35,19 +37,12 @@ describe('pigeons', () => {
       expect(d).toBeGreaterThan(SETTLE_RANGE[0] - 12);
       expect(d).toBeLessThan(SETTLE_RANGE[1] + 12);
       expect(f.x > VIEW.minX - 4 && f.x < VIEW.maxX + 4 && f.z > VIEW.minZ - 4 && f.z < VIEW.maxZ + 4).toBe(false);
-      // Between the kerb and the walkers' line, measured from the nearest road centreline.
-      const off = (v: number) => {
-        const m = (((v + HALF_EXTENT) % BLOCK_SIZE) + BLOCK_SIZE) % BLOCK_SIZE;
-        return Math.min(m, BLOCK_SIZE - m);
-      };
-      expect(Math.min(off(f.x), off(f.z))).toBeGreaterThan(ROAD_WIDTH / 2);
-      expect(Math.min(off(f.x), off(f.z))).toBeLessThan(ROAD_WIDTH / 2 + 1.5);
       for (const b of f.birds) expect(b.state).toBe('ground');
     }
   });
 
   it('a car coming through scatters them: up, away from it, then gone', () => {
-    const p = setup('plaza');
+    const p = setup();
     settle(p);
     const f = p.flocks[0];
     const birds = [...f.birds];
@@ -69,7 +64,7 @@ describe('pigeons', () => {
   });
 
   it('a flock that lands again comes down a little way off, away from the scare, and can be spooked again', () => {
-    const p = setup('plaza', 3, 1);
+    const p = setup(3, 1);
     settle(p);
     const f = p.flocks[0];
     const birds = [...f.birds];
@@ -104,7 +99,7 @@ describe('pigeons', () => {
   });
 
   it('a slow car or a walker going by leaves them be; running at them or walking right up does not', () => {
-    const p = setup('plaza');
+    const p = setup();
     settle(p);
     const f = p.flocks[0];
     p.step(DT, world([{ x: f.x + 3, z: f.z, speed: 1.5, car: true, player: false }]));
@@ -140,7 +135,7 @@ describe('pigeons', () => {
   it('in the real city, flocks land on the pavements, clear of the buildings and trees', () => {
     const city = theCity();
     const blocked = (x: number, z: number, r: number) => city.obstacles.some((o) => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r);
-    const p = new Pigeons({ kindAt: () => 'buildings', blocked }, random(9));
+    const p = new Pigeons({ blocked }, random(9));
     let flocks = 0;
     for (let k = 0; k < 6; k++) {
       const x = (k - 3) * 140;
@@ -157,7 +152,7 @@ describe('pigeons', () => {
     const walks = buildWalks(island.graph, SIDEWALK_W / 2, (x, z) => water.wet(x, z));
     usePigeonSpots((x, z) => walkSpot(walks, x, z, 40));
     try {
-      const p = setup('buildings', 4);
+      const p = setup(4);
       const { x, z } = island.spawn;
       for (let k = 0; k < 4; k++) {
         settle(p, world([], x + k * 30, z));
@@ -165,7 +160,7 @@ describe('pigeons', () => {
         for (const f of p.flocks) for (const b of f.birds) expect(water.wet(b.x, b.z), `${b.x},${b.z}`).toBe(false);
       }
     } finally {
-      usePigeonSpots(null);
+      restoreCity();
     }
   });
 });

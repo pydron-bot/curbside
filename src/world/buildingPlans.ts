@@ -7,7 +7,7 @@
  * Pure data (no three.js); cityMesh.ts turns it into instanced meshes and
  * shader attributes. Deterministic, so the same city always looks the same.
  */
-import { BLOCK_SIZE, HALF_EXTENT, blockInterior, blockSpan, spanInterior, type Building, type City, type Rect } from './city';
+import { BLOCK_SIZE, HALF_EXTENT, blockInterior, type Building, type City, type Rect } from './city';
 import { DISTRICT_STYLES, pickWeighted, type District, type RoofType } from './districts';
 import { keyedStream } from './random';
 import { planRoofKit, type RoofKitPiece } from './roofKit';
@@ -196,7 +196,7 @@ export function planBuilding(b: Building, citySeed: number): BuildingPlan {
   if (!helipad) placeProps(b, roof, rand, props);
 
   const shops = planShops(b, rand);
-  // The station and the hospital (world/civic.ts): no shops, neon or pool; the hospital's roof white, its cross on it.
+  // The station and the hospital: no shops, neon or pool; the hospital's roof white, its cross on it.
   const civic = b.civic !== undefined;
   if (b.civic === 'hospital') roof = 'membrane';
   const shopSides = civic ? 0 : shops.shopSides;
@@ -338,12 +338,9 @@ function overlaps(a: Rect, b: Rect, gap: number): boolean {
   return a.minX < b.maxX + gap && b.minX < a.maxX + gap && a.minZ < b.maxZ + gap && b.minZ < a.maxZ + gap;
 }
 
-/** Block interior containing (x, z) (a merged block's whole interior: its street faces are round the outside). */
+/** The 64 m lattice cell's block interior containing (x, z) (its street faces are round the outside). */
 function interiorAt(x: number, z: number): Rect {
-  const bx = Math.floor((x + HALF_EXTENT) / BLOCK_SIZE);
-  const bz = Math.floor((z + HALF_EXTENT) / BLOCK_SIZE);
-  const span = blockSpan(bx, bz);
-  return span ? spanInterior(span) : blockInterior(bx, bz);
+  return blockInterior(Math.floor((x + HALF_EXTENT) / BLOCK_SIZE), Math.floor((z + HALF_EXTENT) / BLOCK_SIZE));
 }
 
 /**

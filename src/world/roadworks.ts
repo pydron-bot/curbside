@@ -4,49 +4,37 @@
  * WORK sign, a taper of cones out from the kerb, a line of traffic barrels
  * with plastic barriers between them, cones closing the far end, and
  * behind them a trench and its spoil, steel plates, a skip, a mini digger
- * or a portable toilet. Pure data, from the city seed (via streetProps.ts).
+ * or a portable toilet. Pure data, from the map's seed (world/islandWorld.ts).
  *
  * The site stays outside the lane: the barrels stand WORKS_EDGE from the
  * centreline, and the lane's traffic keeps to LANE_OFFSET ± 1.33 m (a bus),
  * so it passes without changing lanes; a driver pulling over for a siren
- * keeps to the lane along a closed kerb (world/signals.ts kerbWorks). Cones,
- * barrels, barriers and the sign are knockables; the skip, the digger and
- * the toilet are solid. Never on a race leg (`quiet`), near a reserved spot
- * (mission cars at the kerb, ramps) or on the outer ring road.
+ * keeps to the lane along a closed kerb (world/graphSignals.ts kerbWorks).
+ * Cones, barrels, barriers and the sign are knockables; the skip, the
+ * digger and the toilet are solid.
  */
-import { BLOCKS_PER_SIDE, CORE_BLOCKS, CORE_OFFSET, inCoreBlock, type City, type Rect } from './city';
-import { canLeave, dirHeading, segmentKey, type Dir } from './roads';
-import { blockSide, onRing, type BlockSide, type Placer } from './kerbs';
+import { type Rect } from './city';
+import { type Placer } from './kerbs';
 import type { StreetPropKind } from './streetProps';
 import { len2 } from '../core/len';
-import { mulberry32 } from './random';
 import { laneEdge, laneOf, type Pose, type RoadGraph } from './roadGraph';
 
 export interface Roadworks {
-  /** The lane whose kerb side is closed: travelling `dir` toward junction (ix, iz) (roads.ts). */
-  ix: number;
-  iz: number;
-  dir: Dir;
   /** Where the site starts and ends along that lane (the sign to the last cone), m from the junction it starts at. */
   from: number;
   to: number;
   /** The closed strip, kerb to barrels (world). */
   area: Rect;
-  /** On a map's roads: the lane (roadGraph.ts) whose kerb side is closed; `from`/`to` are from its junction disc's edge plus JUNCTION_CLEAR. */
-  lane?: number;
+  /** The lane (roadGraph.ts) whose kerb side is closed; `from`/`to` are from its junction disc's edge plus JUNCTION_CLEAR. */
+  lane: number;
 }
 
-/** Sites in the city. */
-export const ROADWORKS_COUNT = 18;
 /** Barrel line: this far from the road's centreline (lane centre 4, a bus reaches 5.33), m. */
 export const WORKS_EDGE = 5.95;
 /** The kit inside the barrels stands this far from the centreline, m. */
 const KIT_LINE = 7.15;
 /** At least this far apart, m. */
 const SPACING = 140;
-/** Inside this stretch of the lane (clear of the junctions' mouths and crossings), m from its start. */
-const FIRST = 18;
-const LAST = 46;
 
 type Item = [kind: StreetPropKind, along: number, inset: number, heading: number, phase: number];
 
@@ -66,50 +54,6 @@ const LAYOUTS: ReadonlyArray<readonly number[]> = [
   [1, 0, 4],
   [4, 2, 3],
 ];
-
-/** Is this side on the core city's outer ring road (the shipped city's edge)? */
-function onCoreRing(s: BlockSide): boolean {
-  const b = s.block;
-  const lo = CORE_OFFSET;
-  const hi = CORE_OFFSET + CORE_BLOCKS - 1;
-  return (s.side === 0 && b.bz === lo) || (s.side === 2 && b.bz === hi) || (s.side === 3 && b.bx === lo) || (s.side === 1 && b.bx === hi);
-}
-
-/**
- * ROADWORKS_COUNT sites in the core city, from `rand`; a bigger city's ring
- * gets as many again per core-sized area from a stream of its own, so the
- * core's sites stay put.
- */
-export function placeRoadworks(city: City, rand: () => number, placer: Placer, quiet: ReadonlySet<number>): Roadworks[] {
-  const coreSides: BlockSide[] = [];
-  const ringSides: BlockSide[] = [];
-  for (const b of city.blocks) {
-    const inCore = inCoreBlock(b.bx, b.bz);
-    for (let side = 0; side < 4; side++) {
-      const s = blockSide(b, side);
-      if (inCore) {
-        if (!onCoreRing(s)) coreSides.push(s);
-      } else if (!onRing(s)) ringSides.push(s);
-    }
-  }
-  const out: Roadworks[] = [];
-  placeSites(coreSides, ROADWORKS_COUNT, rand, placer, quiet, out);
-  const ring = Math.round((ROADWORKS_COUNT * (BLOCKS_PER_SIDE ** 2 - CORE_BLOCKS ** 2)) / CORE_BLOCKS ** 2);
-  if (ring > 0) placeSites(ringSides, out.length + ring, mulberry32(Math.floor(rand() * 2 ** 32) ^ 0x7e1a9), placer, quiet, out);
-  return out;
-}
-
-function placeSites(sides: readonly BlockSide[], upTo: number, rand: () => number, placer: Placer, quiet: ReadonlySet<number>, out: Roadworks[]): void {
-  for (let tries = 0; tries < 600 && out.length < upTo; tries++) {
-    const s = sides[Math.floor(rand() * sides.length)];
-    const plan = planSite(rand, FIRST, LAST);
-    if (quiet.has(segmentKey(s.fromX, s.fromZ, s.ix, s.iz))) continue;
-    // None on a closed road, or in the empty lane of a one-way (map edits).
-    if (!canLeave(s.fromX, s.fromZ, s.dir)) continue;
-    const site = laySite(plan, (along, inset) => s.at(s.tFor(along), inset), dirHeading(s.dir), placer, out);
-    if (site) out.push({ ix: s.ix, iz: s.iz, dir: s.dir, ...site });
-  }
-}
 
 /** A site's size and kit, drawn from `rand`: where it starts along the lane (between `first` and `last`), its length, its kit and which way the digger faces. */
 export interface SitePlan {
@@ -182,8 +126,7 @@ const JUNCTION_CLEAR = 8;
  * Road works on a map's roads: on two-way streets with one lane each way
  * and room between the lane and the kerb for the barrels (the City's 16 m
  * streets), never a main road, a deck or a closed road. The site's insets
- * are the grid's, shifted out to this road's kerb. `ix`/`iz` are NaN (no
- * grid junction): `lane` says where.
+ * are the grid's, shifted out to this road's kerb.
  */
 export function placeGraphRoadworks(g: RoadGraph, rand: () => number, placer: Placer): Roadworks[] {
   const lanes: number[] = [];
@@ -213,7 +156,7 @@ export function placeGraphRoadworks(g: RoadGraph, rand: () => number, placer: Pl
     };
     const ahead = Math.atan2(g.lanePose(lane, s0 + plan.from, 0, P).tx, P.tz);
     const site = laySite(plan, at, ahead, placer, out);
-    if (site) out.push({ ix: NaN, iz: NaN, dir: 0, lane, ...site });
+    if (site) out.push({ lane, ...site });
   }
   return out;
 }

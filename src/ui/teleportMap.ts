@@ -1,6 +1,5 @@
 import type { GameAudio } from '../audio/gameAudio';
 import type { Landmark } from '../game/testTools';
-import type { City } from '../world/city';
 import { MAP_EXTENT, renderCityMap } from './cityMap';
 import { ICONS } from './icons';
 import { MenuNav, overlay, type Panel } from './menu';
@@ -40,7 +39,6 @@ export class TeleportMap implements Panel {
   constructor(
     parent: HTMLElement,
     private readonly audio: GameAudio,
-    private readonly city: City,
     private readonly landmarks: readonly Landmark[],
     private readonly hooks: TeleportMapHooks,
   ) {
@@ -123,7 +121,7 @@ export class TeleportMap implements Panel {
 
   /** The city, the landmarks and the player, drawn once per opening (the game is paused). */
   private draw(): void {
-    this.map ??= renderCityMap(this.city, PX_PER_M);
+    this.map ??= renderCityMap(PX_PER_M);
     const c = this.canvas;
     c.width = c.height = this.map.width;
     const g = c.getContext('2d');

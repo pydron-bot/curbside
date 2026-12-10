@@ -44,7 +44,7 @@ const LENS_RGB = [
   [0.1, 1.0, 0.35],
 ] as const;
 
-/** Something with a clock for the traffic lights (world/signals.ts TrafficSignals). */
+/** Something with a clock for the traffic lights (world/graphSignals.ts GraphSignals). */
 export interface SignalClock {
   readonly time: number;
 }

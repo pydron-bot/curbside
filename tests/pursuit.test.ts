@@ -11,13 +11,12 @@ import {
   drivePursuit,
   interceptPoint,
   leadTime,
-  routeToward,
   type PursuitTarget,
 } from '../src/systems/pursuit';
 import { createDriver, rerouteAi } from '../src/systems/traffic';
-import { BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
+import { BLOCK_SIZE } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { LANE_OFFSET, MAX_NODE } from '../src/world/roads';
+import { LANE_OFFSET } from '../src/world/city';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -65,17 +64,6 @@ describe('pursuit maths', () => {
     interceptPoint(car, target({ x: 0, z: 0, vx: 20 }), out);
     expect(out.x).toBeGreaterThan(15);
     expect(out.z).toBe(0);
-  });
-
-  it('routes toward the goal at each junction, turning off when it lies behind', () => {
-    // At (0,0) heading north (-Z); goal 3 blocks east: turn right (east).
-    expect(routeToward(0, 0, 0, 3 * BLOCK_SIZE, 0)).toBe(1);
-    // Goal ahead (north): straight on.
-    expect(routeToward(0, 0, 0, 0, -4 * BLOCK_SIZE)).toBe(0);
-    // Goal straight behind: not straight on (that leads away); a turn starts the loop back.
-    expect([1, 3]).toContain(routeToward(0, 0, 0, 0, 3 * BLOCK_SIZE));
-    // At the north-east corner heading north, the goal north-east: only west is possible... or a U-turn.
-    expect([2, 3]).toContain(routeToward(MAX_NODE, -MAX_NODE, 0, HALF_EXTENT + 88, -HALF_EXTENT - 88));
   });
 
   it('knows when it is alongside a car', () => {

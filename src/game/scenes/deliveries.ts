@@ -124,7 +124,7 @@ export class Deliveries implements Scene {
   private readonly driver: SceneDriver;
   private readonly left = { m: 0 };
   private readonly kerb: Kerb = { x: 0, z: 0, laneX: 0, laneZ: 0, heading: 0 };
-  private readonly spot: RoadSpot = { ix: 0, iz: 0, dir: 0, along: 0, x: 0, z: 0, heading: 0 };
+  private readonly spot: RoadSpot = { x: 0, z: 0, heading: 0 };
   private readonly p = { x: 0, z: 0 };
   private readonly sense: DeliverySense = { riding: false, toDoor: 0, speed: 0, toMoped: 0, wrecked: false };
   private knockX = 0;

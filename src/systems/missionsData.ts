@@ -9,17 +9,14 @@
  * no phone. The script and the cast are in docs/STORY.md.
  *
  * Points a job takes from a place (`at`) follow it: the export bay and the
- * safehouse are passed in (the City's map edits can move them).
+ * safehouse are passed in.
  */
 import type { MissionDef } from './missions';
 import { content, placeJobs } from '../game/content';
-import type { MapEdits } from '../world/mapEdits';
-import { ACTIVE_MAP } from '../world/shippedMap';
-import { editMissions } from './storyEdits';
 
 type Point = { x: number; z: number };
 
-/** The jobs, with the map's edits (`edits`, default the map this page plays: phones the jobs ring from, spots moved; systems/storyEdits.ts). */
-export function buildMissions(docks: (Point & { heading?: number }) | null, safehouse: Point | null, edits: MapEdits = ACTIVE_MAP): MissionDef[] {
-  return editMissions(placeJobs(content(), { docks: docks ?? undefined, safehouse: safehouse ?? undefined }), edits);
+/** The jobs on the map this page plays. */
+export function buildMissions(docks: (Point & { heading?: number }) | null, safehouse: Point | null): MissionDef[] {
+  return placeJobs(content(), { docks: docks ?? undefined, safehouse: safehouse ?? undefined });
 }

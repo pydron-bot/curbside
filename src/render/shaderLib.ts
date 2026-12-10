@@ -12,11 +12,9 @@
  *   cars and people all pick it up at night with no real lights at all.
  */
 import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat, Vector3, Vector4, type IUniform } from 'three';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type City } from '../world/city';
 import { SHADER_LOOK_FLOATS, shaderLookGlsl } from './lookTuning';
 import { SEE_THROUGH_STUB } from './seeThrough';
-import { DARK_LAMP_SLOTS, LAMP_ARM, LAMP_HEIGHT, LAMP_OFFSET, LAMP_REACH2, LAMP_SPACING, lampsNear } from '../world/streetLamps';
-import { GRAPH_WORLD } from '../world/mapChoice';
+import { LAMP_HEIGHT, LAMP_REACH2, lampsNear } from '../world/streetLamps';
 import { LAMP_FAR, LAMP_FIELD_CELL, LAMP_FIELD_SLOTS, setLampField, type LampField } from '../world/lampField';
 
 /** Knocked-down lamps whose light the shaders put out (render/poleFx.ts); past this many, the oldest come back on. */
@@ -47,10 +45,6 @@ export const worldUniforms = {
   uMist: { value: 0 },
   /** The last two explosions' flashes (x, z, strength fading from 1, unused), lighting walls and road (Effects sets them). */
   uBlasts: { value: [new Vector4(), new Vector4()] },
-  /** Merged blocks' interiors (round 3: minX, minZ, maxX, maxZ): the lamps that stood along a removed road inside one are gone, so the lattice skips them. */
-  uDarkLamps: { value: Array.from({ length: DARK_LAMP_SLOTS }, () => new Vector4()) },
-  /** How many of uDarkLamps are in use (0: the lattice as ever). */
-  uDarkCount: { value: 0 },
   /** Lamp heads whose posts a car knocked down (x, z, x, z; setLampsOut): their light is out. */
   uOutLamps: { value: Array.from({ length: OUT_LAMP_SLOTS / 2 }, () => new Vector4(LAMP_FAR, LAMP_FAR, LAMP_FAR, LAMP_FAR)) },
   /** How many of uOutLamps' heads are in use (0: every lamp lit, and the check is skipped). */
@@ -76,18 +70,6 @@ export function useWorldUniforms(shader: { uniforms: Record<string, IUniform> })
 
 const f = (n: number) => n.toFixed(4);
 
-
-/** Round 3: put out the lamps inside the city's merged blocks (the dressing places no posts there). */
-export function setDarkLamps(city: City): void {
-  const rects = worldUniforms.uDarkLamps.value;
-  let n = 0;
-  for (const b of city.blocks) {
-    if (!b.merge || b.merge.bx !== b.bx || b.merge.bz !== b.bz || n >= DARK_LAMP_SLOTS) continue;
-    const r = b.interior;
-    rects[n++].set(r.minX, r.minZ, r.maxX, r.maxZ);
-  }
-  worldUniforms.uDarkCount.value = n;
-}
 
 /**
  * Put out the lamps with these heads (x, z pairs, the first `n` of them,
@@ -188,12 +170,7 @@ uniform vec4 uBlasts[2];
 uniform vec3 uSunDir;
 uniform vec4 uFlyer;
 uniform float uMist;
-uniform vec4 uDarkLamps[${DARK_LAMP_SLOTS}];
-uniform int uDarkCount;
 ${shaderLookGlsl()}
-const float UB_HALF = ${f(HALF_EXTENT)};
-const float UB_BLOCK = ${f(BLOCK_SIZE)};
-const float UB_BLOCKS = ${f(BLOCKS_PER_SIDE)};
 
 uint ubPcg(uint v) {
   uint state = v * 747796405u + 2891336453u;
@@ -302,47 +279,8 @@ float ubLine(float x, float r, float w) {
 }
 `;
 
-/** The city's lamps: a lattice along the grid's roads, walked analytically. */
-const CITY_STREET_LIGHT = /* glsl */ `
-/** Irradiance from nearby street lamps at world position wp with unit normal n (0 by day). */
-vec3 ubStreetLight(vec3 wp, vec3 n) {
-  if (uNight < 0.01) return vec3(0.0);
-  vec2 g = wp.xz + UB_HALF;
-  vec2 cell = floor(g / UB_BLOCK);
-  vec2 local = g - cell * UB_BLOCK;
-  vec2 line = floor(g / UB_BLOCK + 0.5);
-  vec2 origin = cell * UB_BLOCK - UB_HALF;
-  float sum = 0.0;
-  // Lamps beside the north-south roads, spaced along z within this block row.
-  if (cell.y >= 0.0 && cell.y < UB_BLOCKS) {
-    float za = origin.y + UB_LAMP_SPACING * clamp(floor(local.y / UB_LAMP_SPACING), 1.0, 2.0);
-    for (int s = 0; s < 2; s++) {
-      float side = s == 0 ? -1.0 : 1.0;
-      float col = line.x - (s == 0 ? 1.0 : 0.0);
-      if (col < 0.0 || col >= UB_BLOCKS) continue;
-      float lx = line.x * UB_BLOCK - UB_HALF + side * UB_LAMP_OFF;
-      if (uDarkCount > 0 && ubLampGone(vec2(lx, za + UB_LAMP_SPACING * 0.5))) continue;
-      sum += ubLampTerm(wp, n, vec2(lx, za)) + ubLampTerm(wp, n, vec2(lx, za + UB_LAMP_SPACING));
-    }
-  }
-  // Lamps beside the east-west roads, spaced along x within this block column.
-  if (cell.x >= 0.0 && cell.x < UB_BLOCKS) {
-    float xa = origin.x + UB_LAMP_SPACING * clamp(floor(local.x / UB_LAMP_SPACING), 1.0, 2.0);
-    for (int s = 0; s < 2; s++) {
-      float side = s == 0 ? -1.0 : 1.0;
-      float row = line.y - (s == 0 ? 1.0 : 0.0);
-      if (row < 0.0 || row >= UB_BLOCKS) continue;
-      float lz = line.y * UB_BLOCK - UB_HALF + side * UB_LAMP_OFF;
-      if (uDarkCount > 0 && ubLampGone(vec2(xa + UB_LAMP_SPACING * 0.5, lz))) continue;
-      sum += ubLampTerm(wp, n, vec2(xa, lz)) + ubLampTerm(wp, n, vec2(xa + UB_LAMP_SPACING, lz));
-    }
-  }
-  return uLampColor * (sum * uNight);
-}
-`;
-
-/** Low Key's lamps: the heads listed for the fragment's cell in uLampGrid (world/lampField.ts). */
-const ISLAND_STREET_LIGHT = /* glsl */ `
+/** The map's lamps: the heads listed for the fragment's cell in uLampGrid (world/lampField.ts). */
+const STREET_LIGHT = /* glsl */ `
 uniform sampler2D uLampGrid;
 uniform vec4 uLampGridInfo;
 /** Irradiance from nearby street lamps at world position wp with unit normal n (0 by day). */
@@ -361,7 +299,7 @@ vec3 ubStreetLight(vec3 wp, vec3 n) {
 }
 `;
 
-/** Light the world from Low Key's lamp table: the shaders' texture and lampsNear's lookups. Call before the first frame. */
+/** Light the world from the map's lamp table: the shaders' texture and lampsNear's lookups. Call before the first frame. */
 export function useLampField(field: LampField): void {
   setLampField(field);
   const tex = new DataTexture(field.slots, field.cols * (LAMP_FIELD_SLOTS / 2), field.rows, RGBAFormat, FloatType);
@@ -372,29 +310,15 @@ export function useLampField(field: LampField): void {
 }
 
 /**
- * Street lighting. Lamp heads hang LAMP_OFFSET - LAMP_ARM from every road
- * centreline (both sides), LAMP_SPACING apart along each block side, at
- * LAMP_HEIGHT. A fragment only looks at the two nearest lamps on each of the
- * four nearest lamp lines (8 in all), skipped entirely by day.
- * Needs UB_COMMON.
+ * Street lighting: the heads at LAMP_HEIGHT that the map's lamp table
+ * (world/lampField.ts) lists for the fragment's cell, skipped entirely by
+ * day. Needs UB_COMMON.
  */
 export const UB_STREET_LIGHT = /* glsl */ `
-const float UB_LAMP_OFF = ${f(LAMP_OFFSET - LAMP_ARM)};
-const float UB_LAMP_SPACING = ${f(LAMP_SPACING)};
 const float UB_LAMP_H = ${f(LAMP_HEIGHT - 0.25)};
 const float UB_LAMP_REACH2 = ${f(LAMP_REACH2)};
 uniform vec4 uOutLamps[${OUT_LAMP_SLOTS / 2}];
 uniform int uOutCount;
-
-/** Is the lamp at head position lamp one a removed road took (inside a merged block: uDarkLamps)? */
-bool ubLampGone(vec2 lamp) {
-  for (int i = 0; i < ${DARK_LAMP_SLOTS}; i++) {
-    if (i >= uDarkCount) break;
-    vec4 r = uDarkLamps[i];
-    if (lamp.x > r.x && lamp.x < r.z && lamp.y > r.y && lamp.y < r.w) return true;
-  }
-  return false;
-}
 
 /** Is the lamp with head position lamp one whose post a car knocked down (uOutLamps)? */
 bool ubLampOut(vec2 lamp) {
@@ -456,12 +380,12 @@ vec3 ubBlastFlash(vec3 wp, vec3 n) {
   return vec3(1.0, 0.62, 0.3) * sum;
 }
 
-${GRAPH_WORLD ? ISLAND_STREET_LIGHT : CITY_STREET_LIGHT}
+${STREET_LIGHT}
 `;
 
 /** aLamps.x for a thing no lamp reaches (an empty slot is the same: far away, it adds nothing). */
 export const LAMPS_NONE = 1e5;
-/** aLamps.x for a thing more lamps reach than the list holds: the shader walks the lattice (ubStreetLight). */
+/** aLamps.x for a thing more lamps reach than the list holds: the shader reads the lamp table (ubStreetLight). */
 export const LAMPS_ALL = -1e6;
 
 /**
@@ -482,9 +406,9 @@ export function lampList(x: number, z: number, radius: number, out: Float32Array
 /**
  * The street lamps' light from a short list worked out per instance on the
  * CPU (lampList: the two heads in reach of the whole thing), in place of
- * ubStreetLight's lattice walk of eight per fragment: the same light (every
- * lamp left out is out of reach), at a quarter of the terms. Things more
- * lamps reach (at a junction, the big ones) walk the lattice as before.
+ * ubStreetLight's table walk per fragment: the same light (every lamp left
+ * out is out of reach), at fewer terms. Things more lamps reach (the big
+ * ones) read the table as before.
  * Needs UB_STREET_LIGHT and `vPropLamps` (the instance's aLamps, flat).
  */
 export const UB_LAMP_LIST = /* glsl */ `

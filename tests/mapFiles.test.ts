@@ -70,9 +70,7 @@ describe('the other shipped maps', () => {
       const id = w.id;
       const m = shippedMap(id);
       expect(m?.id, w.id).toBe(id);
-      // The City's map sits beside the grid city's edits file (maps/city.json) until the grid goes.
-      const file = id === 'city' ? 'city-graph' : id;
-      const text = readFileSync(new URL(`../src/world/maps/${file}.json`, import.meta.url), 'utf8');
+      const text = readFileSync(new URL(`../src/world/maps/${id}.json`, import.meta.url), 'utf8');
       const read = parseMapFile(text);
       expect(read.problems, w.id).toEqual([]);
       expect(serializeMapFile(read.map!), w.id).toBe(text);

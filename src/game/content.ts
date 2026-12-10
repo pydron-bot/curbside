@@ -19,7 +19,7 @@ import type { DialogueLine, MissionDef, Snap } from '../systems/missions';
 import { parseContent, type ContentArc, type MapContent, type PackageWhere, type PlaceRole, type Pt } from '../world/mapContent';
 import type { ContentSnap } from '../world/contentSnap';
 import { graphSnap } from '../world/contentSnap';
-import { LANE_OFFSET } from '../world/roads';
+import { LANE_OFFSET } from '../world/city';
 import { worldMap } from '../world/worldMap';
 import { graphFromMap } from '../world/mapIsland';
 import type { MapFile } from '../world/mapFile';

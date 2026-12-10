@@ -1,7 +1,6 @@
 import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
-import { ROAD_WIDTH } from '../src/world/city';
-import { LANE_OFFSET, lanePoint } from '../src/world/roads';
+import { LANE_OFFSET, ROAD_WIDTH } from '../src/world/city';
 import {
   carParkBays,
   crowdSpot,
@@ -10,23 +9,13 @@ import {
   pickParkingSpot,
   placeHospital,
   queueSpot,
-  roadPoint,
   type RoadSpot,
 } from '../src/world/streetSpots';
 import { random } from './helpers';
 
 const city = theCity();
 
-describe('roadPoint', () => {
-  it('agrees with the lane line traffic drives on (right of travel)', () => {
-    for (const dir of [0, 1, 2, 3] as const) {
-      const a = roadPoint(2, -1, dir, 20, LANE_OFFSET);
-      const b = lanePoint(2, -1, dir, -20);
-      expect(a.x).toBeCloseTo(b.x);
-      expect(a.z).toBeCloseTo(b.z);
-    }
-  });
-
+describe('parking', () => {
   it('parks clear of the lane traffic drives in and short of the kerb', () => {
     // A sedan is 1.9 m across.
     expect(PARK_OFFSET - 0.95).toBeGreaterThan(LANE_OFFSET + 1 + 0.5);
@@ -37,14 +26,13 @@ describe('roadPoint', () => {
 describe('pickParkingSpot', () => {
   it('lands mid-block against a kerb on a real road, in the ring, away from `avoid`', () => {
     const rand = random(7);
-    const out: RoadSpot = { ix: 0, iz: 0, dir: 0, along: 0, x: 0, z: 0, heading: 0 };
+    const out: RoadSpot = { x: 0, z: 0, heading: 0 };
     const avoid = [{ x: 40, z: 40, r: 30 }];
     let found = 0;
     for (let i = 0; i < 400; i++) {
       const s = pickParkingSpot(10, 10, 30, 150, rand, avoid, out);
       if (!s) continue;
       found++;
-      expect(s.ix).toBeNaN();
       const d = Math.hypot(s.x - 10, s.z - 10);
       expect(d).toBeGreaterThanOrEqual(30);
       expect(d).toBeLessThanOrEqual(150);

@@ -1,16 +1,11 @@
 /**
- * Places the police's fixed points in the city: the station the player is
- * released at after an arrest, and the Pay 'n' Spray bays that lose the
- * police. Derived from the city layout (pure, deterministic per seed), so
- * the radar, the markers and the rules all agree.
- *
- * A spray bay sits at the road edge of an open lot (a plaza or car park,
- * else a park with nothing in the way), so you drive off the street,
- * across the pavement and straight in.
+ * The map's fixed points for the emergency services and the police: the
+ * station the player is released at after an arrest, the fire station,
+ * and the Pay 'n' Spray bays that lose the police (the map places them:
+ * world/islandWorld.ts, islandExtras.ts), so the radar, the markers and
+ * the rules all agree. Their shapes and the bays the services park in.
  */
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, CORE_OFFSET, blockInterior, core, isCarPark, lotBytes, mergedAway, type City, type Rect } from './city';
-import { len2 } from '../core/len';
-import { landmarkEdit, type LandmarkId } from './mapEdits';
+import { type City, type Rect } from './city';
 
 export interface SprayShop {
   id: string;
@@ -74,120 +69,9 @@ export const FIREHOUSE_D = 11;
 export const FIREHOUSE_APRON = 9;
 /** Its two bay doors' middles, m either side of the front's middle. */
 export const FIREHOUSE_DOOR_X = 3.2;
-/** The fire station goes on the open lot nearest this block (between the spawn corner and the hospital). */
-const FIRE_TARGET = [9, 5] as const;
-/** The station's cruisers park at the kerb this far either side of its door, m. */
-const CRUISER_BAYS = [-9, 9] as const;
-/** Kerbside parking: from the road's centreline (world/streetSpots.ts PARK_OFFSET). */
-const KERB_PARK = ROAD_WIDTH / 2 - 1.1;
-
-/** Bay size: a car (4.6 × 1.9 m) with room to spare. */
-const BAY_HALF_WIDTH = 3.6;
-const BAY_HALF_LENGTH = 4.6;
-/** Bays go near these blocks (one per quarter of the city, a little in from the edges). */
-const SHOP_TARGETS: ReadonlyArray<readonly [number, number]> = [
-  [4, 4],
-  [11, 4],
-  [4, 11],
-  [11, 11],
-];
-/** The station goes on the block nearest this one (a short drive from the spawn corner). */
-const STATION_TARGET = [6, 9] as const;
-/** Pavement path: midway across the sidewalk, from the road centreline. */
-const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
-
-/** The spray bays' slots (the map file's landmark ids), in SHOP_TARGETS order: one per quarter. */
-export const SPRAY_SLOTS: readonly LandmarkId[] = ['spray-nw', 'spray-ne', 'spray-sw', 'spray-se'];
-
+/** The map's Pay 'n' Spray bays (world/islandExtras.ts). */
 export function placeSprayShops(city: City): SprayShop[] {
-  // Low Key (no grid blocks) places its own (world/islandExtras.ts).
-  if (city.graph) return city.sprayShops ?? [];
-  return sprayShopSlots(city).map((s) => s.shop);
-}
-
-/**
- * The spray bays with the slot each fills. A slot the map edits move
- * (round 3) takes its block's bay if that's an open lot with room (else
- * it's placed as generated: the checks say why); the others go near their
- * targets as ever, round the moved ones and a moved docks yard.
- */
-export function sprayShopSlots(city: City): Array<{ slot: LandmarkId; shop: SprayShop }> {
-  const fixed = new Map<LandmarkId, SprayShop>();
-  const used = new Set<string>();
-  if (city.edits?.landmarks?.length) {
-    for (const id of ['docks' as const, ...SPRAY_SLOTS]) {
-      const e = landmarkEdit(city.edits, id);
-      const b = e && city.blocks.find((q) => q.bx === core(e.at[0]) && q.bz === core(e.at[1]));
-      if (!b || b.kind === 'buildings' || mergedAway(b) || used.has(`${b.bx},${b.bz}`)) continue;
-      const bay = bayFor(b.bx, b.bz, city);
-      if (!bay) continue;
-      used.add(`${b.bx},${b.bz}`);
-      if (id !== 'docks') fixed.set(id, bay);
-    }
-  }
-  const out: Array<{ slot: LandmarkId; shop: SprayShop }> = [];
-  SHOP_TARGETS.forEach(([cx, cz], i) => {
-    const slot = SPRAY_SLOTS[i];
-    const moved = fixed.get(slot);
-    if (moved) return void out.push({ slot, shop: moved });
-    const shop = nearestBay(city, cx, cz, used);
-    if (shop) out.push({ slot, shop });
-  });
-  return out;
-}
-
-/** The bay on the open lot nearest core block (cx, cz) not in `used` (which gains it). */
-function nearestBay(city: City, cx: number, cz: number, used: Set<string>): SprayShop | null {
-  const tx = core(cx);
-  const tz = core(cz);
-  const blocks = [...city.blocks]
-    .filter((b) => b.kind !== 'buildings' && !used.has(`${b.bx},${b.bz}`))
-    .sort((a, b) => len2(a.bx - tx, a.bz - tz) - len2(b.bx - tx, b.bz - tz));
-  for (const b of blocks) {
-    const shop = bayFor(b.bx, b.bz, city);
-    if (!shop) continue;
-    used.add(`${b.bx},${b.bz}`);
-    return shop;
-  }
-  return null;
-}
-
-/**
- * A bay in block (bx, bz) on the side facing the city centre (more traffic
- * goes past), or any side whose bay is clear of obstacles; null if none is.
- * (Also places the docks' export garage, src/game/modes/places.ts.)
- */
-export function bayFor(bx: number, bz: number, city: City): SprayShop | null {
-  // A merged block's whole interior (round 3): its sides are all on roads.
-  const r = city.blocks.find((b) => b.bx === bx && b.bz === bz && b.merge)?.interior ?? blockInterior(bx, bz);
-  const cx = (r.minX + r.maxX) / 2;
-  const cz = (r.minZ + r.maxZ) / 2;
-  // Sides as [outward x, outward z]; try the one facing the centre first.
-  const sides: Array<[number, number]> = [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
-  ];
-  sides.sort((a, b) => a[0] * cx + a[1] * cz - (b[0] * cx + b[1] * cz));
-  for (const [ox, oz] of sides) {
-    // Bay centre just inside the lot edge on that side; you drive in against the outward normal.
-    const halfSpan = ox !== 0 ? (r.maxX - r.minX) / 2 : (r.maxZ - r.minZ) / 2;
-    const x = cx + ox * (halfSpan - BAY_HALF_LENGTH - 0.4);
-    const z = cz + oz * (halfSpan - BAY_HALF_LENGTH - 0.4);
-    const shop: SprayShop = {
-      id: `spray-${bx - CORE_OFFSET}-${bz - CORE_OFFSET}`, // core blocks: the same id at any city size
-      x,
-      z,
-      heading: Math.atan2(-ox, -oz),
-      halfWidth: BAY_HALF_WIDTH,
-      halfLength: BAY_HALF_LENGTH,
-    };
-    const box = shopRect(shop, 1);
-    if (city.obstacles.some((o) => overlaps(o, box))) continue;
-    return shop;
-  }
-  return null;
+  return city.sprayShops ?? [];
 }
 
 /** Is (x, z) inside the bay (grown by `margin`)? */
@@ -209,81 +93,14 @@ export function shopRect(shop: SprayShop, margin = 0): Rect {
   return { minX: shop.x - hx, minZ: shop.z - hz, maxX: shop.x + hx, maxZ: shop.z + hz };
 }
 
-/**
- * The police station: the pavement outside the middle of a built-up block
- * near STATION_TARGET, on its south side, facing the road.
- */
+/** The map's police station (world/islandWorld.ts), or a stand-in at the origin on a map without one. */
 export function placeStation(city: City): Station {
-  // Low Key places its own (world/islandWorld.ts); the City's has its building (world/civic.ts).
-  if (city.station) return city.station;
-  if (city.graph) return { x: 0, z: 0, heading: 0 };
-  const tx = core(STATION_TARGET[0]);
-  const tz = core(STATION_TARGET[1]);
-  let best = city.blocks[0];
-  let bestD = Infinity;
-  // Moved by the map edits (round 3): onto that block if it's built up.
-  const moved = builtBlockAt(city, 'station');
-  for (const b of moved ? [] : city.blocks) {
-    if (b.kind !== 'buildings' || mergedAway(b)) continue;
-    const d = len2(b.bx - tx, b.bz - tz);
-    if (d < bestD) {
-      bestD = d;
-      best = b;
-    }
-  }
-  if (moved) best = moved;
-  const x0 = -HALF_EXTENT + best.bx * BLOCK_SIZE;
-  // A merged block's south side is its last row's (round 3).
-  const z0 = -HALF_EXTENT + (best.bz + (best.merge ? best.merge.h - 1 : 0)) * BLOCK_SIZE;
-  // Between two street lamps (they stand every 16 m along the block side).
-  const x = x0 + BLOCK_SIZE * 0.375;
-  const road = z0 + BLOCK_SIZE;
-  // Two cruisers at the kerb either side, facing the way that side's traffic goes (west).
-  const bays = CRUISER_BAYS.map((dx) => ({ x: x + dx, z: road - KERB_PARK, heading: -Math.PI / 2 }));
-  return { x, z: road - WALK_INSET, heading: 0, bays };
+  return city.station ?? { x: 0, z: 0, heading: 0 };
 }
 
-/**
- * The fire station: a firehouse on the south side of the open lot nearest
- * FIRE_TARGET (a car park or a park with room: a plaza has its fountain), its doors toward the
- * road behind an apron where the engines stand nose out; its door (where
- * trucks pull out) on the pavement in front. Clear of the spray bays, the
- * docks, the police station and anything standing on the lot. Null if no
- * lot has room (it never comes to that on the shipped map).
- */
+/** The map's fire station, or null. */
 export function placeFireStation(city: City): FireStation | null {
-  // Low Key places its own (world/lowKey.ts).
-  if (city.graph) return city.fireStation ?? null;
-  const tx = core(FIRE_TARGET[0]);
-  const tz = core(FIRE_TARGET[1]);
-  const taken = [...placeSprayShops(city), placeStation(city)];
-  const bytes = lotBytes(city);
-  const blocks = city.blocks
-    // Not an open plaza: its fountain stands in the middle (world/parkWater.ts).
-    .filter((b, i) => b.kind !== 'buildings' && !b.merge && !mergedAway(b) && (b.kind !== 'plaza' || isCarPark(city, bytes, i)))
-    .sort((a, b) => len2(a.bx - tx, a.bz - tz) - len2(b.bx - tx, b.bz - tz));
-  for (const b of blocks) {
-    const r = blockInterior(b.bx, b.bz);
-    if (taken.some((t) => t.x > r.minX - 12 && t.x < r.maxX + 12 && t.z > r.minZ - 12 && t.z < r.maxZ + 12)) continue;
-    const frontZ = r.maxZ - FIREHOUSE_APRON;
-    for (const dx of [0, -10, 10]) {
-      const x = (r.minX + r.maxX) / 2 + dx;
-      // The house and its apron, with a metre round them.
-      const site: Rect = { minX: x - FIREHOUSE_W / 2 - 1, minZ: frontZ - FIREHOUSE_D - 1, maxX: x + FIREHOUSE_W / 2 + 1, maxZ: r.maxZ + 1 };
-      if (site.minX < r.minX || site.maxX > r.maxX || city.obstacles.some((o) => overlaps(o, site))) continue;
-      const road = r.maxZ + SIDEWALK + ROAD_WIDTH / 2;
-      const apron = frontZ + FIREHOUSE_APRON / 2;
-      return {
-        x,
-        z: road - WALK_INSET,
-        heading: 0,
-        frontX: x,
-        frontZ,
-        bays: [-FIREHOUSE_DOOR_X, FIREHOUSE_DOOR_X].map((ox) => ({ x: x + ox, z: apron, heading: 0 })),
-      };
-    }
-  }
-  return null;
+  return city.fireStation ?? null;
 }
 
 /** The firehouse's walls as a solid, from its station (the apron stays open). */
@@ -296,16 +113,4 @@ export function firehouseRect(fs: FireStation): Rect {
   const hx = (alongX ? FIREHOUSE_D : FIREHOUSE_W) / 2;
   const hz = (alongX ? FIREHOUSE_W : FIREHOUSE_D) / 2;
   return { minX: cx - hx, minZ: cz - hz, maxX: cx + hx, maxZ: cz + hz };
-}
-
-function overlaps(a: Rect, b: Rect): boolean {
-  return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
-}
-
-
-/** The built-up block the map edits move landmark `id` (the station, the hospital) to, or null (no edit, or not built up there). */
-export function builtBlockAt(city: City, id: LandmarkId): City['blocks'][number] | null {
-  const e = landmarkEdit(city.edits, id);
-  if (!e) return null;
-  return city.blocks.find((b) => b.bx === core(e.at[0]) && b.bz === core(e.at[1]) && b.kind === 'buildings') ?? null;
 }

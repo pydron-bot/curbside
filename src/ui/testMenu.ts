@@ -2,7 +2,6 @@ import type { GameAudio } from '../audio/gameAudio';
 import { settings } from '../core/settings';
 import { CAR_NAMES } from '../game/modes/exports';
 import { ARCHETYPES, SCENES, SLOW_MO, TIME_PRESETS, type RainMode, type TestTools } from '../game/testTools';
-import type { City } from '../world/city';
 import type { FrontDoor } from './frontDoor';
 import { ICONS } from './icons';
 import { MenuNav, overlay, type Panel } from './menu';
@@ -466,7 +465,6 @@ export function buildTestMenu(
   tools: TestTools,
   frontDoor: FrontDoor,
   audio: GameAudio,
-  city: City,
   d: { resume(): void; showFocus(): boolean; at(): { x: number; z: number }; notice(text: string): void; openEditor?(): void; openLook?(): void },
 ): TestMenu {
   const menu: TestMenu = new TestMenu(document.body, audio, tools, {
@@ -480,7 +478,7 @@ export function buildTestMenu(
     },
   });
   // After the sheet, so it draws over it.
-  const map: TeleportMap = new TeleportMap(document.body, audio, city, tools.landmarks, {
+  const map: TeleportMap = new TeleportMap(document.body, audio, tools.landmarks, {
     at: d.at,
     teleport: (x, z) => tools.teleport(x, z),
     landmark: (id) => tools.landmark(id),

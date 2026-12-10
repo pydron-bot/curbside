@@ -151,7 +151,7 @@ describe('TEST teleports on the City', () => {
 describe('a parking spot on a map’s roads', () => {
   it('gives the lane beside it from where the car stands (no grid junction to measure from)', () => {
     // Heading north (−z) on the east side of a road along x = 0: the kerb is east, the middle west.
-    const s: RoadSpot = { x: PARK_OFFSET, z: 20, heading: Math.PI, ix: NaN, iz: NaN, dir: 0, along: 30 };
+    const s: RoadSpot = { x: PARK_OFFSET, z: 20, heading: Math.PI };
     const p = spotLane(s, 5.6);
     expect(p.x).toBeCloseTo(5.6);
     expect(p.z).toBeCloseTo(20);

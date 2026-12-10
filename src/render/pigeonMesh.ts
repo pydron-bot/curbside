@@ -24,7 +24,7 @@ import type { EventBus } from '../core/events';
 import { publicUrl } from '../core/paths';
 import type { Pigeon, PigeonThreat, PigeonWorld } from '../systems/pigeons';
 import { Pigeons } from '../systems/pigeons';
-import type { City, Rect } from '../world/city';
+import type { Rect } from '../world/city';
 import type { StaticGrid } from '../world/collision';
 import { uploadRange } from './glowSprites';
 import type { Look } from './look';
@@ -84,23 +84,17 @@ export class PigeonLook {
   /** What the flocks see this frame (reused). */
   private readonly world: PigeonWorld = { view: this.view, x: 0, z: 0, threats: this.threats };
   private loaded = false;
-  /** Each block's kind, where the flocks may land (refreshed by remap). */
-  private readonly kinds = new Map<number, City['blocks'][number]['kind']>();
 
   constructor(
     scene: Scene,
     look: Look,
-    city: City,
     grid: StaticGrid,
     bus: EventBus,
     rand: () => number,
     url = publicUrl('assets/pigeon.glb'),
   ) {
-    this.readKinds(city);
-    const kinds = this.kinds;
     this.flocks = new Pigeons(
       {
-        kindAt: (bx, bz) => kinds.get(bx * 1000 + bz) ?? 'buildings',
         blocked: (x, z, r) => grid.near(x, z, r).some((o) => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r),
       },
       rand,
@@ -140,12 +134,6 @@ export class PigeonLook {
         (err) => console.error(`Failed to load ${url}`, err),
       );
     }
-  }
-
-  /** The blocks' kinds: flocks land on the parks and plazas. */
-  private readKinds(city: City): void {
-    this.kinds.clear();
-    for (const b of city.blocks) this.kinds.set(b.bx * 1000 + b.bz, b.kind);
   }
 
   /**

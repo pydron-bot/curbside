@@ -2,12 +2,11 @@
  * The maps that ship with the game, as map files (world/mapFile.ts). Kept as
  * their text and read the first time each is asked for (most pages play one
  * map and never open another); the tests fail on any problem in a committed
- * file. Bundled like `maps/city.json` (shippedMap.ts): the boot is
- * synchronous.
+ * file. Bundled, so the boot is synchronous.
  */
 import lowKeyText from './maps/lowkey.json?raw';
 import testLakeText from './maps/testlake.json?raw';
-import cityText from './maps/city-graph.json?raw';
+import cityText from './maps/city.json?raw';
 import type { LowKeyIsland } from './lowKey';
 import { parseMapFile, type MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
@@ -36,7 +35,7 @@ export function shippedMap(id: string): MapFile | null {
 export const lowKeyMap = (): MapFile => shippedMap('lowkey')!;
 /** A small hand-laid town for testing the map engine (`?world=testlake`; tools/maps/testlake.py writes it). */
 export const testLakeMap = (): MapFile => shippedMap('testlake')!;
-/** The City as a map file (tools/maps/cityExport.mjs wrote it from the grid generator). */
+/** The City (written once from the old grid generator; edited in the map editor since). */
 export const cityMap = (): MapFile => shippedMap('city')!;
 
 /** Low Key's island as the game plays it (tests use this rather than the generator). */

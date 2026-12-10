@@ -15,9 +15,8 @@ import {
   wrapHour,
 } from '../src/render/timeOfDay';
 import { planBuildings } from '../src/world/buildingPlans';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type Rect } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type Rect } from '../src/world/city';
 import { DISTRICTS, MAX_HEIGHT, districtAt, pickWeighted } from '../src/world/districts';
-import { LAMP_OFFSET, generateStreetLamps } from '../src/world/streetLamps';
 
 describe('time of day', () => {
   it('wraps hours into [0, 24)', () => {
@@ -208,28 +207,5 @@ describe('districts and building plans', () => {
     let b = 0;
     for (let i = 0; i < 1000; i++) if (pickWeighted(options, (i + 0.5) / 1000) === 'b') b++;
     expect(b).toBe(750);
-  });
-});
-
-describe('street lamps', () => {
-  const city = theCity();
-  const lamps = generateStreetLamps();
-
-  it('stand on the sidewalk, just in from the kerb', () => {
-    expect(lamps.length).toBe(BLOCKS_PER_SIDE ** 2 * 4 * 3);
-    for (const l of lamps) {
-      const gx = l.x + HALF_EXTENT;
-      const gz = l.z + HALF_EXTENT;
-      const fromRoad = (g: number) => Math.abs(g - BLOCK_SIZE * Math.round(g / BLOCK_SIZE));
-      const d = l.dx !== 0 ? fromRoad(gx) : fromRoad(gz);
-      expect(d).toBeCloseTo(LAMP_OFFSET, 6);
-      expect(d).toBeGreaterThan(ROAD_WIDTH / 2);
-      expect(d).toBeLessThan(ROAD_WIDTH / 2 + SIDEWALK);
-    }
-  });
-
-  it('never stand inside a building', () => {
-    const inside = lamps.filter((l) => city.buildings.some((b) => l.x > b.minX && l.x < b.maxX && l.z > b.minZ && l.z < b.maxZ));
-    expect(inside).toEqual([]);
   });
 });

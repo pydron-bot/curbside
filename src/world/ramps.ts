@@ -14,25 +14,17 @@
  * three.js.
  */
 import { launch, type VehicleState } from '../entities/vehicle';
-import { BLOCK_SIZE, ROAD_WIDTH, type Rect } from './city';
-import { CORE_MAX_NODE, DIRS, DIR_VEC, dirHeading, type Dir } from './roads';
-import { mulberry32 } from './random';
-import type { MapEdits } from './mapEdits';
-import { ACTIVE_MAP } from './shippedMap';
-import { addedSpots, spotEdit } from './spotEdits';
-import { len2 } from '../core/len';
+import { type Rect } from './city';
 
 export type RampKind = 'ramp' | 'kicker';
 
 export interface Ramp {
-  /** Its spot id ('ramp-<n>'), from placeCityRamps. */
+  /** Its id, where the map names it ('pier-ramp'). */
   id?: string;
   kind: RampKind;
   /** Centre of the footprint. */
   x: number;
   z: number;
-  /** Direction of travel up the slope. */
-  dir: Dir;
   /** Vehicle heading of travel up the slope. */
   heading: number;
   /** Footprint along the road and across it, and the lip's height, m. */
@@ -63,15 +55,6 @@ export const LAUNCH_SPEED = 14;
 export const KICK = RAMP_SIZES.ramp.kick;
 /** The first stretch of the slope is low enough to drive onto from the front, m (a kicker's, less). */
 const ENTRY = 2;
-/** How far past the junction's edge the ramp starts, m. */
-const SETBACK = 4;
-/** Ramps at least this far apart, m. */
-const SPACING = 170;
-export const RAMP_COUNT = 10;
-/** Kickers: smaller hops on other roads, at least this far from any ramp, m. */
-export const KICKER_COUNT = 8;
-const KICKER_SPACING = 120;
-
 /** Where the ramp starts (the low edge's centre). */
 function start(r: Ramp, out: { x: number; z: number }): { x: number; z: number } {
   const v = up(r);
@@ -91,102 +74,6 @@ const UP = { x: 0, z: 1 };
 /** The low stretch of a ramp's slope that can be driven onto from the front, m. */
 function entryOf(r: Ramp): number {
   return Math.min(ENTRY, r.length * 0.4);
-}
-
-/** A ramp (or a kicker) on the road leaving junction (ix, iz) heading `d`. */
-export function rampAt(ix: number, iz: number, d: Dir, kind: RampKind = 'ramp'): Ramp {
-  const v = DIR_VEC[d];
-  const size = RAMP_SIZES[kind];
-  const along = ROAD_WIDTH / 2 + SETBACK + size.length / 2;
-  return { kind, x: ix * BLOCK_SIZE + v.x * along, z: iz * BLOCK_SIZE + v.z * along, dir: d, heading: dirHeading(d), ...size };
-}
-
-/**
- * The city's ramps, the same every game: one a block east of the spawn
- * corner, the rest spread over the inner roads (never the outer ring),
- * well apart. In the core city: a bigger city's ring has none yet (W3-A).
- */
-export function placeRamps(seed: number, count = RAMP_COUNT): Ramp[] {
-  const rand = mulberry32(seed ^ 0x7a3b);
-  const ramps: Ramp[] = [rampAt(0, 0, 1)];
-  const inner = CORE_MAX_NODE - 1;
-  for (let tries = 0; ramps.length < count && tries < 4000; tries++) {
-    const ix = Math.floor(rand() * (inner * 2 + 1)) - inner;
-    const iz = Math.floor(rand() * (inner * 2 + 1)) - inner;
-    const d = Math.floor(rand() * 4) as Dir;
-    const v = DIR_VEC[d];
-    // Room to land: the next junction along must be inside the city too.
-    if (Math.abs(ix + v.x) > inner || Math.abs(iz + v.z) > inner) continue;
-    const r = rampAt(ix, iz, d);
-    if (ramps.some((q) => len2(q.x - r.x, q.z - r.z) < SPACING)) continue;
-    ramps.push(r);
-  }
-  return ramps;
-}
-
-/**
- * Kickers: low hops on roads with no ramp, well away from the ramps and
- * each other (also off the outer ring). The same every game.
- */
-export function placeKickers(seed: number, ramps: readonly Ramp[], count = KICKER_COUNT): Ramp[] {
-  const rand = mulberry32(seed ^ 0x51c4);
-  const out: Ramp[] = [];
-  const inner = CORE_MAX_NODE - 1;
-  for (let tries = 0; out.length < count && tries < 4000; tries++) {
-    const ix = Math.floor(rand() * (inner * 2 + 1)) - inner;
-    const iz = Math.floor(rand() * (inner * 2 + 1)) - inner;
-    const d = Math.floor(rand() * 4) as Dir;
-    const v = DIR_VEC[d];
-    if (Math.abs(ix + v.x) > inner || Math.abs(iz + v.z) > inner) continue;
-    const k = rampAt(ix, iz, d, 'kicker');
-    if (ramps.some((q) => len2(q.x - k.x, q.z - k.z) < KICKER_SPACING)) continue;
-    if (out.some((q) => len2(q.x - k.x, q.z - k.z) < KICKER_SPACING)) continue;
-    out.push(k);
-  }
-  return out;
-}
-
-/**
- * The city's ramps then kickers, each with its anchor id ('ramp-<n>' by
- * place in that list), as the map edits (W3-D) leave them: moved, turned (to
- * the nearest quarter: ramps are axis-aligned) or removed. What main.ts,
- * the dressing and the map checks use.
- */
-export function placeCityRamps(seed: number, edits: MapEdits = ACTIVE_MAP): Ramp[] {
-  const big = placeRamps(seed);
-  const all = [...big, ...placeKickers(seed, big)];
-  const out: Ramp[] = [];
-  /** A heading to the nearest quarter: ramps are axis-aligned. */
-  const turn = (ramp: Ramp, h: number) => {
-    const off = (d: Dir) => Math.abs(Math.atan2(Math.sin(h - dirHeading(d)), Math.cos(h - dirHeading(d))));
-    ramp.dir = DIRS.reduce((a, d) => (off(d) < off(a) ? d : a));
-    ramp.heading = dirHeading(ramp.dir);
-  };
-  all.forEach((r, i) => {
-    const id = `ramp-${i}`;
-    const e = spotEdit(edits, id);
-    if (e?.removed && !e.add) return;
-    const ramp: Ramp = { ...r, id };
-    if (e && !e.add && e.x !== undefined && e.z !== undefined) {
-      ramp.x = e.x;
-      ramp.z = e.z;
-    }
-    if (e && !e.add && e.heading !== undefined) turn(ramp, e.heading);
-    out.push(ramp);
-  });
-  // Ramps and kickers the edits add (ids from ramp-<count> up; the map checks mind the ids).
-  for (const kind of ['ramp', 'kicker'] as const) {
-    for (const e of addedSpots(edits, kind)) {
-      if (out.some((r) => r.id === e.id)) continue;
-      // No heading: along the road it stands on (east on an east–west road, else north).
-      const offRoad = (v: number) => Math.abs(v - Math.round(v / BLOCK_SIZE) * BLOCK_SIZE);
-      const dir: Dir = offRoad(e.z!) < offRoad(e.x!) ? 1 : 0;
-      const ramp: Ramp = { id: e.id, kind, x: e.x!, z: e.z!, dir, heading: dirHeading(dir), ...RAMP_SIZES[kind] };
-      if (e.heading !== undefined) turn(ramp, e.heading);
-      out.push(ramp);
-    }
-  }
-  return out;
 }
 
 /**

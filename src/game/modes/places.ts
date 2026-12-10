@@ -3,66 +3,35 @@
  * export garage's bay, the payphones that ring with story missions and
  * the frenzy tokens. The map's content says where (game/content.ts: the
  * City's from maps/cityContent.json, a map file's its own), so the
- * markers, the radar and the rules agree; a map without one has none. The
- * City's map edits (W3-D) can move the safehouse, payphones and frenzy
- * tokens (not remove them: jobs ring the phones, the shop is the
- * safehouse, and the frenzies count toward 100%); `edits` defaults to the
- * map this page plays.
+ * markers, the radar and the rules agree; a map without one has none.
  */
-import { core, type City } from '../../world/city';
-import { bayFor, placeSprayShops, type SprayShop } from '../../world/landmarks';
-import { landmarkEdit, type MapEdits } from '../../world/mapEdits';
-import { ACTIVE_MAP } from '../../world/shippedMap';
-import { addedSpots, editSpot } from '../../world/spotEdits';
+import type { City } from '../../world/city';
+import type { SprayShop } from '../../world/landmarks';
 import { content, type Spot } from '../content';
 
 export type { Spot } from '../content';
 
-/** The safehouse door (where the map edits moved it), or null on a map without one. */
-export function placeSafehouse(edits: MapEdits = ACTIVE_MAP): Spot | null {
+/** The safehouse door, or null on a map without one. */
+export function placeSafehouse(): Spot | null {
   const s = content().safehouse;
-  return s ? editSpot({ id: 'safehouse', x: s.x, z: s.z }, edits, false) : null;
+  return s ? { id: 'safehouse', x: s.x, z: s.z } : null;
 }
 
 /** The safehouse door in the map this page plays. */
 export const SAFEHOUSE: Spot | null = placeSafehouse();
 
-export function placePayphones(edits: MapEdits = ACTIVE_MAP): Spot[] {
-  // A phone the edits remove is gone (the checks make sure no job still rings it).
-  const phones = content().payphones.flatMap((p) => editSpot({ ...p }, edits, true) ?? []);
-  // Round 3: payphones the map adds (`phone-<n>`), after the map's own.
-  for (const s of addedSpots(edits, 'phone')) phones.push({ id: s.id, x: s.x!, z: s.z! });
-  return phones;
+export function placePayphones(): Spot[] {
+  return content().payphones.map((p) => ({ ...p }));
 }
 
-export function placeFrenzyTokens(edits: MapEdits = ACTIVE_MAP): Spot[] {
-  const tokens = content().frenzies.map((f) => editSpot({ id: f.id, x: f.x, z: f.z }, edits, false)!);
-  // Round 3: the map's own frenzies (`fz-<n>`, frenzies.ts frenzyList), after the content's.
-  for (const s of addedSpots(edits, 'frenzy')) tokens.push({ id: s.id, x: s.x!, z: s.z! });
-  return tokens;
+export function placeFrenzyTokens(): Spot[] {
+  return content().frenzies.map((f) => ({ id: f.id, x: f.x, z: f.z }));
 }
 
-/**
- * The export garage: the content's drive-in bay (the same shape as a spray
- * bay, see landmarks.ts), or the bay on the block the City's map edits move
- * it to; null on a map without one.
- */
-export function placeDocks(city: City): SprayShop | null {
+/** The export garage: the content's drive-in bay (the same shape as a spray bay, see landmarks.ts), or null on a map without one. */
+export function placeDocks(_city?: City): SprayShop | null {
   const bay = content().docks;
-  if (!bay) return null;
-  // Moved by the map edits (round 3): that block's bay, if it's an open lot with room and no spray bay.
-  return docksAt(city) ?? { ...bay };
-}
-
-/** The docks' bay on the block the map edits move it to, or null (no edit, or it doesn't fit there: the checks say why). */
-function docksAt(city: City): SprayShop | null {
-  const e = landmarkEdit(city.edits, 'docks');
-  if (!e) return null;
-  const taken = new Set(placeSprayShops(city).map((s) => s.id));
-  const b = city.blocks.find((q) => q.bx === core(e.at[0]) && q.bz === core(e.at[1]));
-  if (!b || b.kind === 'buildings') return null;
-  const bay = bayFor(b.bx, b.bz, city);
-  return bay && !taken.has(bay.id) ? { ...bay, id: 'docks' } : null;
+  return bay ? { ...bay } : null;
 }
 
 /** The tow side job's yard (the content's, following the docks where it stands by them), or null. */

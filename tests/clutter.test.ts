@@ -1,14 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STREET_FAMILY, TREE_FAMILY } from '../src/render/worldProps';
-import { BLOCK_SIZE, generateCity, lotBytes, ROAD_WIDTH, SIDEWALK, type Rect } from '../src/world/city';
-import { CLUTTER_KINDS, onParkGrass } from '../src/world/clutter';
-import { dressCity } from '../src/world/dressing';
+import { CLUTTER_KINDS } from '../src/world/islandClutter';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { cityWorld } from './cityWorld';
 import { lowKeyMap } from '../src/world/shippedMaps';
-import { placeKickers, placeRamps } from '../src/world/ramps';
-import { hasSignals } from '../src/world/signals';
 import { STREET_PROP_KINDS, type StreetProp } from '../src/world/streetProps';
 
 /** Root names in a GLB (its JSON chunk). */
@@ -18,8 +14,6 @@ function glbRoots(file: string): Set<string> {
   return new Set(json.scenes[0].nodes.map((i: number) => json.nodes[i].name));
 }
 
-const fromCentreline = (x: number, z: number) => Math.min(Math.abs(x - Math.round(x / BLOCK_SIZE) * BLOCK_SIZE), Math.abs(z - Math.round(z / BLOCK_SIZE) * BLOCK_SIZE));
-const within = (r: Rect, x: number, z: number) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ;
 const count = (props: readonly StreetProp[]) => {
   const n: Record<string, number> = {};
   for (const p of props) n[p.kind] = (n[p.kind] ?? 0) + 1;
@@ -32,76 +26,6 @@ describe('the lived-in clutter', () => {
     for (const kind of CLUTTER_KINDS) expect(roots.has(kind), kind).toBe(true);
     const drawn = new Set<string>([...STREET_FAMILY, ...TREE_FAMILY, 'streetlamp']);
     for (const kind of STREET_PROP_KINDS) expect(drawn.has(kind), kind).toBe(true);
-  });
-
-  describe('in the City', () => {
-    const city = generateCity(1337);
-    const big = placeRamps(1337);
-    const street = dressCity(city, [], [...big, ...placeKickers(1337, big)]).street;
-    const clutter = street.props.filter((p) => CLUTTER_KINDS.has(p.kind));
-    const bytes = lotBytes(city);
-    const blockAt = (x: number, z: number) => city.blocks.findIndex((b) => within(b.interior, x, z));
-
-    it('dresses the parks, plazas, shopfronts and alleys', () => {
-      const n = count(clutter);
-      for (const kind of ['shrub', 'shrub_flower', 'hedge', 'potted_plant', 'trash_bags', 'cardboard_boxes']) expect(n[kind] ?? 0, kind).toBeGreaterThan(20);
-      // Enough to notice, not a carpet: the furniture was some 8,000 props before (the junctions' signs aside).
-      expect(clutter.filter((p) => p.kind !== 'stop_sign' && p.kind !== 'street_sign').length).toBeLessThan(1600);
-    });
-
-    it("plants shrubs and hedges on a park's grass, off its paths, bed and court", () => {
-      for (const p of clutter.filter((q) => q.kind === 'shrub' || q.kind === 'shrub_flower' || q.kind === 'hedge')) {
-        const k = blockAt(p.x, p.z);
-        expect(city.blocks[k]?.kind, `${p.kind} at ${p.x}, ${p.z}`).toBe('park');
-        if (p.kind === 'hedge') continue; // on the strip outside the gravel ring
-        const r = city.blocks[k].interior;
-        expect(onParkGrass(p.x - (r.minX + r.maxX) / 2, p.z - (r.minZ + r.maxZ) / 2, (r.maxX - r.minX) / 2, (r.maxZ - r.minZ) / 2, bytes[k] / 255, 0)).toBe(true);
-      }
-    });
-
-    it('keeps pots off the walking line, and bags and boxes by a dumpster or on a waste lot', () => {
-      const walk = ROAD_WIDTH / 2 + SIDEWALK / 2;
-      const dumpsters = street.props.filter((p) => p.kind === 'dumpster');
-      for (const p of clutter) {
-        const k = blockAt(p.x, p.z);
-        // On a plaza's corner, or by a shopfront clear of the walking line.
-        if (p.kind === 'potted_plant' && city.blocks[k]?.kind !== 'plaza') expect(fromCentreline(p.x, p.z) - 0.35, 'a shopfront pot').toBeGreaterThan(walk + 0.35);
-        if (p.kind === 'trash_bags' || p.kind === 'cardboard_boxes' || p.kind === 'pallets') {
-          const byDumpster = dumpsters.some((d) => Math.hypot(d.x - p.x, d.z - p.z) < 2.2);
-          expect(byDumpster || city.blocks[k]?.kind === 'lot', `${p.kind} at ${p.x}, ${p.z}`).toBe(true);
-        }
-      }
-    });
-
-    it('litters: junk on the waste lots and past the dumpsters, rubbish by bins and shelters', () => {
-      const n = count(clutter);
-      for (const kind of ['tyres', 'mattress', 'milk_crates', 'old_sofa', 'old_fridge', 'loose_litter']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
-      const near = (kinds: string[], p: StreetProp, r: number) => street.props.some((q) => kinds.includes(q.kind) && Math.hypot(q.x - p.x, q.z - p.z) < r);
-      for (const p of clutter) {
-        const lot = city.blocks[blockAt(p.x, p.z)]?.kind === 'lot';
-        // Junk on the waste lots or by a dumpster; litter by bins and shelters too.
-        if (['tyres', 'mattress', 'milk_crates', 'old_sofa', 'old_fridge'].includes(p.kind)) expect(lot || near(['dumpster'], p, 4), `${p.kind} at ${p.x}, ${p.z}`).toBe(true);
-        if (p.kind === 'loose_litter') expect(lot || near(['dumpster'], p, 4) || near(['trash_bin', 'bus_shelter'], p, 2.6), `litter at ${p.x}, ${p.z}`).toBe(true);
-        // Crates and sofas come painted.
-        if (p.kind === 'milk_crates' || p.kind === 'old_sofa') expect(p.tint).toBeTruthy();
-      }
-    });
-
-    it('stands a stop sign facing each approach to a junction without lights, and a name post at one with', () => {
-      const n = count(clutter);
-      expect(n.stop_sign ?? 0).toBeGreaterThan(50);
-      expect(n.street_sign ?? 0).toBeGreaterThan(10);
-      for (const p of clutter.filter((q) => q.kind === 'stop_sign' || q.kind === 'street_sign')) {
-        const ix = Math.round(p.x / BLOCK_SIZE);
-        const iz = Math.round(p.z / BLOCK_SIZE);
-        expect(hasSignals(ix, iz), `${p.kind} at ${p.x}, ${p.z}`).toBe(p.kind === 'street_sign');
-        // On the pavement, not the road.
-        expect(fromCentreline(p.x, p.z)).toBeGreaterThan(ROAD_WIDTH / 2);
-        expect(fromCentreline(p.x, p.z)).toBeLessThan(ROAD_WIDTH / 2 + SIDEWALK);
-        // The plate looks back up the road, away from the junction, at the cars coming.
-        if (p.kind === 'stop_sign') expect(Math.sin(p.heading) * (p.x - ix * BLOCK_SIZE) + Math.cos(p.heading) * (p.z - iz * BLOCK_SIZE)).toBeGreaterThan(5);
-      }
-    });
   });
 
   describe('on the City (its map file)', () => {

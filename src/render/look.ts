@@ -3,7 +3,6 @@ import { planBuildings, type BuildingPlan } from '../world/buildingPlans';
 import type { City, Rect } from '../world/city';
 import { createCityMesh, graphLayout, type CityMesh } from '../world/cityMesh';
 import type { StreetProps } from '../world/streetProps';
-import { createGround } from '../world/ground';
 import type { Pickup } from '../world/pickups';
 import type { CameraRig } from './cameraRig';
 import { CharacterBodies } from './characterBodies';
@@ -131,48 +130,40 @@ export class Look {
     pickups: Pickup[],
     overlayParent: HTMLElement,
     streetProps: StreetProps,
-    /** Low Key (world/islandWorld.ts): its scenery instead of the grid city's. */
-    islandWorld: IslandWorld | null = null,
+    /** The map's world (world/islandWorld.ts): its ground, buildings and scenery. */
+    islandWorld: IslandWorld,
   ) {
     this.lighting = new SceneLighting(scene);
     this.sunShadow = new SunShadow(renderer, this.lighting.sun);
-    if (islandWorld) {
-      useLampField(islandWorld.lamps);
-      const u = islandWorld.urban;
-      this.ground = createIslandGround(islandWorld.field, u && { zones: u.zones, cells: u.cells, buildings: city.buildings });
-      scene.add(this.ground);
-      // A map's city buildings (world/cityLots.ts): the City's meshes and plans, laid out over their extent.
-      this.plans = planBuildings(city);
-      this.city = city.buildings.length ? createCityMesh(city, this.plans, graphLayout(city.buildings)) : null;
-      if (this.city) scene.add(this.city.root);
-      const root = new Object3D();
-      root.name = 'island';
-      const field = islandWorld.field;
-      const zones = this.ground.userData.urbanZones as DataTexture | undefined;
-      const paving = zones
-        ? { zones, origin: [field.minX, field.minZ] as [number, number], cell: field.cell, size: [field.cols, field.rows] as [number, number], ao: this.ground.userData.urbanAo, aoInfo: this.ground.userData.urbanAoInfo }
-        : null;
-      root.add(createIslandPaving(islandWorld.island, paving));
-      // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
-      const decks = createIslandDecks(islandWorld.island);
-      if (decks) root.add(decks.deck, decks.shadow);
-      const buildings = createIslandBuildings(islandWorld.island);
-      root.add(buildings.root);
-      root.add(createPowerLines(islandWorld.power));
-      this.addGlowSource((g, view) => buildings.drawGlows(g, view));
-      scene.add(root);
-      this.island = root;
-      this.sky = createSky();
-      scene.add(this.sky.mesh);
-    } else {
-      this.ground = createGround(city);
-      scene.add(this.ground);
-      this.plans = planBuildings(city);
-      this.city = createCityMesh(city, this.plans);
-      scene.add(this.city.root);
-    }
+    useLampField(islandWorld.lamps);
+    const u = islandWorld.urban;
+    this.ground = createIslandGround(islandWorld.field, u && { zones: u.zones, cells: u.cells, buildings: city.buildings });
+    scene.add(this.ground);
+    // A map's city buildings (world/cityLots.ts): the City's meshes and plans, laid out over their extent.
+    this.plans = planBuildings(city);
+    this.city = city.buildings.length ? createCityMesh(city, this.plans, graphLayout(city.buildings)) : null;
+    if (this.city) scene.add(this.city.root);
+    const root = new Object3D();
+    root.name = 'island';
+    const field = islandWorld.field;
+    const zones = this.ground.userData.urbanZones as DataTexture | undefined;
+    const paving = zones
+      ? { zones, origin: [field.minX, field.minZ] as [number, number], cell: field.cell, size: [field.cols, field.rows] as [number, number], ao: this.ground.userData.urbanAo, aoInfo: this.ground.userData.urbanAoInfo }
+      : null;
+    root.add(createIslandPaving(islandWorld.island, paving));
+    // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
+    const decks = createIslandDecks(islandWorld.island);
+    if (decks) root.add(decks.deck, decks.shadow);
+    const buildings = createIslandBuildings(islandWorld.island);
+    root.add(buildings.root);
+    root.add(createPowerLines(islandWorld.power));
+    this.addGlowSource((g, view) => buildings.drawGlows(g, view));
+    scene.add(root);
+    this.island = root;
+    this.sky = createSky();
+    scene.add(this.sky.mesh);
     const plans = this.plans;
-    this.props = new WorldProps(streetProps, plans, islandWorld ? [publicUrl('assets/island.glb')] : []);
+    this.props = new WorldProps(streetProps, plans, [publicUrl('assets/island.glb')]);
     scene.add(...this.props.objects);
     // The models replace the city's box stand-ins for lamps, rooftop kit and trees.
     this.props.onLoaded(() => {

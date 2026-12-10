@@ -37,7 +37,7 @@ const KINDS: Array<[PickupKind, number]> = [
   ['smoke', 0.04],
 ];
 
-/** Every kind a crate can be (the map file's added pickups pick from these: mapEdits PICKUP_ITEMS). */
+/** Every kind a crate can be (a map file's pickups pick from these). */
 export const PICKUP_KINDS: readonly PickupKind[] = KINDS.map(([k]) => k);
 
 /** The feed line for picking one up. */

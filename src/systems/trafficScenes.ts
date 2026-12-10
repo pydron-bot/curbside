@@ -10,7 +10,7 @@ import type { VehicleState } from '../entities/vehicle';
 import type { AiDriver } from './traffic';
 import { kerbGraph } from '../world/kerbside';
 import type { Pose as GraphPose, RoadGraph, RoadHit } from '../world/roadGraph';
-import { DIR_VEC, LANE_OFFSET, canLeave, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
+import { LANE_OFFSET } from '../world/city';
 import { len2 } from '../core/len';
 
 /** The bits of a vehicle these rules read. */
@@ -101,60 +101,6 @@ export function escaped(age: number, distance: number, inView: boolean, drop: nu
 }
 
 // --- Street races -------------------------------------------------------------
-
-export interface RouteNode {
-  ix: number;
-  iz: number;
-  /** Heading arriving at this node. */
-  dir: Dir;
-}
-
-/**
- * A street race's route: `legs` junctions on from (ix, iz) arriving
- * heading `dir`, mostly straight on (long fast blocks), turning now and
- * then, never back on itself or through a junction twice, never off the
- * map. Shorter than asked if it boxes itself in.
- */
-export function raceRoute(ix: number, iz: number, dir: Dir, legs: number, rand: () => number): RouteNode[] {
-  const out: RouteNode[] = [];
-  const seen = new Set<number>([key(ix, iz)]);
-  let x = ix;
-  let z = iz;
-  let d = dir;
-  for (let i = 0; i < legs; i++) {
-    const r = rand();
-    const options: Dir[] = r < 0.65 ? [d, turnLeft(d), turnRight(d)] : r < 0.82 ? [turnLeft(d), turnRight(d), d] : [turnRight(d), turnLeft(d), d];
-    let picked: Dir | null = null;
-    for (const o of options) {
-      if (o === reverse(d) || !canLeave(x, z, o)) continue;
-      const v = DIR_VEC[o];
-      if (seen.has(key(x + v.x, z + v.z))) continue;
-      picked = o;
-      break;
-    }
-    if (picked === null) break;
-    const v = DIR_VEC[picked];
-    x += v.x;
-    z += v.z;
-    d = picked;
-    seen.add(key(x, z));
-    out.push({ ix: x, iz: z, dir: d });
-  }
-  return out;
-}
-
-const key = (ix: number, iz: number) => ix * 1000 + iz;
-
-/** Which way to leave node `k` of a route (the next node's arriving heading), or null at the finish. */
-export function routeTurn(route: readonly RouteNode[], k: number): Dir | null {
-  return k + 1 < route.length ? route[k + 1].dir : null;
-}
-
-/** The index of node (ix, iz) on the route, or -1. */
-export function routeIndex(route: readonly RouteNode[], ix: number, iz: number): number {
-  for (let k = 0; k < route.length; k++) if (route[k].ix === ix && route[k].iz === iz) return k;
-  return -1;
-}
 
 /**
  * The share of due races that go ahead at `hour` (0..24): every one in the

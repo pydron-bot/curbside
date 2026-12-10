@@ -15,10 +15,6 @@
  */
 import type { BodyKind } from './bodies';
 import type { District } from '../world/districts';
-import type { MapEdits } from '../world/mapEdits';
-import { ACTIVE_MAP } from '../world/shippedMap';
-import { addedSpots, editSpot } from '../world/spotEdits';
-import { BLOCK_SIZE } from '../world/city';
 import { content } from './content';
 
 export interface GangDef {
@@ -148,40 +144,7 @@ export interface Hangout {
 }
 
 /** Every gang's hangouts, with each member's spot (pure: the same city gives the same places). */
-export function placeHangouts(gangs: readonly GangDef[] = GANGS, edits: MapEdits = ACTIVE_MAP): Hangout[] {
-  const out: Hangout[] = [];
-  for (const g of gangs) {
-    g.hangouts.forEach((spot, i) => {
-      const centre = { x: spot.x, z: spot.z };
-      const members = spot.crew.map((m) => ({ x: m.x, z: m.z }));
-      const h: Hangout = { id: `${g.id}-${i}`, gang: g, x: centre.x, z: centre.z, members };
-      // Map edits (W3-D): moved, the crew comes along in the same line; removed, no crew.
-      const e = editSpot(h, edits, true);
-      if (e && e !== h) {
-        for (const m of members) {
-          m.x += e.x - centre.x;
-          m.z += e.z - centre.z;
-        }
-      }
-      if (e) out.push(e);
-    });
-  }
-  // Hangouts the edits add (`<gang>-<n>`): the crew in a line along whichever street is nearer.
-  for (const e of addedSpots(edits, 'hangout')) {
-    const g = gangs.find((x) => e.id.startsWith(`${x.id}-`));
-    if (!g || out.some((h) => h.id === e.id)) continue;
-    const x = e.x!;
-    const z = e.z!;
-    const offRoad = (v: number) => Math.abs(v - Math.round(v / BLOCK_SIZE) * BLOCK_SIZE);
-    const alongZ = offRoad(x) < offRoad(z);
-    const members = Array.from({ length: CREW_SIZE }, (_, k) => {
-      const d = (k - (CREW_SIZE - 1) / 2) * CREW_SPACING;
-      return alongZ ? { x, z: z + d } : { x: x + d, z };
-    });
-    out.push({ id: e.id, gang: g, x, z, members });
-  }
-  return out;
+export function placeHangouts(gangs: readonly GangDef[] = GANGS): Hangout[] {
+  return gangs.flatMap((g) => g.hangouts.map((spot, i) => ({ id: `${g.id}-${i}`, gang: g, x: spot.x, z: spot.z, members: spot.crew.map((m) => ({ x: m.x, z: m.z })) })));
 }
 
-/** An added hangout's crew stand this far apart, m (a generated one's: 5% of a ~45 m pavement edge). */
-const CREW_SPACING = 2.25;

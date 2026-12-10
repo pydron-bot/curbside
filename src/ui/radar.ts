@@ -2,7 +2,6 @@ import './tokens.css';
 import './radar.css';
 import type { CrowdPed, Vehicle } from '../game/population';
 import type { Pickup } from '../world/pickups';
-import type { City } from '../world/city';
 import { MAP_EXTENT, MAP_PX_PER_M, renderCityMap } from './cityMap';
 import { roadRoute } from './radarRoute';
 import { len2 } from '../core/len';
@@ -90,7 +89,6 @@ export class Radar {
 
   constructor(
     parent: HTMLElement,
-    private readonly city: City,
     private readonly sources: RadarSources,
   ) {
     const el = document.createElement('div');
@@ -154,7 +152,7 @@ export class Radar {
 
   /** The whole map's picture (cityMap.ts, MAP_PX_PER_M px per m over ±MAP_EXTENT), shared with the pause menu's map. */
   mapImage(): HTMLCanvasElement {
-    return (this.map ??= renderCityMap(this.city));
+    return (this.map ??= renderCityMap());
   }
 
   /**

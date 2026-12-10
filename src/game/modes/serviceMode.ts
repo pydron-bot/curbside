@@ -84,7 +84,7 @@ export class ServiceMode implements Mode {
   private routed = false;
   private readonly label = new KeyedText();
   private readonly goal = new KeyedText();
-  private readonly spot: RoadSpot = { ix: 0, iz: 0, dir: 0, along: 0, x: 0, z: 0, heading: 0 };
+  private readonly spot: RoadSpot = { x: 0, z: 0, heading: 0 };
 
   constructor(
     private readonly ctx: ModeCtx,

@@ -19,7 +19,6 @@
  * like traffic does. Pure logic, no three.js.
  */
 import { forwardSpeed, speed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
-import { turnToward, type Dir } from '../world/roads';
 import { LEVEL_GAP } from '../world/roadGraph';
 import { aimLanes, driveAi, offLevel, rerouteAi, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
@@ -143,15 +142,6 @@ export function interceptPoint(car: VehicleState, t: PursuitTarget, out: Point):
   out.x = t.x + t.vx * lead;
   out.z = t.z + t.vz * lead;
   return out;
-}
-
-/**
- * At intersection (ix, iz), arriving heading `dir`: which way to go toward
- * (tx, tz) (roads.ts turnToward, keeping the road rules). U-turns only at a
- * dead end.
- */
-export function routeToward(ix: number, iz: number, dir: Dir, tx: number, tz: number): Dir {
-  return turnToward(ix, iz, dir, tx, tz);
 }
 
 /**

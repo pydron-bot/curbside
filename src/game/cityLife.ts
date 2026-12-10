@@ -328,7 +328,7 @@ export class CityLife {
   private readonly looks = new Map<PedAgent, Target>();
   private readonly dropped = new WeakSet<PedAgent>();
   private readonly viewRect: Rect = { minX: 0, minZ: 0, maxX: 0, maxZ: 0 };
-  private readonly spot: RoadSpot = { ix: 0, iz: 0, dir: 0, along: 0, x: 0, z: 0, heading: 0 };
+  private readonly spot: RoadSpot = { x: 0, z: 0, heading: 0 };
   private parkAvoid: readonly Avoid[];
   private readonly world: SceneWorld = { playing: false, activity: false, stars: 0, opening: false };
   private scanTimer = 0;

@@ -8,8 +8,6 @@
  * off, and the crowd goes with them.
  */
 import type { SceneHold } from '../../systems/cityScenes';
-import { BLOCK_SIZE, isCarPark, lotBytes } from '../../world/city';
-import { blockSide, sideRemoved } from '../../world/kerbs';
 import type { CrowdPed } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, labelMembers, type LabelSink } from '../debugLabels';
@@ -18,7 +16,6 @@ import { roomFor, streetBody } from './people';
 import { len2 } from '../../core/len';
 
 /** Buskers stand this far in from the road's centreline (on the plaza, clear of the pavement), m. */
-const SPOT_INSET = 15;
 /** They start this far from the player, m (out of view). */
 const START_RING = [25, 90] as const;
 /** A set lasts this long, s. */
@@ -42,9 +39,9 @@ export interface BuskSpot {
   heading: number;
 }
 
-/** Low Key's pitches (world/islandSpots.ts islandVerges: open ground behind the sidewalk), in place of the parks' and plazas' edges; null on the grid. */
-let pitches: readonly BuskSpot[] | null = null;
-export function useBuskSpots(spots: readonly BuskSpot[] | null): void {
+/** The map's pitches (world/islandSpots.ts islandVerges: open ground behind the sidewalk). */
+let pitches: readonly BuskSpot[] = [];
+export function useBuskSpots(spots: readonly BuskSpot[]): void {
   pitches = spots;
 }
 
@@ -105,27 +102,8 @@ export class Buskers implements Scene {
   /** Its places on the city. */
   private place(): void {
     const life = this.life;
-    const city = life.d.city;
     this.spots.length = 0;
-    if (pitches) {
-      for (const p of pitches) if (!life.d.vendors.some((v) => len2(v.x - p.x, v.z - p.z) < 7)) this.spots.push(p);
-      return;
-    }
-    const bytes = lotBytes(city);
-    city.blocks.forEach((b, i) => {
-      if (b.kind === 'buildings' || b.kind === 'lot' || isCarPark(city, bytes, i)) return;
-      for (let side = 0; side < 4; side++) {
-        const s = blockSide(b, side);
-        // Not along a removed road: it's the middle of a merged park or plaza (round 3).
-        if (sideRemoved(s)) continue;
-        for (const t of [BLOCK_SIZE * 0.3, BLOCK_SIZE * 0.7]) {
-          const p = s.at(t, SPOT_INSET);
-          if (city.trees.some((tr) => len2(tr.x - p.x, tr.z - p.z) < tr.radius + 2)) continue;
-          if (life.d.vendors.some((v) => len2(v.x - p.x, v.z - p.z) < 7)) continue;
-          this.spots.push({ x: p.x, z: p.z, heading: s.toRoad });
-        }
-      }
-    });
+    for (const p of pitches) if (!life.d.vendors.some((v) => len2(v.x - p.x, v.z - p.z) < 7)) this.spots.push(p);
   }
 
   reset(): void {

@@ -40,7 +40,7 @@ export function useGraphWorld(world: IslandWorld): GraphSignals {
   const walks = buildWalks(g, SIDEWALK_W / 2, (x, z) => world.water.wet(x, z) || obstacles.some((o) => inRect(o, x, z, 0.4)));
   const crosswalks = buildCrosswalks(g);
   useWalks(walks, { crosswalks, links: linkCorners(walks, g, crosswalks), signals });
-  // Pigeons land on the sidewalks, the car parks and the wide piers (the grid city's blocks would put them anywhere, the sea included).
+  // Pigeons land on the sidewalks, the car parks and the wide piers, never out on the water.
   usePigeonSpots((x, z) => {
     const walk = walkSpot(walks, x, z, 40);
     const perch = perchNear(world.island, x, z, 40);

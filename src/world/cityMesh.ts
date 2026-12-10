@@ -4,7 +4,6 @@ import {
   Color,
   CylinderGeometry,
   Group,
-  Euler,
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -21,15 +20,13 @@ import {
 import { BREACH_FRAGMENT_GLSL, BREACH_VERTEX_GLSL, breachUniforms } from '../render/breachScars';
 import { shaderLookGlsl } from '../render/lookTuning';
 import { UB_COMMON, UB_LAMP_LIST, UB_SEE_THROUGH, UB_STREET_LIGHT, after, seeThroughCut, seeThroughKey, replace, useWorldUniforms, worldUniforms } from '../render/shaderLib';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, type Building, type City, type Rect } from './city';
+import { BLOCK_SIZE, type Building, type City, type Rect } from './city';
 import { SHOP_WORDS, SHOP_WORD_MAX, awningSign } from './shopSigns';
 import { pixelInkGlsl, pixelWordsGlsl } from '../render/pixelFont';
 import { AWNING_DEPTH, AWNING_HEIGHT, planBuildings, NEON_ANIM, type BuildingPlan, type NeonAnim, type RoofNeon, type RoofProp, type Side } from './buildingPlans';
 import { DISTRICTS, DISTRICT_STYLES, ROOF_TYPES, type District, type RoofType } from './districts';
-import { LAMP_ARM, LAMP_HEIGHT, generateStreetLamps } from './streetLamps';
+import { LAMP_HEIGHT } from './streetLamps';
 import { planSearchlights } from './searchlights';
-import { planSteamVents } from './steamVents';
-import { STRING_PALETTES, planStringLights, spanHeight, type StringSpan } from './stringLights';
 
 /** Blocks per render chunk along each axis (4 → 256 m chunks, 16 chunks). */
 const CHUNK_BLOCKS = 4;
@@ -37,20 +34,12 @@ const CHUNK_SIZE = CHUNK_BLOCKS * BLOCK_SIZE;
 /** Chunks per side on a map file's city (any size up to the 2 km cap). */
 const MAX_CHUNKS = 8;
 
-/**
- * Where a city's chunks lie and what's drawn besides its buildings: the
- * grid's street lamps, string lights and steam vents and its boundary walls
- * (a map file's lamps are street props and it has no walls).
- */
+/** Where a city's chunks lie (a map's lamps are street props, and it has no walls). */
 export interface CityMeshLayout {
   minX: number;
   minZ: number;
   chunks: number;
-  grid: boolean;
 }
-
-/** The grid city's layout: its 256 m chunks from the corner. */
-const GRID_LAYOUT: CityMeshLayout = { minX: -HALF_EXTENT, minZ: -HALF_EXTENT, chunks: BLOCKS_PER_SIDE / CHUNK_BLOCKS, grid: true };
 
 /** A map file's city: chunks over its buildings' extent. */
 export function graphLayout(buildings: readonly Rect[]): CityMeshLayout {
@@ -63,7 +52,7 @@ export function graphLayout(buildings: readonly Rect[]): CityMeshLayout {
   }
   if (!buildings.length) minX = minZ = maxX = maxZ = 0;
   const chunks = Math.min(MAX_CHUNKS, Math.max(1, Math.ceil(Math.max(maxX - minX, maxZ - minZ) / CHUNK_SIZE)));
-  return { minX, minZ, chunks, grid: false };
+  return { minX, minZ, chunks };
 }
 
 /** Roof colours (sRGB) by roof type; one is picked per building. */
@@ -87,10 +76,7 @@ const PROP_COLOURS: Readonly<Record<RoofProp['kind'], readonly string[]>> = {
   antenna: ['#7f8486'],
   housing: [],
 };
-const LAMP_POST = '#535b5f';
 const HOUSING_GREY = new Color('#8e8c88');
-const LAMP_HEAD = '#ffe2b0';
-const LAMP_GLOW = '#ff9a3c';
 /** A lamp's halo: its size across and its height (setLampHalo finds it by where it hangs). */
 const LAMP_HALO_SIZE = 2.8;
 const LAMP_HALO_Y = LAMP_HEIGHT - 0.12;
@@ -136,7 +122,7 @@ export interface CityMesh {
  * A typical view touches 1–2 chunks: 3 draw calls each once the models are
  * in (the models themselves are a handful of instanced families city-wide).
  */
-export function createCityMesh(city: City, plans: readonly BuildingPlan[] = planBuildings(city), layout: CityMeshLayout = GRID_LAYOUT): CityMesh {
+export function createCityMesh(city: City, plans: readonly BuildingPlan[] = planBuildings(city), layout: CityMeshLayout): CityMesh {
   const root = new Group();
   root.name = 'city';
 
@@ -175,7 +161,6 @@ export function createCityMesh(city: City, plans: readonly BuildingPlan[] = plan
   };
 
   for (const c of fillChunks(city, plans, layout).values()) mount(c);
-  if (layout.grid) root.add(boundaryWallMesh(city, unitBox, propMat));
 
   return {
     root,
@@ -236,7 +221,7 @@ function fillChunks(city: City, plans: readonly BuildingPlan[], layout: CityMesh
   city.buildings.forEach((b, i) => {
     const plan = plans[i];
     const c = chunkFor((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
-    // The station and the hospital (world/civic.ts) are white, their band and doors drawn by the shader (aInfo.z's bits 4-7).
+    // The station and the hospital are white, their band and doors drawn by the shader (aInfo.z's bits 4-7).
     if (b.civic) color.set(CIVIC_WALL);
     else wallColour(b.district, b.tint, color);
     roofColour(plan, roof);
@@ -261,12 +246,6 @@ function fillChunks(city: City, plans: readonly BuildingPlan[], layout: CityMesh
 
   // Lines between the station's and the hospital's forecourt bays.
   for (const bay of [...(city.station?.bays ?? []), ...(city.hospital?.bays ?? [])]) addBayLines(chunkFor(bay.x, bay.z), bay, m);
-  if (layout.grid) {
-    for (const lamp of generateStreetLamps()) addLamp(chunkFor(lamp.x, lamp.z), lamp, m);
-    for (const s of planStringLights(city.seed)) addStringLights(chunkFor((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2), s, m);
-    // Steam vent grates in the roads (the steam is particles at night, render/steamLook.ts).
-    for (const v of planSteamVents(city.seed)) chunkFor(v.x, v.z).add('boxes', m.makeScale(1.0, 0.04, 0.7).setPosition(v.x, 0.0, v.z), color.set('#1d1d22'), [0]);
-  }
   // Searchlight housings on downtown's tallest roofs (the beams are glows, render/look.ts).
   for (const s of planSearchlights(city.buildings, plans)) {
     const c = chunkFor(s.x, s.z);
@@ -540,72 +519,6 @@ function addRoofPool(c: ChunkBuilder, b: Rect & { height: number }, p: Rect, m: 
   c.add('glows', m, color.set('#2bc8de').multiplyScalar(0.3));
 }
 
-/** String-light bulbs: this far apart along a string, this big, and this bright at night (aGlow). */
-const BULB_GAP = 1.6;
-const BULB = 0.17;
-const BULB_GLOW = 1.3;
-const WIRE = '#1c1a22';
-
-/** A string of bulbs across a road (world/stringLights.ts): the sagging wire, the bulbs, a halo round every other one. */
-function addStringLights(c: ChunkBuilder, s: StringSpan, m: Matrix4): void {
-  const color = new Color();
-  const dx = s.x1 - s.x0;
-  const dz = s.z1 - s.z0;
-  const len = Math.hypot(dx, dz);
-  const yaw = Math.atan2(dx, dz);
-  const q = new Quaternion();
-  const e = new Euler();
-  const p0 = new Vector3();
-  const p1 = new Vector3();
-  // The wire: four straight pieces following the sag.
-  const pieces = 4;
-  for (let k = 0; k < pieces; k++) {
-    const t0 = k / pieces;
-    const t1 = (k + 1) / pieces;
-    p0.set(s.x0 + dx * t0, spanHeight(s, t0), s.z0 + dz * t0);
-    p1.set(s.x0 + dx * t1, spanHeight(s, t1), s.z0 + dz * t1);
-    const run = p0.distanceTo(p1);
-    const pitch = Math.asin((p1.y - p0.y) / run);
-    // A box along local +Z, centred between the ends: yawed along the string, pitched to the sag.
-    q.setFromEuler(e.set(-pitch, yaw, 0, 'YXZ'));
-    m.compose(p0.clone().add(p1).multiplyScalar(0.5).setY((p0.y + p1.y) / 2 - 0.02), q, new Vector3(0.04, 0.04, run));
-    c.add('boxes', m, color.set(WIRE), [0]);
-  }
-  const palette = STRING_PALETTES[s.palette];
-  const n = Math.max(2, Math.round(len / BULB_GAP));
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    const x = s.x0 + dx * t;
-    const z = s.z0 + dz * t;
-    const y = spanHeight(s, t) - 0.12;
-    const hex = palette[i % palette.length];
-    m.makeScale(BULB, BULB, BULB).setPosition(x, y, z);
-    c.add('boxes', m, color.set(hex), [BULB_GLOW]);
-    if (i % 2 === 0) {
-      m.makeScale(2.2, 1, 2.2).setPosition(x, y - 0.1, z);
-      c.add('glows', m, color.set(hex).multiplyScalar(0.3));
-    }
-  }
-}
-
-/** A street lamp's stand-in (post, arm, head) and its night halo (kept with the model too). */
-function addLamp(c: ChunkBuilder, lamp: { x: number; z: number; dx: number; dz: number }, m: Matrix4): void {
-  const color = new Color(LAMP_POST);
-  const along = lamp.dx !== 0;
-  c.add('standins', m.makeScale(0.32, 0.45, 0.32).setPosition(lamp.x, 0, lamp.z), color, [0]);
-  c.add('standins', m.makeScale(0.15, LAMP_HEIGHT + 0.1, 0.15).setPosition(lamp.x, 0, lamp.z), color, [0]);
-  const armX = lamp.x + (lamp.dx * LAMP_ARM) / 2;
-  const armZ = lamp.z + (lamp.dz * LAMP_ARM) / 2;
-  m.makeScale(along ? LAMP_ARM : 0.1, 0.1, along ? 0.1 : LAMP_ARM).setPosition(armX, LAMP_HEIGHT + 0.05, armZ);
-  c.add('standins', m, color, [0]);
-  const hx = lamp.x + lamp.dx * LAMP_ARM;
-  const hz = lamp.z + lamp.dz * LAMP_ARM;
-  m.makeScale(along ? 0.62 : 0.34, 0.16, along ? 0.34 : 0.62).setPosition(hx, LAMP_HEIGHT - 0.06, hz);
-  c.add('standins', m, color.set(LAMP_HEAD), [1.6]);
-  m.makeScale(LAMP_HALO_SIZE, 1, LAMP_HALO_SIZE).setPosition(hx, LAMP_HALO_Y, hz);
-  c.add('glows', m, color.set(LAMP_GLOW).multiplyScalar(0.4));
-}
-
 // --- Mesh building ----------------------------------------------------------
 
 class ChunkBuilder {
@@ -667,21 +580,6 @@ function tiltedBox(r: Rect, y0: number, thickness: number, angle: number, out: M
   );
 }
 
-function boundaryWallMesh(city: City, geo: BufferGeometry, mat: Material): InstancedMesh {
-  const walls = city.obstacles.slice(-4);
-  const g = geo.clone();
-  g.setAttribute('aGlow', new InstancedBufferAttribute(new Float32Array(walls.length), 1));
-  const mesh = new InstancedMesh(g, mat, walls.length);
-  const c = new Color('#8f8c86');
-  const m = new Matrix4();
-  walls.forEach((w, i) => {
-    mesh.setMatrixAt(i, boxMatrix(w, 0, 1.4, m));
-    mesh.setColorAt(i, c);
-  });
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.name = 'boundary';
-  return mesh;
-}
 
 // --- Materials ---------------------------------------------------------------
 
@@ -1149,7 +1047,7 @@ void wallSurface(inout vec3 col, inout vec3 glow, vec3 l, float px) {
       col = mix(col, doorC, doorM);
     }
   }
-  // The police station / the hospital (world/civic.ts), as Low Key's: a band round it (blue / red), glass double doors in the middle of the front.
+  // The police station / the hospital, as Low Key's: a band round it (blue / red), glass double doors in the middle of the front.
   int civ = (int(vInfo.z + 0.5) >> 4) & 3;
   if (civ > 0) {
     col = mix(col, civ == 2 ? vec3(0.72, 0.08, 0.1) : vec3(0.1, 0.22, 0.55), ubBand(y, 3.13, 3.57, px));

@@ -20,6 +20,39 @@ import { mulberry32 } from './random';
 import type { StreetProp, StreetPropKind } from './streetProps';
 
 /** What's there already, to keep clear of: a point and the room it takes, m. */
+/** Every kind the lived-in pass places: the rest of the furniture was there first. */
+export const CLUTTER_KINDS: ReadonlySet<StreetPropKind> = new Set<StreetPropKind>([
+  'shrub',
+  'shrub_flower',
+  'hedge',
+  'palmetto',
+  'agave',
+  'potted_plant',
+  'trash_bags',
+  'cardboard_boxes',
+  'pallets',
+  'lawn_flamingo',
+  'cooler',
+  'surfboards',
+  'kayak',
+  'lawn_chairs',
+  'lobster_traps',
+  'bicycle',
+  'stop_sign',
+  'street_sign',
+  'mailbox_post',
+  'yard_sign',
+  'garden_gnome',
+  'bird_bath',
+  'wishing_well',
+  'tyres',
+  'mattress',
+  'milk_crates',
+  'old_sofa',
+  'loose_litter',
+  'old_fridge',
+]);
+
 export interface Taken {
   x: number;
   z: number;

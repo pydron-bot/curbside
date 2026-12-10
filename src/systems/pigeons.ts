@@ -7,7 +7,7 @@
  * away from the scare; new flocks settle somewhere out of view. Pure ambient life: nothing in
  * the game reacts to them. No three.js (render/pigeonMesh.ts draws them).
  */
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, blockSpan, type BlockKind, type Rect } from '../world/city';
+import { type Rect } from '../world/city';
 import { len2 } from '../core/len';
 
 /** Pecking about, flying, or gliding back down to land. */
@@ -82,9 +82,8 @@ export interface PigeonWorld {
   threats: readonly PigeonThreat[];
 }
 
-/** Where pigeons like to be: open ground of parks and plazas, else pavement. */
+/** What the flocks ask of the ground. */
 export interface PigeonGround {
-  kindAt(bx: number, bz: number): BlockKind;
   /** Is there something solid within `r` of (x, z) (a tree trunk, a wall)? */
   blocked(x: number, z: number, r: number): boolean;
 }
@@ -99,7 +98,7 @@ export interface PigeonSpot {
   y?: number;
 }
 
-/** Low Key: spots off its sidewalks in place of the grid city's blocks (null: the grid). */
+/** The map's spots off its sidewalks (world/islandSpots.ts; null: none). */
 let spotFinder: ((x: number, z: number) => PigeonSpot | null) | null = null;
 export function usePigeonSpots(find: ((x: number, z: number) => PigeonSpot | null) | null): void {
   spotFinder = find;
@@ -139,8 +138,6 @@ export const FLAP_SECONDS = 0.25;
 /** Pecking about: walking pace, m/s; how long a peck takes, s. */
 const WALK = 0.45;
 const PECK = 0.32;
-
-const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
 
 export class Pigeons {
   readonly flocks: Flock[] = [];
@@ -414,52 +411,10 @@ export class Pigeons {
     }
   }
 
-  /**
-   * Somewhere to land near (x, z): open ground inside a park or plaza, else
-   * the kerb side of the pavement (clear of the walkers' line).
-   */
+  /** Somewhere to land near (x, z), from the map's spots (usePigeonSpots), if nothing solid stands there. */
   private spotNear(x: number, z: number): PigeonSpot | null {
-    if (spotFinder) {
-      const spot = spotFinder(x, z);
-      return spot && !this.ground.blocked(spot.x, spot.z, 1.2) ? spot : null;
-    }
-    const bx = Math.floor((x + HALF_EXTENT) / BLOCK_SIZE);
-    const bz = Math.floor((z + HALF_EXTENT) / BLOCK_SIZE);
-    if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) return null;
-    // A merged block (round 3): the whole merge, its pavements round the outside.
-    const span = blockSpan(bx, bz);
-    const x0 = -HALF_EXTENT + (span ? span.bx : bx) * BLOCK_SIZE;
-    const z0 = -HALF_EXTENT + (span ? span.bz : bz) * BLOCK_SIZE;
-    const w = span ? span.w * BLOCK_SIZE : BLOCK_SIZE;
-    const h = span ? span.h * BLOCK_SIZE : BLOCK_SIZE;
-    if (this.ground.kindAt(bx, bz) !== 'buildings') {
-      const inset = ROAD_WIDTH / 2 + SIDEWALK + 4;
-      const px = Math.min(x0 + w - inset, Math.max(x0 + inset, x));
-      const pz = Math.min(z0 + h - inset, Math.max(z0 + inset, z));
-      return this.ground.blocked(px, pz, 2.5) ? null : { x: px, z: pz, open: true, alongX: true };
-    }
-    // The pavement edge nearest (x, z), on the kerb side of the walking line.
-    const kerb = WALK_INSET - 0.9;
-    const edges = [
-      { x, z: z0 + kerb, alongX: true },
-      { x, z: z0 + h - kerb, alongX: true },
-      { x: x0 + kerb, z, alongX: false },
-      { x: x0 + w - kerb, z, alongX: false },
-    ];
-    let best = edges[0];
-    let bestD = Infinity;
-    for (const e of edges) {
-      const d = Math.abs(e.alongX ? e.z - z : e.x - x);
-      if (d < bestD) {
-        bestD = d;
-        best = e;
-      }
-    }
-    // Not at a corner (crossings), and nothing solid there.
-    const lo = WALK_INSET + 4;
-    if (best.alongX) best.x = Math.min(x0 + w - lo, Math.max(x0 + lo, best.x));
-    else best.z = Math.min(z0 + h - lo, Math.max(z0 + lo, best.z));
-    return this.ground.blocked(best.x, best.z, 1.2) ? null : { x: best.x, z: best.z, open: false, alongX: best.alongX };
+    const spot = spotFinder?.(x, z) ?? null;
+    return spot && !this.ground.blocked(spot.x, spot.z, 1.2) ? spot : null;
   }
 }
 

@@ -106,7 +106,7 @@ export function placeIslandBusStops(
     const bus = at(lane, s, BUS_OUT);
     const toRoad = bus.heading + Math.PI / 2;
     const facing = Math.atan2(Math.sin(toRoad), Math.cos(toRoad));
-    out.stops.push({ x, z, heading: facing, waitX: wx, waitZ: wz, stopX: bus.x, stopZ: bus.z, stopHeading: bus.heading, dir: 0, ix: 0, iz: 0, lane, laneS: s });
+    out.stops.push({ x, z, heading: facing, waitX: wx, waitZ: wz, stopX: bus.x, stopZ: bus.z, stopHeading: bus.heading, lane, laneS: s });
     out.props.push({ kind: 'bus_shelter', x, z, heading: facing, scale: 1, phase: 0, eastWest: false });
     const sn = Math.sin(facing);
     const cs = Math.cos(facing);

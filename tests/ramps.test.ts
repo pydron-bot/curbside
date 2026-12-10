@@ -1,20 +1,24 @@
-import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SEDAN, VEHICLE_SPECS, createVehicleState, speed, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import { landingDamage } from '../src/systems/damage';
 import { collideVehicleStatic } from '../src/systems/physics';
 import { MIN_AIRTIME, StuntTracker, stuntLabel, stuntPoints, type StuntResult } from '../src/systems/stunts';
-import { BLOCK_SIZE } from '../src/world/city';
+import { LANE_OFFSET, ROAD_WIDTH } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { KICK, KICKER_COUNT, RAMP_COUNT, RAMP_HEIGHT, RAMP_LENGTH, RAMP_SIZES, RAMP_WIDTH, enteringRamp, placeKickers, placeRamps, rampAt, rampSolids, rideRamps, type RampKind } from '../src/world/ramps';
-import { DIR_VEC, LANE_OFFSET, MAX_NODE } from '../src/world/roads';
+import { KICK, RAMP_HEIGHT, RAMP_LENGTH, RAMP_SIZES, RAMP_WIDTH, enteringRamp, rampSolids, rideRamps, type Ramp, type RampKind } from '../src/world/ramps';
 
 const DT = 1 / 60;
 const full = { throttle: 1, steer: 0, handbrake: false };
 
+/** A ramp (or kicker) on the middle of the road along z = 0, east of the crossing at the origin, run up heading east. */
+function rampAt(kind: RampKind = 'ramp'): Ramp {
+  const size = RAMP_SIZES[kind];
+  return { kind, x: ROAD_WIDTH / 2 + 4 + size.length / 2, z: 0, heading: Math.PI / 2, ...size };
+}
+
 /** Drive a car flat out along `ramp`'s line from `runUp` m before it; record the jump. */
 function jump(v0: number, spec = SEDAN, runUp = 30, throttle = 1, kind: RampKind = 'ramp') {
-  const ramp = rampAt(0, 0, 1, kind); // east along z = 0
+  const ramp = rampAt(kind);
   const s = createVehicleState(ramp.x - runUp, 0, ramp.heading);
   s.vx = v0;
   const tracker = new StuntTracker();
@@ -41,42 +45,6 @@ function jump(v0: number, spec = SEDAN, runUp = 30, throttle = 1, kind: RampKind
   }
   return { s, launched, maxY, landing, stunt, launchX, ramp };
 }
-
-describe('ramp placement', () => {
-  const ramps = placeRamps(1337);
-  it('places the full set, the same every game, well apart', () => {
-    expect(ramps).toHaveLength(RAMP_COUNT);
-    expect(placeRamps(1337)).toEqual(ramps);
-    for (let i = 0; i < ramps.length; i++) {
-      for (let j = i + 1; j < ramps.length; j++) {
-        expect(Math.hypot(ramps[i].x - ramps[j].x, ramps[i].z - ramps[j].z)).toBeGreaterThan(150);
-      }
-    }
-    // One a block east of the spawn corner.
-    expect(ramps[0].x).toBeGreaterThan(8);
-    expect(ramps[0].x).toBeLessThan(BLOCK_SIZE / 2);
-    expect(ramps[0].z).toBe(0);
-  });
-
-  it('sits on a road centreline, clear of both traffic lanes and of buildings', () => {
-    const city = theCity();
-    const grid = new StaticGrid(city.obstacles);
-    for (const r of ramps) {
-      const v = DIR_VEC[r.dir];
-      // Across the road: the centreline is a multiple of BLOCK_SIZE.
-      const across = v.x !== 0 ? r.z : r.x;
-      expect(Math.abs(across / BLOCK_SIZE - Math.round(across / BLOCK_SIZE))).toBeLessThan(1e-9);
-      expect(RAMP_WIDTH / 2).toBeLessThan(LANE_OFFSET - 1.2); // a lane car's flank never touches it
-      expect(Math.abs(r.x)).toBeLessThan(MAX_NODE * BLOCK_SIZE);
-      const hw = (v.x !== 0 ? RAMP_LENGTH : RAMP_WIDTH) / 2 + 1;
-      const hd = (v.z !== 0 ? RAMP_LENGTH : RAMP_WIDTH) / 2 + 1;
-      for (const o of grid.near(r.x, r.z, RAMP_LENGTH)) {
-        const overlaps = o.minX < r.x + hw && o.maxX > r.x - hw && o.minZ < r.z + hd && o.maxZ > r.z - hd;
-        expect(overlaps).toBe(false);
-      }
-    }
-  });
-});
 
 describe('riding a ramp', () => {
   it('climbs the slope, launches over the lip and flies a proper jump at speed', () => {
@@ -106,7 +74,7 @@ describe('riding a ramp', () => {
   });
 
   it('is solid from the side and the back', () => {
-    const ramp = rampAt(0, 0, 1);
+    const ramp = rampAt();
     const grid = new StaticGrid(rampSolids([ramp]));
     // Into the back (the lip end) going west.
     const back = createVehicleState(ramp.x + RAMP_LENGTH / 2 + 4, 0, -Math.PI / 2);
@@ -124,7 +92,7 @@ describe('riding a ramp', () => {
   });
 
   it('traffic in its lane drives past without touching it', () => {
-    const ramp = rampAt(0, 0, 1);
+    const ramp = rampAt();
     const grid = new StaticGrid(rampSolids([ramp]));
     const s: VehicleState = createVehicleState(ramp.x - 20, LANE_OFFSET, Math.PI / 2);
     s.vx = 12;
@@ -175,22 +143,11 @@ describe('stunt scoring', () => {
 describe('ramps match their models', () => {
   it('the stunt ramp is the 6 m / 1.6 m model, the kicker 2.5 m / 0.6 m', () => {
     expect([RAMP_LENGTH, RAMP_WIDTH, RAMP_HEIGHT]).toEqual([6, 3.2, 1.6]);
-    const k = rampAt(0, 0, 1, 'kicker');
+    const k = rampAt('kicker');
     expect([k.length, k.width, k.height]).toEqual([2.5, 2.2, 0.6]);
     expect(RAMP_SIZES.kicker.kick).toBeLessThan(KICK);
-  });
-
-  it('kickers sit on inner roads clear of the ramps and of each other', () => {
-    const ramps = placeRamps(1337);
-    const kickers = placeKickers(1337, ramps);
-    expect(kickers).toHaveLength(KICKER_COUNT);
-    expect(placeKickers(1337, ramps)).toEqual(kickers);
-    for (const k of kickers) {
-      expect(k.kind).toBe('kicker');
-      for (const r of ramps) expect(Math.hypot(r.x - k.x, r.z - k.z)).toBeGreaterThan(100);
-      // On the centreline, clear of both lanes.
-      expect(k.width / 2).toBeLessThan(LANE_OFFSET - 1.2);
-    }
+    // On a road's middle, clear of both lanes: a lane car's flank never touches one.
+    for (const r of Object.values(RAMP_SIZES)) expect(r.width / 2).toBeLessThan(LANE_OFFSET - 1.2);
   });
 
   it('a kicker throws a car into a short hop, well below a ramp jump', () => {
@@ -205,7 +162,7 @@ describe('ramps match their models', () => {
 
 describe('a ramp at an angle (Low Key: roads off the axes)', () => {
   const h = 0.6;
-  const ramp = { kind: 'ramp' as const, x: 0, z: 0, dir: 0 as const, heading: h, ...RAMP_SIZES.ramp };
+  const ramp = { kind: 'ramp' as const, x: 0, z: 0, heading: h, ...RAMP_SIZES.ramp };
   const fx = Math.sin(h), fz = Math.cos(h);
 
   it('climbs and launches a car lined up on it', () => {

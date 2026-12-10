@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SAFEHOUSE, placeDocks, placePayphones } from '../src/game/modes/places';
 import { ROAD_WIDTH, SIDEWALK } from '../src/world/city';
 import { StaticGrid, circleVsRect } from '../src/world/collision';
-import { CLUTTER_KINDS } from '../src/world/clutter';
+import { CLUTTER_KINDS } from '../src/world/islandClutter';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { inShop, placeSprayShops, placeStation } from '../src/world/landmarks';
 import { cityMap } from '../src/world/shippedMaps';
@@ -110,7 +110,7 @@ describe('landmark models', () => {
     const sign = landmarks.props.find((p) => p.kind === 'police_sign')!;
     expect(sign.x).toBeCloseTo(st.x);
     expect(st.z - sign.z).toBeGreaterThan(0.5);
-    // On the station's front wall, set back behind its forecourt (world/civic.ts CIVIC_RECESS).
+    // On the station's front wall, set back behind its forecourt.
     expect(st.z - sign.z).toBeLessThan(SIDEWALK + 2.1 + 8);
     const door = landmarks.props.find((p) => p.kind === 'safehouse_door')!;
     expect(door.x).toBe(SAFEHOUSE!.x);

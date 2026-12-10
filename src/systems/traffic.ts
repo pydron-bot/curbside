@@ -13,7 +13,7 @@
  * queue behind each other and go on green; panicking or urgent drivers run
  * the lights. */
 import { CAR_BODY, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
-import { LANE_OFFSET } from '../world/roads';
+import { LANE_OFFSET } from '../world/city';
 import { LEVEL_GAP } from '../world/roadGraph';
 import { TRAITS, type DriverTrait } from './driverTraits';
 import type { LaneRoute } from './laneDriver';

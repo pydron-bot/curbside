@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig, LEAD_CAR, LEAD_FOOT } from '../src/render/cameraRig';
 import { CarBody, applyBody } from '../src/render/fxCarBody';
-import { GrassMap, SkidTrail, driftTint, skidAmount, type SkidInput } from '../src/render/fxDriving';
+import { SkidTrail, driftTint, skidAmount, type SkidInput } from '../src/render/fxDriving';
 import { HitStop, Spring, Trauma, smoothNoise, softClamp } from '../src/render/fxMotion';
 import { FLAG, FRAME, InstanceBuffer, ParticlePool, RAMP, fireColour, rampAlpha } from '../src/render/fxParticles';
 import { WeatherCycle } from '../src/render/fxWeather';
-import { BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
 import { mulberry32 } from '../src/world/random';
 
 const DT = 1 / 60;
@@ -328,20 +327,6 @@ describe('driving effects logic', () => {
     expect(c.r).toBeGreaterThan(c.b + 0.3);
     driftTint(1200, c);
     expect(c.b).toBeGreaterThan(c.g);
-  });
-
-  it('knows park lawns from roads and sidewalks', () => {
-    const city = generateCity(1337);
-    const grass = new GrassMap(city);
-    const park = city.blocks.find((b) => b.kind === 'park')!;
-    const cx = -HALF_EXTENT + (park.bx + 0.5) * BLOCK_SIZE;
-    const cz = -HALF_EXTENT + (park.bz + 0.5) * BLOCK_SIZE;
-    expect(grass.isGrass(cx, cz)).toBe(true);
-    // The road along the block's edge.
-    expect(grass.isGrass(-HALF_EXTENT + park.bx * BLOCK_SIZE + 1, cz)).toBe(false);
-    const built = city.blocks.find((b) => b.kind === 'buildings')!;
-    expect(grass.isGrass(-HALF_EXTENT + (built.bx + 0.5) * BLOCK_SIZE, -HALF_EXTENT + (built.bz + 0.5) * BLOCK_SIZE)).toBe(false);
-    expect(grass.isGrass(1e5, 0)).toBe(false);
   });
 
   it('lays a continuous ribbon: each segment starts where the last ended', () => {

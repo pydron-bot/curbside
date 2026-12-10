@@ -17,14 +17,10 @@ import {
   pastBlocker,
   pickChaseKind,
   raceOdds,
-  raceRoute,
-  routeIndex,
-  routeTurn,
   stepGrip,
 } from '../src/systems/trafficScenes';
 import { SMOKE_AT, FIRE_AT } from '../src/systems/damage';
-import { DIR_VEC, MAX_NODE, dirHeading, type Dir } from '../src/world/roads';
-import { random } from './helpers';
+import { cityHeading } from './helpers';
 
 const DT = 1 / 60;
 const car = (archetype: VehicleArchetype, x: number, z: number, heading: number): VehicleState => ({
@@ -72,38 +68,6 @@ describe('ambient police chases', () => {
 });
 
 describe('street races', () => {
-  it('route through distinct junctions on the map, mostly straight on', () => {
-    const rand = random(4);
-    let straight = 0;
-    let legs = 0;
-    for (let i = 0; i < 50; i++) {
-      const start = { ix: Math.floor(rand() * 9) - 4, iz: Math.floor(rand() * 9) - 4, dir: Math.floor(rand() * 4) as Dir };
-      const route = raceRoute(start.ix, start.iz, start.dir, 6, rand);
-      expect(route.length).toBeGreaterThanOrEqual(3);
-      const seen = new Set([`${start.ix},${start.iz}`]);
-      let prev = start;
-      for (const n of route) {
-        expect(Math.abs(n.ix) <= MAX_NODE && Math.abs(n.iz) <= MAX_NODE).toBe(true);
-        // Each node is one block on from the last, the way it arrives.
-        expect([n.ix - prev.ix, n.iz - prev.iz]).toEqual([DIR_VEC[n.dir].x, DIR_VEC[n.dir].z]);
-        expect(seen.has(`${n.ix},${n.iz}`)).toBe(false);
-        seen.add(`${n.ix},${n.iz}`);
-        if (n.dir === prev.dir) straight++;
-        legs++;
-        prev = n;
-      }
-    }
-    expect(straight / legs).toBeGreaterThan(0.5);
-  });
-
-  it('turn at each node the way the next one arrives, and find nodes on the route', () => {
-    const route = raceRoute(0, 0, 1, 5, random(9));
-    expect(routeTurn(route, 0)).toBe(route[1].dir);
-    expect(routeTurn(route, route.length - 1)).toBeNull();
-    expect(routeIndex(route, route[2].ix, route[2].iz)).toBe(2);
-    expect(routeIndex(route, 99, 99)).toBe(-1);
-  });
-
   it('run far more often at night', () => {
     expect(raceOdds(1)).toBe(1);
     expect(raceOdds(23)).toBe(1);
@@ -141,7 +105,7 @@ describe('double-parked trucks', () => {
 
   it('let a queued driver round only with the oncoming lane clear', () => {
     // Heading east (dir 1) along z = 0: our lane at z = +4, the oncoming one at z = -4.
-    const h = dirHeading(1);
+    const h = cityHeading(1);
     const truck = car('garbage_truck', 40, DOUBLE_PARK_OFFSET, h);
     const me = car('sedan', 30, 4, h);
     expect(canPassAround(me, truck, [truck, me], 2 * VEHICLE_BODIES.garbage_truck.reach)).toBe(true);

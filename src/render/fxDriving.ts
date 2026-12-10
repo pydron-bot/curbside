@@ -2,18 +2,17 @@
  * Driving effects, per car, every frame: skid marks from the rear wheels when
  * a car slides, handbrakes, brakes hard or spins its wheels; tyre smoke on a
  * real slide (the player's drift smoke warms from white through gold to
- * pink as the drift's points pile up); dust off grass; wind streaks past the
+ * pink as the drift's points pile up); wind streaks past the
  * player's car at speed; and smoke, flames, embers and a flickering fire glow
  * from damaged and burning cars; black streaks from tyres burst on a stinger
  * and sparks off the rims after. Also runs each car's body motion
- * (fxCarBody.ts). The decision logic (skidAmount, driftTint, isGrass) is
+ * (fxCarBody.ts). The decision logic (skidAmount, driftTint) is
  * pure and unit-tested.
  */
 import { worldUniforms } from './shaderLib';
 import { VEHICLE_SPECS, forwardSpeed, lateralSpeed, speed, type VehicleArchetype, type VehicleControls } from '../entities/vehicle';
 import type { Vehicle } from '../game/population';
 import { damageStage } from '../systems/damage';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type City, type Rect } from '../world/city';
 import type { Effects } from './effects';
 import { RAMP_HEIGHT, RAMP_LENGTH } from '../world/ramps';
 import { CarBody, applyBody } from './fxCarBody';
@@ -117,37 +116,6 @@ export function driftTint(points: number, out: { r: number; g: number; b: number
   out.b = 0.36 + (0.78 - 0.36) * k;
 }
 
-/** Grass lots (parks) by block, for dust under the wheels. */
-export class GrassMap {
-  private readonly park = new Uint8Array(BLOCKS_PER_SIDE * BLOCKS_PER_SIDE);
-  /** Merged parks' lawns (round 3), by block: their whole interior. */
-  private readonly merged = new Map<number, Rect>();
-
-  constructor(city: Pick<City, 'blocks'>) {
-    for (const b of city.blocks) {
-      if (b.kind !== 'park') continue;
-      this.park[b.bz * BLOCKS_PER_SIDE + b.bx] = 1;
-      if (b.merge) this.merged.set(b.bz * BLOCKS_PER_SIDE + b.bx, b.interior);
-    }
-  }
-
-  /** Is (x, z) on a park's lawn (inside the sidewalks)? */
-  isGrass(x: number, z: number): boolean {
-    const gx = x + HALF_EXTENT;
-    const gz = z + HALF_EXTENT;
-    const bx = Math.floor(gx / BLOCK_SIZE);
-    const bz = Math.floor(gz / BLOCK_SIZE);
-    if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) return false;
-    if (!this.park[bz * BLOCKS_PER_SIDE + bx]) return false;
-    const m = this.merged.size > 0 ? this.merged.get(bz * BLOCKS_PER_SIDE + bx) : undefined;
-    if (m) return x > m.minX && x < m.maxX && z > m.minZ && z < m.maxZ;
-    const inset = ROAD_WIDTH / 2 + SIDEWALK;
-    const lx = gx - bx * BLOCK_SIZE;
-    const lz = gz - bz * BLOCK_SIZE;
-    return lx > inset && lx < BLOCK_SIZE - inset && lz > inset && lz < BLOCK_SIZE - inset;
-  }
-}
-
 /** One rear wheel's ribbon: continues from where the last segment ended so joints don't overlap. */
 export class SkidTrail {
   private active = false;
@@ -218,7 +186,6 @@ interface CarFx {
   /** Fractional particles owed (emission at a rate, frame-rate independent). */
   smokeDebt: number;
   fireDebt: number;
-  dustDebt: number;
   /** Spray thrown up off a wet road, owed. */
   sprayDebt: number;
   /** Accel along the car (from the body's velocity tracking), m/s². */
@@ -250,18 +217,12 @@ export class DrivingFx {
     k: new Float32Array(MAX_FIRE_GLOWS),
   };
   private readonly cars = new Map<Vehicle, CarFx>();
-  private readonly grass: GrassMap;
   private readonly tint = { r: 0.78, g: 0.78, b: 0.78 };
   private readonly skid: SkidInput = { slip: 0, speed: 0, forward: 0, accel: 0, handbrake: false, throttle: 0 };
   private streakDebt = 0;
   private time = 0;
 
-  constructor(
-    private readonly fx: Effects,
-    city: Pick<City, 'blocks'>,
-  ) {
-    this.grass = new GrassMap(city);
-  }
+  constructor(private readonly fx: Effects) {}
 
   /** This car's body (created on first use), for impacts and blasts. */
   body(v: Vehicle): CarBody {
@@ -356,19 +317,6 @@ export class DrivingFx {
           rec.smokeDebt -= 1;
           const side = Math.random() < 0.5;
           this.fx.tyreSmoke(side ? lx : qx, side ? lz : qz, s.vx, s.vz, Math.min(1, amount + heat * 0.5), this.tint.r, this.tint.g, this.tint.b);
-        }
-      }
-      if (sp > 4 && this.grass.isGrass(rx, rz)) {
-        rec.dustDebt += dt * Math.min(30, sp * 1.2) * scale;
-        while (rec.dustDebt >= 1) {
-          rec.dustDebt -= 1;
-          const side = Math.random() < 0.5;
-          const i = this.fx.puff(side ? lx : qx, 0.3, side ? lz : qz, 0.46, 0.6, 2.4 + sp * 0.04, 0.5, -s.vx * 0.15, 0.7, -s.vz * 0.15, 1.1);
-          if (i >= 0) {
-            this.fx.soft.r[i] = 0.47;
-            this.fx.soft.g[i] = 0.39;
-            this.fx.soft.b[i] = 0.27;
-          }
         }
       }
       // Wet road: spray off the rear tyres, more the faster and wetter (worldUniforms.uWetness).
@@ -523,7 +471,7 @@ export class DrivingFx {
   private record(v: Vehicle): CarFx {
     let rec = this.cars.get(v);
     if (!rec) {
-      rec = { body: new CarBody(), left: new SkidTrail(), right: new SkidTrail(), smokeDebt: 0, fireDebt: 0, dustDebt: 0, sprayDebt: 0, accel: 0, svF: 0, rim: -1 };
+      rec = { body: new CarBody(), left: new SkidTrail(), right: new SkidTrail(), smokeDebt: 0, fireDebt: 0, sprayDebt: 0, accel: 0, svF: 0, rim: -1 };
       this.cars.set(v, rec);
     }
     return rec;

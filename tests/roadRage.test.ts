@@ -25,8 +25,7 @@ import { driverFor, type Obstacle } from '../src/systems/traffic';
 import type { DriverTrait } from '../src/systems/driverTraits';
 import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { dirHeading, lanePoint } from '../src/world/roads';
-import { random } from './helpers';
+import { cityHeading, cityLane, random } from './helpers';
 
 const DT = 1 / 60;
 
@@ -175,8 +174,8 @@ function world(seed = 3, x = 9.5, z = 40) {
   const car = (along: number, trait: DriverTrait = 'normal', speed = 10, archetype: VehicleArchetype = 'sedan'): Vehicle => {
     const v = population.takeVehicle(archetype, '#888');
     v.police = false;
-    const p = lanePoint(0, -1, 0, along);
-    Object.assign(v.sim, createVehicleState(p.x, p.z, dirHeading(0)));
+    const p = cityLane(0, -1, 0, along);
+    Object.assign(v.sim, createVehicleState(p.x, p.z, cityHeading(0)));
     v.sim.vx = Math.sin(v.sim.heading) * speed;
     v.sim.vz = Math.cos(v.sim.heading) * speed;
     Object.assign(v.prev, v.sim);

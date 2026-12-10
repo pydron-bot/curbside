@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { HELI_FROM, SPOT_RADIUS, stepHelicopter, type Helicopter } from '../src/systems/helicopter';
 import { createVehicleState } from '../src/entities/vehicle';
 import type { CrowdPed, Vehicle } from '../src/game/population';
-import { PoliceForce, SPAWN_RANGE, policeSpawnPoint, roadblockSpot, stationSpawnPoint, type PoliceContext } from '../src/systems/police';
+import { PoliceForce, SPAWN_RANGE, policeSpawnPoint, stationSpawnPoint, type PoliceContext } from '../src/systems/police';
 import { placeStation } from '../src/world/landmarks';
 import { createDamage } from '../src/systems/damage';
 import { lineOfSight, sees } from '../src/systems/sight';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, type Rect } from '../src/world/city';
+import { BLOCK_SIZE, ROAD_WIDTH, type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -146,31 +146,6 @@ describe('a car that can\'t get any nearer', () => {
     const police = run(true, 8);
     expect(police.units.length).toBeGreaterThan(0);
     expect(police.units.every((u) => u.officers.length === 0)).toBe(true);
-  });
-});
-
-describe('roadblocks', () => {
-  it('blocks the road ahead of a car speeding along it, out of view, mid-block', () => {
-    const spot = roadblockSpot(0, 100, 0, -30, viewAround(0, 100))!;
-    expect(spot).not.toBeNull();
-    expect(spot.dirZ).toBe(-1);
-    for (const c of spot.cars) {
-      expect(Math.abs(c.x)).toBeLessThan(ROAD_WIDTH / 2);
-      expect(c.z).toBeLessThan(100 - 90);
-      // Across the road: the car points along x (± a slight angle).
-      expect(Math.abs(Math.sin(c.heading))).toBeGreaterThan(0.9);
-    }
-    // Mid-block, not in a junction.
-    const z = spot.cars[0].z;
-    const fromJunction = Math.abs(z - Math.round(z / BLOCK_SIZE) * BLOCK_SIZE);
-    expect(fromJunction).toBeGreaterThan(20);
-  });
-
-  it('not when slow, driving diagonally, off the road or about to leave the city', () => {
-    expect(roadblockSpot(0, 100, 0, -6, viewAround(0, 100))).toBeNull();
-    expect(roadblockSpot(0, 100, 20, -20, viewAround(0, 100))).toBeNull();
-    expect(roadblockSpot(30, 100, 0, -30, viewAround(30, 100))).toBeNull();
-    expect(roadblockSpot(0, -HALF_EXTENT + 60, 0, -30, viewAround(0, -HALF_EXTENT + 60))).toBeNull();
   });
 });
 

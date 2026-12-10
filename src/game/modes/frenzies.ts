@@ -8,10 +8,6 @@
  */
 import type { GameEvent } from '../../core/events';
 import type { WeaponKind } from '../../systems/weapons';
-import type { MapEdits, SpotEdit } from '../../world/mapEdits';
-import { ACTIVE_MAP } from '../../world/shippedMap';
-import { addedSpots } from '../../world/spotEdits';
-import { FRENZY_DEFAULTS, NEEDS_CAR_GOALS, frenzyTitle } from './frenzyLimits';
 import { content } from '../content';
 
 export type FrenzyGoal = 'knockdown' | 'wreck' | 'drift' | 'nearMiss' | 'carjack' | 'hitAndRun' | 'smash' | 'combo';
@@ -37,28 +33,8 @@ export const FRENZY_COUNTDOWN = 3;
 /** The map's own frenzies (its content), in its order; the City's eight. */
 export const FRENZIES: readonly FrenzyDef[] = content().frenzies.map(({ x: _x, z: _z, ...def }) => def);
 
-/** A frenzy the map edits add (an `add: 'frenzy'` spot): its spot's id, the spec's goal, target, time and gift; needsCar and the title follow from the goal. */
-export function customFrenzy(s: Pick<SpotEdit, 'id' | 'frenzy'>): FrenzyDef {
-  const f = s.frenzy ?? { goal: 'knockdown' as const, ...FRENZY_DEFAULTS.knockdown };
-  return {
-    id: s.id,
-    title: frenzyTitle(f.goal, f.target),
-    goal: f.goal,
-    target: f.target,
-    seconds: f.seconds,
-    ...(NEEDS_CAR_GOALS.has(f.goal) ? { needsCar: true } : {}),
-    ...(f.gift ? { gift: f.gift } : {}),
-  };
-}
-
-/** Every frenzy on a map: its content's, then the ones the City's edits add (by id). Everything that counts frenzies reads this. */
-export function frenzyList(edits: MapEdits = ACTIVE_MAP): readonly FrenzyDef[] {
-  const added = addedSpots(edits, 'frenzy');
-  return added.length === 0 ? FRENZIES : [...FRENZIES, ...added.map(customFrenzy)];
-}
-
-/** The frenzies on the map this page plays. */
-export const ACTIVE_FRENZIES: readonly FrenzyDef[] = frenzyList();
+/** The frenzies on the map this page plays (everything that counts frenzies reads this). */
+export const ACTIVE_FRENZIES: readonly FrenzyDef[] = FRENZIES;
 
 /**
  * How much a bus event counts toward `goal`: 1 per knockdown / wreck /

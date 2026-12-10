@@ -327,7 +327,7 @@ scene.add(new RampMesh(ramps, look).mesh);
 const stunts = new StuntTracker();
 expose('stunts', stunts);
 /** Pigeon flocks on plazas, parks and pavements that scatter at cars, runners and gunfire (one draw call). */
-const pigeons = new PigeonLook(scene, look, city, collision, events, mulberry32((Date.now() ^ 0x5eed) >>> 0));
+const pigeons = new PigeonLook(scene, look, collision, events, mulberry32((Date.now() ^ 0x5eed) >>> 0));
 expose('pigeons', pigeons);
 /** Seagulls wheeling over the docks' shore (Low Key's piers) by day (one draw call while any is in view). */
 const gulls = new GullLook(scene, look, city.seed, world.gulls);
@@ -1932,7 +1932,7 @@ const moment = new MomentCard(document.getElementById('wasted')!, {
 });
 /** The best-moment picture: best (the life's stamp), picture, copyMs, encodeMs, holding. */
 expose('moment', moment);
-const radar = new Radar(document.body, city, { vehicles, pickups, crowd: population.crowd });
+const radar = new Radar(document.body, { vehicles, pickups, crowd: population.crowd });
 expose('radar', radar);
 // Where the ambulances go.
 radar.setBlip('hospital', { x: cityLife.hospital.x, z: cityLife.hospital.z, kind: 'friend', icon: '+', size: 6 });
@@ -2456,7 +2456,7 @@ mountTestCorner(
   audio,
   () =>
     (testMenuLoad ??= import('./ui/testMenu').then(({ buildTestMenu }) =>
-      buildTestMenu(testTools, frontDoor, audio, city, {
+      buildTestMenu(testTools, frontDoor, audio, {
         resume: () => setPaused(false),
         showFocus: () => input.lastDevice !== 'touch',
         at: () => player.position,

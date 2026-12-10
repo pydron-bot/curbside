@@ -17,12 +17,11 @@
  * No three.js: presentation (sirens, light bars, radar, helicopter) reads
  * the state each frame.
  */
-import { roadRules } from '../world/roadRules';
 import type { BodyKind } from '../game/bodies';
 import type { Outfit } from '../render/characterModel';
 import { VEHICLE_HEALTH, speed, type VehicleArchetype, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import type { CrowdPed, Vehicle } from '../game/population';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, type Rect } from '../world/city';
+import { type Rect } from '../world/city';
 import type { StaticGrid } from '../world/collision';
 import { carsTouching } from './arrest';
 import { HELI_FROM, HELI_GONE, HELI_REFUEL, HELI_SHIFT, HELI_SPAWN, stepHelicopter, type Helicopter } from './helicopter';
@@ -1056,51 +1055,11 @@ export interface RoadblockSpot {
 }
 
 type Spotter = (px: number, pz: number, vx: number, vz: number, view: Rect) => RoadblockSpot | null;
-let spotRoadblock: Spotter = roadblockSpot;
-/** Another map's roads (Low Key: systems/graphRoadblock.ts); null for the grid's. */
-export function useRoadblocks(spotter: Spotter | null): void {
-  spotRoadblock = spotter ?? roadblockSpot;
-}
-
-/**
- * Where to block the road the player is speeding along: mid-block, 120-170 m
- * ahead (out of view), cars across the lanes in a staggered line. Null when
- * they're slow, not clearly on a road along an axis, or near the city edge.
- */
-export function roadblockSpot(px: number, pz: number, vx: number, vz: number, view: Rect): RoadblockSpot | null {
-  const sp = len2(vx, vz);
-  if (sp < 10) return null;
-  const alongX = Math.abs(vx) > 2 * Math.abs(vz);
-  const alongZ = Math.abs(vz) > 2 * Math.abs(vx);
-  if (!alongX && !alongZ) return null;
-  // The road line they're on.
-  const line = Math.round((alongX ? pz : px) / BLOCK_SIZE) * BLOCK_SIZE;
-  if (Math.abs((alongX ? pz : px) - line) > ROAD_WIDTH / 2 + 1) return null;
-  const sign = Math.sign(alongX ? vx : vz);
-  const pos = alongX ? px : pz;
-  for (const ahead of [140, 170, 120]) {
-    const mid = (Math.floor((pos + sign * ahead) / BLOCK_SIZE) + 0.5) * BLOCK_SIZE;
-    if (Math.abs(mid) > HALF_EXTENT - BLOCK_SIZE / 2) continue;
-    if ((mid - pos) * sign < 90) continue;
-    const x = alongX ? mid : line;
-    const z = alongX ? line : mid;
-    if (inView(x, z, view, 12)) continue;
-    // Not on a road the map closed (its barriers are there already).
-    const k = Math.floor(mid / BLOCK_SIZE);
-    const l = Math.round(line / BLOCK_SIZE);
-    if (alongX ? roadRules().isClosed(k, l, k + 1, l) : roadRules().isClosed(l, k, l, k + 1)) continue;
-    const dirX = alongX ? sign : 0;
-    const dirZ = alongX ? 0 : sign;
-    // Across the road (heading along the perpendicular), staggered a little.
-    const across = alongX ? 0 : Math.PI / 2;
-    const cars = [-2.6, 2.6, 6.4].map((off, i) => ({
-      x: x + (alongX ? i * 2.5 * sign : off),
-      z: z + (alongX ? off : i * 2.5 * sign),
-      heading: across + (i % 2 ? 0.25 : -0.25),
-    }));
-    return { dirX, dirZ, cars };
-  }
-  return null;
+/** Until a map's installed (game/graphWorldHooks.ts), no roadblocks. */
+let spotRoadblock: Spotter = () => null;
+/** The map's roads' roadblocks (systems/graphRoadblock.ts). */
+export function useRoadblocks(spotter: Spotter): void {
+  spotRoadblock = spotter;
 }
 
 /** The heat no longer calls for this unit (its crew-wait clock starts now). */

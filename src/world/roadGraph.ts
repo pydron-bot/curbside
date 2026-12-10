@@ -1,11 +1,10 @@
 /**
  * A road network of any shape: junctions (nodes) joined by roads (edges)
- * whose centrelines are smooth curves, sampled into polylines. The grid
- * city's roads (world/roads.ts) are the special case of straight edges
- * meeting at right angles; Low Key's island is built on this directly.
+ * whose centrelines are smooth curves, sampled into polylines: every map
+ * (The City, Low Key) is built on this.
  *
- * Conventions match roads.ts: world x/z, traffic drives on the right, the
- * right of travel along unit tangent (tx, tz) is (-tz, tx).
+ * Conventions: world x/z, traffic drives on the right, the right of travel
+ * along unit tangent (tx, tz) is (-tz, tx).
  *
  * A *lane* is a direction along an edge: `lane = edge * 2 + back`, where
  * `back` is 0 for a→b and 1 for b→a. A lane's distance `s` runs from 0 at

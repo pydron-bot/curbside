@@ -7,12 +7,11 @@
  * (islandPaving.ts). A MeshLambertMaterial underneath, so sun, shadows, fog
  * and the street lamps work as on the city's ground.
  */
-import { ClampToEdgeWrapping, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RGFormat, UnsignedByteType } from 'three';
+import { ClampToEdgeWrapping, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RGFormat, RedFormat, UnsignedByteType } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import type { IslandField } from '../../world/islandField';
 import type { UrbanZone } from '../../world/cityLots';
 import type { Rect } from '../../world/city';
-import { contactShadows } from '../../world/ground';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import { CITY_LOT_GLSL } from './cityLotGlsl';
 
@@ -310,3 +309,47 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   return mix(c, sea, seaK);
 }
 `;
+
+/**
+ * Soft darkening around building footprints (contact shadow / alley gloom),
+ * baked once over the square from (minX, minZ), `size` m across, at n × n
+ * texels: footprints rasterised and box-blurred three times (≈ a Gaussian
+ * of ~1.5 m). Independent of the sun, so it works at night and on the
+ * 'low' tier with no shadow map.
+ */
+export function contactShadows(rects: readonly Rect[], minX: number, minZ: number, size: number, n: number): DataTexture {
+  const scale = n / size;
+  const a = new Float32Array(n * n).fill(1);
+  for (const b of rects) {
+    const x0 = Math.max(0, Math.round((b.minX - minX) * scale));
+    const x1 = Math.min(n, Math.round((b.maxX - minX) * scale));
+    const z0 = Math.max(0, Math.round((b.minZ - minZ) * scale));
+    const z1 = Math.min(n, Math.round((b.maxZ - minZ) * scale));
+    for (let z = z0; z < z1; z++) a.fill(0, z * n + x0, z * n + x1);
+  }
+  const tmp = new Float32Array(n * n);
+  for (let pass = 0; pass < 3; pass++) {
+    boxBlur(a, tmp, n, 1, n); // rows
+    boxBlur(tmp, a, n, n, 1); // columns
+  }
+  const data = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i++) data[i] = Math.round(a[i] * 255);
+  const tex = new DataTexture(data, n, n, RedFormat, UnsignedByteType);
+  tex.minFilter = tex.magFilter = LinearFilter;
+  tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Radius-1 box blur along one axis: `step` between neighbours, `lineStep` between lines. */
+function boxBlur(src: Float32Array, dst: Float32Array, n: number, step: number, lineStep: number): void {
+  for (let line = 0; line < n; line++) {
+    const base = line * lineStep;
+    for (let i = 0; i < n; i++) {
+      const at = base + i * step;
+      const l = i > 0 ? src[at - step] : src[at];
+      const r = i < n - 1 ? src[at + step] : src[at];
+      dst[at] = (l + src[at] + r) / 3;
+    }
+  }
+}

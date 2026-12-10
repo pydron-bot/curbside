@@ -13,7 +13,6 @@ import type { SprayShop } from './landmarks';
 import { pickKind, type Pickup, type PickupKind } from './pickups';
 import { RAMP_SIZES, type Ramp, type RampKind } from './ramps';
 import { mulberry32 } from './random';
-import { DIRS, dirHeading, type Dir } from './roads';
 import type { Pose } from './roadGraph';
 
 export interface IslandExtras {
@@ -115,7 +114,7 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
     for (const p of spots) {
       if (n >= count) break;
       if (!far(p.x, p.z, spacing)) continue;
-      ramps.push({ kind, x: p.x, z: p.z, dir: nearestDir(p.heading), heading: p.heading, ...RAMP_SIZES[kind] });
+      ramps.push({ kind, x: p.x, z: p.z, heading: p.heading, ...RAMP_SIZES[kind] });
       n++;
     }
   }
@@ -123,7 +122,7 @@ export function placeIslandExtras(island: LowKeyIsland, wet: (x: number, z: numb
   const pier = island.piers.filter((p) => p.width >= 3 && p.length >= 25).sort((a, b) => b.length - a.length)[0];
   if (pier) {
     const along = pier.length - RAMP_SIZES.ramp.length / 2 - 1;
-    ramps.push({ id: 'pier-ramp', kind: 'ramp', x: pier.x + Math.sin(pier.rot) * along, z: pier.z + Math.cos(pier.rot) * along, dir: nearestDir(pier.rot), heading: pier.rot, ...RAMP_SIZES.ramp });
+    ramps.push({ id: 'pier-ramp', kind: 'ramp', x: pier.x + Math.sin(pier.rot) * along, z: pier.z + Math.cos(pier.rot) * along, heading: pier.rot, ...RAMP_SIZES.ramp });
   }
   // The pier's jump is the wooden pier_ramp model (the same footprint and lip as `ramp`).
   for (const r of ramps) props.push({ kind: r.id === 'pier-ramp' ? 'pier_ramp' : r.kind, x: r.x, z: r.z, y: 0, heading: r.heading, sx: 1, sy: 1, sz: 1 });
@@ -182,10 +181,6 @@ export function inRect(o: Rect, x: number, z: number, r: number): boolean {
   const c = Math.cos(b.rot);
   // Across is (c, −s), along the facing (s, c).
   return Math.abs(dx * c - dz * s) <= b.hx + r && Math.abs(dx * s + dz * c) <= b.hz + r;
-}
-
-function nearestDir(heading: number): Dir {
-  return DIRS.reduce((a, d) => (Math.abs(wrap(heading - dirHeading(d))) < Math.abs(wrap(heading - dirHeading(a))) ? d : a));
 }
 
 function wrap(a: number): number {

@@ -137,7 +137,7 @@ export class FxDirector {
   private readonly reduced: MediaQueryList | null;
 
   constructor(private readonly d: FxDeps) {
-    this.driving = new DrivingFx(d.effects, d.city);
+    this.driving = new DrivingFx(d.effects);
     this.overlay = new FxOverlay(d.overlayParent);
     d.scene.add(this.rain.mesh);
     d.look.addGlowSource((glows, view) => this.drawGlows(glows, view));

@@ -13,10 +13,10 @@ import {
   formatRaceTime,
   raceMedal,
 } from '../src/game/modes/races';
-import { BLOCK_SIZE } from '../src/world/city';
-import { MAX_NODE } from '../src/world/roads';
+import { BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
 
 const city = theCity();
+const MAX_NODE = HALF_EXTENT / BLOCK_SIZE;
 /** A point's crossing on the grid (the City's checkpoints are on them), or null between. */
 const crossing = ([x, z]: readonly [number, number]): [number, number] | null => {
   const ix = x / BLOCK_SIZE;

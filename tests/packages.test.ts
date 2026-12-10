@@ -1,8 +1,6 @@
 import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_COUNT, PACKAGE_PERKS, PACKAGE_SPOTS, generatePackages, interiorAround, perkFor, placePackages, wayOut } from '../src/game/modes/packages';
-import { NO_EDITS } from '../src/world/mapEdits';
-import { generateCity } from '../src/world/city';
+import { PACKAGE_COUNT, PACKAGE_PERKS, PACKAGE_SPOTS, perkFor, placePackages } from '../src/game/modes/packages';
 
 describe('hidden packages', () => {
   const city = theCity();
@@ -22,11 +20,10 @@ describe('hidden packages', () => {
     expect(pkgs.some((p) => p.where === 'plaza')).toBe(true);
   });
 
-  it('never inside anything, and reachable on foot', () => {
+  it('never inside anything', () => {
     for (const p of pkgs) {
       const blocked = city.obstacles.some((o) => p.x > o.minX - 0.5 && p.x < o.maxX + 0.5 && p.z > o.minZ - 0.5 && p.z < o.maxZ + 0.5);
       expect(blocked, `package ${p.index}`).toBe(false);
-      if (p.where === 'alley') expect(wayOut(p.x, p.z, interiorAround(p.x, p.z), city.obstacles), `package ${p.index}`).toBe(true);
     }
   });
 
@@ -45,14 +42,3 @@ describe('hidden packages', () => {
   });
 });
 
-describe('the grid generator', () => {
-  it('made the fixed list: its places for the unedited core city', () => {
-    const pkgs = generatePackages(generateCity(1337));
-    PACKAGE_SPOTS.forEach(([x, z, where], i) => {
-      expect(x).toBeCloseTo(pkgs[i].x, 1);
-      expect(z).toBeCloseTo(pkgs[i].z, 1);
-      expect(where).toBe(pkgs[i].where);
-    });
-    expect(placePackages(NO_EDITS).map((p) => [p.x, p.z])).toEqual(PACKAGE_SPOTS.map(([x, z]) => [x, z]));
-  });
-});
