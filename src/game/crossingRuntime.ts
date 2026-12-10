@@ -10,7 +10,8 @@
  * armour, weapons, score, nitro, hour and weather, and the wanted level a
  * star down with units coming in off the bridge behind. The world holds
  * still under the mist until the far map's models are in, then the mist
- * thins as they drive out of it.
+ * thins as they drive out of it. Mid-job the same mist turns them round
+ * instead: they come out of it heading back in.
  */
 import { Color, type ColorRepresentation } from 'three';
 import { VEHICLE_SPECS, createVehicleState, forwardSpeed, type VehicleArchetype } from '../entities/vehicle';
@@ -55,11 +56,11 @@ const HOLD_MAX = 4;
 const OPEN_TIME = 0.9;
 /** Police come in off the bridge (not the station) this long after arriving, s, while the mist hides it or it's off screen. */
 const ENTRY_FOR = 24;
-/** Where they come in: these far from the road's end, a little in from the centreline (the lane in), m. Tried in turn: traffic turning at the end can block one. */
+/** Where they come in: these far in from the cut, a little in from the centreline (the lane in), m. Tried in turn: traffic coming in can block one. */
 const ENTRY_AT = [12, 18, 24, 30] as const;
 /** Not on top of the player (stopped on the bridge, or back toward the end): this far off at least, m. */
 const ENTRY_CLEAR = 22;
-/** The "finish the job" line once per approach, within this of the crossing, m. */
+/** The "finish the job" line once per approach, within this of the cut, m. */
 const BUSY_NOTICE_AT = 70;
 
 export interface CrossingDeps {
@@ -169,7 +170,7 @@ export class Crossing {
   /**
    * The mist where the player is (0 off every linked road), and through it
    * the crossing. Not while something's on (a job, a race, a fare): the
-   * bridge waits, with a line saying so.
+   * bridge waits, with a line saying so, and the mist turns them round.
    */
   private bank(): number {
     const d = this.d;
@@ -181,14 +182,14 @@ export class Crossing {
       if (!s) continue;
       d.mist.setNight(d.night());
       const free = d.progress.freeRoam && !d.progress.busy;
-      if (!free) {
-        if (s.d < BUSY_NOTICE_AT && !this.told) {
-          this.told = true;
-          d.notice(`THE BRIDGE TO ${d.name(road.to)} CAN WAIT · FINISH THIS FIRST`);
-        }
-        return 0;
+      if (!free && s.d < BUSY_NOTICE_AT && !this.told) {
+        this.told = true;
+        d.notice(`THE BRIDGE TO ${d.name(road.to)} CAN WAIT · FINISH THIS FIRST`);
       }
-      if (s.d <= CROSS_AT && this.phase === 'roam') this.cross(road, s);
+      if (s.d <= CROSS_AT && this.phase === 'roam') {
+        if (free) this.cross(road, s);
+        else this.turnBack(road, s);
+      }
       return mistAt(s.d);
     }
     this.told = false;
@@ -246,6 +247,36 @@ export class Crossing {
     d.progress.frozen = true;
     d.mist.setNight(d.night());
     d.mist.card(`LEAVING ${d.name(d.world)}`, d.name(road.to));
+  }
+
+  /**
+   * Busy, through the mist: turned round out of sight, they come out of it
+   * ARRIVE_AT in, heading back in at the same speed (a U-turn into the
+   * other lane), and the mist thins as on arriving.
+   */
+  private turnBack(road: CrossingRoad, s: RoadSpot): void {
+    const d = this.d;
+    const p = d.player;
+    const v = p.driving;
+    const spot = pointIn(road, ARRIVE_AT, s.lateral);
+    const heading = spot.heading + turnFromRoad(v ? v.sim.heading : p.ped.heading, s.ox, s.oz);
+    if (v) {
+      const speed = Math.abs(forwardSpeed(v.sim));
+      Object.assign(v.sim, createVehicleState(spot.x, spot.z, heading));
+      v.sim.vx = Math.sin(heading) * speed;
+      v.sim.vz = Math.cos(heading) * speed;
+      Object.assign(v.prev, v.sim);
+      p.ped.x = spot.x;
+      p.ped.z = spot.z;
+    } else {
+      const speed = Math.hypot(p.ped.vx, p.ped.vz);
+      Object.assign(p.ped, { x: spot.x, z: spot.z, heading, vx: Math.sin(heading) * speed, vz: Math.cos(heading) * speed });
+      Object.assign(p.prev, p.ped);
+    }
+    this.phase = 'opening';
+    this.t = 0;
+    d.snapCamera(spot.x, spot.z);
+    d.notice('THE MIST TURNS YOU BACK');
   }
 
   /**
