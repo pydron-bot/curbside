@@ -1314,7 +1314,7 @@ take(*lodge_at, 14)
 for side in (-9, 9):
     x, z = at(L - 38, side)
     parking.append({"x": round(x, 2), "z": round(z, 2), "heading": round(facing(lnx, lnz), 4)})
-for side in (-11, -13.5):
+for side in (-11, -15.5):
     x, z = at(L - 16, side)
     parking.append({"x": round(x, 2), "z": round(z, 2), "heading": round(facing(-lnx, -lnz), 4), "archetype": "snowmobile"})
 for d in (4, 30, 56, 82):

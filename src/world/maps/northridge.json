@@ -1069,7 +1069,7 @@
     {"x":-917.44,"z":148.49,"heading":-1.7686},
     {"x":-913.9,"z":130.84,"heading":-1.7686},
     {"x":-939.41,"z":146.13,"heading":1.373,"archetype":"snowmobile"},
-    {"x":-939.9,"z":148.58,"heading":1.373,"archetype":"snowmobile"}
+    {"x":-940.29,"z":150.54,"heading":1.373,"archetype":"snowmobile"}
   ],
   "props": [
     {"kind":"streetlamp","x":7.6,"z":93,"heading":-1.5708},
