@@ -1,7 +1,7 @@
 import { theCity } from './cityWorld';
 import { describe, expect, it, vi } from 'vitest';
 import type { ColorRepresentation } from 'three';
-import { VEHICLE_HEALTH, createVehicleState, type VehicleArchetype } from '../src/entities/vehicle';
+import { COUNTRY_ARCHETYPES, VEHICLE_HEALTH, createVehicleState, type VehicleArchetype } from '../src/entities/vehicle';
 import {
   COUNTRY_TRAFFIC_MIX,
   CROWD_COUNT,
@@ -427,5 +427,9 @@ describe('traffic mixes', () => {
     const w = new Map(COUNTRY_TRAFFIC_MIX);
     expect(Math.max(...w.values())).toBe(w.get('pickup'));
     expect(w.get('taxi')!).toBeLessThan(0.05);
+    // The country's own: estates, logging trucks, motorhomes and the odd quad, and never the plough (that's the snow's).
+    for (const a of ['wagon', 'logging_truck', 'rv', 'atv'] as const) expect(w.get(a), a).toBeGreaterThan(0);
+    expect(w.has('snowplough')).toBe(false);
+    for (const [a] of TRAFFIC_MIX) expect(COUNTRY_ARCHETYPES.has(a), a).toBe(false);
   });
 });

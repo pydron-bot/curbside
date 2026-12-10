@@ -230,16 +230,31 @@ export type VehicleArchetype =
   | 'ice_cream_van'
   | 'bus'
   | 'scooter'
-  | 'cop_bike';
+  | 'cop_bike'
+  // The country's (Northridge: docs/BLENDER_TODO.md §17.9, §17.10); vehicles.glb builds them only on a country map.
+  | 'logging_truck'
+  | 'wagon'
+  | 'rv'
+  | 'snowplough'
+  | 'atv'
+  | 'snowmobile';
+
+/** Driven only on a country map (main.ts leaves their models out elsewhere). */
+export const COUNTRY_ARCHETYPES: ReadonlySet<VehicleArchetype> = new Set<VehicleArchetype>(['logging_truck', 'wagon', 'rv', 'snowplough', 'atv', 'snowmobile']);
 
 /** Police vehicles: the force's own (stealing one is a crime, ramming one too). */
 export function isPoliceArchetype(a: VehicleArchetype): boolean {
   return a === 'police' || a === 'police_suv' || a === 'swat' || a === 'cop_bike';
 }
 
-/** Two-wheelers: lean into turns, and a hard crash throws the rider off. */
+/** Ridden astride (two-wheelers, the quad and the snowmobile): the rider on its seat, and a hard crash throws them off. */
 export function isBike(a: VehicleArchetype): boolean {
-  return a === 'scooter' || a === 'cop_bike';
+  return a === 'scooter' || a === 'cop_bike' || a === 'atv' || a === 'snowmobile';
+}
+
+/** How far a ridden vehicle leans into a turn, of a bike's lean: a quad hardly, a snowmobile some. */
+export function leanShare(a: VehicleArchetype): number {
+  return a === 'atv' ? 0.12 : a === 'snowmobile' ? 0.4 : 1;
 }
 
 /** Ambulances and fire trucks: run with sirens now and then, and traffic gives way. */
@@ -451,6 +466,85 @@ export const VEHICLE_SPECS: Record<VehicleArchetype, VehicleSpec> = {
     driftCarry: 0.35,
     mass: 0.5,
   },
+  // The country's: the logging truck the heaviest thing on the road, the RV a slow barge,
+  // the plough heavy and in no hurry, the wagon a soft saloon, the quad and the snowmobile nimble and light.
+  logging_truck: {
+    ...SEDAN,
+    maxSpeed: 23,
+    accel: 5.5,
+    brakeDecel: 13,
+    steerRate: 1.45,
+    steerFullSpeed: 4,
+    steerResponse: 3.8,
+    grip: 7,
+    handbrakeGrip: 2.6,
+    handbrakeYawBoost: 1.1,
+    latAccel: 11,
+    driftGrip: 4.8,
+    driftRecover: 4,
+    driftCarry: 0.1,
+    mass: 3.8,
+  },
+  wagon: { ...SEDAN, maxSpeed: 31, accel: 12.5, steerRate: 2.4, steerResponse: 8.5, grip: 8.6, latAccel: 19.5, driftGrip: 2.8, mass: 1.15 },
+  rv: { ...SEDAN, maxSpeed: 25, accel: 7.5, brakeDecel: 16, steerRate: 1.8, steerResponse: 4.5, grip: 7, handbrakeGrip: 2.2, latAccel: 13, driftGrip: 4, driftRecover: 3.2, driftCarry: 0.15, mass: 2.3 },
+  snowplough: {
+    ...SEDAN,
+    maxSpeed: 22,
+    accel: 7,
+    brakeDecel: 16,
+    steerRate: 1.7,
+    steerResponse: 4.5,
+    grip: 7.5,
+    handbrakeGrip: 2.4,
+    handbrakeYawBoost: 1.15,
+    latAccel: 13,
+    driftGrip: 4.5,
+    driftRecover: 3.5,
+    driftCarry: 0.15,
+    mass: 3.3,
+  },
+  atv: {
+    ...SEDAN,
+    maxSpeed: 24,
+    maxReverseSpeed: 5,
+    accel: 17,
+    reverseAccel: 5,
+    brakeDecel: 24,
+    handbrakeDecel: 8,
+    steerRate: 3.2,
+    steerFullSpeed: 3,
+    steerFalloffSpeed: 24,
+    steerResponse: 14,
+    grip: 10,
+    handbrakeGrip: 2,
+    handbrakeYawBoost: 1.6,
+    latAccel: 22,
+    driftGrip: 3.4,
+    driftRecover: 2.6,
+    driftCarry: 0.4,
+    mass: 0.5,
+  },
+  snowmobile: {
+    ...SEDAN,
+    maxSpeed: 28,
+    maxReverseSpeed: 3,
+    accel: 16,
+    reverseAccel: 3,
+    brakeDecel: 18,
+    handbrakeDecel: 7,
+    steerRate: 2.9,
+    steerFullSpeed: 3,
+    steerFalloffSpeed: 26,
+    steerResponse: 12,
+    grip: 8.5,
+    handbrakeGrip: 1.6,
+    handbrakeYawBoost: 1.6,
+    latAccel: 19,
+    driftGrip: 2.6,
+    driftRecover: 2.2,
+    driftCarry: 0.45,
+    mass: 0.45,
+  },
 };
 
 /**
@@ -479,6 +573,13 @@ export const VEHICLE_BODIES: Record<VehicleArchetype, CarBody> = {
   bus: makeBody(1.3, -4.74, 4.83, 5, 1.33),
   scooter: makeBody(0.44, -0.4, 0.42, 2, 0.31),
   cop_bike: makeBody(0.45, -0.64, 0.66, 3, 0.38),
+  // vehicles.glb's sizes (BLENDER_TODO §17 notes): the logging truck 14.8 m with its logs, the plough's blade 3.4 m across.
+  logging_truck: makeBody(1.25, -6.3, 5.95, 6, 1.3),
+  wagon: makeBody(0.98, -1.58, 1.58, 3, 0.98),
+  rv: makeBody(1.2, -3.2, 3.2, 4, 1.3),
+  snowplough: makeBody(1.28, -2.8, 4.25, 5, 1.6),
+  atv: makeBody(0.58, -0.4, 0.4, 2, 0.58),
+  snowmobile: makeBody(0.5, -0.95, 1.15, 3, 0.5),
 };
 
 /**
@@ -506,6 +607,12 @@ export const VEHICLE_HEALTH: Record<VehicleArchetype, number> = {
   // Bikes are fragile: a couple of hard knocks and they burn.
   scooter: 35,
   cop_bike: 60,
+  logging_truck: 340,
+  wagon: 105,
+  rv: 200,
+  snowplough: 320,
+  atv: 55,
+  snowmobile: 45,
 };
 
 /** Gravity for airborne cars, m/s² (a touch heavier than real: jumps read snappier from above). */

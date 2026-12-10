@@ -165,21 +165,26 @@ export const TRAFFIC_MIX: Array<[VehicleArchetype, number]> = [
   ['firetruck', 0.01],
 ];
 /**
- * A mountain valley's traffic (Northridge): pickups and vans first, a few
- * old muscle cars, tow trucks for the gravel's casualties, hardly a taxi.
+ * A mountain valley's traffic (Northridge): pickups and vans first, estates,
+ * a few old muscle cars, logging trucks and motorhomes, tow trucks for the
+ * gravel's casualties, the odd quad, hardly a taxi.
  */
 export const COUNTRY_TRAFFIC_MIX: Array<[VehicleArchetype, number]> = [
-  ['pickup', 0.33],
-  ['sedan', 0.18],
-  ['van', 0.14],
-  ['compact', 0.1],
-  ['muscle', 0.07],
-  ['tow_truck', 0.04],
-  ['sports', 0.03],
-  ['taxi', 0.02],
-  ['garbage_truck', 0.02],
-  ['bus', 0.02],
+  ['pickup', 0.31],
+  ['sedan', 0.14],
+  ['van', 0.12],
+  ['compact', 0.08],
+  ['wagon', 0.06],
+  ['muscle', 0.06],
+  ['logging_truck', 0.04],
+  ['tow_truck', 0.035],
+  ['rv', 0.025],
+  ['sports', 0.025],
+  ['taxi', 0.015],
+  ['garbage_truck', 0.015],
+  ['bus', 0.015],
   ['scooter', 0.01],
+  ['atv', 0.01],
   ['ice_cream_van', 0.01],
   ['ambulance', 0.015],
   ['firetruck', 0.015],
@@ -196,6 +201,7 @@ const LIVERY: Partial<Record<VehicleArchetype, string>> = {
   bus: '#e8a21e',
   garbage_truck: '#3f7a3a',
   tow_truck: '#e8b923',
+  snowplough: '#e8782a',
   police_suv: '#f2f2f2',
   swat: '#1b1f27',
 };
@@ -203,6 +209,9 @@ const LIVERY: Partial<Record<VehicleArchetype, string>> = {
 const LIVERIES: Partial<Record<VehicleArchetype, readonly string[]>> = {
   limo: ['#121316', '#f2f2ee', '#1c1c24'],
   ice_cream_van: ['#f7c6d9', '#bfe8d8', '#f5ead0', '#c9dcf5'],
+  // A logging outfit's colours; motorhomes come in cream (their stripes are their own).
+  logging_truck: ['#c8342b', '#2f6fc0', '#3d7a4a', '#e8b923', '#1f2328'],
+  rv: ['#efe8d6', '#e6dcc4'],
 };
 
 /** A traffic paint job for `archetype`: its livery, one of its own colours, or the street palette. */

@@ -19,11 +19,11 @@ import { reliefHeight, reliefInside, type Relief } from './relief';
 import { keyedStream } from './random';
 import { countryFootprint } from './countryProps';
 
-/** The forest family's trees (render/worldProps.ts FOREST_FAMILY). */
-export const FOREST_KINDS = ['fir', 'spruce', 'pine', 'fir_young', 'fir_stand', 'aspen'] as const;
+/** The forest family's trees (render/worldProps.ts FOREST_FAMILY); §17 priority 9's appended, so the first six keep their codes. */
+export const FOREST_KINDS = ['fir', 'spruce', 'pine', 'fir_young', 'fir_stand', 'aspen', 'cedar', 'fir_tall', 'snag', 'pine_stand', 'spruce_stand'] as const;
 export type ForestKind = (typeof FOREST_KINDS)[number];
 /** Drawn instead while the camera is high (render/forestModels.ts); a kind left out keeps its own. */
-export const FOREST_FAR: Partial<Record<ForestKind, string>> = { fir: 'fir_far', spruce: 'fir_far', pine: 'pine_far', fir_stand: 'stand_far' };
+export const FOREST_FAR: Partial<Record<ForestKind, string>> = { fir: 'fir_far', spruce: 'fir_far', pine: 'pine_far', fir_stand: 'stand_far', fir_tall: 'fir_far', pine_stand: 'stand_far', spruce_stand: 'stand_far' };
 /** Undergrowth, logs, stumps and rocks (the street family). */
 export const UNDER_KINDS = ['fern', 'salal', 'tall_grass', 'wildflowers', 'log_fallen', 'log_short', 'stump', 'boulder_s', 'boulder_m', 'stump_cut', 'boulder_l', 'rock_cluster', 'rock_slab'] as const;
 export type UnderKind = (typeof UNDER_KINDS)[number];
@@ -42,11 +42,18 @@ const LOT_CLEAR = 6;
 const PAD_CLEAR = 2;
 /** A stand's footprint, m (radius). */
 const STAND_R = 6.5;
-/** Its six trunks (forest.glb's fir_stand: x, z in its frame), and how thick each stands, m. */
+/** Each stand's trunks (forest.glb's fir_stand, pine_stand, spruce_stand: x, z in its frame), and how thick each stands, m. */
 const STAND_TRUNKS = [0, 0, 3.6, -1.8, -3.4, -2.4, -2.6, 3.0, 2.8, 3.2, 4.8, 0.4];
+const PINE_STAND_TRUNKS = [0, 0, 4.2, -1.6, -4, -1.2, -1, 3.6, 3, 3.2, -5.6, 2, 1.6, -4];
+const SPRUCE_STAND_TRUNKS = [0, 0, -2, 2.6, -2.7, -1.4, 2.8, -1.6, 1.4, 2.8];
 const STAND_TRUNK_R = 0.45;
-/** A single tree's trunk, m (radius). */
+/** A single tree's trunk, m (radius); a cedar's flares wider. */
 const TRUNK_R = 0.4;
+const CEDAR_TRUNK_R = 0.55;
+/** The old growth's height, of its model's 12 m: still the tallest, but kept off the lens. */
+const TALL_HEIGHT = 0.85;
+/** Old growth stands only this far from a road's edge, m. */
+const TALL_FROM_ROAD = 26;
 /**
  * On the mountains: trees from this far in to this far, thinning out; only
  * the foot (≤ ~7 m up), or the camera (20–27 m up on foot) would be in the
@@ -183,16 +190,17 @@ export function scatterForest(island: LowKeyIsland, field: IslandField, relief: 
           const ground = ruralAt(field, x, z);
           if (ground === RURAL.forest) {
             if (roll < 0.45) {
-              if (free(x, z, STAND_R * 0.75, ROAD_GAP + STAND_R * 0.6)) add(trees, x, z, 0, turn, tk('fir_stand'), size);
-              else if (free(x, z, 1.5, ROAD_GAP)) add(trees, x, z, 0, turn, singleConifer(pick), size);
-            } else if (roll < 0.8 && free(x, z, 1.5, ROAD_GAP)) add(trees, x, z, 0, turn, singleConifer(pick), size);
+              if (free(x, z, STAND_R * 0.75, ROAD_GAP + STAND_R * 0.6)) add(trees, x, z, 0, turn, standKind(x, z), size);
+              else if (free(x, z, 1.5, ROAD_GAP)) addSingle(trees, x, z, turn, single(pick, x, z, ground, clearAt(x, z)), size);
+            } else if (roll < 0.8 && free(x, z, 1.5, ROAD_GAP)) addSingle(trees, x, z, turn, single(pick, x, z, ground, clearAt(x, z)), size);
           } else if (ground === RURAL.woods) {
-            if (roll < 0.78 && free(x, z, 1.5, ROAD_GAP)) add(trees, x, z, 0, turn, pick < 0.12 ? tk('fir_young') : singleConifer(pick), size);
+            if (roll < 0.78 && free(x, z, 1.5, ROAD_GAP)) addSingle(trees, x, z, turn, pick < 0.12 ? tk('fir_young') : single(pick, x, z, ground, clearAt(x, z)), size);
           } else if (ground === RURAL.meadow) {
-            // Aspens in clumps, the odd young fir or pine.
+            // Aspens in clumps and in groves where the meadow meets the trees, the odd young fir or pine.
             const clump = Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.017 - 0.7);
-            const p = clump > 0.55 ? 0.6 : 0.08;
-            if (roll < p && free(x, z, 1.5, ROAD_GAP)) add(trees, x, z, 0, turn, clump > 0.55 || pick < 0.5 ? tk('aspen') : pick < 0.8 ? tk('fir_young') : tk('pine'), size);
+            const edge = meadowEdge(field, x, z);
+            const p = clump > 0.55 ? 0.6 : edge && clump > -0.2 ? 0.5 : 0.08;
+            if (roll < p && free(x, z, 1.5, ROAD_GAP)) add(trees, x, z, 0, turn, clump > 0.55 || edge || pick < 0.5 ? tk('aspen') : pick < 0.8 ? tk('fir_young') : tk('pine'), size);
           } else if (ground === RURAL.lawn) {
             if (roll < 0.05 && free(x, z, 1.5, ROAD_GAP)) add(trees, x, z, 0, turn, pick < 0.5 ? tk('aspen') : tk('fir'), size);
           }
@@ -230,6 +238,53 @@ function singleConifer(pick: number): number {
   return FOREST_KINDS.indexOf(pick < 0.5 ? 'fir' : pick < 0.75 ? 'spruce' : pick < 0.92 ? 'pine' : 'fir_young');
 }
 
+/**
+ * Low, damp ground (a slow wobble over the valley, wetter toward the north
+ * creek and the gorge): where the cedars grow. 0..1 and up.
+ */
+export function dampAt(x: number, z: number): number {
+  return 0.5 + 0.35 * Math.sin(x * 0.0093 + 0.4) * Math.sin(z * 0.0071 - 1.2) + 0.25 * Math.sin((x - z) * 0.0047 + 2.1) - z * 0.00018;
+}
+
+/** Dry, open ground (the pines' stands) and the spruces' (cold ground toward the north and the ring): 0..1. */
+const dryAt = (x: number, z: number) => 0.5 + 0.5 * Math.sin(x * 0.0061 - 0.8) * Math.sin(z * 0.0083 + 0.5);
+const coldAt = (x: number, z: number) => 0.5 + 0.4 * Math.sin(x * 0.0057 + 2.3) * Math.sin(z * 0.0049 - 0.3) - z * 0.0003;
+
+/** The deep forest's stand here: firs mostly, pines on dry ground, spruces on cold. */
+function standKind(x: number, z: number): number {
+  if (dampAt(x, z) < 0.62 && dryAt(x, z) > 0.72) return FOREST_KINDS.indexOf('pine_stand');
+  if (coldAt(x, z) > 0.72) return FOREST_KINDS.indexOf('spruce_stand');
+  return FOREST_KINDS.indexOf('fir_stand');
+}
+
+/**
+ * A single tree in the forest or open woods: cedars on damp ground, the
+ * old growth (a broken top) deep in where no road comes near, a snag now
+ * and then, else the conifers' mix.
+ */
+function single(pick: number, x: number, z: number, ground: number, clear: number): number {
+  if (pick > 0.975) return FOREST_KINDS.indexOf('snag');
+  if (dampAt(x, z) > 0.78 && pick < 0.6) return FOREST_KINDS.indexOf('cedar');
+  if (ground === RURAL.forest && clear > TALL_FROM_ROAD && pick > 0.4 && pick < 0.5) return FOREST_KINDS.indexOf('fir_tall');
+  return singleConifer(pick);
+}
+
+/** Within ~14 m of the trees' edge, on the meadow's side? */
+function meadowEdge(field: IslandField, x: number, z: number): boolean {
+  for (let k = 0; k < 4; k++) {
+    const g = ruralAt(field, x + EDGE_X[k], z + EDGE_Z[k]);
+    if (g === RURAL.forest || g === RURAL.woods) return true;
+  }
+  return false;
+}
+const EDGE_X = [14, -14, 0, 0], EDGE_Z = [0, 0, 14, -14];
+
+/** One more single tree: the old growth drawn a little under its model's height. */
+function addSingle(s: Scatter, x: number, z: number, heading: number, kind: number, size: number): void {
+  add(s, x, z, 0, heading, kind, size);
+  if (kind === FOREST_KINDS.indexOf('fir_tall')) s.height[s.count - 1] *= TALL_HEIGHT;
+}
+
 function scatter(cap: number): Scatter {
   return { count: 0, x: new Float32Array(cap), z: new Float32Array(cap), y: new Float32Array(cap), heading: new Float32Array(cap), scale: new Float32Array(cap), height: new Float32Array(cap), kind: new Uint8Array(cap) };
 }
@@ -251,18 +306,24 @@ function add(s: Scatter, x: number, z: number, y: number, heading: number, kind:
 /** Trunk circles of a scatter: x, z, r. */
 function trunksOf(trees: Scatter, under: Scatter, b: { minX: number; minZ: number; maxX: number; maxZ: number }): TrunkGrid {
   const xs: number[] = [], zs: number[] = [], rs: number[] = [];
-  const stand = FOREST_KINDS.indexOf('fir_stand');
+  const stands = new Map<number, number[]>([
+    [FOREST_KINDS.indexOf('fir_stand'), STAND_TRUNKS],
+    [FOREST_KINDS.indexOf('pine_stand'), PINE_STAND_TRUNKS],
+    [FOREST_KINDS.indexOf('spruce_stand'), SPRUCE_STAND_TRUNKS],
+  ]);
+  const cedar = FOREST_KINDS.indexOf('cedar');
   for (let i = 0; i < trees.count; i++) {
-    if (trees.kind[i] !== stand) {
+    const spots = stands.get(trees.kind[i]);
+    if (!spots) {
       xs.push(trees.x[i]);
       zs.push(trees.z[i]);
-      rs.push(TRUNK_R);
+      rs.push(trees.kind[i] === cedar ? CEDAR_TRUNK_R : TRUNK_R);
       continue;
     }
-    // A stand's six trunks (forest.glb's fir_stand), turned and scaled with it.
+    // A stand's trunks (forest.glb's), turned and scaled with it.
     const s = trees.scale[i], c = Math.cos(trees.heading[i]), sn = Math.sin(trees.heading[i]);
-    for (let k = 0; k < STAND_TRUNKS.length; k += 2) {
-      const lx = STAND_TRUNKS[k] * s, lz = STAND_TRUNKS[k + 1] * s;
+    for (let k = 0; k < spots.length; k += 2) {
+      const lx = spots[k] * s, lz = spots[k + 1] * s;
       xs.push(trees.x[i] + lx * c + lz * sn);
       zs.push(trees.z[i] - lx * sn + lz * c);
       rs.push(STAND_TRUNK_R);

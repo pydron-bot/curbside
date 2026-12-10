@@ -212,6 +212,11 @@ export interface MapSpot {
   heading: number;
 }
 
+/** A parking spot; `archetype`: always this vehicle there (a snowmobile at the ski lodge), else any car, some of the time. */
+export interface MapParking extends MapSpot {
+  archetype?: string;
+}
+
 /** A fountain: it stands in a plaza, its basin there (one to a plaza; world/parkWater.ts). */
 export interface MapFountain {
   x: number;
@@ -258,7 +263,7 @@ export interface MapFile {
   fountains: MapFountain[];
   sprinklers: MapSprinkler[];
   /** Cars parked at the start of a life. */
-  parking: MapSpot[];
+  parking: MapParking[];
   places: MapPlaces;
   /** Activities and story (world/mapContent.ts); a map without any plays as free roam. */
   content: MapContent;
@@ -485,7 +490,12 @@ export function parseMapFile(input: unknown): MapRead {
     if (typeof o.tint === 'string' && /^#[0-9a-f]{6}$/i.test(o.tint)) prop.tint = o.tint.toLowerCase();
     return nums(o, ['x', 'z', 'heading']) ?? prop;
   });
-  const parking = list<MapSpot>('parking', MAP_LIMITS.pads, (o) => spot(o) ?? 'x, z, heading must be numbers');
+  const parking = list<MapParking>('parking', MAP_LIMITS.pads, (o) => {
+    const s: MapParking | null = spot(o);
+    if (!s) return 'x, z, heading must be numbers';
+    if (isObj(o) && typeof o.archetype === 'string' && /^[a-z_]{1,24}$/.test(o.archetype)) s.archetype = o.archetype;
+    return s;
+  });
   const fountains = list<MapFountain>('fountains', MAP_LIMITS.fountains, (o) => nums(o, ['x', 'z']) ?? { x: o.x as number, z: o.z as number });
   const sprinklers = list<MapSprinkler>('sprinklers', MAP_LIMITS.sprinklers, (o) => spot(o) ?? 'x, z, heading must be numbers');
 
@@ -677,7 +687,7 @@ export function serializeMapFile(map: MapFile): string {
     ['piers', block(map.piers.map((p) => line({ id: p.id, x: cm(p.x), z: cm(p.z), rot: rad(p.rot), length: cm(p.length), width: cm(p.width), lamp: p.lamp })), '  ')],
     ['boats', block(map.boats.map((b) => line({ x: cm(b.x), z: cm(b.z), rot: rad(b.rot), length: cm(b.length), paint: b.paint })), '  ')],
     ['slips', block(map.slips.map((s) => line({ pier: s.pier, side: s.side, x: cm(s.x), z: cm(s.z), rot: rad(s.rot) })), '  ')],
-    ['parking', block(map.parking.map((s) => line(spotOut(s))), '  ')],
+    ['parking', block(map.parking.map((s) => line(s.archetype ? { ...spotOut(s), archetype: s.archetype } : spotOut(s))), '  ')],
     ['props', block(map.props.map((p) => line({ kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading), ...(p.scale === 1 ? {} : { scale: rad(p.scale) }), ...(p.tint ? { tint: p.tint } : {}) })), '  ')],
   ];
   // Left out when empty: a map without park water reads and writes as before.

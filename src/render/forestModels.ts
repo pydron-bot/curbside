@@ -23,6 +23,7 @@ const SPRUCE: Paint = { leaf_dark: [0.016, 0.092, 0.06] };
 const PINE: Paint = { leaf_dark: [0.035, 0.12, 0.03], trunk: [0.28, 0.1, 0.035] };
 const YOUNG: Paint = { leaf_dark: [0.04, 0.17, 0.05] };
 const ASPEN: Paint = { leaf: [0.13, 0.27, 0.035], trunk: [0.62, 0.6, 0.52] };
+const CEDAR: Paint = { leaf: [0.1, 0.21, 0.035], leaf_light: [0.21, 0.35, 0.06], leaf_dark: [0.05, 0.12, 0.025], trunk: [0.25, 0.09, 0.04] };
 const STRAW: Paint = { leaf: [0.42, 0.36, 0.13], leaf_light: [0.55, 0.47, 0.2], leaf_dark: [0.3, 0.27, 0.1] };
 
 /** A stand's firs: x, z, height (of the stand-in's ×1.7), across. On one ~10 m footprint, crowns overlapping. */
@@ -48,7 +49,13 @@ export function addForestModels(models: PropModels): void {
     add('pine', () => scaled(tall, 1.65, 1.8, PINE));
     add('fir_young', () => scaled(tall, 0.67, 0.63, YOUNG));
     add('fir_stand', () => mergeGeometries(STAND.map(([x, z, h, s]) => scaled(tall, 1.55 * s, 1.7 * h, FIR, x, z))));
+    add('cedar', () => scaled(tall, 1.7, 1.6, CEDAR));
+    add('fir_tall', () => scaled(tall, 1.8, 2.1, FIR));
+    add('pine_stand', () => mergeGeometries(STAND.slice(0, 4).map(([x, z, h, s]) => scaled(tall, 1.65 * s, 1.8 * h, PINE, x * 1.3, z * 1.3))));
+    add('spruce_stand', () => mergeGeometries(STAND.map(([x, z, h, s]) => scaled(tall, 0.95 * s, 1.43 * h, SPRUCE, x, z))));
   }
+  // A snag: a bare grey trunk.
+  add('snag', () => standInGeometry('snag', [['trunk', '#8a8a84', 0, 0, 0, 0.5, 8, 0.5]]));
   if (round) add('aspen', () => scaled(round, 1.3, 1.4, ASPEN));
   // The far trees: a double cone each (the stand's five), its trunk a stub.
   add('fir_far', () => farTree([[0, 0, 1, 1]], 0.016, 0.1, 0.035));

@@ -187,6 +187,7 @@ export class CarBatch {
 
   /** A new car (its root goes in the scene; place it like any object). */
   create(archetype: VehicleArchetype, paint: ColorRepresentation): CarMesh {
+    this.readyModel(archetype);
     const car = createCarMesh(archetype, new Color(paint));
     car.underglow = pickUnderglow(archetype, this.roll(), this.roll());
     car.wear = carWear(archetype, this.wearRoll());
@@ -196,6 +197,7 @@ export class CarBatch {
 
   /** Change a car's model or paint (recycling). */
   restyle(car: CarMesh, archetype: VehicleArchetype, paint: ColorRepresentation): void {
+    this.readyModel(archetype);
     car.archetype = archetype;
     car.paint.set(paint);
     car.underglow = pickUnderglow(archetype, this.roll(), this.roll());
@@ -243,8 +245,14 @@ export class CarBatch {
   setModels(models: VehicleModels): void {
     this.models = models;
     if (models.decals) decals.value = models.decals;
-    for (const [archetype, am] of this.meshes) this.useGeometry(am, archetype);
+    // A model left for later (another map's) keeps its placeholder until a car of it is made.
+    for (const [archetype, am] of this.meshes) if (!models.deferred(archetype)) this.useGeometry(am, archetype);
     this.uploadAll = true;
+  }
+
+  /** A car of a model left for later is being made: build its model now. */
+  private readyModel(archetype: VehicleArchetype): void {
+    if (this.models?.deferred(archetype)) this.useGeometry(this.meshFor(archetype), archetype);
   }
 
   /**

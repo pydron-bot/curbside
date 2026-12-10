@@ -42,6 +42,13 @@ const WHEELS: Record<VehicleArchetype, { rear: number; track: number }> = {
   // One track down the middle (both trails on top of each other read as one dark line).
   scooter: { rear: 0.6, track: 0 },
   cop_bike: { rear: 0.78, track: 0 },
+  logging_truck: { rear: 5.5, track: 1.08 },
+  wagon: { rear: 1.5, track: 0.8 },
+  rv: { rear: 2.6, track: 1.0 },
+  snowplough: { rear: 2.4, track: 1.05 },
+  atv: { rear: 0.62, track: 0.46 },
+  // The snowmobile's track: one wide trail down the middle.
+  snowmobile: { rear: 0.9, track: 0 },
 };
 const DEFAULT_WHEELS = WHEELS.sedan;
 /** Skid ribbon width, m. */

@@ -44,6 +44,12 @@ export const EXPORT_BASE: Readonly<Record<VehicleArchetype, number>> = {
   bus: 1100,
   scooter: 250,
   cop_bike: 1400,
+  logging_truck: 1600,
+  wagon: 450,
+  rv: 1300,
+  snowplough: 1500,
+  atv: 400,
+  snowmobile: 600,
 };
 /** A colour-specific order pays this much more. */
 const COLOUR_PREMIUM = 1.25;
@@ -84,6 +90,12 @@ export const CAR_NAMES: Readonly<Record<VehicleArchetype, string>> = {
   bus: 'BUS',
   scooter: 'SCOOTER',
   cop_bike: 'POLICE BIKE',
+  logging_truck: 'LOGGING TRUCK',
+  wagon: 'ESTATE',
+  rv: 'MOTORHOME',
+  snowplough: 'SNOWPLOUGH',
+  atv: 'QUAD BIKE',
+  snowmobile: 'SNOWMOBILE',
 };
 
 /** Paints seen so far (a few palettes' worth): the export check asks every step. */

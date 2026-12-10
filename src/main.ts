@@ -23,6 +23,7 @@ import {
   VEHICLE_BODIES,
   VEHICLE_HEALTH,
   VEHICLE_SPECS,
+  COUNTRY_ARCHETYPES,
   copyVehicleState,
   createVehicleState,
   bikeThrows,
@@ -220,7 +221,7 @@ import { DISTRICT_NAMES, districtAt } from './world/districts';
 import { crossingRoads } from './game/crossing';
 import { Crossing, waitingHandoff } from './game/crossingRuntime';
 import { CrossingMist } from './ui/crossingMist';
-import { crunchOf, gripOf, surfaceSampler } from './world/looseGround';
+import { crunchOf, rideGrip, surfaceSampler } from './world/looseGround';
 import { useLooseGround } from './render/fxDriving';
 import { walkerShare } from './systems/countryWalkers';
 import { activeWalks } from './systems/crowd';
@@ -432,8 +433,8 @@ expose('welcomeSign', welcomeSign);
 const townMemory = islanders ? new IslanderMemory(islanders) : null;
 expose('townMemory', townMemory);
 
-// Placeholder boxes show until the Blender-built models arrive.
-VehicleModels.load(publicUrl('assets/vehicles.glb'), publicUrl('assets/vehicle_decals.png')).then(
+// Placeholder boxes show until the Blender-built models arrive; the country's vehicles are built only on a country map.
+VehicleModels.load(publicUrl('assets/vehicles.glb'), publicUrl('assets/vehicle_decals.png'), (root) => ridgeWays || !COUNTRY_ARCHETYPES.has(root as VehicleArchetype)).then(
   (models) => {
     look.cars.setModels(models);
     resolution.holdOff(2); // new geometry uploads
@@ -1275,7 +1276,7 @@ function simulate(dt: number) {
     }
     prof.begin(P_PHYSICS);
     // Rubbish tipped from a borrowed bin lorry beats the ground's own grip.
-    const ground = cityLife.tools.gripAt(v.sim.x, v.sim.z) ?? (groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness, fx.weather.cover) : undefined);
+    const ground = cityLife.tools.gripAt(v.sim.x, v.sim.z) ?? (groundAt ? rideGrip(v.archetype === 'snowmobile' ? 'sled' : v.archetype === 'atv' ? 'quad' : 'tyres', groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness, fx.weather.cover) : undefined);
     const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);

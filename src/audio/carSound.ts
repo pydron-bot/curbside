@@ -203,6 +203,44 @@ export const ENGINE_PROFILES: Record<VehicleArchetype, EngineProfile> = {
     drive: 3.2, cutoff: 650, loadOpen: 3000, rpmOpen: 3000,
     noise: 0.2, lope: 0.06, lopeRate: 0.5, backfire: 0.5, gain: 0.46,
   },
+  // The country's: the logging truck a big diesel, the plough the bin lorry's, the RV a tired V8, the wagon a sedan's six,
+  // the quad and the snowmobile two-strokes.
+  logging_truck: {
+    idleRpm: 480, redlineRpm: 2600, pulses: 3,
+    waveA: 'square', waveB: 'sawtooth', ratioB: 0.5, detuneB: -12, mixB: 0.9,
+    drive: 2.2, cutoff: 130, loadOpen: 520, rpmOpen: 300,
+    noise: 0.36, lope: 0.55, lopeRate: 1 / 3, backfire: 0, gain: 0.7,
+  },
+  wagon: {
+    idleRpm: 800, redlineRpm: 6000, pulses: 3,
+    waveA: 'sawtooth', waveB: 'square', ratioB: 1, detuneB: -6, mixB: 0.5,
+    drive: 1.6, cutoff: 260, loadOpen: 1200, rpmOpen: 850,
+    noise: 0.12, lope: 0.08, lopeRate: 0.5, backfire: 0, gain: 0.5,
+  },
+  rv: {
+    idleRpm: 620, redlineRpm: 4200, pulses: 4,
+    waveA: 'sawtooth', waveB: 'square', ratioB: 0.5, detuneB: 0, mixB: 0.65,
+    drive: 1.6, cutoff: 190, loadOpen: 800, rpmOpen: 520,
+    noise: 0.2, lope: 0.3, lopeRate: 0.3, backfire: 0, gain: 0.58,
+  },
+  snowplough: {
+    idleRpm: 520, redlineRpm: 3000, pulses: 3,
+    waveA: 'square', waveB: 'sawtooth', ratioB: 0.5, detuneB: -8, mixB: 0.8,
+    drive: 2, cutoff: 150, loadOpen: 600, rpmOpen: 350,
+    noise: 0.34, lope: 0.5, lopeRate: 1 / 3, backfire: 0, gain: 0.64,
+  },
+  atv: {
+    idleRpm: 1400, redlineRpm: 8500, pulses: 1,
+    waveA: 'square', waveB: 'sawtooth', ratioB: 2, detuneB: 14, mixB: 0.5,
+    drive: 3, cutoff: 600, loadOpen: 2000, rpmOpen: 2200,
+    noise: 0.3, lope: 0.1, lopeRate: 1, backfire: 0.15, gain: 0.42,
+  },
+  snowmobile: {
+    idleRpm: 1500, redlineRpm: 9000, pulses: 1,
+    waveA: 'sawtooth', waveB: 'square', ratioB: 2, detuneB: 22, mixB: 0.55,
+    drive: 3.2, cutoff: 750, loadOpen: 2400, rpmOpen: 2600,
+    noise: 0.32, lope: 0.06, lopeRate: 1, backfire: 0.2, gain: 0.42,
+  },
 };
 
 export const GEARS = 5;

@@ -42,7 +42,7 @@ import type { Placer } from './kerbs';
 import { keyedStream } from './random';
 import type { KnockableItem } from '../systems/knockables';
 import type { ParkingSpot } from '../game/population';
-import type { VehicleArchetype } from '../entities/vehicle';
+import { VEHICLE_SPECS, type VehicleArchetype } from '../entities/vehicle';
 
 export interface IslandWorld {
   island: LowKeyIsland;
@@ -106,8 +106,12 @@ const KNOCKABLE: Record<string, number> = {
 };
 /** Trees take more room round their trunks. */
 const TREES = new Set(['tree_round', 'tree_tall', 'palm', 'flame_tree']);
+/** The paint of a map's own parked vehicles (a spot with an archetype). */
+const OWN_PAINT: Partial<Record<VehicleArchetype, string>> = { snowmobile: '#c8342b', atv: '#3d8f4a', snowplough: '#e8782a' };
 const PAINTS = ['#c8342b', '#2f6fc0', '#e8b923', '#f2f2f2', '#2fb5a8', '#7a3fb0', '#e86a2b', '#3d8f4a', '#d9d6cc', '#1d1f26', '#9ad0f5', '#f4a3c0'];
 const ARCHETYPES: VehicleArchetype[] = ['sedan', 'sedan', 'compact', 'compact', 'van', 'sports', 'pickup', 'taxi', 'scooter'];
+/** A country map's driveways: pickups first, estates, the odd quad or motorhome. */
+const COUNTRY_PARKED: VehicleArchetype[] = ['pickup', 'pickup', 'pickup', 'sedan', 'wagon', 'wagon', 'van', 'compact', 'atv', 'rv', 'muscle'];
 
 /** A food cart stands at least this far from any of the island's props (a palm's trunk, a lamp), m. */
 const CART_CLEAR = 3.5;
@@ -222,9 +226,15 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   const parked: ParkingSpot[] = [];
   let k = seed;
   const next = () => ((k = (k * 1103515245 + 12345) >>> 0) / 4294967296);
+  const pool = field.rural ? COUNTRY_PARKED : ARCHETYPES;
   for (const s of extras.parked) {
+    const own = s.archetype && s.archetype in VEHICLE_SPECS ? (s.archetype as VehicleArchetype) : null;
+    if (own) {
+      parked.push({ archetype: own, paint: OWN_PAINT[own] ?? PAINTS[0], x: s.x, z: s.z, heading: s.heading });
+      continue;
+    }
     if (next() > 0.5) continue;
-    const archetype = ARCHETYPES[Math.floor(next() * ARCHETYPES.length)];
+    const archetype = pool[Math.floor(next() * pool.length)];
     parked.push({ archetype, paint: PAINTS[Math.floor(next() * PAINTS.length)], x: s.x, z: s.z, heading: s.heading });
   }
   const areaOf = areaLookup(island.areas, island.bounds);

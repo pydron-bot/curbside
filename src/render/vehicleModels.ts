@@ -52,40 +52,61 @@ export class VehicleModels {
     private readonly seats: Map<string, readonly [number, number, number]>,
     /** vehicle_decals.png, or null if it failed to load (cars then go without markings). */
     readonly decals: Texture | null,
+    /** Roots left unbuilt (`keep` said no): built the first time one is asked for (a test spawn, a car brought over a crossing). */
+    private readonly later: Map<string, Object3D>,
   ) {}
 
-  static async load(url: string, decalsUrl: string): Promise<VehicleModels> {
+  /** `keep`: which roots to build now (a map leaves the models it never drives for later, e.g. the country's on the City). */
+  static async load(url: string, decalsUrl: string, keep: (root: string) => boolean = () => true): Promise<VehicleModels> {
     const [gltf, decals] = await Promise.all([new GLTFLoader().loadAsync(url), loadDecals(decalsUrl)]);
-    const geometries = new Map<string, BufferGeometry>();
-    const sizes = new Map<string, CarDims>();
-    const seats = new Map<string, readonly [number, number, number]>();
+    const models = new VehicleModels(new Map(), new Map(), new Map(), decals, new Map());
     for (const child of [...gltf.scene.children]) {
       child.position.set(0, 0, 0); // laid out side by side in Blender
-      // A bike's `<arch>_seat` empty: where its rider's hips go.
-      const seat = child.getObjectByName(`${child.name}_seat`);
-      if (seat) {
-        child.updateMatrixWorld(true);
-        const p = new Vector3().setFromMatrixPosition(seat.matrixWorld);
-        seats.set(child.name, [p.x, p.y, p.z]);
-      }
-      const geo = mergeCar(child);
-      if (!geo) continue;
-      geometries.set(child.name, geo);
-      sizes.set(child.name, dimsOf(geo));
+      if (keep(child.name)) models.build(child);
+      else models.later.set(child.name, child);
     }
-    return new VehicleModels(geometries, sizes, seats, decals);
+    return models;
+  }
+
+  private build(root: Object3D): void {
+    // A bike's `<arch>_seat` empty: where its rider's hips go.
+    const seat = root.getObjectByName(`${root.name}_seat`);
+    if (seat) {
+      root.updateMatrixWorld(true);
+      const p = new Vector3().setFromMatrixPosition(seat.matrixWorld);
+      this.seats.set(root.name, [p.x, p.y, p.z]);
+    }
+    const geo = mergeCar(root);
+    if (!geo) return;
+    this.geometries.set(root.name, geo);
+    this.sizes.set(root.name, dimsOf(geo));
+  }
+
+  /** Is this archetype's model left for later (not built until asked for)? */
+  deferred(archetype: VehicleArchetype): boolean {
+    return this.later.has(archetype);
+  }
+
+  private ready(archetype: VehicleArchetype): void {
+    const root = this.later.get(archetype);
+    if (!root) return;
+    this.later.delete(archetype);
+    this.build(root);
   }
 
   /** A bike's seat (the rider's hips), in its own frame; undefined for cars. */
   seat(archetype: VehicleArchetype): readonly [number, number, number] | undefined {
+    this.ready(archetype);
     return this.seats.get(archetype);
   }
 
   geometry(archetype: VehicleArchetype): BufferGeometry | undefined {
+    this.ready(archetype);
     return this.geometries.get(archetype);
   }
 
   dims(archetype: VehicleArchetype): CarDims | undefined {
+    this.ready(archetype);
     return this.sizes.get(archetype);
   }
 }

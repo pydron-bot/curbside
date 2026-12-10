@@ -49,6 +49,42 @@ export function gripOf(surface: Surface, wetness: number, snow = 0): GroundGrip 
   return GROUND_GRIP[surface];
 }
 
+/**
+ * What a vehicle runs on: tyres, a quad's knobblies (at home off the tarmac)
+ * or a snowmobile's skis and track (best on snow, anywhere; slow on bare
+ * ground and worse on tarmac).
+ */
+export type Ride = 'tyres' | 'quad' | 'sled';
+
+const QUAD_GRIP: readonly GroundGrip[] = [
+  { grip: 1, top: 1 },
+  { grip: 0.92, top: 1 },
+  { grip: 0.9, top: 1 },
+  { grip: 0.85, top: 0.85 },
+  { grip: 0.95, top: 1 },
+];
+const QUAD_MUD: GroundGrip = { grip: 0.8, top: 0.85 };
+const QUAD_SNOW: readonly (readonly GroundGrip[])[] = [DUST_TAKE, DEEP_TAKE].map((t) => QUAD_GRIP.map((g) => ({ grip: g.grip * t.grip, top: g.top * t.top })));
+/** A snowmobile on bare ground: tarmac grinds its skis, grass and dirt let it slide along. */
+const SLED_BARE: readonly GroundGrip[] = [
+  { grip: 0.7, top: 0.5 },
+  { grip: 0.75, top: 0.65 },
+  { grip: 0.8, top: 0.75 },
+  { grip: 0.75, top: 0.65 },
+  { grip: 0.85, top: 0.8 },
+];
+/** On snow, wherever: the forest floor and the meadows as good as a road. */
+const SLED_SNOW: GroundGrip = { grip: 1, top: 1 };
+
+/** The grip a surface gives this ride at this wetness and snow cover (tyres: gripOf's). */
+export function rideGrip(ride: Ride, surface: Surface, wetness: number, snow = 0): GroundGrip {
+  if (ride === 'tyres') return gripOf(surface, wetness, snow);
+  if (ride === 'sled') return snow > SNOW_DUST ? SLED_SNOW : SLED_BARE[surface];
+  if (snow > SNOW_DUST) return QUAD_SNOW[snow > SNOW_DEEP ? 1 : 0][surface];
+  if (wetness > MUD_WETNESS && (surface === SURFACE.dirt || surface === SURFACE.forest)) return QUAD_MUD;
+  return QUAD_GRIP[surface];
+}
+
 /** Is it loose (dust when dry, brown ruts, the crunch)? */
 export function isLoose(surface: Surface): boolean {
   return surface === SURFACE.gravel || surface === SURFACE.dirt;

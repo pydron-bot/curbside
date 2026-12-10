@@ -402,10 +402,16 @@ const NOUNS: Readonly<Record<VehicleArchetype, string>> = {
   firetruck: 'FIRE ENGINE',
   garbage_truck: 'BIN LORRY',
   bus: 'BUS',
+  logging_truck: 'LOGGING TRUCK',
+  wagon: 'ESTATE',
+  rv: 'MOTORHOME',
+  snowplough: 'GRITTER',
+  atv: 'QUAD BIKE',
+  snowmobile: 'SNOWMOBILE',
 };
 
 /** Ones with a livery everyone knows: "STOLEN", not a colour. */
-const STOLEN: ReadonlySet<VehicleArchetype> = new Set<VehicleArchetype>(['police', 'police_suv', 'swat', 'cop_bike', 'ambulance', 'firetruck', 'garbage_truck', 'bus']);
+const STOLEN: ReadonlySet<VehicleArchetype> = new Set<VehicleArchetype>(['police', 'police_suv', 'swat', 'cop_bike', 'ambulance', 'firetruck', 'garbage_truck', 'bus', 'snowplough']);
 
 export const ON_FOOT = 'SUSPECT ON FOOT';
 

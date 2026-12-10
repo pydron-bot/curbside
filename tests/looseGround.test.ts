@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { lowKeyMap, shippedMap } from '../src/world/shippedMaps';
-import { MUD, SURFACE, crunchOf, gripOf, isLoose, surfaceSampler } from '../src/world/looseGround';
+import { MUD, SURFACE, crunchOf, gripOf, isLoose, rideGrip, surfaceSampler } from '../src/world/looseGround';
 import { RURAL, ruralAt } from '../src/world/islandField';
 import { SEDAN, createVehicleState, lateralSpeed, speed, stepVehicle } from '../src/entities/vehicle';
 
@@ -91,5 +91,17 @@ describe('driving on it', () => {
       return t;
     };
     expect(slide(gripOf(SURFACE.gravel, 0))).toBeGreaterThan(slide() * 1.1);
+  });
+});
+
+describe('rides off the tarmac', () => {
+  it('a quad keeps its pace off-road, a snowmobile flies on snow and crawls on bare tarmac', () => {
+    expect(rideGrip('tyres', SURFACE.forest, 0, 0)).toBe(gripOf(SURFACE.forest, 0, 0));
+    expect(rideGrip('quad', SURFACE.dirt, 0).top).toBe(1);
+    expect(rideGrip('quad', SURFACE.forest, 0).top).toBeGreaterThan(gripOf(SURFACE.forest, 0).top);
+    expect(rideGrip('quad', SURFACE.dirt, 1).grip).toBeLessThan(rideGrip('quad', SURFACE.dirt, 0).grip);
+    expect(rideGrip('sled', SURFACE.forest, 0, 0.8)).toEqual({ grip: 1, top: 1 });
+    expect(rideGrip('sled', SURFACE.paved, 0, 0).top).toBeLessThan(0.6);
+    expect(rideGrip('sled', SURFACE.paved, 0, 0.8).top).toBeGreaterThan(gripOf(SURFACE.paved, 0, 0.8).top);
   });
 });

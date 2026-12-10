@@ -98,6 +98,8 @@ export interface ParkSpot {
   x: number;
   z: number;
   heading: number;
+  /** Always this vehicle (a map file's `archetype`), never left empty. */
+  archetype?: string;
 }
 
 /** A shape of ground: land (grass, or one of the city's grounds), sand on the land, or water (a lake, a bay) cut out of it. A closed outline, x, z pairs. */

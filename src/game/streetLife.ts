@@ -16,7 +16,7 @@
  * No simulation here: it reads the vehicles, the player and the police.
  */
 import { Quaternion, Vector3 } from 'three';
-import { MAX_LEAN, isBike, leanOf, type VehicleArchetype } from '../entities/vehicle';
+import { MAX_LEAN, isBike, leanOf, leanShare, type VehicleArchetype } from '../entities/vehicle';
 import type { CharacterModel, Outfit } from '../render/characterModel';
 import type { CarBatch } from '../render/vehicleBatch';
 import { COP_OUTFIT } from '../systems/police';
@@ -28,6 +28,8 @@ import type { Vehicle } from './population';
 const SEAT_FALLBACK: Partial<Record<VehicleArchetype, readonly [number, number, number]>> = {
   scooter: [0, 0.75, -0.32],
   cop_bike: [0, 0.86, -0.28],
+  atv: [0, 0.9, -0.2],
+  snowmobile: [0, 0.72, -0.35],
 };
 /** The Ride clip sits the hips this far above the character's root (docs/BLENDER_TODO.md §9), m. */
 const RIDE_HIP = 0.75;
@@ -95,7 +97,7 @@ export class StreetLife {
         continue;
       }
       // Lean into the turn, smoothed (the sim's yaw rate steps).
-      const target = v.damage.wrecked ? 0 : leanOf(v.sim);
+      const target = v.damage.wrecked ? 0 : leanOf(v.sim) * leanShare(v.archetype);
       const was = this.lean.get(v) ?? 0;
       const lean = was + (target - was) * Math.min(1, dt * 10);
       this.lean.set(v, lean);
