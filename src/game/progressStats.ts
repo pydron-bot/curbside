@@ -4,8 +4,10 @@
  * unit-tested. The story's share is the main story's (KEEP IT LOUD); the
  * Night Shift side story is shown on its own and isn't weighted. A part
  * the map doesn't have (no races, no export bay) is left out and the rest
- * share its weight.
+ * share its weight. Every map saves apart (worldSaveKey), so what's done
+ * on one map counts toward that map's completion only.
  */
+import type { MapFile } from '../world/mapFile';
 import type { Medal, SaveData } from './progressSave';
 
 /** Each part's share of 100% (missions: the main story's jobs). */
@@ -33,9 +35,25 @@ export interface CompletionTotals {
   races: readonly string[];
   /** Orders on an export list (0: the map has no export bay). */
   exportOrders: number;
-  /** The map has taxi fares and the Chaos Run (the grid city's; default true). */
+  /** The map runs taxi fares and the Chaos Run (roadParts; default true). */
   taxi?: boolean;
   chaosRun?: boolean;
+}
+
+/**
+ * The parts any map with roads has, not its content: taxi fares (a taxi
+ * in traffic on a road anyone drives) and the Chaos Run (its car starts in
+ * a lane on the ground). The grid city (no map file) has both.
+ */
+export function roadParts(map: Pick<MapFile, 'roads'> | null): { taxi: boolean; chaosRun: boolean } {
+  if (!map) return { taxi: true, chaosRun: true };
+  const open = map.roads.edges.filter((e) => !e.access);
+  return { taxi: open.length > 0, chaosRun: open.some((e) => !e.deck) };
+}
+
+/** The parts that count toward a map's 100%, in COMPLETION_WEIGHTS' order (PROGRESS's breakdown). */
+export function countedParts(t: CompletionTotals): Array<keyof typeof COMPLETION_WEIGHTS> {
+  return (Object.keys(COMPLETION_WEIGHTS) as Array<keyof typeof COMPLETION_WEIGHTS>).filter((k) => hasPart(t, k));
 }
 
 /** Does the map have part `k` (totals of none, or a mode it doesn't run)? */
@@ -81,8 +99,7 @@ export function completion(s: SaveData, t: CompletionTotals): number {
   const parts = completionParts(s, t);
   let sum = 0;
   let of = 0;
-  for (const k of Object.keys(COMPLETION_WEIGHTS) as Array<keyof typeof COMPLETION_WEIGHTS>) {
-    if (!hasPart(t, k)) continue;
+  for (const k of countedParts(t)) {
     sum += COMPLETION_WEIGHTS[k] * parts[k];
     of += COMPLETION_WEIGHTS[k];
   }
@@ -94,4 +111,23 @@ export function passedOf(s: SaveData, ids: readonly string[]): number {
   let n = 0;
   for (const id of ids) if (s.missions.includes(id)) n++;
   return n;
+}
+
+/** PROGRESS's names for the parts. */
+export const PART_NAMES: Readonly<Record<keyof typeof COMPLETION_WEIGHTS, string>> = {
+  missions: 'Main story',
+  frenzies: 'Frenzies',
+  packages: 'Hidden packages',
+  races: 'Race medals',
+  exports: 'Export list',
+  taxi: `Taxi fares (${TAXI_GOAL})`,
+  chaosRun: 'Chaos Run medal',
+};
+
+/** What counts toward this map's 100%: each part, its share of it (0..1) and how far it is (0..1). */
+export function completionBreakdown(s: SaveData, t: CompletionTotals): Array<{ part: keyof typeof COMPLETION_WEIGHTS; share: number; done: number }> {
+  const parts = completionParts(s, t);
+  const counted = countedParts(t);
+  const of = counted.reduce((sum, k) => sum + COMPLETION_WEIGHTS[k], 0);
+  return counted.map((k) => ({ part: k, share: COMPLETION_WEIGHTS[k] / of, done: parts[k] }));
 }

@@ -386,8 +386,22 @@ are `src/game/modes/*Mode.ts`.
   (`game/progressStats.ts`: story 30%, frenzies, packages and races 15%
   each, exports and taxi 10%, the Chaos Run 5%), cash, STILL TO COME while
   anything's locked, each activity's
-  progress, the export list, bests with medals, and the lifetime stats
-  (up / down scroll it on a keyboard or gamepad).
+  progress, the export list, *<MAP>: TOWARD 100%* (each part this map
+  counts, its share and how far it is: `completionBreakdown`), bests with
+  medals, and the lifetime stats (up / down scroll it on a keyboard or
+  gamepad).
+- **Completion per map.** Every map saves apart (`worldSaveKey`: the City
+  `curbside.save`, Low Key `curbside.save.lowkey`, a player's map
+  `curbside.save.custom:<id>`), so what's done on one map counts on that
+  map only. A part the map doesn't have is left out and the rest share its
+  weight (`countedParts`). Taxi fares and the Chaos Run need no content:
+  they count wherever they run, any map with a road anyone drives
+  (`roadParts`: a taxi needs an open road, the Chaos Run's car one on the
+  ground), so Low Key, the test lake and player maps count them as the
+  City does (owner, 2026-12-10: "only towards that particular map"); a
+  map with nothing to drive offers neither (no CHAOS RUN on its title, no
+  rows for them). A player map with no content is 67% fares, 33% the Chaos
+  Run. Tested in `tests/myMaps.test.ts`.
 
 Cards (results, calls, the shop on the street) freeze the sim and take the
 input; FrontDoor routes keyboard / pad navigation to them. Free roam's best

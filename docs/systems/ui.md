@@ -60,6 +60,59 @@ haptics.pulse(strength0to1, ms)                          // also fired by crash 
 Kinds: `objective`, `enemy`, `police`, `pickup`, `friend`, `shop`, `race`,
 `marker` (each has a default colour).
 
+## MY MAPS
+
+The title's MY MAPS (`ui/myMaps.ts`, styles `myMaps.css`; the pure parts
+in `ui/myMapsModel.ts`, tested in `tests/myMaps.test.ts`; wired by
+`mountMyMaps` from main.ts) lists the player's maps kept on this device
+(`world/customMaps.ts`, [map-editor.md](map-editor.md) *Keeping, playing
+and the files*). The entry (beside the other map, `title-my-maps`) shows
+once the cold open has run (with CHARACTER) or whenever a map is kept;
+Low Key's title has it from the start. A sheet on FrontDoor's stack;
+its sounds are the menus' (click, confirm, back; success or fail on an
+import).
+
+- **The list:** the map being played first, then by name; each row its
+  name (PLAYING, or YOUR LOW KEY for a kept copy of a shipped map), size
+  (m), roads, author and bytes, or why it won't read or play, and PLAY,
+  RENAME, EXPORT, DELETE. None kept: how to get one (the editor on a
+  desktop, or IMPORT a shared file).
+- **PLAY** reloads into `custom:<id>` (`switchWorld`, the save written
+  first) and lands on that map's title; on the map already in play (and
+  unchanged since load) it starts the run.
+- **RENAME:** a text field (16 px: iOS doesn't zoom), Enter saves, Esc
+  cancels; the id and so the save stay. Typing doesn't reach the game's
+  keys.
+- **EXPORT:** `<id>.json`, canonical; a desktop downloads it, a phone hands
+  it to the share sheet (Files, AirDrop) when it can, else downloads.
+- **DELETE** asks first. With a save on this device: DELETE MAP (its
+  progress stays, and comes back if the map is imported again under its
+  id) or DELETE BOTH. Deleting the map being played goes back to the City
+  (with BOTH, `Progress.stopSaving()` first so the page doesn't write it
+  back).
+- **IMPORT** (the file picker; on a desktop also a file dropped on the
+  title or the sheet) reads it with `parseMapFile`. Refused: NOT IMPORTED
+  with the reasons. Read with entries dropped: kept, and the reasons listed
+  (`problemLines`: the same reason on many entries once with a count, six
+  lines at most), with PLAY IT. The very same map already kept: said so.
+  A taken id (`planImport`): a kept map's (REPLACE IT, its progress stays;
+  KEEP BOTH under `<id>-2`, an id with neither a map nor a save; CANCEL)
+  or a shipped map's (keep it as your copy of that map, which the map
+  editor opens for it, or KEEP BOTH). Kept canonical; a browser that won't
+  keep it says so.
+- **MAP EDITOR** (header, a fine pointer only: hidden on touch screens)
+  opens the editor over the title; the list refreshes when it closes.
+
+Checked at 1280×720, 852×393 and 852×340 with the iPhone's safe areas
+(three maps and a long name fit unscrolled at 340). Touch, mouse,
+keyboard (arrows / WASD, Enter, Esc or Backspace: a question first, then
+the sheet) and pad as every menu.
+
+```ts
+__ub.myMaps.open()                       // the sheet: kept(), importText(text, fileName)
+__ub.myMaps.sheet                        // null until first opened
+```
+
 ## The pause menu
 
 `PauseOverlay` (`ui/pauseOverlay.ts`, styles in `menu.css`): the title

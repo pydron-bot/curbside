@@ -5,7 +5,7 @@
  * showing): it must boot, start a run and simulate 30 s with no page or
  * console errors, and draw under the 150-call budget. A fresh save's title
  * is PLAY and SETTINGS (OBSERVE too with Test tools on) and has OBSERVE,
- * CHARACTER and HOW TO PLAY once the cold open has run; PLAY is the cold open: the player must be in
+ * CHARACTER, HOW TO PLAY and MY MAPS (empty, and it closes) once the cold open has run; PLAY is the cold open: the player must be in
  * the getaway within 20 s, then again with chases forced off (the fallback),
  * and a second PLAY must not replay it. Then the PWA: the
  * manifest is installable, and once the service worker has the game cached,
@@ -196,8 +196,18 @@ async function play(page, label, full = true, testTools = false) {
   // In the getaway, the cold open has run: OBSERVE (and CHARACTER, HOW TO PLAY) on the title from now on.
   await page.evaluate(() => window.__ub.enterTitle());
   const after = (await titleButtons(page)).join(', ');
-  const wantAfter = 'PLAY, LOW KEY, OBSERVE, CHARACTER, SETTINGS, HOW TO PLAY';
+  const wantAfter = 'PLAY, LOW KEY, MY MAPS, OBSERVE, CHARACTER, SETTINGS, HOW TO PLAY';
   check(after === wantAfter, `${label}: after the cold open, the title: ${after}${after === wantAfter ? '' : ` (want ${wantAfter})`}`);
+  // MY MAPS: none kept on a fresh device; it says how to get one, fits the screen, and Back closes it.
+  await page.locator('#title .mbtn', { hasText: 'MY MAPS' }).click({ timeout: 30000 });
+  const maps = await page.evaluate(() => {
+    const card = document.querySelector('#my-maps .ui-card').getBoundingClientRect();
+    return { empty: !!document.querySelector('#my-maps .mm-empty'), fits: card.top >= 0 && card.bottom <= innerHeight && card.left >= 0 && card.right <= innerWidth };
+  });
+  await page.screenshot({ path: path.join(opt.out, `${label}-my-maps.png`), timeout: 120000 });
+  await page.evaluate(() => window.__ub.myMaps.sheet.back());
+  const mapsShut = await page.evaluate(() => document.querySelector('#my-maps').hidden && window.__ub.frontDoor.inTitle);
+  check(maps.empty && maps.fits && mapsShut, `${label}: MY MAPS opens (empty, says how to get a map), fits, and closes (${JSON.stringify({ ...maps, mapsShut })})`);
   if (!full) return r;
   const again = await page.evaluate(() => {
     const u = window.__ub;

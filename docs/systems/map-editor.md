@@ -98,7 +98,9 @@ RESET ALL goes back to the map as opened.
   shipped, its copy goes. The world `custom:<id>` plays a kept map
   (`mapChoice.worldEntry` builds its entry, hidden, with the map's name);
   its save is `curbside.save.custom:<id>` (`worldSaveKey`), apart from the
-  shipped map's. A kept map that no longer reads plays Low Key.
+  shipped map's. A kept map that no longer reads plays Low Key. The
+  title's MY MAPS ([ui.md](ui.md) *MY MAPS*) lists, plays, renames,
+  exports, deletes and imports them, and opens this editor on a desktop.
 - **PLAY ON** reloads into `?world=custom:<id>` (or the shipped id when
   nothing changed). Refused when the map doesn't read, has no open road,
   or the browser won't keep it (then EXPORT).
@@ -125,4 +127,4 @@ calls (Low Key edited) and 43 (a small new map) at 1280×720.
 
 Jobs' steps, gangs and arcs edit as file text only; no adding a police,
 fire or hospital station; slips move and go but aren't added; VIEW IN 3D
-reloads rather than rebuilding live; MY MAPS on the title is stage 6.
+reloads rather than rebuilding live.
