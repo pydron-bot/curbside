@@ -22,8 +22,8 @@ export interface MyMapsDeps {
   audio: GameAudio;
   /** The world this page plays (`custom:<id>` on a kept map). */
   world: string;
-  /** Reload into a world (the save written first). */
-  switchTo(world: string): void;
+  /** Reload into a world (the save written first); `play`: straight into a run there, not its title. */
+  switchTo(world: string, play?: boolean): void;
   /** Start a run on the map this page already plays (PLAY on it, unchanged). */
   playHere(): void;
   /** Open the map editor over the title (desktop); `closed` runs when it shuts. Absent: no editor here. */
@@ -254,7 +254,7 @@ export class MyMapsSheet implements Panel {
       return;
     }
     this.say(`LOADING ${line.name.toUpperCase()}…`);
-    this.d.switchTo(customWorldId(id));
+    this.d.switchTo(customWorldId(id), true);
   }
 
   private rename(m: KeptMap): void {
@@ -590,15 +590,14 @@ function acceptDrops(el: HTMLElement, take: (f: File) => void): void {
 }
 
 /**
- * MY MAPS on the title (beside the other map), while `shown()`; the sheet
- * is made the first time it's opened. A map file dropped on the title opens
- * it and imports the file.
+ * MY MAPS on the title (beside the other map), on every save; the sheet is
+ * made the first time it's opened. A map file dropped on the title opens it
+ * and imports the file.
  */
 export function mountMyMaps(
   title: TitleScreen,
   stack: { openPanel(p: Panel): void; closePanel(p: Panel): void },
   d: MyMapsDeps,
-  shown: () => boolean,
 ): { open(): MyMapsSheet; readonly sheet: MyMapsSheet | null } {
   let sheet: MyMapsSheet | null = null;
   const open = (): MyMapsSheet => {
@@ -610,7 +609,7 @@ export function mountMyMaps(
     }
     return s;
   };
-  title.addEntry('MY MAPS', 'Play & share', 'map', 'title-my-maps', () => void open(), shown);
+  title.addEntry('MY MAPS', 'Play & share', 'map', 'title-my-maps', () => void open());
   acceptDrops(title.root, (f) => {
     if (!title.isOpen) return;
     void f.text().then(
