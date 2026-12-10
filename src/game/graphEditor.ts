@@ -254,7 +254,11 @@ export function setNode(map: MapFile, id: string, patch: { control?: MapNode['co
   }
   if (patch.barrier !== undefined) {
     if (patch.barrier) next.barrier = true;
-    else delete next.barrier;
+    else {
+      delete next.barrier;
+      // A crossing needs its barrier: opened up, the road just ends.
+      delete next.link;
+    }
   }
   if (next.control === n.control && next.barrier === n.barrier) return map;
   return withRoads(

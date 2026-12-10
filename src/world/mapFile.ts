@@ -35,6 +35,8 @@ export interface MapNode {
   control?: 'signal' | 'stop';
   /** A dead end with a barrier across the road just short of it. */
   barrier?: true;
+  /** On a barrier dead end: the road goes on to this world (a shipped map's id), through the mist (game/crossing.ts). */
+  link?: string;
 }
 
 export interface MapEdge {
@@ -248,6 +250,8 @@ const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water', ...URBAN
 const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
 const ROAD_ACCESS: readonly RoadAccess[] = ['open', 'closed', 'pedestrian'];
 const CONTROLS: ReadonlyArray<MapNode['control']> = ['signal', 'stop'];
+/** A crossing's world id (`city`, `lowkey`): letters, digits and `_.:-`. */
+const LINK_ID = /^[A-Za-z0-9_.:-]{1,40}$/;
 const LOT_KINDS: readonly LotKind[] = ['house', 'trailer', 'shop', 'motel', 'boathouse', 'lighthouse', 'police', 'fire', 'hospital', 'building'];
 const ID = /^[A-Za-z0-9_.-]{1,40}$/;
 
@@ -352,6 +356,10 @@ export function parseMapFile(input: unknown): MapRead {
     if (CONTROLS.includes(o.control as MapNode['control'])) n.control = o.control as MapNode['control'];
     else if (o.control !== undefined) problems.push(`roads.nodes[${i}]: unknown control ${String(o.control)} (left without)`);
     if (o.barrier === true) n.barrier = true;
+    if (o.link !== undefined) {
+      if (typeof o.link === 'string' && LINK_ID.test(o.link) && n.barrier) n.link = o.link;
+      else problems.push(`roads.nodes[${i}]: a link needs a world id on a barrier dead end (left without)`);
+    }
     nodes.push(n);
   });
   if (nodesIn.length > MAP_LIMITS.nodes) problems.push(`roads.nodes: over the cap of ${MAP_LIMITS.nodes}`);
@@ -580,6 +588,7 @@ export function serializeMapFile(map: MapFile): string {
     const o: Obj = { id: n.id, x: cm(n.x), z: cm(n.z) };
     if (n.control) o.control = n.control;
     if (n.barrier) o.barrier = true;
+    if (n.link) o.link = n.link;
     return line(o);
   });
   const edges = map.roads.edges.map((e) => {

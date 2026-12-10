@@ -12,7 +12,8 @@ function glbRoots(file: string): string[] {
 }
 
 describe('box stand-ins for the props props.glb has no model for yet', () => {
-  const roots = new Set(glbRoots('public/assets/props.glb'));
+  // island.glb is loaded on every map too (the buoys down the City's bridge).
+  const roots = new Set([...glbRoots('public/assets/props.glb'), ...glbRoots('public/assets/island.glb')]);
   const street = cityWorld().dressing.street;
 
   it('cover every street prop kind placed', () => {

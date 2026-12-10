@@ -12,7 +12,8 @@
 import { defaultCred, sanitiseCred, type CredSave } from './cred';
 import type { TownSave } from './islanderMemory';
 import { SIDE_MODES_UNLOCK } from './opening';
-import { WORLD, worldSaveKey } from '../world/mapChoice';
+import { WORLD, WORLDS, worldSaveKey } from '../world/mapChoice';
+import { SHARED_KEY, applyShared, migrateShared, sanitiseShared, sharedFrom, type SharedSave } from './sharedSave';
 
 /** Each map saves apart (The City's is `curbside.save`, Low Key's `curbside.save.lowkey`): its own map, its own progress. */
 export const SAVE_KEY = worldSaveKey(WORLD);
@@ -78,6 +79,8 @@ export interface SaveData {
   cred: CredSave;
   /** Low Key: what its islanders remember of the player, and who's in hospital (game/islanderMemory.ts). */
   town?: TownSave;
+  /** Cash, the shop's upgrades and CRED are the shared record's (game/sharedSave.ts), copied here for older builds. */
+  sharedWallet?: boolean;
 }
 
 export function defaultStats(): LifetimeStats {
@@ -191,6 +194,8 @@ export function migrateSave(raw: unknown, legacyBest = 0): SaveData {
     }
     const town = sanitiseTown(raw.town);
     if (town) save.town = town;
+    if (raw.sharedWallet === true) save.sharedWallet = true;
+    else delete save.sharedWallet;
   }
   // The free-roam best predates the save: carry it over.
   save.best.free = Math.max(save.best.free ?? 0, num(legacyBest));
@@ -248,8 +253,16 @@ function storage(): SaveStorage | null {
  * Read the save; never throws. The legacy best is only carried over into a
  * fresh save: once a save exists it owns the bests (the score HUD still
  * writes `curbside.best`, during a Chaos Run too, so it can't be trusted).
+ * The wallet, upgrades and CRED come from the shared record (made from
+ * every map's save the first time: sharedSave.ts).
  */
 export function loadSave(store: SaveStorage | null = storage()): SaveData {
+  const save = loadMapSave(store);
+  if (store) withShared(save, store);
+  return save;
+}
+
+function loadMapSave(store: SaveStorage | null): SaveData {
   if (!store) return defaultSave();
   const legacy = (): number => {
     if (WORLD !== 'city') return 0; // the city's old best isn't another map's
@@ -279,11 +292,72 @@ export function loadSave(store: SaveStorage | null = storage()): SaveData {
   }
 }
 
+/** The shared record, or null if there's none (or it doesn't read). */
+export function readShared(store: SaveStorage): SharedSave | null {
+  try {
+    const text = store.getItem(SHARED_KEY);
+    return text ? sanitiseShared(JSON.parse(text)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every map's save in `store`, as stored, by key (the shipped maps' keys, and every `curbside.save.*` a listing finds). */
+export function mapSavesIn(store: SaveStorage): Array<{ key: string; save: unknown }> {
+  const keys = new Set(WORLDS.map((w) => worldSaveKey(w.id)));
+  const list = store as Partial<Pick<Storage, 'key' | 'length'>>;
+  try {
+    if (typeof list.length === 'number' && typeof list.key === 'function') {
+      for (let i = 0; i < list.length; i++) {
+        const k = list.key(i);
+        if (k && (k === 'curbside.save' || k.startsWith('curbside.save.')) && !k.endsWith('.corrupt')) keys.add(k);
+      }
+    }
+  } catch {
+    // No listing: the shipped maps' keys.
+  }
+  const out: Array<{ key: string; save: unknown }> = [];
+  for (const key of keys) {
+    try {
+      const text = store.getItem(key);
+      if (text) out.push({ key, save: JSON.parse(text) });
+    } catch {
+      // Unreadable: left out.
+    }
+  }
+  return out;
+}
+
+/**
+ * The shared part into `save`: from the shared record or, the first time,
+ * made from every map's save; then each of those is marked as a copy of
+ * the wallet, so a lost shared record is made again without adding the
+ * same cash twice.
+ */
+function withShared(save: SaveData, store: SaveStorage): void {
+  let shared = readShared(store);
+  if (!shared) {
+    const saves = mapSavesIn(store);
+    shared = migrateShared(saves.map((s) => s.save));
+    try {
+      store.setItem(SHARED_KEY, JSON.stringify(shared));
+      for (const { key, save: raw } of saves) {
+        if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || (raw as Record<string, unknown>).sharedWallet === true) continue;
+        store.setItem(key, JSON.stringify({ ...raw, cash: shared.cash, sharedWallet: true }));
+      }
+    } catch {
+      // Blocked or full: made again next time, from the same saves.
+    }
+  }
+  applyShared(save, shared);
+}
+
 /** Write the save; false if storage is unavailable or full. */
 export function storeSave(save: SaveData, store: SaveStorage | null = storage()): boolean {
   if (!store) return false;
   try {
-    store.setItem(SAVE_KEY, JSON.stringify(save));
+    store.setItem(SAVE_KEY, JSON.stringify({ ...save, sharedWallet: true }));
+    store.setItem(SHARED_KEY, JSON.stringify(sharedFrom(save, readShared(store))));
     return true;
   } catch {
     return false; // private mode / quota: progress lasts this session only

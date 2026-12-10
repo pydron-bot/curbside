@@ -747,7 +747,8 @@ vec3 paving() {
     // One way: its lanes spread over the whole width (no median, no middle line).
     if (oneWay > 0.5) med = 0.0;
 #ifdef CITY_STREETS
-    if (med < 0.1) return cityStreet(w, u, v, hw, lanes, oneWay, wpx);
+    // A causeway keeps the island's markings (the City's bridge to Low Key reads as the same road).
+    if (med < 0.1 && causeway < 0.5) return cityStreet(w, u, v, hw, lanes, oneWay, wpx);
 #endif
     // Inside a people's crossing (the band either side of its middle line)?
     float zebra = 0.0;

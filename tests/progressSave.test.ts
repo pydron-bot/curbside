@@ -156,7 +156,8 @@ describe('save: storage', () => {
     s.cash = 777;
     s.unlocks.push('scanner');
     expect(storeSave(s, store)).toBe(true);
-    expect(loadSave(store)).toEqual(s);
+    // Written with the shared wallet (sharedSave.ts), read back the same.
+    expect(loadSave(store)).toEqual({ ...s, sharedWallet: true });
   });
 
   it('reads the legacy best score when there is no save yet', () => {

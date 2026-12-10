@@ -106,7 +106,8 @@ describe('progress: cash', () => {
 
   it('batches saves: written within a few seconds of a change, or on flush', () => {
     const writes: string[] = [];
-    const store: SaveStorage = { getItem: () => null, setItem: (_k, v) => void writes.push(v) };
+    // The map's record (the shared wallet's record goes beside it: sharedSave.ts).
+    const store: SaveStorage = { getItem: () => null, setItem: (k, v) => void (k === 'curbside.player' || writes.push(v)) };
     const p = new Progress(defaultSave(), store);
     p.earn(10, 'x');
     p.step(1);
