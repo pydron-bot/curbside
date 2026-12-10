@@ -6,7 +6,7 @@ import { areaNameAt } from '../world/districts';
 import { WORLD_BOUNDS } from '../world/worldBounds';
 import type { FrontDoor } from './frontDoor';
 import { MAP_EXTENT, MAP_PX_PER_M } from './cityMap';
-import { areaLabels, mapKey, openView, panView, sampledLabels, zoomStep, zoomView, type MapLabel } from './fullMapModel';
+import { areaLabels, mapKey, openView, panView, zoomStep, zoomView, type MapLabel } from './fullMapModel';
 import { ICONS } from './icons';
 import { MenuNav, overlay, type Panel } from './menu';
 import { WAYPOINT, blipMark, dot, flag, playerArrow, type Radar } from './radar';
@@ -357,20 +357,14 @@ export class FullMap implements Panel {
   }
 }
 
-/** The City's district names are placed by sampling them this far apart, m. */
-const DISTRICT_STEP = 24;
-
-/**
- * MAP in the pause menu. `areas`: a map file's named areas (a graph world),
- * or null on the grid City (its districts are named instead).
- */
-export function mountFullMap(frontDoor: FrontDoor, audio: GameAudio, radar: Radar, areas: readonly Area[] | null, player: FullMapHooks['player'], device: () => InputDevice): FullMap {
+/** MAP in the pause menu, labelled with the map file's named areas. */
+export function mountFullMap(frontDoor: FrontDoor, audio: GameAudio, radar: Radar, areas: readonly Area[], player: FullMapHooks['player'], device: () => InputDevice): FullMap {
   let placed: readonly MapLabel[] | null = null;
   const map = new FullMap(document.body, audio, radar, {
     player,
-    // A map file's areas don't change in play; the City's districts can (the grid editor paints them).
-    labels: () => (areas ? (placed ??= areaLabels(areas)) : sampledLabels(areaNameAt, WORLD_BOUNDS, DISTRICT_STEP)),
-    areaName: (x, z) => (areas && areas.length === 0 ? '' : areaNameAt(x, z)),
+    // A map file's areas don't change in play.
+    labels: () => (placed ??= areaLabels(areas)),
+    areaName: (x, z) => (areas.length === 0 ? '' : areaNameAt(x, z)),
   });
   frontDoor.pause.setMap(() => {
     frontDoor.openPanel(map);

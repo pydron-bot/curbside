@@ -78,7 +78,7 @@ export class StreetMood implements Scene {
   private readonly pace = new WeakMap<PedAgent, number>();
   private readonly brolly = new WeakMap<PedAgent, number>();
   private scan = 0;
-  // Spot filters for the grid (bound once).
+  // Spot filters for the SpotGrid (bound once).
   private seekX = 0;
   private seekZ = 0;
   private readonly freeAwning = (i: number) => this.taken[i] < PER_AWNING && inFrontOf(this.spots[i], this.seekX, this.seekZ, SHELTER_REACH);
@@ -90,7 +90,7 @@ export class StreetMood implements Scene {
   };
 
   constructor(private readonly life: SceneCtx) {
-    this.spots = shopSpots(life.d.city);
+    this.spots = shopSpots();
     this.grid = new SpotGrid(this.spots);
     this.taken = new Uint8Array(this.spots.length);
     life.clock.define('shelter', { every: [0.3, 0.8], cap: MAX_SHELTER, first: 1 });

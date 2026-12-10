@@ -1,10 +1,9 @@
 /**
- * Street lamps anywhere (Low Key's, along curved roads): the heads bucketed
+ * Street lamps on any map's roads (straight or curved): the heads bucketed
  * into a grid of cells, each holding the LAMP_FIELD_SLOTS heads nearest it
  * that can reach into it. The shaders read the same table from a texture
- * (render/shaderLib.ts, the island's `ubStreetLight`), and lampsNear reads it
- * on the CPU. The grid city doesn't use it: its lamps are a lattice the
- * shaders walk analytically. Pure data, no three.js.
+ * (render/shaderLib.ts `ubStreetLight`), and lampsNear reads it
+ * on the CPU. Pure data, no three.js.
  */
 import { len2 } from '../core/len';
 import { LAMP_REACH2 } from './streetLamps';

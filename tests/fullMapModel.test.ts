@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { toScreen, toWorld } from '../src/game/mapView';
-import { FULL_MAP_SCALE_MAX, OPEN_SCALE_MIN, OPEN_SPAN, areaLabels, mapKey, openView, panView, polyLabelSpot, sampledLabels, scaleLimits, zoomStep, zoomView } from '../src/ui/fullMapModel';
+import { FULL_MAP_SCALE_MAX, OPEN_SCALE_MIN, OPEN_SPAN, areaLabels, mapKey, openView, panView, polyLabelSpot, scaleLimits, zoomStep, zoomView } from '../src/ui/fullMapModel';
 import { insidePoly } from '../src/world/lowKey';
 
 const BOUNDS = { minX: -600, minZ: -600, maxX: 600, maxZ: 600 };
@@ -94,16 +94,6 @@ describe('area names', () => {
     expect(labels[0].x).toBeGreaterThan(20);
     expect(labels[0].x).toBeLessThan(80);
     expect(labels[1].x).toBeGreaterThan(220);
-  });
-
-  test("sampled names: each in its own part, a ring's on the ring", () => {
-    const nameAt = (x: number, z: number) => (Math.hypot(x, z) < 150 ? 'MIDDLE' : Math.hypot(x, z) < 400 ? 'RING' : x < 0 ? 'WEST' : 'EAST');
-    const labels = sampledLabels(nameAt, BOUNDS, 24);
-    const by = new Map(labels.map((l) => [l.name, l]));
-    expect([...by.keys()].sort()).toEqual(['EAST', 'MIDDLE', 'RING', 'WEST']);
-    for (const l of labels) expect(nameAt(l.x, l.z)).toBe(l.name);
-    expect(by.get('WEST')!.x).toBeLessThan(0);
-    expect(by.get('EAST')!.x).toBeGreaterThan(0);
   });
 });
 

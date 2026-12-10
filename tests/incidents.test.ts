@@ -1,4 +1,3 @@
-import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import {
   CASH_HOURS,
@@ -80,7 +79,7 @@ describe('cooldowns', () => {
 
 describe('the kerb out from a shop', () => {
   it("every shopfront's kerb is a few metres out across its pavement", () => {
-    const spots = shopSpots(theCity());
+    const spots = shopSpots();
     for (const s of spots.slice(0, 400)) {
       const k = kerbOf(s.x, s.z, s.outX, s.outZ, kerb());
       const d = Math.hypot(k.x - s.x, k.z - s.z);

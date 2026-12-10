@@ -1,6 +1,6 @@
 /**
- * What the map covers, m: the grid city's walls, or a graph map's bounds
- * (world/lowKey.ts finishIsland: its land and roads with a margin). The
+ * What the map covers, m: its bounds (world/lowKey.ts finishIsland: its
+ * land and roads with a margin; the City's 64 m lattice until set). The
  * radar and teleport map are drawn over it, the observe camera kept in it.
  * Set once at boot, before those are made.
  */
@@ -17,7 +17,7 @@ export const WORLD_BOUNDS: Bounds = { minX: -WORLD_LIMIT, minZ: -WORLD_LIMIT, ma
 /** How far inside the bounds the observe camera keeps: the city's ring road runs just inside its walls. */
 export let WORLD_INSET = WORLD_LIMIT - HALF_EXTENT;
 
-/** A graph map's bounds in place of the city's walls (boot only). */
+/** The map's bounds (boot only). */
 export function useWorldBounds(b: Bounds): void {
   Object.assign(WORLD_BOUNDS, { minX: b.minX, minZ: b.minZ, maxX: b.maxX, maxZ: b.maxZ });
   WORLD_INSET = 0;

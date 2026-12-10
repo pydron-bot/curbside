@@ -392,7 +392,7 @@ const population = new Population(
 expose('population', population);
 /** The townsfolk: Low Key's islanders (game/islanders.ts) or the city's people (game/citizens.ts); the crowd is them. */
 const islanders = !cityWays ? new IslanderRoster(buildIslanders(world.island), islandPlaces(world.island), world.island.hospital) : cityRoster();
-/** A city's people (the grid's, or a map's city buildings: world/cityLots.ts). */
+/** A city's people (a map's city buildings: world/cityLots.ts). */
 function cityRoster(): IslanderRoster {
   const town = buildCitizens(city, look.plans);
   return new IslanderRoster(town.people, town.places, city.hospital ?? null);

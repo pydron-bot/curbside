@@ -1,6 +1,6 @@
 /**
  * CHECKPOINT RACES: courses through the map's roads, authored as checkpoint
- * lists in its content (game/content.ts; on the grid each is a crossing,
+ * lists in its content (game/content.ts; the City's are on its crossings,
  * world (ix·64, iz·64)). Drive into the chequered start in a car, 3-2-1, then
  * through each checkpoint in turn; medals are against a developer time
  * computed from the course (straights at speed, a cost per corner) and

@@ -9,7 +9,7 @@ describe('shop spots', () => {
   // A map's shop doors (Low Key's: world/islandSpots.ts), as the scenes get them.
   const world = buildIslandWorld();
   useShopSpots(islandShopSpots(world.island, districtAt));
-  const spots = shopSpots(world.city);
+  const spots = shopSpots();
 
   it('one at each shop door, outside its building', () => {
     expect(spots.length).toBeGreaterThan(10);
@@ -52,13 +52,13 @@ describe('shop spots', () => {
     const door: ShopSpot = { x: 0, z: 0, outX: 0, outZ: 1, alongX: 1, alongZ: 0, half: 1.6, neon: true, late: true, apron: 16, district: 'downtown' };
     useShopSpots([door]);
     try {
-      expect(shopSpots(world.city)).toEqual([door]);
+      expect(shopSpots()).toEqual([door]);
       // Across the car park to the sidewalk is in front of it; past the road isn't.
       expect(inFrontOf(door, 1, 14, 12)).toBe(true);
       expect(inFrontOf(door, 1, 17, 12)).toBe(false);
     } finally {
       useShopSpots(null);
     }
-    expect(shopSpots(world.city)).toEqual([]);
+    expect(shopSpots()).toEqual([]);
   });
 });

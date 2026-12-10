@@ -43,7 +43,7 @@ export interface CompletionTotals {
 /**
  * The parts any map with roads has, not its content: taxi fares (a taxi
  * in traffic on a road anyone drives) and the Chaos Run (its car starts in
- * a lane on the ground). The grid city (no map file) has both.
+ * a lane on the ground). With no map (tests) it has both.
  */
 export function roadParts(map: Pick<MapFile, 'roads'> | null): { taxi: boolean; chaosRun: boolean } {
   if (!map) return { taxi: true, chaosRun: true };

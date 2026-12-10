@@ -193,7 +193,7 @@ export type MissionStep = StepBase &
     | { kind: 'survive'; seconds: number }
     | { kind: 'loseHeat' }
     | { kind: 'collect'; points: ReadonlyArray<readonly [number, number]>; r?: number }
-    /** Checkpoints (world x, z: crossings on the grid), in order. */
+    /** Checkpoints (world x, z, snapped to the roads), in order. */
     | { kind: 'race'; points: ReadonlyArray<readonly [number, number]> }
     /** Score this many chaos points (score awards, fed by the glue) in the area, or anywhere without one. */
     | { kind: 'mayhem'; points: number; near?: MayhemArea }

@@ -1,12 +1,10 @@
 /**
- * Places in front of the shops: under each awning (where people shelter
- * from the rain) and under each neon tube (where they hang about at
- * night). From the same building plans the city mesh draws the awnings
- * from (buildingPlans.ts, seeded per building), so the spots line up with
- * what's on screen. Pure, tested in tests/shopSpots.test.ts.
+ * Places in front of the shops: at each shop door (where people shelter
+ * from the rain under the awning, and hang about under the neon at night),
+ * the map's (world/islandSpots.ts), and a lookup of the nearest that
+ * suits. Pure, tested in tests/shopSpots.test.ts.
  */
-import { AWNING_DEPTH, planBuildings, type BuildingPlan, type Side } from './buildingPlans';
-import type { City } from './city';
+import { AWNING_DEPTH } from './buildingPlans';
 import type { District } from './districts';
 
 export interface ShopSpot {
@@ -30,49 +28,18 @@ export interface ShopSpot {
   district: District;
 }
 
-const OUT: readonly (readonly [number, number])[] = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-];
-
 /** How far out from the wall people stand under an awning (at its drip line, so they still show from above), m. */
 export const SHELTER_OUT = AWNING_DEPTH * 0.85;
 
-/** Low Key's shop doors (world/islandSpots.ts), in place of the grid's awnings; null on the grid. */
+/** The map's shop doors (world/islandSpots.ts, installed at boot); none until then. */
 let island: readonly ShopSpot[] | null = null;
 export function useShopSpots(spots: readonly ShopSpot[] | null): void {
   island = spots;
 }
 
-/** Every awning's spot in the city (`plans` from planBuildings: pass the look's to save working them out again). */
-export function shopSpots(city: City, plans?: readonly BuildingPlan[]): ShopSpot[] {
-  if (island) return [...island];
-  const all = plans ?? planBuildings(city);
-  const out: ShopSpot[] = [];
-  city.buildings.forEach((b, i) => {
-    for (const s of all[i].shopfronts) {
-      if (!s.awning) continue;
-      const side: Side = s.side;
-      const [ox, oz] = OUT[side];
-      const alongX = side === 0 || side === 2;
-      const face = side === 0 ? b.minZ : side === 1 ? b.maxX : side === 2 ? b.maxZ : b.minX;
-      const mid = (s.from + s.to) / 2;
-      out.push({
-        x: alongX ? mid : face + ox * SHELTER_OUT,
-        z: alongX ? face + oz * SHELTER_OUT : mid,
-        outX: ox,
-        outZ: oz,
-        alongX: alongX ? 1 : 0,
-        alongZ: alongX ? 0 : 1,
-        half: (s.to - s.from) / 2,
-        neon: s.neon !== null,
-        district: b.district,
-      });
-    }
-  });
-  return out;
+/** Every shop door's spot on the map. */
+export function shopSpots(): ShopSpot[] {
+  return island ? [...island] : [];
 }
 
 /**

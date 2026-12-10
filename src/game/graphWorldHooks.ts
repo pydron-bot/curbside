@@ -1,9 +1,9 @@
 /**
- * Hand a road-graph world (a map file: Low Key or another) to the systems
- * that otherwise run on the grid: the radar's painter and router, the
- * drivers' lanes and lights, roadblocks, the sidewalks, pigeons, the
- * scenes' doors and kerbs. Called once at boot, before those systems run
- * (each keeps the grid's behaviour until its hook is installed).
+ * Hand the map's world (its road graph, sidewalks and doors) to the systems
+ * that run on it: the radar's painter and router, the drivers' lanes and
+ * lights, roadblocks, the sidewalks, pigeons, the scenes' doors and kerbs.
+ * Called once at boot, before those systems run (until then each has
+ * nothing to go on).
  */
 import { useMapPainter } from '../ui/cityMap';
 import { islandMapPainter } from '../ui/islandMap';

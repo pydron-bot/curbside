@@ -117,44 +117,6 @@ export function areaLabels(areas: ReadonlyArray<{ name: string; poly: ArrayLike<
 }
 
 /**
- * Names by sampling (the City's districts): every `step` m over `bounds`,
- * each name goes at its own sample nearest the mean of its samples (so a
- * wedge or a ring still gets its label on itself).
- */
-export function sampledLabels(nameAt: (x: number, z: number) => string, bounds: Bounds, step: number): MapLabel[] {
-  const cells = new Map<string, number[]>();
-  for (let z = bounds.minZ + step / 2; z < bounds.maxZ; z += step) {
-    for (let x = bounds.minX + step / 2; x < bounds.maxX; x += step) {
-      const name = nameAt(x, z);
-      let list = cells.get(name);
-      if (!list) cells.set(name, (list = []));
-      list.push(x, z);
-    }
-  }
-  const out: MapLabel[] = [];
-  for (const [name, list] of cells) {
-    let mx = 0, mz = 0;
-    for (let i = 0; i < list.length; i += 2) {
-      mx += list[i];
-      mz += list[i + 1];
-    }
-    mx /= list.length / 2;
-    mz /= list.length / 2;
-    let bx = list[0], bz = list[1], bd = Infinity;
-    for (let i = 0; i < list.length; i += 2) {
-      const d = (list[i] - mx) ** 2 + (list[i + 1] - mz) ** 2;
-      if (d < bd) {
-        bd = d;
-        bx = list[i];
-        bz = list[i + 1];
-      }
-    }
-    out.push({ name, x: bx, z: bz });
-  }
-  return out;
-}
-
-/**
  * What the map's key says for a marker the radar has, beyond RADAR_LEGEND's
  * letters: by kind and letter, or colour and letter where one letter means
  * two things ('!' is a frenzy, a tip-off or a scanner call).

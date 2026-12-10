@@ -10,8 +10,8 @@
  * pavement: the sea), nor on a road traffic doesn't drive (closed, on
  * foot, the wrong way up a one-way street).
  *
- * `useKerbs` (main.ts, at boot) hands the scenes the island's graph and
- * its doors; on the grid it's null and they keep to their own ways. Pure;
+ * `useKerbs` (game/graphWorldHooks.ts, at boot) hands the scenes the map's
+ * graph and its doors; until then there are none. Pure;
  * the per-step queries allocate nothing.
  */
 import { laneEdge, laneOf, type Pose, type RoadGraph, type RoadHit } from './roadGraph';
@@ -47,7 +47,7 @@ export interface Door {
   shop: boolean;
 }
 
-/** The island's roads and doors, for the scenes (null on the grid). */
+/** The map's roads and doors, for the scenes (null until installed). */
 export interface Kerbs {
   graph: RoadGraph;
   doors: readonly Door[];
@@ -55,7 +55,7 @@ export interface Kerbs {
 
 let kerbs: Kerbs | null = null;
 
-/** Scenes find their kerbs on this graph from now on (boot only; null: the grid's). */
+/** Scenes find their kerbs on this graph from now on (boot only; null: none). */
 export function useKerbs(k: Kerbs | null): void {
   kerbs = k;
 }
@@ -197,7 +197,7 @@ export function lotDoors(lots: ReadonlyArray<{ kind: string; x: number; z: numbe
   return out;
 }
 
-/** The door nearest (x, z) within `reach` m (a shop's only, with `shop`), or null. On the grid (no kerbs set) always null. */
+/** The door nearest (x, z) within `reach` m (a shop's only, with `shop`), or null (always, with no kerbs set). */
 export function nearestDoor(x: number, z: number, reach: number, shop = false): Door | null {
   if (!kerbs) return null;
   let best: Door | null = null;
