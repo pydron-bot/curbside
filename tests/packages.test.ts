@@ -1,27 +1,18 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_COUNT, PACKAGE_PERKS, PACKAGE_SPOTS, generatePackages, interiorAround, perkFor, placePackages, wayOut } from '../src/game/modes/packages';
 import { NO_EDITS } from '../src/world/mapEdits';
 import { generateCity } from '../src/world/city';
 
-const city = generateCity(1337);
-
 describe('hidden packages', () => {
-  const pkgs = generatePackages(city);
+  const city = theCity();
+  const pkgs = placePackages();
 
-  it('forty of them, the same every game', () => {
+  it('forty of them, the same every game, by index', () => {
     expect(pkgs).toHaveLength(PACKAGE_COUNT);
-    expect(generatePackages(generateCity(1337))).toEqual(pkgs);
-    expect(pkgs.map((p) => p.index)).toEqual([...Array(PACKAGE_COUNT).keys()]);
-  });
-
-  it('the game plays a fixed list: the generator’s places for the unedited core city, so saves (by index) stay right', () => {
     expect(PACKAGE_SPOTS.length).toBe(PACKAGE_COUNT);
-    PACKAGE_SPOTS.forEach(([x, z, where], i) => {
-      expect(x).toBeCloseTo(pkgs[i].x, 1);
-      expect(z).toBeCloseTo(pkgs[i].z, 1);
-      expect(where).toBe(pkgs[i].where);
-    });
-    expect(placePackages(NO_EDITS).map((p) => [p.x, p.z])).toEqual(PACKAGE_SPOTS.map(([x, z]) => [x, z]));
+    expect(pkgs.map((p) => p.index)).toEqual([...Array(PACKAGE_COUNT).keys()]);
+    expect(pkgs.map((p) => [p.x, p.z])).toEqual(PACKAGE_SPOTS.map(([x, z]) => [x, z]));
   });
 
   it('hidden in alleys, parks and plazas, about half in alleys', () => {
@@ -51,5 +42,17 @@ describe('hidden packages', () => {
     expect(PACKAGE_PERKS.map((p) => p[0])).toEqual([10, 20, 30, 40]);
     expect(perkFor(10)?.[1]).toBe('perk-pistol');
     expect(perkFor(11)).toBeNull();
+  });
+});
+
+describe('the grid generator', () => {
+  it('made the fixed list: its places for the unedited core city', () => {
+    const pkgs = generatePackages(generateCity(1337));
+    PACKAGE_SPOTS.forEach(([x, z, where], i) => {
+      expect(x).toBeCloseTo(pkgs[i].x, 1);
+      expect(z).toBeCloseTo(pkgs[i].z, 1);
+      expect(where).toBe(pkgs[i].where);
+    });
+    expect(placePackages(NO_EDITS).map((p) => [p.x, p.z])).toEqual(PACKAGE_SPOTS.map(([x, z]) => [x, z]));
   });
 });

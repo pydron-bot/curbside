@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { CityLife, type CityLifeDeps } from '../src/game/cityLife';
@@ -10,7 +11,6 @@ import { SCENE_KINDS, storyScenes, type SceneStarter } from '../src/game/sceneSt
 import type { DialogueCard } from '../src/ui/progressScreens';
 import { Hydrants } from '../src/game/scenes/hydrants';
 import { Knockables } from '../src/systems/knockables';
-import { generateCity } from '../src/world/city';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -24,7 +24,7 @@ describe('a featured scene', () => {
     vehicles: [],
     population: { crowd: [] },
     player: { driving: null, lastDriven: null },
-    city: generateCity(1337),
+    city: theCity(),
     signals: {},
     rand: random(1),
     now: () => 100,

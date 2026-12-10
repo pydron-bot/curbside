@@ -1,3 +1,4 @@
+import { cityWorld, theCity } from './cityWorld';
 /**
  * Race developer times against a bot: every course driven in an empty city
  * (no traffic, no signals) with the real handling, collisions and ramps. The
@@ -9,20 +10,15 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLE_SPECS, copyVehicleState, createVehicleState, forwardSpeed, stepVehicle, wrapAngle, type VehicleArchetype, type VehicleControls } from '../src/entities/vehicle';
 import { RACES, RaceRun, carPace, type RaceDef } from '../src/game/modes/races';
-import { legDir, raceNodes } from './helpers';
+import { CITY_BLOCK as BLOCK_SIZE, cityLane as lanePoint, legDir, raceNodes } from './helpers';
 import { collideVehicleStatic } from '../src/systems/physics';
-import { BLOCK_SIZE, generateCity } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { dressCity } from '../src/world/dressing';
-import { generatePickups } from '../src/world/pickups';
-import { enteringRamp, placeKickers, placeRamps, rampSolids, rideRamps } from '../src/world/ramps';
-import { lanePoint } from '../src/world/roads';
+import { enteringRamp, rampSolids, rideRamps } from '../src/world/ramps';
 
 // The world as main.ts builds it.
-const city = generateCity(1337);
-const bigRamps = placeRamps(1337);
-const ramps = [...bigRamps, ...placeKickers(1337, bigRamps)];
-const dressing = dressCity(city, generatePickups(1337), ramps);
+const city = theCity();
+const ramps = cityWorld().extras.ramps;
+const dressing = cityWorld().dressing;
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
 const rampGrid = new StaticGrid(rampSolids(ramps));
 

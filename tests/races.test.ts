@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import {
   CHECKPOINT_RADIUS,
@@ -12,10 +13,10 @@ import {
   formatRaceTime,
   raceMedal,
 } from '../src/game/modes/races';
-import { BLOCK_SIZE, generateCity } from '../src/world/city';
+import { BLOCK_SIZE } from '../src/world/city';
 import { MAX_NODE } from '../src/world/roads';
 
-const city = generateCity(1337);
+const city = theCity();
 /** A point's crossing on the grid (the City's checkpoints are on them), or null between. */
 const crossing = ([x, z]: readonly [number, number]): [number, number] | null => {
   const ix = x / BLOCK_SIZE;

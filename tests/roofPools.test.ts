@@ -1,9 +1,9 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { planBuildings } from '../src/world/buildingPlans';
-import { generateCity } from '../src/world/city';
 
 describe('rooftop pools', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
   const pools = plans.map((p, i) => [p.roofPool, i] as const).filter(([p]) => p);
 

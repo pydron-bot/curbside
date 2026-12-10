@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it, vi } from 'vitest';
 import type { ColorRepresentation } from 'three';
 import { EventBus } from '../src/core/events';
@@ -11,7 +12,7 @@ import { createDamage } from '../src/systems/damage';
 import { Score } from '../src/systems/score';
 import type { Crime } from '../src/systems/wanted';
 import { CALL_RANGE, DELAYED_CRIMES, react, sees, stepCall, type CallState } from '../src/systems/witnesses';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -62,7 +63,7 @@ describe('witnesses: who saw it', () => {
 });
 
 describe('witnesses: the heat hook', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const grid = new StaticGrid(city.obstacles);
 
   function world(witnesses?: (crime: Crime, x: number, z: number) => boolean) {

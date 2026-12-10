@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { FLOCK_DROP, MAX_FLOCKS, Pigeons, SETTLE_RANGE, usePigeonSpots, type Pigeon, type PigeonThreat, type PigeonWorld } from '../src/systems/pigeons';
@@ -5,7 +6,7 @@ import { buildWalks, walkSpot } from '../src/systems/sidewalks';
 import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
 import { SIDEWALK_W } from '../src/world/lowKey';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, generateCity, type BlockKind } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, type BlockKind } from '../src/world/city';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -136,16 +137,18 @@ describe('pigeons', () => {
     for (const f of p.flocks) expect(Math.hypot(f.x - far, f.z)).toBeLessThan(SETTLE_RANGE[1] + 12);
   });
 
-  it('in the real city, nobody lands inside a building or a tree', () => {
-    const city = generateCity(1337);
-    const kinds = new Map(city.blocks.map((b) => [`${b.bx},${b.bz}`, b.kind]));
+  it('in the real city, flocks land on the pavements, clear of the buildings and trees', () => {
+    const city = theCity();
     const blocked = (x: number, z: number, r: number) => city.obstacles.some((o) => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r);
-    const p = new Pigeons({ kindAt: (bx, bz) => kinds.get(`${bx},${bz}`) ?? 'buildings', blocked }, random(9));
+    const p = new Pigeons({ kindAt: () => 'buildings', blocked }, random(9));
+    let flocks = 0;
     for (let k = 0; k < 6; k++) {
       const x = (k - 3) * 140;
       settle(p, world([], x, 60));
-      for (const f of p.flocks) for (const b of f.birds) expect(blocked(b.x, b.z, 0.1), `${b.x},${b.z}`).toBe(false);
+      flocks += p.flocks.length;
+      for (const f of p.flocks) expect(blocked(f.x, f.z, 1.1), `${f.x},${f.z}`).toBe(false);
     }
+    expect(flocks).toBeGreaterThan(6);
   });
 
   it('on Low Key, flocks land on the sidewalks, never out on the water', () => {

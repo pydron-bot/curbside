@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 /**
  * Borrowed Blues (V2-09): the tools' pure rules (systems/serviceTools.ts),
  * then the hose, chime and winch end to end on the real city through the
@@ -57,7 +58,7 @@ import {
   vexRings,
 } from '../src/systems/serviceTools';
 import { driverFor } from '../src/systems/traffic';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -259,7 +260,7 @@ describe('the guard', () => {
 
 // --- On the real city, through the director ---
 
-const city = generateCity(1337);
+const city = theCity();
 
 function world(x = 9.5, z = 40) {
   const bus = new EventBus();

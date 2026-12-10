@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import {
   COP_GAIN_CAP,
@@ -19,7 +20,7 @@ import { SAFEHOUSE, placeDocks, placeFrenzyTokens, placePayphones } from '../src
 import { RACES } from '../src/game/modes/races';
 import { defaultSave, migrateSave } from '../src/game/progressSave';
 import { buildMissions } from '../src/systems/missionsData';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
+import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
 import { DISTRICTS, DISTRICT_NAMES, districtAt, districtOf } from '../src/world/districts';
 import { placeSprayShops, placeStation } from '../src/world/landmarks';
 
@@ -105,7 +106,7 @@ describe('respect', () => {
 });
 
 describe('gangs and their hangouts', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const hangouts = placeHangouts();
   const inside = (x: number, z: number, m: number) => city.obstacles.some((o) => x > o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m);
 

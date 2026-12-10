@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import {
   BIKE_THROW_IMPACT,
@@ -22,7 +23,6 @@ import type { CrowdPed, Vehicle } from '../src/game/population';
 import { collideVehicleStatic } from '../src/systems/physics';
 import { BIKES_UNTIL, PoliceForce, SUV_FROM, type PoliceContext } from '../src/systems/police';
 import { createDamage } from '../src/systems/damage';
-import { generateCity } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -137,7 +137,7 @@ describe('throwing the rider', () => {
 });
 
 describe('the police fleet', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const grid = new StaticGrid(city.obstacles);
   const run = (stars: number, seed: number) => {
     const taken: string[] = [];

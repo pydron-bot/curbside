@@ -1,3 +1,4 @@
+import { cityWorld, theCity } from './cityWorld';
 /**
  * Joining a city police chase (V2-03): the pure handoff rules, then the
  * scene end to end on the real city with the heat loop and the city's life
@@ -34,16 +35,13 @@ import { UNITS_BY_STARS, holdsFire } from '../src/systems/police';
 import { Score } from '../src/systems/score';
 import type { Obstacle } from '../src/systems/traffic';
 import { Wanted } from '../src/systems/wanted';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 import { SAFEHOUSE } from '../src/game/modes/places';
 import { CHASE_WAIT, CRASH_BY, onOpeningRoad, openingPlan, pickOpeningStop } from '../src/game/opening';
 import type { StagedGetaway } from '../src/game/scenes/chases';
 import { Muggings } from '../src/game/scenes/muggings';
-import { dressCity } from '../src/world/dressing';
-import { generatePickups } from '../src/world/pickups';
-import { placeKickers, placeRamps } from '../src/world/ramps';
 
 const DT = 1 / 60;
 
@@ -113,7 +111,7 @@ describe('chase handoff: the decision table', () => {
 
 // --- The scene, end to end ---
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 
 function world(seed: number, x = 9.5, z = 9.5) {
@@ -570,8 +568,7 @@ describe('chase handoff: in the city', () => {
 });
 
 describe('the cold open: a staged chase (V2-07)', () => {
-  const big = placeRamps(1337);
-  const stops = dressCity(city, generatePickups(1337), [...big, ...placeKickers(1337, big)]).street.busStops;
+  const stops = cityWorld().dressing.street.busStops;
   const plan = openingPlan(pickOpeningStop(stops, SAFEHOUSE!.x, SAFEHOUSE!.z)!);
   const staged = (): StagedGetaway => ({
     x: plan.getaway.x,
@@ -613,7 +610,8 @@ describe('the cold open: a staged chase (V2-07)', () => {
     expect(car.damage.burning).toBe(false);
     expect(w.log.some((e) => e.type === 'crash')).toBe(true);
     expect(w.life.owned).not.toContain(car);
-    w.run(1.5);
+    // Coming to rest (it may still roll a moment after the crash).
+    w.run(3, () => Math.hypot(car.sim.vx, car.sim.vz) < 1);
     expect(Math.hypot(car.sim.vx, car.sim.vz)).toBeLessThan(1);
     expect(w.life.chases.staged(car)).toBe('dumped');
     // The player walks up and gets in: TAKE THE HEAT, their cops the player's.

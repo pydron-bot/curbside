@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { BARK_CUES } from '../src/game/barkTypes';
 import { Barks, fits } from '../src/game/barks';
@@ -8,9 +9,8 @@ import { IslanderRoster, fullName, whereAt } from '../src/game/islanders';
 import { Conversation, TALK_CHOICES, acquaintance } from '../src/game/talk';
 import { TALK_CUES } from '../src/game/talkTypes';
 import { planBuildings } from '../src/world/buildingPlans';
-import { generateCity } from '../src/world/city';
 
-const city = generateCity(1337);
+const city = theCity();
 const plans = planBuildings(city);
 const town = buildCitizens(city, plans);
 const { people, places } = town;

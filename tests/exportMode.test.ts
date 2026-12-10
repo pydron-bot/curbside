@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { VEHICLE_HEALTH, createVehicleState } from '../src/entities/vehicle';
@@ -9,7 +10,6 @@ import { Progress } from '../src/game/progress';
 import { defaultSave } from '../src/game/progressSave';
 import type { CarMesh } from '../src/render/carMesh';
 import { createDamage } from '../src/systems/damage';
-import { generateCity } from '../src/world/city';
 
 const DT = 1 / 60;
 
@@ -37,7 +37,7 @@ function setup(busy: string | null = null) {
     blip() {},
     unblip() {},
   } as unknown as ModeCtx;
-  const mode = new ExportMode(ctx, generateCity(1337));
+  const mode = new ExportMode(ctx, theCity());
   return { mode, player, progress, retired };
 }
 

@@ -1,3 +1,4 @@
+import { citySignals, theCity } from './cityWorld';
 /**
  * RACE CRASHER and VAN NICKED (V2-12): the pure rules (joining a race's
  * line, passing its junctions, who's ahead; when a queue's after the van,
@@ -26,7 +27,7 @@ import { STAMPS, StampDetector } from '../src/systems/stamps';
 import { STREET_TOPICS, TOPICS } from '../src/systems/scanner';
 import { Score } from '../src/systems/score';
 import { type Obstacle } from '../src/systems/traffic';
-import { BLOCK_SIZE, generateCity, type Rect } from '../src/world/city';
+import { BLOCK_SIZE, type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { LANE_OFFSET, dirHeading } from '../src/world/roads';
 import { random } from './helpers';
@@ -116,10 +117,12 @@ describe('van nicked: the rules', () => {
 
 // --- On the real city ----------------------------------------------------------------
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 
 function world(seed = 3, x = 9.5, z = 40) {
+  // The City's lights from the top of their cycle, stepped with the sim (main.ts).
+  citySignals().time = 0;
   const bus = new EventBus();
   const log: GameEvent[] = [];
   bus.onAny((e) => log.push(e));
@@ -235,6 +238,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     const target = { x: player.position.x, z: player.position.z, inCar: !!player.driving, alive: true };
     for (const c of population.crowd) stepCrowdPed(c.agent, [], rand, DT, life.targetFor(c) ?? target);
     now += DT;
+    citySignals().step(DT);
     heat.step(DT);
     life.step(DT);
     player.step(DT);
@@ -278,17 +282,13 @@ function lineUp(w: World) {
   return { races, r, mine };
 }
 
-/** The player drives the route from wherever they are: each junction's middle in turn at `speed`, then on past the last. */
+/** The player drives for the race's finish line from wherever they are, at `speed`, then on past it. */
 function driveRoute(w: World, r: ReturnType<typeof lineUp>['r'], speed: () => number) {
+  const f = r.finish!;
   w.setDrive((s) => {
-    const c = r.crasher;
-    const k = c ? Math.min(c.next, r.route.length - 1) : 0;
-    const n = r.route[k];
-    if (c && c.next >= r.route.length) {
-      // Through: straight on.
-      const h = dirHeading(n.dir);
-      toward(s, s.x + Math.sin(h) * 10, s.z + Math.cos(h) * 10, speed());
-    } else toward(s, n.ix * BLOCK_SIZE, n.iz * BLOCK_SIZE, speed());
+    // Short of the line: for its middle; over it, straight on along the road.
+    if ((f.x - s.x) * f.tx + (f.z - s.z) * f.tz > 0) toward(s, f.x, f.z, speed());
+    else toward(s, s.x + f.tx * 10, s.z + f.tz * 10, speed());
   });
 }
 
@@ -441,8 +441,9 @@ describe('VAN NICKED on the real city', () => {
     const w = world();
     const { queue } = openVan(w);
     w.run(NICK_WAIT + 1);
+    // Let go: back to the street (where another scene may take them up).
     expect(w.life.vanNicked.chasers.length).toBe(0);
-    for (const c of queue) expect(c.agent.scene).toBe(false);
+    for (const c of queue) expect(w.life.present(c)).toBe(true);
     expect(w.awards).not.toContain('VAN NICKED');
     expect(w.street('vanNicked')).toBe(0);
   });

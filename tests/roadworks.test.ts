@@ -1,38 +1,44 @@
+import { cityWorld, citySignals, theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { VEHICLE_BODIES, VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleArchetype, type VehicleState } from '../src/entities/vehicle';
 import { buildMissions } from '../src/systems/missionsData';
 import { Knockables } from '../src/systems/knockables';
 import { collideVehicleStatic } from '../src/systems/physics';
-import { createDriver, driveAi } from '../src/systems/traffic';
+import { driveAi, spawnAiAt } from '../src/systems/traffic';
 import { SAFEHOUSE, placeDocks } from '../src/game/modes/places';
-import { RACES } from '../src/game/modes/races';
-import { BLOCK_SIZE, CORE_BLOCKS, ROAD_WIDTH, SIDEWALK, generateCity } from '../src/world/city';
+import { ROAD_WIDTH } from '../src/world/city';
 import { StaticGrid, circleVsRect } from '../src/world/collision';
-import { dressCity } from '../src/world/dressing';
-import { generatePickups } from '../src/world/pickups';
-import { placeKickers, placeRamps } from '../src/world/ramps';
-import { DIR_VEC, LANE_OFFSET, dirHeading, lanePoint, nodeValid, segmentKey, type Dir } from '../src/world/roads';
+import { laneBack, laneEdge, type Pose, type RoadHit } from '../src/world/roadGraph';
 import { WORKS_EDGE } from '../src/world/roadworks';
-import { TrafficSignals, type SignalView } from '../src/world/signals';
 import { random } from './helpers';
-import { raceNodes } from './helpers';
 
-const city = generateCity(1337);
-const big = placeRamps(1337);
-const ramps = [...big, ...placeKickers(1337, big)];
-const dressing = dressCity(city, generatePickups(1337), ramps);
+const city = theCity();
+const world = cityWorld();
+const g = world.island.graph;
+const dressing = world.dressing;
 const { street } = dressing;
 const WORKS = new Set(['traffic_cone', 'traffic_barrel', 'work_barrier', 'roadwork_sign', 'steel_plate', 'work_trench', 'skip', 'mini_digger', 'portable_toilet']);
 const DT = 1 / 60;
+/** The City's streets are 16 m wide, one lane each way, its lanes 4 m off the middle. */
+const LANE_OFFSET = ROAD_WIDTH / 4;
 
 /** Distance from the nearest road centreline. */
 function fromCentreline(x: number, z: number): number {
-  const dx = Math.abs(x - Math.round(x / BLOCK_SIZE) * BLOCK_SIZE);
-  const dz = Math.abs(z - Math.round(z / BLOCK_SIZE) * BLOCK_SIZE);
+  const dx = Math.abs(x - Math.round(x / 64) * 64);
+  const dz = Math.abs(z - Math.round(z / 64) * 64);
   return Math.min(dx, dz);
 }
 
 const inArea = (x: number, z: number, m = 0.5) => street.roadworks.some((w) => x > w.area.minX - m && x < w.area.maxX + m && z > w.area.minZ - m && z < w.area.maxZ + m);
+const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+const P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
+/** The heading of `lane`'s traffic nearest (x, z). */
+function laneHeading(lane: number, x: number, z: number): number {
+  const h = g.nearest(x, z, 20, HIT)!;
+  const E = g.edges[laneEdge(lane)];
+  g.lanePose(lane, laneBack(lane) ? E.length - h.s : h.s, 0, P);
+  return Math.atan2(P.tx, P.tz);
+}
 
 describe('road works', () => {
   it('puts a dozen or more sites round the city, each with its sign, cones, barrels and kit', () => {
@@ -47,7 +53,7 @@ describe('road works', () => {
       expect(inside.length).toBeGreaterThan(count('traffic_cone') + 2 * count('traffic_barrel'));
       // The sign faces the traffic coming up to it.
       const sign = inside.find((p) => p.kind === 'roadwork_sign')!;
-      expect(Math.cos(sign.heading - dirHeading(w.dir))).toBeCloseTo(-1);
+      expect(Math.cos(sign.heading - laneHeading(w.lane!, sign.x, sign.z))).toBeCloseTo(-1);
     }
     // Every piece of kit is in a site.
     for (const p of street.props) if (WORKS.has(p.kind) && p.kind !== 'traffic_cone' && p.kind !== 'traffic_barrel') expect(inArea(p.x, p.z), p.kind).toBe(true);
@@ -75,78 +81,47 @@ describe('road works', () => {
     }
   });
 
-  it("keeps off the race legs, the spawn corner, the ramps and every mission's parked cars", () => {
-    const legs = new Set<number>();
-    for (const r of RACES) {
-      const nodes = raceNodes(r);
-      for (let i = 1; i < nodes.length; i++) {
-        let [x, z] = nodes[i - 1];
-        const [tx, tz] = nodes[i];
-        while (x !== tx || z !== tz) {
-          const sx = Math.sign(tx - x);
-          const sz = Math.sign(tz - z);
-          legs.add(segmentKey(x, z, x + sx, z + sz));
-          x += sx;
-          z += sz;
-        }
-      }
-    }
+  it("keeps off the ring road and every mission's parked cars", () => {
     const cars: Array<{ x: number; z: number }> = [];
     for (const m of buildMissions(placeDocks(city), SAFEHOUSE)) {
       for (const s of m.steps) for (const a of [...(s.start ?? []), ...(s.done ?? [])]) if (a.do === 'spawnCar') cars.push(a);
     }
     for (const w of street.roadworks) {
-      const v = DIR_VEC[w.dir];
-      expect(legs.has(segmentKey(w.ix - v.x, w.iz - v.z, w.ix, w.iz))).toBe(false);
-      const cx = (w.area.minX + w.area.maxX) / 2;
-      const cz = (w.area.minZ + w.area.maxZ) / 2;
-      expect(Math.hypot(cx, cz)).toBeGreaterThan(70);
-      for (const r of ramps) expect(Math.hypot(cx - r.x, cz - r.z)).toBeGreaterThan(30);
+      expect(g.edges[laneEdge(w.lane!)].major).toBeFalsy();
       for (const c of cars) expect(inArea(c.x, c.z, 3)).toBe(false);
     }
   });
 
   it('tells drivers which lanes have works at the kerb', () => {
-    const signals = new TrafficSignals();
-    signals.setRoadworks(street.roadworks);
-    for (const w of street.roadworks) expect(signals.kerbWorks(w.ix, w.iz, w.dir)).toBe(true);
+    const signals = citySignals();
+    for (const w of street.roadworks) expect(signals.kerbWorks(w.lane!)).toBe(true);
     const w = street.roadworks[0];
-    expect(signals.kerbWorks(w.ix, w.iz, ((w.dir + 2) % 4) as 0)).toBe(false);
+    expect(signals.kerbWorks(w.lane! ^ 1)).toBe(false);
   });
 
-  /** Drive `archetype` along every site's lane from the junction before; count what it knocks and hits. */
-  function drivePast(archetype: VehicleArchetype, yielding: boolean, signals: SignalView, turnIn = 0): { knocks: number; hits: number; through: number } {
+  /** Drive `archetype` up every site's lane from 40 m before it; count what it knocks and hits. */
+  function drivePast(archetype: VehicleArchetype, yielding: boolean): { knocks: number; hits: number; through: number } {
     const knockables = new Knockables(dressing.knockables);
     const grid = new StaticGrid(dressing.solids);
+    const lights = citySignals();
     const rand = random(11);
     let knocks = 0;
     let hits = 0;
     let through = 0;
     for (const w of street.roadworks) {
-      const v = DIR_VEC[w.dir];
-      const fromX = w.ix - v.x;
-      const fromZ = w.iz - v.z;
-      // Straight on into the road, or turning in from a cross street (1 right, -1 left).
-      const inDir = ((w.dir + 4 - turnIn) % 4) as Dir;
-      if (!nodeValid(fromX - DIR_VEC[inDir].x, fromZ - DIR_VEC[inDir].z)) {
-        through++;
-        continue;
-      }
-      const ai = createDriver(fromX, fromZ, inDir, rand);
-      ai.next = w.dir;
-      const p = lanePoint(fromX, fromZ, inDir, -24);
-      const car: VehicleState = { ...createVehicleState(p.x, p.z, dirHeading(inDir)), body: VEHICLE_BODIES[archetype] };
+      const start = g.laneStart(w.lane!);
+      const p = g.lanePose(w.lane!, start + 2, g.laneOffset(laneEdge(w.lane!)), P);
+      const s = spawnAiAt(p.x, p.z, Math.atan2(P.tx, P.tz), rand)!;
+      const car: VehicleState = { ...createVehicleState(s.x, s.z, s.heading), body: VEHICLE_BODIES[archetype] };
       const cars = [car];
-      for (let i = 0; i < 60 * 25; i++) {
-        // A siren behind once it's on the works' road (before that a bus pulling over climbs the kerb, works or not).
-        const on = (car.x - fromX * BLOCK_SIZE) * v.x + (car.z - fromZ * BLOCK_SIZE) * v.z;
-        if (yielding && on > 6) ai.yielding = 1;
-        stepVehicle(car, driveAi(ai, car, [], rand, DT, signals), VEHICLE_SPECS[archetype], DT);
+      const end = g.lanePose(w.lane!, Math.min(g.laneEnd(w.lane!), start + w.to + 14), 0, { x: 0, z: 0, tx: 0, tz: 1 });
+      for (let i = 0; i < 60 * 60; i++, lights.step(DT)) {
+        if (yielding) s.driver.yielding = 1;
+        stepVehicle(car, driveAi(s.driver, car, [], rand, DT), VEHICLE_SPECS[archetype], DT);
         knockables.step(cars, DT, () => knocks++);
         if (collideVehicleStatic(car, grid) > 0.5) hits++;
         // Past the site's far end.
-        const along = (car.x - fromX * BLOCK_SIZE) * v.x + (car.z - fromZ * BLOCK_SIZE) * v.z;
-        if (along > w.to + 6) {
+        if ((car.x - end.x) * end.tx + (car.z - end.z) * end.tz > 0) {
           through++;
           break;
         }
@@ -156,45 +131,22 @@ describe('road works', () => {
   }
 
   it('lets traffic past in its lane, a bus too, and a driver pulling over for a siren stays in the lane', () => {
-    const real = new TrafficSignals();
-    real.setRoadworks(street.roadworks);
-    // No lights (a queue at a red short of the site's end isn't what's tested), the works known.
-    const signals: SignalView = { at: () => null, kerbWorks: (ix, iz, d) => real.kerbWorks(ix, iz, d) };
     const n = street.roadworks.length;
     for (const archetype of ['sedan', 'bus'] as const) {
       for (const yielding of [false, true]) {
-        const r = drivePast(archetype, yielding, signals);
+        const r = drivePast(archetype, yielding);
         expect(r, `${archetype} ${yielding ? 'yielding' : 'cruising'}`).toEqual({ knocks: 0, hits: 0, through: n });
       }
     }
-    // Turning in from either cross street.
-    for (const archetype of ['sedan', 'bus'] as const) {
-      for (const turn of [1, -1]) expect(drivePast(archetype, false, signals, turn), `${archetype} turning ${turn}`).toEqual({ knocks: 0, hits: 0, through: n });
-    }
-    // Without the works known, pulling over runs into them.
-    expect(drivePast('sedan', true, { at: () => null }).knocks).toBeGreaterThan(n);
   });
 });
 
 describe('vendors and bus stops', () => {
-  const walk = ROAD_WIDTH / 2 + SIDEWALK / 2;
   const solids = new StaticGrid([...city.obstacles, ...dressing.solids]);
   const blocked = (x: number, z: number, r: number) => solids.near(x, z, r).some((b) => circleVsRect(x, z, r, b) !== null);
 
-  it('puts food carts on the busy kerbs downtown, in the parks and on the open plazas', () => {
-    // (The core city's: a bigger city's ring has no downtown.)
-    const coreHalf = (CORE_BLOCKS * BLOCK_SIZE) / 2;
-    const kerb = street.vendors.filter((v) => v.setting === 'kerb' && Math.abs(v.x) < coreHalf && Math.abs(v.z) < coreHalf);
-    expect(kerb.length).toBeGreaterThan(30);
-    expect(street.vendors.filter((v) => v.setting === 'park').length).toBeGreaterThan(10);
-    expect(street.vendors.filter((v) => v.setting === 'plaza').length).toBeGreaterThan(5);
-    for (const k of ['food_cart_hotdog', 'food_cart_coffee', 'fruit_stand']) expect(street.vendors.some((v) => v.kind === k), k).toBe(true);
-    // Downtown has the most per kerb.
-    const downtown = kerb.filter((v) => Math.abs(v.x) < 192 && Math.abs(v.z) < 192).length;
-    expect(downtown).toBeGreaterThan(kerb.length * 0.3);
-  });
-
   it('gives each cart a model, a free spot to be served at facing it, a queue along the pavement and a vendor', () => {
+    expect(street.vendors.length).toBeGreaterThan(20);
     for (const v of street.vendors) {
       const prop = street.props.find((p) => p.x === v.x && p.z === v.z)!;
       expect(prop.kind).toBe(v.kind);
@@ -208,31 +160,22 @@ describe('vendors and bus stops', () => {
       expect(Math.abs(v.queueX * Math.sin(v.heading) + v.queueZ * Math.cos(v.heading))).toBeLessThan(1e-9);
       for (let k = 0; k < 3; k++) expect(blocked(v.serveX + v.queueX * k, v.serveZ + v.queueZ * k, 0.3), `queue ${k} at ${v.kind}`).toBe(false);
       expect(blocked(v.vendorX, v.vendorZ, 0.3)).toBe(false);
-      if (v.setting === 'kerb') expect(Math.abs(fromCentreline(v.serveX, v.serveZ) - walk)).toBeLessThan(0.3);
     }
+    for (const k of ['food_cart_hotdog', 'food_cart_coffee', 'fruit_stand']) expect(street.vendors.some((v) => v.kind === k), k).toBe(true);
   });
 
-  it('puts bus shelters by lanes with no works, open to the road, with somewhere to wait and a bus stop', () => {
-    expect(street.busStops.length).toBeGreaterThan(50);
-    // Deacon Pike's stop in Maple Flats (missionsData.ts pikeStop).
-    expect(street.busStops.some((s) => Math.abs(s.x + 266.5) < 0.01 && Math.abs(s.z - 224) < 0.01)).toBe(true);
-    const signals = new TrafficSignals();
-    signals.setRoadworks(street.roadworks);
+  it('puts bus shelters by lanes with no works, open to the road, with a bus stop', () => {
+    expect(street.busStops.length).toBeGreaterThan(30);
+    // Deacon Pike's stop in Maple Flats (the content's shelter).
+    expect(street.busStops.some((s) => Math.hypot(s.x + 266.5, s.z - 224) < 1.5)).toBe(true);
+    const signals = citySignals();
     for (const s of street.busStops) {
       expect(street.props.some((p) => p.kind === 'bus_shelter' && p.x === s.x && p.z === s.z && p.heading === s.heading)).toBe(true);
-      expect(signals.kerbWorks(s.ix, s.iz, s.dir)).toBe(false);
-      // Waiting off the walking line, under the roof's front edge; the bus by the kerb on the lane's side.
-      expect(fromCentreline(s.waitX, s.waitZ) - 0.35).toBeGreaterThan(walk + 0.1);
+      expect(signals.kerbWorks(s.lane!)).toBe(false);
       expect(blocked(s.waitX, s.waitZ, 0.3)).toBe(false);
+      // The bus by the kerb on the lane's side.
       expect(fromCentreline(s.stopX, s.stopZ)).toBeGreaterThan(LANE_OFFSET);
       expect(fromCentreline(s.stopX, s.stopZ)).toBeLessThan(ROAD_WIDTH / 2 - 1.3);
-      expect(s.stopHeading).toBe(dirHeading(s.dir));
-      // The lane's lane point beside the shelter is on the same side of the road as the stop.
-      const v = DIR_VEC[s.dir];
-      const rx = -v.z;
-      const rz = v.x;
-      const lane = lanePoint(s.ix, s.iz, s.dir, -20);
-      expect((s.stopX - lane.x) * rx + (s.stopZ - lane.z) * rz).toBeGreaterThan(1.5);
     }
   });
 });

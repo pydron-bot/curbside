@@ -1,3 +1,4 @@
+import { citySignals, theCity } from './cityWorld';
 /**
  * The heat loop end to end on the real city: police respond to stars, arrive,
  * get out and arrest; heat clears on a bust, a respray or death; traffic
@@ -18,15 +19,17 @@ import { createDamage } from '../src/systems/damage';
 import { collidePedStatic, collidePedVehicle, collideVehicleStatic, collideVehicles } from '../src/systems/physics';
 import { Score } from '../src/systems/score';
 import type { Obstacle } from '../src/systems/traffic';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
 const DT = 1 / 60;
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 
 function world(seed = 3, x = 9.5, z = 9.5, held?: () => boolean, bustFine?: () => number) {
+  // The City's lights from the top of their cycle, stepped with the sim (main.ts).
+  citySignals().time = 0;
   const bus = new EventBus();
   const log: GameEvent[] = [];
   bus.onAny((e) => log.push(e));
@@ -120,6 +123,7 @@ function world(seed = 3, x = 9.5, z = 9.5, held?: () => boolean, bustFine?: () =
       if (c.agent.mode !== 'down') for (const s of states) collidePedVehicle(c.agent.s, s);
       collidePedStatic(c.agent.s, grid);
     }
+    citySignals().step(DT);
     heat.step(DT);
     player.step(DT);
     if ((maintainIn -= DT) <= 0) {
@@ -385,7 +389,7 @@ describe('heat: traffic reactions', () => {
     for (let i = 0; i < 400; i++) {
       const other = w.population.takeVehicle('sedan', '#123');
       other.police = false;
-      other.ai = { ...w.vehicles.find((v) => v.ai)!.ai!, mood: 'calm', moodTimer: 0 };
+      other.ai = { ...w.vehicles.find((v) => v.ai)!.ai!, mood: 'calm', moodTimer: 0, trait: 'normal' };
       w.heat.playerCrash(other, 12);
       if (!other.ai) tally.bail++;
       else if (other.pursuit) tally.rage++;

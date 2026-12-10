@@ -1,9 +1,7 @@
+import { cityWorld } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { LAMPS_ALL, LAMPS_NONE, lampList } from '../src/render/shaderLib';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
-import { dressCity } from '../src/world/dressing';
-import { generatePickups } from '../src/world/pickups';
-import { placeKickers, placeRamps } from '../src/world/ramps';
+import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
 import { mulberry32 } from '../src/world/random';
 import { LAMP_ARM, LAMP_HEIGHT, LAMP_OFFSET, LAMP_REACH2, LAMP_SPACING, generateStreetLamps, lampsNear } from '../src/world/streetLamps';
 
@@ -103,8 +101,7 @@ describe('street-lamp short lists', () => {
   });
 
   it('cover most of the street furniture (the rest walk the lattice)', () => {
-    const big = placeRamps(1337);
-    const street = dressCity(generateCity(1337), generatePickups(1337), [...big, ...placeKickers(1337, big)]).street;
+    const street = cityWorld().dressing.street;
     const props = street.props.filter((p) => p.kind !== 'streetlamp');
     let short = 0;
     for (const p of props) {

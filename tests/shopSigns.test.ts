@@ -1,11 +1,11 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { planBuildings } from '../src/world/buildingPlans';
-import { generateCity } from '../src/world/city';
 import { SHOP_WORDS, SHOP_WORD_MAX, awningSign } from '../src/world/shopSigns';
 import { pixelWordsGlsl } from '../src/render/pixelFont';
 
 describe('shop signs', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
   const signs = plans.flatMap((p, i) => p.shopfronts.filter((s) => s.awning).map((s) => ({ s, sign: awningSign(s, city.buildings[i], city.seed) })));
 

@@ -1,10 +1,11 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_STRIDE, glintOf, neonSources, onRoad, type Glint } from '../src/render/neonReflect';
 import { planBuildings } from '../src/world/buildingPlans';
-import { BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
 
 describe('neon reflections', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
   const sources = neonSources(city.buildings, plans);
 

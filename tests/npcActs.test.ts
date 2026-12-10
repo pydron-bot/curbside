@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 /**
  * The townsfolk acting on what they think of the player
  * (docs/systems/npc-actions.md): the pure rules (systems/npcActs.ts), then
@@ -53,7 +54,7 @@ import {
   warns,
   waveChance,
 } from '../src/systems/npcActs';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -145,7 +146,7 @@ describe('npc actions: the rules', () => {
 
 // --- On the street ------------------------------------------------------------------------
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 /** Block (8, 8)'s west walking line (the road x = 0 beside it). */
 const WEST = 9.5;

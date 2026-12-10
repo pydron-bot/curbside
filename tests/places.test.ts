@@ -1,11 +1,11 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SAFEHOUSE, placeDocks, placeFrenzyTokens, placePayphones } from '../src/game/modes/places';
 import { RACES } from '../src/game/modes/races';
-import { generateCity } from '../src/world/city';
 import { placeSprayShops, placeStation, shopRect } from '../src/world/landmarks';
 import { generatePickups } from '../src/world/pickups';
 
-const city = generateCity(1337);
+const city = theCity();
 const inside = (x: number, z: number, margin = 0) =>
   city.obstacles.some((o) => x > o.minX - margin && x < o.maxX + margin && z > o.minZ - margin && z < o.maxZ + margin);
 

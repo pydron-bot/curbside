@@ -1,10 +1,10 @@
+import { theCity } from './cityWorld';
 import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { CHASE_LEASH, CHASE_TIME, DogPack, FLEE_TIME, type Dog, type DogCar, type DogRunner, type DogWorld } from '../src/systems/dogs';
 import { cornerPoint, useWalks } from '../src/systems/crowd';
 import { buildWalks } from '../src/systems/sidewalks';
 import { SIDEWALK_W } from '../src/world/lowKey';
-import { generateCity } from '../src/world/city';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -146,7 +146,7 @@ describe('stray dogs', () => {
   });
 
   it('do not run through walls', () => {
-    const city = generateCity(1337);
+    const city = theCity();
     const blocked = (x: number, z: number, r: number) => city.obstacles.some((o) => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r);
     const { pack } = setup(9);
     const dogs: Dog[] = [];

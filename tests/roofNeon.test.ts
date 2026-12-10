@@ -1,9 +1,10 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SIGN_REACH, planBuildings } from '../src/world/buildingPlans';
-import { blockInterior, BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
+import { blockInterior, BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
 
 describe('rooftop neon (BuildingPlan.roofNeon)', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
   const lit = (district: string) => {
     const idx = city.buildings.map((b, i) => [b, i] as const).filter(([b]) => b.district === district);

@@ -1,19 +1,22 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
-import { HALF_EXTENT, generateCity } from '../src/world/city';
 import { firehouseRect, inShop, placeFireStation, placeSprayShops, placeStation, shopRect, stationBays } from '../src/world/landmarks';
+import { WORLD_BOUNDS } from '../src/world/worldBounds';
 
-const city = generateCity(1337);
+const city = theCity();
 
 describe('landmarks', () => {
   const shops = placeSprayShops(city);
 
-  it('puts four Pay ’n’ Spray bays in different blocks, one per quarter of the city', () => {
+  it('puts four Pay ’n’ Spray bays in different places, one per quarter of the city', () => {
     expect(shops).toHaveLength(4);
     const quarters = new Set(shops.map((s) => `${Math.sign(s.x)},${Math.sign(s.z)}`));
     expect(quarters.size).toBe(4);
     for (const s of shops) {
-      expect(Math.abs(s.x)).toBeLessThan(HALF_EXTENT);
-      expect(Math.abs(s.z)).toBeLessThan(HALF_EXTENT);
+      expect(s.x).toBeGreaterThan(WORLD_BOUNDS.minX);
+      expect(s.x).toBeLessThan(WORLD_BOUNDS.maxX);
+      expect(s.z).toBeGreaterThan(WORLD_BOUNDS.minZ);
+      expect(s.z).toBeLessThan(WORLD_BOUNDS.maxZ);
     }
   });
 
@@ -45,7 +48,9 @@ describe('landmarks', () => {
     const fs = placeFireStation(city)!;
     expect(fs).not.toBeNull();
     const r = firehouseRect(fs);
-    expect(city.obstacles.some((o) => o.minX < r.maxX && o.maxX > r.minX && o.minZ < r.maxZ && o.maxZ > r.minZ)).toBe(false);
+    // The firehouse is the only solid on its lot (its walls, exactly), its apron open.
+    const hits = city.obstacles.filter((o) => o.minX < r.maxX && o.maxX > r.minX && o.minZ < r.maxZ && o.maxZ > r.minZ);
+    expect(hits.map((o) => [o.minX, o.minZ, o.maxX, o.maxZ])).toEqual([[r.minX, r.minZ, r.maxX, r.maxZ]]);
     // The door's on the road side of the building, the engines between the two.
     const fx = Math.sin(fs.heading);
     const fz = Math.cos(fs.heading);
@@ -64,7 +69,7 @@ describe('landmarks', () => {
 
   it('keeps a cruiser in each police bay and an engine in each firehouse bay', () => {
     const bays = stationBays(placeStation(city), placeFireStation(city));
-    expect(bays.filter((b) => b.archetype === 'police')).toHaveLength(2);
+    expect(bays.filter((b) => b.archetype === 'police')).toHaveLength(4);
     expect(bays.filter((b) => b.archetype === 'firetruck')).toHaveLength(2);
     for (const b of bays) expect(city.obstacles.some((o) => b.x > o.minX && b.x < o.maxX && b.z > o.minZ && b.z < o.maxZ)).toBe(false);
     expect(stationBays(null, null)).toEqual([]);

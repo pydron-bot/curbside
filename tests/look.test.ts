@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createShadowBox, fitShadowBox, SHADOW_MAX_HEIGHT } from '../src/render/sunShadow';
@@ -14,8 +15,8 @@ import {
   wrapHour,
 } from '../src/render/timeOfDay';
 import { planBuildings } from '../src/world/buildingPlans';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, core, generateCity, type Rect } from '../src/world/city';
-import { DISTRICTS, MAX_HEIGHT, districtOf, pickWeighted } from '../src/world/districts';
+import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type Rect } from '../src/world/city';
+import { DISTRICTS, MAX_HEIGHT, districtAt, pickWeighted } from '../src/world/districts';
 import { LAMP_OFFSET, generateStreetLamps } from '../src/world/streetLamps';
 
 describe('time of day', () => {
@@ -131,14 +132,15 @@ describe('sun shadow fit', () => {
 });
 
 describe('districts and building plans', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
 
   it('uses every district, each in one or more connected-looking regions', () => {
-    const seen = new Set(city.blocks.map((b) => b.district));
+    const seen = new Set(city.buildings.map((b) => b.district));
     expect([...seen].sort()).toEqual([...DISTRICTS].sort());
-    expect(districtOf(core(7), core(7))).toBe('downtown');
-    expect(districtOf(0, 0)).toBe(districtOf(0, 0));
+    // A building is in the district of the area it stands in (the map's areas).
+    for (const b of city.buildings) expect(districtAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)).toBe(b.district);
+    expect(districtAt(0, 0)).toBe('downtown');
   });
 
   it('keeps every building under the height cap', () => {
@@ -210,7 +212,7 @@ describe('districts and building plans', () => {
 });
 
 describe('street lamps', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const lamps = generateStreetLamps();
 
   it('stand on the sidewalk, just in from the kerb', () => {

@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { VEHICLE_SPECS, createVehicleState, speed, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import { collideVehicleStatic, collideVehicles } from '../src/systems/physics';
@@ -14,14 +15,14 @@ import {
   type PursuitTarget,
 } from '../src/systems/pursuit';
 import { createDriver, rerouteAi } from '../src/systems/traffic';
-import { BLOCK_SIZE, HALF_EXTENT, generateCity } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { LANE_OFFSET, MAX_NODE } from '../src/world/roads';
 import { random } from './helpers';
 
 const DT = 1 / 60;
 const POLICE = VEHICLE_SPECS.police;
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 
 function target(over: Partial<PursuitTarget> = {}): PursuitTarget {

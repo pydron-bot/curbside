@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { HELI_FROM, SPOT_RADIUS, stepHelicopter, type Helicopter } from '../src/systems/helicopter';
 import { createVehicleState } from '../src/entities/vehicle';
@@ -6,11 +7,11 @@ import { PoliceForce, SPAWN_RANGE, policeSpawnPoint, roadblockSpot, stationSpawn
 import { placeStation } from '../src/world/landmarks';
 import { createDamage } from '../src/systems/damage';
 import { lineOfSight, sees } from '../src/systems/sight';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, generateCity, type Rect } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 const DT = 1 / 60;
 

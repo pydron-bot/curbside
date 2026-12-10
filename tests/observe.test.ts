@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { CameraRig } from '../src/render/cameraRig';
@@ -21,8 +22,8 @@ import {
   type PickCar,
   type PickPed,
 } from '../src/game/observe';
-import { HALF_EXTENT, generateCity, type Rect } from '../src/world/city';
-import { useWorldBounds } from '../src/world/worldBounds';
+import type { Rect } from '../src/world/city';
+import { WORLD_BOUNDS, useWorldBounds } from '../src/world/worldBounds';
 import { EventBus } from '../src/core/events';
 import { CityLife, type CityLifeDeps } from '../src/game/cityLife';
 import { random } from './helpers';
@@ -52,7 +53,7 @@ describe('observe camera clamps', () => {
     expect(roofFloor(buildings, 20, 5, 12)).toBe(12 + ROOF_CLEARANCE);
     expect(roofFloor(buildings, 100, 100)).toBe(0);
     // Over the real city: never under the tallest roof plus the clearance, and the cap is above any floor.
-    const city = generateCity(1337);
+    const city = theCity();
     let worst = 0;
     for (let x = -480; x <= 480; x += 32) for (let z = -480; z <= 480; z += 32) worst = Math.max(worst, roofFloor(city.buildings, x, z));
     expect(worst).toBeLessThanOrEqual(MAX_HEIGHT + ROOF_CLEARANCE);
@@ -61,14 +62,17 @@ describe('observe camera clamps', () => {
   });
 
   it('keeps the focus over the city', () => {
-    expect(clampToCity(HALF_EXTENT + 50)).toBe(HALF_EXTENT);
-    expect(clampToCity(-HALF_EXTENT - 1)).toBe(-HALF_EXTENT);
+    // The City's bounds (its file's roads and grounds with a margin: world/worldBounds.ts).
+    theCity();
+    const max = WORLD_BOUNDS.maxX;
+    expect(clampToCity(max + 50)).toBe(max);
+    expect(clampToCity(WORLD_BOUNDS.minX - 1)).toBe(WORLD_BOUNDS.minX);
     expect(clampToCity(12)).toBe(12);
     const cam = new ObserveCamera();
-    cam.reset(HALF_EXTENT - 1, 0, 300);
+    cam.reset(max - 1, 0, 300);
     cam.drag(-400, 0, 1);
     cam.clamp(1 / 60, 'medium', 0);
-    expect(cam.x).toBe(HALF_EXTENT);
+    expect(cam.x).toBe(max);
     expect(cam.height).toBe(OBSERVE_MAX_HEIGHT.medium);
   });
 
@@ -239,7 +243,7 @@ describe('observe: the city lives with nobody playing', () => {
     vehicles: [],
     population: { crowd: [] },
     player: { driving: null, lastDriven: null },
-    city: generateCity(1337),
+    city: theCity(),
     signals: {},
     rand: random(1),
     now: () => 100,

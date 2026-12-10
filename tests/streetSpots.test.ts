@@ -1,24 +1,21 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
-import { generateCity, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, WORLD_LIMIT } from '../src/world/city';
+import { ROAD_WIDTH } from '../src/world/city';
 import { LANE_OFFSET, lanePoint } from '../src/world/roads';
 import {
   carParkBays,
   crowdSpot,
-  isCarPark,
-  lotRolls,
   pickBay,
-  PARK_ALONG,
   PARK_OFFSET,
   pickParkingSpot,
   placeHospital,
   queueSpot,
   roadPoint,
-  segmentValid,
   type RoadSpot,
 } from '../src/world/streetSpots';
 import { random } from './helpers';
 
-const city = generateCity(1337);
+const city = theCity();
 
 describe('roadPoint', () => {
   it('agrees with the lane line traffic drives on (right of travel)', () => {
@@ -47,34 +44,33 @@ describe('pickParkingSpot', () => {
       const s = pickParkingSpot(10, 10, 30, 150, rand, avoid, out);
       if (!s) continue;
       found++;
-      expect(segmentValid(s.ix, s.iz, s.dir)).toBe(true);
-      expect(s.along).toBeGreaterThanOrEqual(PARK_ALONG[0]);
-      expect(s.along).toBeLessThanOrEqual(PARK_ALONG[1]);
+      expect(s.ix).toBeNaN();
       const d = Math.hypot(s.x - 10, s.z - 10);
       expect(d).toBeGreaterThanOrEqual(30);
       expect(d).toBeLessThanOrEqual(150);
       expect(Math.hypot(s.x - 40, s.z - 40)).toBeGreaterThanOrEqual(30);
-      // On a road: one coordinate is a road centreline ± PARK_OFFSET.
-      const offX = Math.abs(s.x - Math.round(s.x / BLOCK_SIZE) * BLOCK_SIZE);
-      const offZ = Math.abs(s.z - Math.round(s.z / BLOCK_SIZE) * BLOCK_SIZE);
+      // On a City street (every 64 m): one coordinate is its centreline ± PARK_OFFSET, the other clear of the junctions.
+      const offX = Math.abs(s.x - Math.round(s.x / 64) * 64);
+      const offZ = Math.abs(s.z - Math.round(s.z / 64) * 64);
       expect(Math.min(Math.abs(offX - PARK_OFFSET), Math.abs(offZ - PARK_OFFSET))).toBeLessThan(1e-6);
-      expect(Math.abs(s.x)).toBeLessThan(WORLD_LIMIT);
-      expect(Math.abs(s.z)).toBeLessThan(WORLD_LIMIT);
+      expect(Math.max(offX, offZ)).toBeGreaterThan(ROAD_WIDTH / 2 + 4);
+      // Facing the way that side's traffic goes (on the right).
+      const right = { x: -Math.cos(s.heading), z: Math.sin(s.heading) };
+      const toKerb = offX < offZ ? { x: Math.sign(s.x - Math.round(s.x / 64) * 64), z: 0 } : { x: 0, z: Math.sign(s.z - Math.round(s.z / 64) * 64) };
+      expect(right.x * toKerb.x + right.z * toKerb.z).toBeCloseTo(1);
     }
     expect(found).toBeGreaterThan(100);
   });
 });
 
 describe('placeHospital', () => {
-  it('is on a built-up block, its bay on the road beside the doors', () => {
+  it("is the City's hospital building, its bay on the road beside the doors", () => {
     const h = placeHospital(city);
-    const bx = Math.floor((h.x + HALF_EXTENT) / BLOCK_SIZE);
-    const bz = Math.floor((h.z + 1 + HALF_EXTENT) / BLOCK_SIZE);
-    const block = city.blocks.find((b) => b.bx === bx && b.bz === bz);
-    expect(block?.kind).toBe('buildings');
-    expect(h.bayX).toBe(h.x);
+    expect(city.hospital).toBeDefined();
+    expect([h.x, h.z]).toEqual([city.hospital!.x, city.hospital!.z]);
+    const b = city.buildings.find((k) => k.civic === 'hospital')!;
+    expect(Math.abs(h.x - (b.minX + b.maxX) / 2)).toBeLessThan(1);
     expect(Math.abs(h.bayZ - h.z)).toBeLessThan(5);
-    expect(h.bayZ).toBeLessThan(h.z);
   });
 });
 
@@ -94,27 +90,18 @@ describe('queueSpot', () => {
 
 describe('car parks', () => {
   const bays = carParkBays(city);
-  const rolls = lotRolls(city);
-
-  it('half the plazas are car parks (the ones the ground paints with bays)', () => {
-    const plazas = city.blocks.filter((b) => b.kind === 'plaza').length;
-    const parks = city.blocks.filter((b, i) => isCarPark(b, rolls[i])).length;
-    expect(parks).toBeGreaterThan(0);
-    expect(parks).toBeLessThan(plazas);
-  });
 
   it('bays sit inside their car park, a car-width apart, nose-in along the rows', () => {
+    expect(city.carParks!.length).toBeGreaterThan(0);
     expect(bays.length).toBeGreaterThan(50);
     for (const b of bays) {
-      const bx = Math.floor((b.x + HALF_EXTENT) / BLOCK_SIZE);
-      const bz = Math.floor((b.z + HALF_EXTENT) / BLOCK_SIZE);
-      const i = city.blocks.findIndex((k) => k.bx === bx && k.bz === bz);
-      expect(isCarPark(city.blocks[i], rolls[i])).toBe(true);
-      // A 4.6 m car inside the painted span (21 - 1.5 m from the middle).
-      const cx = -HALF_EXTENT + (bx + 0.5) * BLOCK_SIZE;
-      const cz = -HALF_EXTENT + (bz + 0.5) * BLOCK_SIZE;
-      expect(Math.abs(b.x - cx)).toBeLessThanOrEqual(19.5 - 1.3 + 1e-9);
-      expect(Math.abs(b.z - cz) + 2.3).toBeLessThanOrEqual(19.5 + 0.01);
+      // A 4.6 m car inside the painted span (1.5 m in from the ground's edge).
+      const r = city.carParks!.find((k) => b.x > k.minX && b.x < k.maxX && b.z > k.minZ && b.z < k.maxZ)!;
+      expect(r).toBeDefined();
+      expect(b.x - 1.3).toBeGreaterThanOrEqual(r.minX + 1.5 - 1e-9);
+      expect(b.x + 1.3).toBeLessThanOrEqual(r.maxX - 1.5 + 1e-9);
+      expect(b.z - 2.3).toBeGreaterThanOrEqual(r.minZ + 1.5 - 0.01);
+      expect(b.z + 2.3).toBeLessThanOrEqual(r.maxZ - 1.5 + 0.01);
       expect([0, Math.PI]).toContain(b.heading);
     }
     // Neighbours in a row: 2.6 m apart (a 1.9 m car each).

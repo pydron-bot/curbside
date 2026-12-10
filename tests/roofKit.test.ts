@@ -1,11 +1,12 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { planBuildings, signFootprint } from '../src/world/buildingPlans';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 
 const touches = (a: Rect, b: Rect) => a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
 
 describe('rooftop kit', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
 
   it('dresses most flat roofs and no pitched roof or helipad', () => {

@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { STATIONS } from '../src/audio/music/stations';
 import {
@@ -31,7 +32,6 @@ import type { ModeCtx } from '../src/game/modes/context';
 import { Progress } from '../src/game/progress';
 import { defaultSave } from '../src/game/progressSave';
 import { planBuildings } from '../src/world/buildingPlans';
-import { generateCity } from '../src/world/city';
 import { DISTRICTS, districtAt } from '../src/world/districts';
 
 const KINDS: EmitterKind[] = ['own', 'car', 'shop', 'boombox'];
@@ -147,7 +147,7 @@ describe('emitters on the street', () => {
 });
 
 describe('shopfronts that play', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
   const shops = new ShopEmitters(city.buildings, plans);
 

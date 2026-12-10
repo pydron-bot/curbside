@@ -5,6 +5,7 @@ import { BLOCK_SIZE, generateCity, lotBytes, ROAD_WIDTH, SIDEWALK, type Rect } f
 import { CLUTTER_KINDS, onParkGrass } from '../src/world/clutter';
 import { dressCity } from '../src/world/dressing';
 import { buildIslandWorld } from '../src/world/islandWorld';
+import { cityWorld } from './cityWorld';
 import { lowKeyMap } from '../src/world/shippedMaps';
 import { generatePickups } from '../src/world/pickups';
 import { placeKickers, placeRamps } from '../src/world/ramps';
@@ -101,6 +102,24 @@ describe('the lived-in clutter', () => {
         // The plate looks back up the road, away from the junction, at the cars coming.
         if (p.kind === 'stop_sign') expect(Math.sin(p.heading) * (p.x - ix * BLOCK_SIZE) + Math.cos(p.heading) * (p.z - iz * BLOCK_SIZE)).toBeGreaterThan(5);
       }
+    });
+  });
+
+  describe('on the City (its map file)', () => {
+    const world = cityWorld();
+    const clutter = world.dressing.street.props.filter((p) => CLUTTER_KINDS.has(p.kind));
+
+    it('signs the junctions and litters the streets, out of the buildings and off the roads', () => {
+      const n = count(clutter);
+      expect(n.stop_sign ?? 0).toBeGreaterThan(50);
+      for (const kind of ['trash_bags', 'loose_litter']) expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
+      const bad: string[] = [];
+      for (const p of clutter) {
+        if (world.city.obstacles.some((o) => p.x > o.minX && p.x < o.maxX && p.z > o.minZ && p.z < o.maxZ)) bad.push(`${p.kind} at ${p.x}, ${p.z} in a building`);
+        const h = world.island.graph.nearest(p.x, p.z, 20, { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 });
+        if (h && h.node < 0 && Math.abs(h.lateral) < world.island.graph.edges[h.edge].width / 2) bad.push(`${p.kind} at ${p.x}, ${p.z} on a road`);
+      }
+      expect(bad).toEqual([]);
     });
   });
 

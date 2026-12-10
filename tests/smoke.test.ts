@@ -1,3 +1,4 @@
+import { citySignals, theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SEDAN, createVehicleState, forwardSpeed, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import type { CrowdPed, Vehicle } from '../src/game/population';
@@ -28,8 +29,7 @@ import {
   stepDaze,
   wrongWay,
 } from '../src/systems/smoke';
-import { driveAi, driverFor, spawnAi } from '../src/systems/traffic';
-import { generateCity } from '../src/world/city';
+import { driveAi, driverFor, spawnAiAt } from '../src/systems/traffic';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -161,7 +161,7 @@ function suspectAt(x: number, z: number): Suspect {
 }
 
 describe('smoke: the police', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const grid = new StaticGrid(city.obstacles);
 
   it('a unit looking through the cloud loses you (and drops into search); once it thins it sees you again', () => {
@@ -283,25 +283,32 @@ describe('smoke: the police', () => {
       const tz = (rand() - 0.5) * 600;
       expect(wrongWay(ix, iz, dir, tx, tz, rand)).not.toBe(routeToward(ix, iz, dir, tx, tz));
     }
-    // Drive one through: heading north (-Z) from (0, 2) with the player straight ahead to the north.
-    const s = spawnAi(0, 0, 0, 0.3, rand)!;
+  });
+
+  it('on the roads, a wrong turn takes any lane but the way to you, and is over once taken', () => {
+    const rand = random(5);
+    const lights = citySignals();
+    // Heading north (-Z) up the road at x = 0, the player straight ahead to the north.
+    const s = spawnAiAt(4, -90, Math.PI, rand)!;
     const car: VehicleState = { ...createVehicleState(), x: s.x, z: s.z, heading: s.heading };
     const d = createPursuit(s.driver, 1, 20, 30);
     const z = createDaze();
-    const target = { x: s.x, z: -300, vx: 0, vz: 0, heading: 0, inCar: true, seen: false, known: true };
+    const target = { x: s.x, z: -500, vx: 0, vz: 0, heading: 0, inCar: true, seen: false, known: true };
     const thirds = [0.9]; // a wrong turn
     stepDaze(z, true, d, car, () => thirds.pop() ?? rand(), DT);
     expect(z.confused).toBe('wrongTurn');
     expect(z.left).toBe(WRONG_TURN_MAX);
-    const right = routeToward(d.road.ix, d.road.iz, d.road.dir, target.x, target.z);
+    const from = d.road.lanes!.lane;
     let took = -1;
-    for (let t = 0; t < WRONG_TURN_MAX && z.confused !== 'none'; t += DT) {
+    for (let t = 0; t < WRONG_TURN_MAX && z.confused !== 'none'; t += DT, lights.step(DT)) {
       stepVehicle(car, driveDazed(z, d, car, target, [], rand, DT), SEDAN, DT);
       stepDaze(z, false, d, car, rand, DT);
-      if ((z.confused as string) === 'none') took = d.road.dir;
+      if ((z.confused as string) === 'none') took = d.road.lanes!.lane;
     }
     expect(took).toBeGreaterThanOrEqual(0);
-    expect(took).not.toBe(right);
+    expect(took).not.toBe(from);
+    // Not on north up the same road: off east or west.
+    expect(Math.abs(Math.sin(car.heading))).toBeGreaterThan(0.7);
   });
 });
 

@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { PERK_IDS, PERK_RANKS, levelFor, pendingLevels, sanitiseCred } from '../src/game/cred';
 import { defaultSave, migrateSave } from '../src/game/progressSave';
@@ -15,7 +16,7 @@ import {
   unlockAllMissions,
 } from '../src/game/saveTools';
 import { CAR_R, districtCentre, nearestLine, onRoad, snapOnFoot, snapToLane, spawnBeside, walkable, type Free } from '../src/game/testSpots';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, generateCity } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH } from '../src/world/city';
 import { districtAt } from '../src/world/districts';
 import { LANE_OFFSET } from '../src/world/roads';
 
@@ -118,7 +119,7 @@ describe('test spots: a car beside the player', () => {
 
 describe('test spots: landmarks', () => {
   it("a district's centre is in that district", () => {
-    const city = generateCity(1337);
+    const city = theCity();
     const c = districtCentre(city, 'arts');
     expect(districtAt(c.x, c.z)).toBe('arts');
     expect(Math.abs(c.x)).toBeLessThan(BLOCK_SIZE * 8);

@@ -1,10 +1,10 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { planBuildings } from '../src/world/buildingPlans';
-import { generateCity } from '../src/world/city';
 import { planSearchlights, searchlightHeading } from '../src/world/searchlights';
 
 describe('downtown searchlights', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const plans = planBuildings(city);
   const lights = planSearchlights(city.buildings, plans);
 

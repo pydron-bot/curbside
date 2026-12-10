@@ -1,3 +1,4 @@
+import { citySignals, theCity } from './cityWorld';
 /**
  * City drivers' scenes: road rage and breakdowns. The pure rules, then each
  * forced on the real city and played out end to end, with heat and the
@@ -22,7 +23,7 @@ import { KICK_AT, STEAM_FOR, breakdownStyle, driverBeat, steamRate } from '../sr
 import { Score } from '../src/systems/score';
 import { driverFor, type Obstacle } from '../src/systems/traffic';
 import type { DriverTrait } from '../src/systems/driverTraits';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { dirHeading, lanePoint } from '../src/world/roads';
 import { random } from './helpers';
@@ -90,10 +91,12 @@ describe('breakdowns: the rules', () => {
 
 // --- On the real city ---------------------------------------------------------------
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 
 function world(seed = 3, x = 9.5, z = 40) {
+  // The lights from the top of their cycle, whatever ran before.
+  citySignals().time = 0;
   const bus = new EventBus();
   const log: GameEvent[] = [];
   bus.onAny((e) => log.push(e));
@@ -197,6 +200,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     const target = { x: player.position.x, z: player.position.z, inCar: !!player.driving, alive: true };
     for (const c of population.crowd) stepCrowdPed(c.agent, [], rand, DT, life.targetFor(c) ?? target);
     now += DT;
+    citySignals().step(DT);
     heat.step(DT);
     life.step(DT);
     player.step(DT);
@@ -287,7 +291,7 @@ function car2(w: ReturnType<typeof world>) {
 describe('a breakdown on the street', () => {
   it('stops, steams, the driver out at the bonnet, the traffic round it, then a tow takes it', () => {
     const w = world(9);
-    const v = w.car(-48, 'normal', 9);
+    const v = w.car(-44, 'normal', 9);
     expect(w.life.breakdowns.force()).toBe(true);
     const b = w.life.breakdowns.list[0];
     expect(b.car).toBe(v);
@@ -311,7 +315,7 @@ describe('a breakdown on the street', () => {
 
   it('driven off in by the player: theirs, the driver left standing', () => {
     const w = world(9);
-    const v = w.car(-48, 'normal', 9);
+    const v = w.car(-44, 'normal', 9);
     expect(w.life.breakdowns.force()).toBe(true);
     const b = w.life.breakdowns.list[0];
     expect(w.run(15, () => b.phase === 'wait')).toBe(true);

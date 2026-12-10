@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventBus, type GameEvent } from '../src/core/events';
 import { Input } from '../src/core/input';
@@ -25,7 +26,6 @@ import {
 import { blamesPlayer, createDamage, stepDamage } from '../src/systems/damage';
 import { buildMissions } from '../src/systems/missionsData';
 import { SAFEHOUSE, placeDocks } from '../src/game/modes/places';
-import { generateCity } from '../src/world/city';
 import { Score } from '../src/systems/score';
 import { STAMPS, StampDetector } from '../src/systems/stamps';
 import { WEAPONS, WEAPON_ORDER } from '../src/systems/weapons';
@@ -33,7 +33,7 @@ import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
 const DT = 1 / 60;
-const MISSIONS = buildMissions(placeDocks(generateCity(1337)), SAFEHOUSE);
+const MISSIONS = buildMissions(placeDocks(theCity()), SAFEHOUSE);
 
 function car(x: number, z: number, archetype: VehicleArchetype = 'sedan', paint = '#fff'): Vehicle {
   const sim = createVehicleState(x, z, 0);

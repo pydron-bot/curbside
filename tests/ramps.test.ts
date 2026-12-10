@@ -1,9 +1,10 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SEDAN, VEHICLE_SPECS, createVehicleState, speed, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import { landingDamage } from '../src/systems/damage';
 import { collideVehicleStatic } from '../src/systems/physics';
 import { MIN_AIRTIME, StuntTracker, stuntLabel, stuntPoints, type StuntResult } from '../src/systems/stunts';
-import { BLOCK_SIZE, generateCity } from '../src/world/city';
+import { BLOCK_SIZE } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { KICK, KICKER_COUNT, RAMP_COUNT, RAMP_HEIGHT, RAMP_LENGTH, RAMP_SIZES, RAMP_WIDTH, enteringRamp, placeKickers, placeRamps, rampAt, rampSolids, rideRamps, type RampKind } from '../src/world/ramps';
 import { DIR_VEC, LANE_OFFSET, MAX_NODE } from '../src/world/roads';
@@ -58,7 +59,7 @@ describe('ramp placement', () => {
   });
 
   it('sits on a road centreline, clear of both traffic lanes and of buildings', () => {
-    const city = generateCity(1337);
+    const city = theCity();
     const grid = new StaticGrid(city.obstacles);
     for (const r of ramps) {
       const v = DIR_VEC[r.dir];

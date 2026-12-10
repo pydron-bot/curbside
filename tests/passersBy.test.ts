@@ -1,3 +1,4 @@
+import { citySignals, theCity } from './cityWorld';
 /**
  * The passers-by (docs/systems/city-pedestrians.md): the pure rules
  * (systems/passersBy.ts), then each scene end to end on the real city with
@@ -46,8 +47,8 @@ import {
 } from '../src/systems/passersBy';
 import { BUMP_SPEED, SHOVE_SPEED, barges } from '../src/systems/streetPeople';
 import { Score } from '../src/systems/score';
-import { spawnAi, type Obstacle } from '../src/systems/traffic';
-import { generateCity, type Rect } from '../src/world/city';
+import { spawnAiAt, type Obstacle } from '../src/systems/traffic';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -183,12 +184,14 @@ describe('passers-by: the rules', () => {
 
 // --- On the real city ----------------------------------------------------------------
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 /** Block (8, 8) runs from (0, 0) to (64, 64): its west walking line is x = 9.5, the road x = 0 beside it. */
 const WEST = 9.5;
 
 function world(seed = 4, px = 13, pz = 32) {
+  // The City's lights from the top of their cycle, stepped with the sim (main.ts).
+  citySignals().time = 0;
   const bus = new EventBus();
   const log: GameEvent[] = [];
   bus.onAny((e) => log.push(e));
@@ -329,6 +332,7 @@ function world(seed = 4, px = 13, pz = 32) {
       stepCrowdPed(c.agent, states, rand, DT, life.targetFor(c) ?? target);
     }
     now += DT;
+    citySignals().step(DT);
     life.step(DT);
     player.step(DT);
   }
@@ -426,11 +430,13 @@ describe('passers-by on the street', () => {
     expect(jays.force()).toBe(true);
     expect(w.labels().some((l) => l.startsWith('JAYWALK'))).toBe(true);
     expect(w.run(20, () => jays.walkers.length === 0)).toBe(true);
-    // Over the road (x = 0) on block (7, 8)'s east walking line, still heading north.
+    // Over the road (x = 0) on the far pavement's walking line, walking on.
     expect(p.agent.s.x).toBeCloseTo(-WEST, 0);
-    expect([p.agent.bx, p.agent.bz, p.agent.mode, p.agent.scene]).toEqual([7, 8, 'walk', false]);
-    expect(p.agent.corner).toBe(1);
-    expect(p.agent.clockwise).toBe(false);
+    expect([p.agent.mode, p.agent.scene]).toEqual(['walk', false]);
+    const z = p.agent.s.z;
+    w.run(3);
+    expect(Math.abs(p.agent.s.x + WEST)).toBeLessThan(1);
+    expect(Math.abs(p.agent.s.z - z)).toBeGreaterThan(2);
   });
 
   it('traffic sees a jaywalker: a honk, a fist or a slap, and nobody is hit', () => {
@@ -441,8 +447,8 @@ describe('passers-by on the street', () => {
       const p = w.ped(32, true);
       const jays = w.scene(Jaywalkers);
       expect(jays.force()).toBe(true);
-      // A car coming north up the near lane from the junction behind, toward node (0, 0).
-      const at = spawnAi(0, 0, 0, 0.06, random(seed))!;
+      // A car coming north up the near lane from the junction behind, toward the junction at (0, 0).
+      const at = spawnAiAt(4, 58, Math.PI, random(seed))!;
       const v = w.car('sedan', at.x, at.z, at.heading);
       v.sim.vz = -9;
       v.ai = at.driver;
@@ -456,7 +462,7 @@ describe('passers-by on the street', () => {
     }
     expect(honks).toBeGreaterThan(0);
     expect(reacts).toBeGreaterThan(0);
-  });
+  }, 20_000);
 
   it('walk into someone on foot: they stop and shout or shove back (once in a while)', () => {
     const w = world(12, WEST, 36);

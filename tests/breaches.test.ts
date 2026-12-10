@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventBus, type EventOf } from '../src/core/events';
 import {
@@ -20,7 +21,6 @@ import {
 } from '../src/systems/breaches';
 import { AWNING_HEIGHT, planBuildings } from '../src/world/buildingPlans';
 import type { Building, Rect } from '../src/world/city';
-import { generateCity } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { mulberry32 } from '../src/world/random';
 
@@ -195,7 +195,7 @@ describe('awnings', () => {
   });
 
   it('on the real city every first crater that reaches an awning sits above it', () => {
-    const city = generateCity(1337);
+    const city = theCity();
     const grid = new StaticGrid(city.obstacles);
     const index = new Map<Rect, number>(city.buildings.map((b, i) => [b, i]));
     const awnings = planBuildings(city).map((p) => p.shopfronts.filter((s) => s.awning !== null));
@@ -317,7 +317,7 @@ describe('Breaches.blast', () => {
   });
 
   it('is deterministic and uses no randomness, pow or hypot', () => {
-    const city = generateCity(1337);
+    const city = theCity();
     const grid = new StaticGrid(city.obstacles);
     const index = new Map<Rect, number>(city.buildings.map((b, i) => [b, i]));
     const rand = mulberry32(99);
@@ -350,7 +350,7 @@ describe('Breaches.blast', () => {
 
 describe('the breach rule on the real city', () => {
   it('a rocket just outside a face breaches that face (as a brute-force search over every building says)', () => {
-    const city = generateCity(1337);
+    const city = theCity();
     const B = city.buildings;
     const grid = new StaticGrid(city.obstacles);
     const index = new Map<Rect, number>(B.map((b, i) => [b, i]));

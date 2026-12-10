@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import {
   CASH_HOURS,
@@ -45,7 +46,6 @@ import {
   type IncidentClock,
 } from '../src/systems/incidents';
 import { BLOCK_SIZE, ROAD_WIDTH } from '../src/world/city';
-import { generateCity } from '../src/world/city';
 import { shopSpots } from '../src/world/shopSpots';
 
 const kerb = () => ({ x: 0, z: 0, laneX: 0, laneZ: 0, heading: 0 });
@@ -97,7 +97,7 @@ describe('the kerb out from a shop', () => {
   });
 
   it("every shopfront's kerb is a few metres out across its pavement", () => {
-    const spots = shopSpots(generateCity(1337));
+    const spots = shopSpots(theCity());
     for (const s of spots.slice(0, 400)) {
       const k = kerbOf(s.x, s.z, s.outX, s.outZ, kerb());
       const d = Math.hypot(k.x - s.x, k.z - s.z);

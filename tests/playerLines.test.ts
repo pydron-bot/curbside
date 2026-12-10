@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { buildCitizens } from '../src/game/citizens';
@@ -11,12 +12,11 @@ import { Conversation, TALK_CHOICES, promptFits, promptTags, type Remembered, ty
 import { TALK_LINES } from '../src/game/talkLines';
 import { TownNews } from '../src/game/townNews';
 import { planBuildings } from '../src/world/buildingPlans';
-import { generateCity } from '../src/world/city';
 
 const island = lowKeyIsland();
 const keyPeople = buildIslanders(island);
 const keyPlaces = islandPlaces(island);
-const city = generateCity(1337);
+const city = theCity();
 const town = buildCitizens(city, planBuildings(city));
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 

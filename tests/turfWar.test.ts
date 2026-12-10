@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { GANGS } from '../src/game/gangs';
 import {
@@ -15,7 +16,7 @@ import {
   turfBorders,
 } from '../src/systems/turfWar';
 import { districtAt } from '../src/world/districts';
-import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK, generateCity } from '../src/world/city';
+import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK } from '../src/world/city';
 
 describe('turf war: crews and borders', () => {
   it('every district round the gangs\' turf has a crew; the gangs own theirs', () => {
@@ -32,7 +33,7 @@ describe('turf war: crews and borders', () => {
   it('borders lie on the pavement where a gang\'s turf faces a rival\'s across the road', () => {
     const borders = turfBorders();
     expect(borders.length).toBeGreaterThan(6);
-    const city = generateCity(1337);
+    const city = theCity();
     for (const b of borders) {
       expect(isGang(b.home) || isGang(b.away)).toBe(true);
       expect(b.home.id).not.toBe(b.away.id);

@@ -1,8 +1,9 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { createVehicleState } from '../src/entities/vehicle';
 import { blockAt, cornerPoint, cower, hurtPed, knockDown, scare, spawnPed, stepCrowdPed } from '../src/systems/crowd';
 import { collidePedStatic } from '../src/systems/physics';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, core, generateCity } from '../src/world/city';
+import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, core } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -18,7 +19,7 @@ describe('crowd', () => {
 
   it('walks between corners and crosses streets over time', () => {
     const rand = random(5);
-    const grid = new StaticGrid(generateCity().obstacles);
+    const grid = new StaticGrid(theCity().obstacles);
     const p = spawnPed(8, 8, 0, 0.5, rand);
     const blocks = new Set<string>();
     let stuckFrames = 0;

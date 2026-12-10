@@ -1,3 +1,4 @@
+import { cityWorld, theCity } from './cityWorld';
 /**
  * The live cold open (V2-07): where it plays (game/opening.ts), and the
  * runtime's flow over a stand-in city (modes/openingMode.ts): armed by
@@ -28,15 +29,11 @@ import { Progress } from '../src/game/progress';
 import { defaultSave } from '../src/game/progressSave';
 import { createDamage } from '../src/systems/damage';
 import type { DialogueCard } from '../src/ui/progressScreens';
-import { BLOCK_SIZE, ROAD_WIDTH, generateCity } from '../src/world/city';
-import { dressCity } from '../src/world/dressing';
-import { generatePickups } from '../src/world/pickups';
-import { placeKickers, placeRamps } from '../src/world/ramps';
+import { BLOCK_SIZE, ROAD_WIDTH } from '../src/world/city';
 import { random } from './helpers';
 
-const city = generateCity(1337);
-const big = placeRamps(1337);
-const stops = dressCity(city, generatePickups(1337), [...big, ...placeKickers(1337, big)]).street.busStops;
+const city = theCity();
+const stops = cityWorld().dressing.street.busStops;
 const blocked = (x: number, z: number, m: number) => city.obstacles.some((o) => x > o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m);
 /** Distance from (x, z) to the nearest road's centreline (the grid's lines every BLOCK_SIZE). */
 const offRoad = (x: number, z: number) => {

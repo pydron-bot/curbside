@@ -1,3 +1,4 @@
+import { cityWorld } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import {
   SHOVE_REACH,
@@ -12,9 +13,7 @@ import {
   type FightPlan,
   type Stand,
 } from '../src/systems/streetPeople';
-import { generateCity } from '../src/world/city';
 import { WALK_LINE } from '../src/world/kerbs';
-import { dressCity } from '../src/world/dressing';
 import { random } from './helpers';
 
 const out = (): Stand => ({ x: 0, z: 0, heading: 0 });
@@ -47,8 +46,7 @@ describe('bus shelters', () => {
 });
 
 describe('food carts', () => {
-  const city = generateCity(1337);
-  const vendors = dressCity(city, [], []).street.vendors;
+  const vendors = cityWorld().dressing.street.vendors;
 
   it("a kerb cart's queue steps off the walking line; the first faces the cart, the rest the one ahead", () => {
     const kerb = vendors.filter((v) => v.setting === 'kerb');

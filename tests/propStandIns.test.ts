@@ -1,11 +1,8 @@
+import { cityWorld } from './cityWorld';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SURF } from '../src/render/propModels';
 import { STAND_INS, standInGeometry } from '../src/render/propStandIns';
-import { generateCity } from '../src/world/city';
-import { dressCity } from '../src/world/dressing';
-import { generatePickups } from '../src/world/pickups';
-import { placeKickers, placeRamps } from '../src/world/ramps';
 
 /** Root names in props.glb (its JSON chunk). */
 function glbRoots(file: string): string[] {
@@ -16,8 +13,7 @@ function glbRoots(file: string): string[] {
 
 describe('box stand-ins for the props props.glb has no model for yet', () => {
   const roots = new Set(glbRoots('public/assets/props.glb'));
-  const big = placeRamps(1337);
-  const street = dressCity(generateCity(1337), generatePickups(1337), [...big, ...placeKickers(1337, big)]).street;
+  const street = cityWorld().dressing.street;
 
   it('cover every street prop kind placed', () => {
     for (const kind of new Set(street.props.map((p) => p.kind))) expect(roots.has(kind) || kind in STAND_INS, kind).toBe(true);

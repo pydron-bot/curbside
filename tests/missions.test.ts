@@ -1,12 +1,13 @@
+import { citySignals, theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SAFEHOUSE, placeDocks, placePayphones } from '../src/game/modes/places';
 import { GETAWAY_TAG } from '../src/game/opening';
 import { SEDAN, VEHICLE_BODIES, VEHICLE_SPECS, createVehicleState, stepVehicle } from '../src/entities/vehicle';
-import { routeToward } from '../src/systems/pursuit';
 import { towPose } from '../src/systems/emergency';
 import { len2 } from '../src/core/len';
 import { collideVehicleStatic } from '../src/systems/physics';
-import { driveAi, driverFor } from '../src/systems/traffic';
+import { aimLanes, driveAi, driverFor } from '../src/systems/traffic';
+import { WORLD_BOUNDS } from '../src/world/worldBounds';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 import { readFileSync } from 'node:fs';
@@ -46,10 +47,11 @@ import { SAVE_KEY, loadSave, pruneSave } from '../src/game/progressSave';
 import { COMPLETION_WEIGHTS, completion, completionParts, passedOf } from '../src/game/progressStats';
 import { badgeFor } from '../src/ui/progressScreens';
 import { buildMissions } from '../src/systems/missionsData';
-import { generateCity } from '../src/world/city';
-import { MAX_NODE } from '../src/world/roads';
 import { districtAt, type District } from '../src/world/districts';
 import { CITY_CONTENT } from '../src/game/content';
+
+/** The City's ring road, in 64 m blocks from the middle. */
+const MAX_NODE = 8;
 
 type Car = { x: number; z: number; wrecked: boolean; health?: number };
 type Ped = { x: number; z: number; down: boolean };
@@ -492,11 +494,11 @@ describe("mission engine: a job's scenes", () => {
 });
 
 describe('the story', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const docks = placeDocks(city);
   const missions = buildMissions(docks, SAFEHOUSE);
   const phones = new Set(placePayphones().map((p) => p.id));
-  const blocked = (x: number, z: number, m: number) => city.obstacles.some((o) => x > o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m);
+  const blocked = (x: number, z: number, m: number) => city.buildings.some((o) => x > o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m);
   const main = missions.filter((m) => arcOf(m) === 'main');
   const night = missions.filter((m) => arcOf(m) === 'night');
 
@@ -877,7 +879,10 @@ describe('the story', () => {
     const at = scenes.map((a) => route.findIndex(([x, z]) => x === a.x && z === a.z));
     for (const i of at) expect(i).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(scenes.map((a) => districtAt(a.x, a.z))).toEqual(['downtown', 'oldtown', 'arts', 'arts']);
+    // (The alarm's crossing is on Glass Heights' corner with Cobble Row.)
+    const touches = (x: number, z: number, d: District) => [[0, 0], [8, 8], [-8, 8], [8, -8], [-8, -8]].some(([dx, dz]) => districtAt(x + dx, z + dz) === d);
+    const tour: District[] = ['downtown', 'oldtown', 'arts', 'arts'];
+    scenes.forEach((a, i) => expect(touches(a.x, a.z, tour[i]), a.scene).toBe(true));
     // Then the limo, with the convoy's foot down.
     expect(wreck).toMatchObject({ kind: 'destroy', tags: ['lulllimo'] });
     const faster = (wreck.start ?? []).flatMap((a) => (a.do === 'drive' ? [a] : []));
@@ -928,7 +933,7 @@ describe('the story', () => {
 });
 
 describe('the two arcs on the phones', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const missions = buildMissions(placeDocks(city), SAFEHOUSE);
   const ids = (arc: 'main' | 'night') => missions.filter((m) => arcOf(m) === arc).map((m) => m.id);
 
@@ -1039,7 +1044,7 @@ describe('the two arcs on the phones', () => {
 });
 
 describe('repeat jobs', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const missions = buildMissions(placeDocks(city), SAFEHOUSE);
   const ids = missions.map((m) => m.id);
 
@@ -1067,36 +1072,41 @@ describe('repeat jobs', () => {
 });
 
 describe('driven mission cars', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const grid = new StaticGrid(city.obstacles);
   const missions = buildMissions(placeDocks(city), SAFEHOUSE);
   const spawns = missions.flatMap((m) => m.steps.flatMap((s) => [...(s.start ?? []), ...(s.done ?? [])])).filter((a) => a.do === 'spawnCar');
 
   it('every story car spot, given a driver, pulls out and follows the roads', () => {
     expect(spawns.length).toBeGreaterThan(0);
+    const lights = citySignals();
+    lights.time = 0;
     const DT = 1 / 60;
     for (const [i, a] of spawns.entries()) {
       const rand = random(100 + i);
       const car = { ...createVehicleState(a.x, a.z, a.heading) };
       const ai = driverFor(car, rand);
       let legs = 0;
-      let last = `${ai.ix},${ai.iz}`;
-      for (let t = 0; t < 60 * 40; t++) {
+      let last = ai.lanes!.lane;
+      for (let t = 0; t < 60 * 60; t++) {
+        lights.step(DT);
         stepVehicle(car, driveAi(ai, car, [], rand, DT), SEDAN, DT);
         collideVehicleStatic(car, grid);
-        const key = `${ai.ix},${ai.iz}`;
-        if (key !== last) legs++;
-        last = key;
+        if (ai.lanes!.lane !== last) legs++;
+        last = ai.lanes!.lane;
       }
-      // Through at least two crossings in 40 s, and still on the map.
+      // On through at least two crossings in a minute (lights and all), and still on the map.
       expect(legs, `${a.tag} at ${a.x.toFixed(0)},${a.z.toFixed(0)}`).toBeGreaterThanOrEqual(2);
-      expect(Math.max(Math.abs(ai.ix), Math.abs(ai.iz))).toBeLessThanOrEqual(MAX_NODE);
+      expect(car.x).toBeGreaterThan(WORLD_BOUNDS.minX);
+      expect(car.x).toBeLessThan(WORLD_BOUNDS.maxX);
+      expect(car.z).toBeGreaterThan(WORLD_BOUNDS.minZ);
+      expect(car.z).toBeLessThan(WORLD_BOUNDS.maxZ);
     }
   });
 });
 
 describe('KEEP IT LOUD, jobs 4 on, played through the engine', () => {
-  const city = generateCity(1337);
+  const city = theCity();
   const grid = new StaticGrid(city.obstacles);
   const missions = buildMissions(placeDocks(city), SAFEHOUSE);
   const job = (id: string) => missions.find((m) => m.id === id)!;
@@ -1254,17 +1264,17 @@ describe('KEEP IT LOUD, jobs 4 on, played through the engine', () => {
     const DT = 1 / 60;
     let leg = 0;
     const seen: string[] = [];
-    let last = '';
-    for (let t = 0; t < 60 * 420 && seen.length < route.length + 2; t++) {
-      if (ai.phase === 'approach') {
-        leg = routeLeg(route, leg, ai.ix * 64, ai.iz * 64);
-        ai.next = routeToward(ai.ix, ai.iz, ai.dir, route[leg][0], route[leg][1]);
-      }
+    const lights = citySignals();
+    lights.time = 0;
+    for (let t = 0; t < 60 * 900 && seen.length < route.length + 2; t++) {
+      // As modes/missionMode.ts tendCars: on to the next crossing within 10 m of this one, the lanes steering for it.
+      const next = routeLeg(route, leg, car.x, car.z, 10);
+      if (next !== leg) seen.push(`${route[leg][0] / 64},${route[leg][1] / 64}`);
+      leg = next;
+      aimLanes(ai, route[leg][0], route[leg][1]);
+      lights.step(DT);
       stepVehicle(car, driveAi(ai, car, [], rand, DT), VEHICLE_SPECS[spawn.archetype], DT);
       collideVehicleStatic(car, grid);
-      const key = `${ai.ix},${ai.iz}`;
-      if (key !== last && route.some(([x, z]) => `${x / 64},${z / 64}` === key)) seen.push(key);
-      last = key;
     }
     // Every crossing of the tour, in order, and round again.
     const want = [...route, ...route].map(([x, z]) => `${x / 64},${z / 64}`);

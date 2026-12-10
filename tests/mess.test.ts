@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 /**
  * Your Mess, Their Problem (V2-10): the pure rules (adopting a crash, the
  * domino chain and its cap, the patrol on arrival, the shots' call), then
@@ -43,7 +44,7 @@ import { HANDOFF_RANGE } from '../src/systems/chaseHandoff';
 import { HORN_RANGE } from '../src/systems/airHorn';
 import { Score } from '../src/systems/score';
 import { driverFor, type Obstacle } from '../src/systems/traffic';
-import { generateCity, type Rect } from '../src/world/city';
+import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -131,7 +132,7 @@ describe('the patrol at your mess', () => {
 
 // --- On the real city ---------------------------------------------------------------
 
-const city = generateCity(1337);
+const city = theCity();
 const grid = new StaticGrid(city.obstacles);
 
 function world(seed = 3, x = 9.5, z = 40) {
