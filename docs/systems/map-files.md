@@ -12,7 +12,7 @@ works out from it is derived at load. Plan and stages:
   "format": "curbside-map", "version": 1,
   "id": "lowkey", "name": "Low Key", "author": "", "seed": 1337,
   "places": { "spawn": {"x":0,"z":0,"heading":1.43}, "police": {…, "bays": […]}, "fire": {…, "frontX", "frontZ"}, "hospital": {…, "bayX", "bayZ"} },
-  "surfaces": [ {"id":"island","kind":"land","ground":"grass","poly":[[x,z],…]}, {"id":"beach","kind":"land","ground":"sand","poly":[…]} ],
+  "surfaces": [ {"id":"island","kind":"land","ground":"grass","poly":[[x,z],…]}, {"id":"beach","kind":"land","ground":"sand","poly":[…]}, {"id":"park-5-10","kind":"park","seed":0.27,"poly":[…]} ],
   "roads": { "nodes": [{"id":"n0","x":…,"z":…,"control":"signal"}, {"id":"n9",…,"barrier":true}], "edges": [{"id":"e0","a":"n0","b":"n1","style":"boulevard","width":24,"median":4,"lanes":[2,2],"major":true,"speed":14,"via":[[x,z]]}] },
   "lots": [{"id":"L0","kind":"shop","x","z","rot","w","d","h","wall","roof","sign":"LOW TIDE BAR","seed"}, {"id":"b0","kind":"building","x","z","rot","w","d","h","style":"oldtown","seed","box":[x,z,w,d,h]}],
   "pads": [{"x","z","rot","w","d","bays"}],
@@ -21,6 +21,8 @@ works out from it is derived at load. Plan and stages:
   "slips": [{"pier":"pier3","side":1,"x","z","rot"}],
   "parking": [{"x","z","heading"}],
   "props": [{"kind":"palm","x","z","heading","scale"}, {"kind":"cafe_table","x","z","heading","tint":"#b8322e"}],
+  "fountains": [{"x":160,"z":32}],
+  "sprinklers": [{"x":-146,"z":159.54,"heading":1.5708}],
   "content": { "places": […], "payphones": […], "frenzies": […], "packages": […], "races": […], "gangs": […], "arcs": […], "contracts": {…}, "jobs": […] }
 }
 ```
@@ -33,6 +35,18 @@ works out from it is derived at load. Plan and stages:
 - **City lots** may carry `box`, their stair hut or plant box: [x, z] in
   from the footprint's −x −z corner, its size along x and z, its height;
   `[]` for none; left out, one is seeded (the generator's odds).
+- **Park water** (`world/parkWater.ts` `mapParkWater`; drawn by
+  `render/waterLook.ts`, [look.md](look.md)): `fountains` stand in plazas,
+  one to a plaza (the ground on top where it stands; another, or one
+  anywhere else, is left out and CHECKS says so). The plaza's ground draws
+  its basin round it (a plaza with none is plain paving). `sprinklers`
+  stand anywhere, `heading` the middle of their sweep; their on/off
+  cycles are seeded from the map's seed and where they stand. Both lists
+  are left out of the file when empty. The map editor's PLACE → GROUND
+  has FOUNTAIN and LAWN SPRINKLER.
+- **Surfaces** may carry `seed` (0–1): a city ground's variety (whether a
+  park has a basketball court and on which half, a waste lot's old slab);
+  left out, seeded from the map's seed and its place in the list.
 - **Props** may carry `tint` (`#rrggbb`), the colour of the model's
   `paint` surfaces (a café umbrella's stripes, a vending machine). Food
   carts (`food_cart_hotdog`, `food_cart_coffee`, `fruit_stand`) are
@@ -80,7 +94,8 @@ works out from it is derived at load. Plan and stages:
   when it isn't JSON, isn't `curbside-map`, has another version, has no
   usable id or no spawn, or covers more than `MAP_MAX_EXTENT` (2 km) either
   way. `MAP_LIMITS` caps the entries (nodes 400, edges 600, lots and pads
-  1,500, props 12,000, outline points 4,000). Names are text only (trimmed,
+  1,500, props 12,000, outline points 4,000, fountains 64, sprinklers
+256). Names are text only (trimmed,
   ≤ 40); the UI escapes them.
 - `serializeMapFile(map)` is canonical: fixed key order, one entry per line,
   rounded numbers. A committed file must equal its own rewrite (tested).
@@ -130,12 +145,16 @@ a lane each way (the ring road `major`), every building a lot with a
 `style` (its district; civic lots `police` and `hospital` turned to face
 their street) at its exact footprint, height and roof box, the open blocks
 as `park`, `plaza`, `carpark` and `waste` surfaces over one `paved`
-square, the districts as areas, the street furniture (café umbrellas and
-vending machines with their colours, the food carts) as props, the spray
-shops as `places.sprays`, the six parked cars and the City's content. So
-the buildings' plans, shop signs and people are the grid's, and a save
-from the grid City (packages by index, story, unlocks, City memory: its
-roster signature) carries over unchanged. Change it in the map editor.
+square (each with the grid's ground `seed`, so its parks' courts are
+where the grid's trees and clutter kept clear of them), the districts as
+areas, the street furniture (café umbrellas and vending machines with
+their colours, the food carts) as props, the park water (a fountain in
+the middle of each open plaza, the grid's sprinklers with their
+headings), the spray shops as `places.sprays`, the six parked cars and
+the City's content. So the buildings' plans, shop signs and
+people are the grid's, and a save from the grid City (packages by index,
+story, unlocks, City memory: its roster signature) carries over
+unchanged. Change it in the map editor.
 
 What makes a map a city (any map can have them):
 
@@ -152,7 +171,10 @@ What makes a map a city (any map can have them):
   buildings' contact shadows; the field keeps the zone per cell, with the
   area's paving and district, so the sidewalks take their district's
   paving; cells the paving covers whole (`pavedCells`) aren't drawn at
-  all (a discard before the lighting). Car park grounds (axis-aligned
+  all (a discard before the lighting). A ground that's a rectangle along
+  x and z also takes the paved cells its edge runs through (the shader
+  cuts it at the exact edge; `islandField.ts` `claimRectEdges`), so no
+  strip of yard shows along its far sides. Car park grounds (axis-aligned
   rectangles) get their bays (`City.carParks`, `streetSpots.ts`
   `carParkBays`, as the ground paints them, none under a building), where
   cars park as on the grid.
@@ -175,6 +197,15 @@ What makes a map a city (any map can have them):
   the City's people (citizens, not islanders) and their lines, the
   district crowd density, kerbside parking (`streetSpots.ts`
   `graphParking`), and no island welcome sign.
+- **Parks and plazas** (any map with the grounds; `game/graphWorldHooks.ts`,
+  in place of the grid's blocks): pigeons land on parks, plazas, car parks
+  and waste lots, 4 m in from their edges (`islandSpots.ts` `perchNear`),
+  tyres kick up dust off a park's lawn (`fxDriving.ts` `useLawns`), dog
+  walkers come out by a park (`dogWalkers.ts` `useParkNear`) and ice
+  cream vans pull in by a park or plaza (`iceCream.ts` `useNiceStops`),
+  within 12 m (`cityLots.ts` `groundKindAt`, `nearGround`); buskers
+  play just inside the parks and plazas along their roads
+  (`islandVerges(…, open)`), as well as on the boulevard and by the beach.
 - **On any map's roads**: road works on streets with room at the kerb
   (`roadworks.ts` `placeGraphRoadworks`), bus stops at the content's
   shelters first (`islandStops.ts`; on city streets the equal lanes in a

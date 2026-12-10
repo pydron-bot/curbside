@@ -169,7 +169,7 @@ export function handlesOf(map: MapFile, sel: GraphSel | null): Array<{ sel: Grap
 /**
  * Everything under p, top first: the selection's handles, race points, the
  * content's points, the spawn and stations, junctions, small things
- * (parking, props, boats, slips), roads, footprints (lots, pads, piers),
+ * (parking, props, boats, slips, park water), roads, footprints (lots, pads, piers),
  * then shapes (the last painted first) and areas (by their outline).
  */
 export function picksAt(map: MapFile, p: Point, scale: number, sel: GraphSel | null, curves: CurveCache): GraphSel[] {
@@ -196,6 +196,8 @@ export function picksAt(map: MapFile, p: Point, scale: number, sel: GraphSel | n
     });
   small('parking', map.parking, 2.4);
   small('slips', map.slips, 2);
+  small('fountains', map.fountains, 4.4);
+  small('sprinklers', map.sprinklers, 1);
   map.boats.forEach((b, i) => inRect(b.x, b.z, b.rot, b.length * 0.4, b.length, p, reach) && out.push({ kind: 'item', list: 'boats', i }));
   if (scale >= PROPS_FROM_SCALE) small('props', map.props, 0.8);
   // Roads: within the half width (or the reach, on a thin one at a far zoom).

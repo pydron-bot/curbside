@@ -25,6 +25,13 @@ import { SIDEWALK_W } from '../world/lowKey';
 import { lotDoors, useKerbs } from '../world/kerbside';
 import type { IslandWorld } from '../world/islandWorld';
 import { useIslandScenes } from './islandScenes';
+import { useParkNear } from './scenes/dogWalkers';
+import { useNiceStops } from './scenes/iceCream';
+import { useLawns } from '../render/fxDriving';
+import { groundBoxes, groundKindAt, nearGround } from '../world/cityLots';
+
+/** Beside a park: within about the grid's half a road and sidewalk of one, m. */
+const PARK_NEAR = 12;
 
 /** Install the world's hooks; returns its traffic lights (the glows and the walkers' crossings read them). */
 export function useGraphWorld(world: IslandWorld): GraphSignals {
@@ -50,5 +57,12 @@ export function useGraphWorld(world: IslandWorld): GraphSignals {
   useIslandScenes(world, walks);
   // The scenes' kerbs and doors (world/kerbside.ts): where vans pull in, sets go up, couriers knock, kebab taxis wait.
   useKerbs({ graph: g, doors: lotDoors(world.island.lots) });
+  // The city's parks: dust off their lawns under the wheels, dog walkers out by them, ice cream vans by them and the plazas (the grid's blocks did these).
+  const { field, island } = world;
+  useLawns((x, z) => groundKindAt(field, island.shapes, x, z) === 'park');
+  const parks = groundBoxes(island.shapes, 'park');
+  const nice = [...parks, ...groundBoxes(island.shapes, 'plaza')];
+  useParkNear((x, z) => nearGround(parks, x, z, PARK_NEAR));
+  useNiceStops((x, z) => nearGround(nice, x, z, PARK_NEAR));
   return signals;
 }

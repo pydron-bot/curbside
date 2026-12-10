@@ -42,6 +42,11 @@ const QUEUE_IN = 1.4;
 const PLAIN_STOP = 0.25;
 /** Pitches at least this far from either junction, m. */
 const GRAPH_CLEAR = 20;
+/** A map's parks and open plazas (world/cityLots.ts nearGround): is (x, z) beside one? The grid's are its blocks. */
+let niceNear: ((x: number, z: number) => boolean) | null = null;
+export function useNiceStops(near: ((x: number, z: number) => boolean) | null): void {
+  niceNear = near;
+}
 /** Chance per second someone pushes in at a queue of three or more. */
 const JUMP_CHANCE = 0.02;
 const PULL_SPEED = 7;
@@ -220,10 +225,10 @@ export class IceCream implements Scene {
     const ai = v.ai;
     if (!ai || life.now < van.next) return;
     if (life.distance(v.sim.x, v.sim.z) > SHOW_RANGE) return;
-    // The kerb a little way on, mid-block; in the arts district for choice, now and then anywhere.
+    // The kerb a little way on, mid-block; by the beach or a park or plaza, or in the arts district, for choice; now and then anywhere.
     const k = kerbAhead(kerbGraph(), ai.lanes, 14, GRAPH_CLEAR, KERB_VAN, this.kerb);
     if (!k) return;
-    if (districtAt(k.x, k.z) !== 'arts' && life.d.rand() > PLAIN_STOP) {
+    if (districtAt(k.x, k.z) !== 'arts' && !niceNear?.(k.x, k.z) && life.d.rand() > PLAIN_STOP) {
       van.next = life.now + 8;
       return;
     }

@@ -84,7 +84,6 @@ import { GullLook } from './render/gullMesh';
 import { WaterLook } from './render/waterLook';
 import { Fireworks } from './render/fireworks';
 import { planSteamVents } from './world/steamVents';
-import { planParkWater } from './world/parkWater';
 import { canDetonate, detonateHint } from './systems/charges';
 import { SmokeLook } from './render/smokeLook';
 import { PeoplePose } from './render/peoplePose';
@@ -610,7 +609,7 @@ frameSystems.add('smokeLook', 'world', (dt) => smokeLook.update(dt));
 const steamLook = new SteamLook(effects, planSteamVents(city.seed));
 frameSystems.add('steamLook', 'world', (dt, f) => steamLook.update(dt, f.view));
 // Fountains in the plazas and sprinklers in the parks (render/waterLook.ts).
-const parkWater = planParkWater(city, dressing.solids);
+const parkWater = world.parkWater;
 /** Park water (render/waterLook.ts): fountains, sprinklers, and the look that sprays them. */
 expose('parkWater', parkWater);
 const waterLook = new WaterLook(effects, parkWater.fountains, parkWater.sprinklers);

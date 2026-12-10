@@ -84,6 +84,10 @@ function watch(page, label) {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(`${label} console.error: ${m.text()}`);
   });
+  // The console's "Failed to load resource" doesn't say which; this does.
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(`${label} HTTP ${r.status()}: ${r.url()}`);
+  });
   return errors;
 }
 

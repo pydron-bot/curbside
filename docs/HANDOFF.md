@@ -325,16 +325,6 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
      phone warms; SHARE at the end. Then the owner decides. Full procedure
      and the first run's numbers: [destruction-test.md](systems/destruction-test.md).
 2. **1.0.0** after the device pass (the owner's call).
-3. **Grid cleanup** (branch `claude/grid-cleanup`, unreleased, no version
-   yet): the grid generator, its roads, ground, lamp lattice, shader
-   defines, map edits, trial city sizes and `cityContent.json` are gone;
-   every world is a map file, The City's `maps/city.json` (save key
-   unchanged); about 77 test files run on the City's map. Players should
-   see no change (side by side with 0.66.0, day and night). To merge:
-   0.66.1 (park water and buskers on the graph City) touches files this
-   deletes (`ground.ts`, `cityExport.mjs`, `city-graph.json`) and
-   `parkWater.ts`, whose grid placement this removes. Then a release
-   entry and the move of this item to HISTORY.
 3. **Tuning from real play:** medals and the 5-star escape, from the play
    logs the device pass sends back ([testing.md](systems/testing.md) has the
    harnesses and baselines).

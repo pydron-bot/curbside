@@ -126,12 +126,14 @@ function urbanTextures(f: IslandField, u: UrbanGroundInput) {
   zones.minFilter = zones.magFilter = NearestFilter;
   zones.needsUpdate = true;
   const n = Math.max(1, u.zones.length);
-  const data = new Float32Array(n * 2 * 4);
+  // Rows: kind, seed, middle; half sizes, rectangle; a plaza's fountain from the middle, and whether it has one.
+  const data = new Float32Array(n * 3 * 4);
   u.zones.forEach((z, i) => {
     data.set([z.kind, z.seed, z.cx, z.cz], i * 4);
     data.set([z.hx, z.hz, z.rect ? 1 : 0, 0], (n + i) * 4);
+    data.set(z.fountain ? [z.fountain[0], z.fountain[1], 1, 0] : [0, 0, 0, 0], (2 * n + i) * 4);
   });
-  const info = new DataTexture(data, n, 2, RGBAFormat, FloatType);
+  const info = new DataTexture(data, n, 3, RGBAFormat, FloatType);
   info.minFilter = info.magFilter = NearestFilter;
   info.needsUpdate = true;
   const size = Math.max(f.cols, f.rows) * f.cell;
@@ -153,11 +155,12 @@ ${CITY_LOT_GLSL}
 vec3 urbanGround(vec2 w, vec4 zone, float px, inout vec3 glow) {
   vec4 a = texelFetch(uZoneInfo, ivec2(int(zone.r) - 1, 0), 0);
   vec4 b = texelFetch(uZoneInfo, ivec2(int(zone.r) - 1, 1), 0);
+  vec4 f = texelFetch(uZoneInfo, ivec2(int(zone.r) - 1, 2), 0);
   vec2 lp = w - a.zw;
   float kind = a.x;
   // A rectangle's edge is exact: past it, the cell's neighbour is the city's yards.
   if (b.z > 0.5 && (abs(lp.x) > b.x || abs(lp.y) > b.y)) kind = 0.0;
-  vec3 c = cityLot(w, lp, b.xy, kind, a.y, px, glow);
+  vec3 c = cityLot(w, lp, b.xy, kind, a.y, f.xyz, px, glow);
   float ao = texture(uAo, (w - uAoInfo.xy) / uAoInfo.z).r;
   return c * mix(0.5, 1.0, ao);
 }

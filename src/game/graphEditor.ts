@@ -27,6 +27,7 @@ import {
   type MapPier,
   type MapPlaces,
   type MapProp,
+  type MapFountain,
   type MapSpot,
   type MapSurface,
   type Pt,
@@ -49,7 +50,7 @@ const pt = (p: Point): Pt => [cm(p.x), cm(p.z)];
 // --- What can be selected ---
 
 /** Lists of things with a position: the map's own, then the content's. */
-export const MAP_ITEM_LISTS = ['lots', 'pads', 'piers', 'boats', 'slips', 'parking', 'props'] as const;
+export const MAP_ITEM_LISTS = ['lots', 'pads', 'piers', 'boats', 'slips', 'parking', 'props', 'fountains', 'sprinklers'] as const;
 export const CONTENT_ITEM_LISTS = ['places', 'payphones', 'frenzies', 'packages'] as const;
 export type MapItemList = (typeof MAP_ITEM_LISTS)[number];
 export type ContentItemList = (typeof CONTENT_ITEM_LISTS)[number];
@@ -188,6 +189,8 @@ export function newMap(spec: NewMapSpec): MapFile {
     boats: [],
     slips: [],
     props: [],
+    fountains: [],
+    sprinklers: [],
     parking: [],
     places: { spawn: { x: 0, z: 0, heading: rad(Math.PI / 2) } },
     content: emptyContent(),
@@ -644,7 +647,7 @@ function withItems(map: MapFile, list: ItemList, items: XZ[]): MapFile {
 /** The angle a kind of item turns by (radians), if it turns. */
 export function turnKey(list: ItemList): 'rot' | 'heading' | null {
   if (list === 'lots' || list === 'pads' || list === 'piers' || list === 'boats' || list === 'slips') return 'rot';
-  if (list === 'parking' || list === 'props') return 'heading';
+  if (list === 'parking' || list === 'props' || list === 'sprinklers') return 'heading';
   return null;
 }
 
@@ -763,6 +766,8 @@ export type Placeable =
   | { what: 'boat' }
   | { what: 'parking' }
   | { what: 'prop'; kind: StreetPropKind }
+  | { what: 'fountain' }
+  | { what: 'sprinkler' }
   | { what: 'payphone' }
   | { what: 'frenzy' }
   | { what: 'package' }
@@ -820,6 +825,10 @@ export function place(map: MapFile, what: Placeable, p: Point, heading = 0): { m
       return add('parking', { x, z, heading: h } satisfies MapSpot, MAP_LIMITS.pads);
     case 'prop':
       return add('props', { kind: what.kind, x, z, heading: h, scale: 1 } satisfies MapProp, MAP_LIMITS.props);
+    case 'fountain':
+      return add('fountains', { x, z } satisfies MapFountain, MAP_LIMITS.fountains);
+    case 'sprinkler':
+      return add('sprinklers', { x, z, heading: h } satisfies MapSpot, MAP_LIMITS.sprinklers);
     case 'payphone':
       return add('payphones', { id: freshId('phone-', contentIds(map)), x, z, snap: 'pavement' } satisfies ContentSpot, 32);
     case 'frenzy':

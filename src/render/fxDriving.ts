@@ -188,6 +188,8 @@ interface CarFx {
   fireDebt: number;
   /** Spray thrown up off a wet road, owed. */
   sprayDebt: number;
+  /** Dust thrown up off a lawn, owed. */
+  dustDebt: number;
   /** Accel along the car (from the body's velocity tracking), m/s². */
   accel: number;
   svF: number;
@@ -207,6 +209,12 @@ export interface FireGlows {
 let wetAt: ((x: number, z: number) => boolean) | null = null;
 export function useWetGround(wet: ((x: number, z: number) => boolean) | null): void {
   wetAt = wet;
+}
+
+/** A map's park lawns (world/cityLots.ts groundKindAt) in place of the grid's park blocks, for the dust under the wheels. */
+let lawnAt: ((x: number, z: number) => boolean) | null = null;
+export function useLawns(lawn: ((x: number, z: number) => boolean) | null): void {
+  lawnAt = lawn;
 }
 
 export class DrivingFx {
@@ -317,6 +325,19 @@ export class DrivingFx {
           rec.smokeDebt -= 1;
           const side = Math.random() < 0.5;
           this.fx.tyreSmoke(side ? lx : qx, side ? lz : qz, s.vx, s.vz, Math.min(1, amount + heat * 0.5), this.tint.r, this.tint.g, this.tint.b);
+        }
+      }
+      if (sp > 4 && lawnAt?.(rx, rz)) {
+        rec.dustDebt += dt * Math.min(30, sp * 1.2) * scale;
+        while (rec.dustDebt >= 1) {
+          rec.dustDebt -= 1;
+          const side = Math.random() < 0.5;
+          const i = this.fx.puff(side ? lx : qx, 0.3, side ? lz : qz, 0.46, 0.6, 2.4 + sp * 0.04, 0.5, -s.vx * 0.15, 0.7, -s.vz * 0.15, 1.1);
+          if (i >= 0) {
+            this.fx.soft.r[i] = 0.47;
+            this.fx.soft.g[i] = 0.39;
+            this.fx.soft.b[i] = 0.27;
+          }
         }
       }
       // Wet road: spray off the rear tyres, more the faster and wetter (worldUniforms.uWetness).
@@ -471,7 +492,7 @@ export class DrivingFx {
   private record(v: Vehicle): CarFx {
     let rec = this.cars.get(v);
     if (!rec) {
-      rec = { body: new CarBody(), left: new SkidTrail(), right: new SkidTrail(), smokeDebt: 0, fireDebt: 0, sprayDebt: 0, accel: 0, svF: 0, rim: -1 };
+      rec = { body: new CarBody(), left: new SkidTrail(), right: new SkidTrail(), smokeDebt: 0, fireDebt: 0, sprayDebt: 0, dustDebt: 0, accel: 0, svF: 0, rim: -1 };
       this.cars.set(v, rec);
     }
     return rec;

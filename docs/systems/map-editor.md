@@ -40,8 +40,9 @@ it; click on a road to put a junction there; Esc ends the chain),
 closes), **AREA** (a named area's outline), **RACE** (the start, then
 checkpoints; Enter finishes). **PLACE** (header) puts down content
 (payphone, frenzy, package, a place or the safehouse / tow yard / export
-bay), buildings (lots by kind, pads, piers, boats, parking) and the
-props; click the map to put it there.
+bay), buildings (lots by kind, pads, piers, boats, parking, a fountain
+in a plaza, a lawn sprinkler) and the props; click the map to put it
+there.
 
 - Drag a junction onto another to merge them. Select a road to see its
   "+" handles: drag one to bend the road (a curve handle, `via`); drag a
@@ -82,7 +83,8 @@ traffic trapped by one-way streets (a strongly connected component with
 no way out); roads that cross with no junction; roads into the water
 that aren't a causeway or a bridge; the spawn or a station in the water
 or far from a road; content over 40 m from a road; packages in the
-water; checkpoints off the road; lots on a road or in the water. Low Key
+water; checkpoints off the road; lots on a road or in the water; a
+fountain that isn't in a plaza of its own (left out). Low Key
 and the test lake report nothing.
 
 CHANGES lists what's different from the map as opened (a junction

@@ -1014,3 +1014,12 @@ most this.
   reload. Merged over 0.45.0, which had started running the city's medics,
   fights and reactions on the island: its `Scene.island` list replaced
   this branch's own.
+- **0.66.2, grid cleanup** (2026-12-10; finishes the map overhaul's stage
+  5): the grid generator, its roads, ground, lamp lattice, the
+  `UB_HALF`/`UB_BLOCK`/`UB_BLOCKS` defines, map edits, trial city sizes,
+  `cityExport.mjs` and `cityContent.json` are gone; every world is a map
+  file, The City's `maps/city.json` (save key `curbside.save` unchanged);
+  about 77 test files run on the City's map (`tests/cityWorld.ts`). About
+  8,800 lines of src and 2,900 of tests removed; the bundle is ~157 kB
+  smaller. Side by side with 0.66.0, day and night, the City and Low Key
+  look the same. Merged over 0.66.1 (park water from the map file).

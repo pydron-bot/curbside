@@ -1,7 +1,7 @@
 # Curbside — the story
 
 The story jobs, their cast and the script. The data lives in
-`src/world/maps/cityContent.json` (the City's content, see
+the `content` section of `src/world/maps/city.json` (the City's content, see
 [systems/map-files.md](systems/map-files.md)) and is the source of truth:
 if you edit a line there, update it here too (and the other way round).
 
@@ -626,7 +626,7 @@ a wreck to the docks yard and the yard pays by its condition. After dark,
 on duty in a tow truck with nothing on the hook, Vex now and then rings
 (`☾ TOW CONTRACT`, at most once every 150 s) with a crashed car left at a
 kerb nearby: on the radar, $250 on top if it reaches the yard in four
-minutes. The lines live in the City's content (`src/world/maps/cityContent.json`,
+minutes. The lines live in the City's content (the `content` section of `src/world/maps/city.json`,
 `contracts`, in turn):
 
 > **VEX:** That's one of my trucks you're in. Keep it. I've a job, and the job's a wreck.

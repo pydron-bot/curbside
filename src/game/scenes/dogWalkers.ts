@@ -48,6 +48,12 @@ import { secs, type LabelSink } from '../debugLabels';
 import { ambientRoom, handBack } from './people';
 import { len2 } from '../../core/len';
 
+/** A map's parks (world/cityLots.ts nearGround) in place of the grid's park blocks: is (x, z) by one? */
+let parkNear: ((x: number, z: number) => boolean) | null = null;
+export function useParkNear(near: ((x: number, z: number) => boolean) | null): void {
+  parkNear = near;
+}
+
 /** How often the walkers are topped up, s. */
 const MAINTAIN_EVERY = 2;
 /** The owner calls after a runaway this often, s; it barks this often while it bolts. */
@@ -193,7 +199,7 @@ export class DogWalkers implements Scene {
     if (!life.lively('dogWalk')) return;
     const at = life.d.focus();
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
-    const want = walkersWanted(districtAt(at.x, at.z), hour, false);
+    const want = walkersWanted(districtAt(at.x, at.z), hour, parkNear?.(at.x, at.z) ?? false);
     if (this.walkers.length >= want || this.life.dogs.pack.dogs.length >= DOGS_TOTAL) return;
     if (!life.due('dogWalk', this.walkers.length) || !ambientRoom(life, 1)) return;
     if (this.recruit(WALK_RING[0], WALK_RING[1], false)) life.clock.start('dogWalk', life.now);

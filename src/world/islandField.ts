@@ -49,6 +49,7 @@ export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: 
       }
     }
   });
+  if (urban) claimRectEdges(shapes, urban, bounds.minX, bounds.minZ, cell, cols, rows);
   // No sand anywhere (a city): one value for every cell, not a field of them.
   const sand = sandMask.includes(1) ? signedDistance(sandMask, cols, rows, cell) : new Float32Array([NO_SAND]);
   return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand, urban };
@@ -81,6 +82,36 @@ export function landAt(f: IslandField, x: number, z: number): boolean {
 /** Signed distance into the beach's sand at (x, z), m. */
 export function sandDistance(f: IslandField, x: number, z: number): number {
   return sample(f, f.sand, x, z, -100);
+}
+
+/**
+ * A city ground that's a rectangle along x and z (a park, a plaza) also
+ * takes the paved cells its edge runs through: the ground shader cuts it at
+ * the exact edge (render/island/islandGround.ts), and a cell whose centre
+ * fell just outside would otherwise leave a strip of yard along that side.
+ */
+function claimRectEdges(shapes: readonly GroundShape[], urban: Uint8Array, minX: number, minZ: number, cell: number, cols: number, rows: number): void {
+  shapes.forEach((s, k) => {
+    if (s.kind === 'paved' || !landKind(s.kind) || s.kind === 'land' || s.poly.length !== 8) return;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < 8; i += 2) {
+      x0 = Math.min(x0, s.poly[i]);
+      x1 = Math.max(x1, s.poly[i]);
+      z0 = Math.min(z0, s.poly[i + 1]);
+      z1 = Math.max(z1, s.poly[i + 1]);
+    }
+    for (let i = 0; i < 8; i += 2) if ((s.poly[i] !== x0 && s.poly[i] !== x1) || (s.poly[i + 1] !== z0 && s.poly[i + 1] !== z1)) return;
+    const c0 = Math.max(0, Math.floor((x0 - minX) / cell));
+    const c1 = Math.min(cols - 1, Math.ceil((x1 - minX) / cell) - 1);
+    const r0 = Math.max(0, Math.floor((z0 - minZ) / cell));
+    const r1 = Math.min(rows - 1, Math.ceil((z1 - minZ) / cell) - 1);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const i = r * cols + c;
+        if (urban[i] > 0 && shapes[urban[i] - 1].kind === 'paved') urban[i] = k + 1;
+      }
+    }
+  });
 }
 
 /** 1 for cells whose centre is inside the polygon (even-odd scanline fill). */
