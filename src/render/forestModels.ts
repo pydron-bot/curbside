@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { standInGeometry } from './propStandIns';
 import { surfaceFor, type PropModels } from './propModels';
+import { COUNTRY_SOLIDS } from '../world/countryProps';
 
 /**
  * Stand-ins for Northridge's trees, undergrowth and rocks until forest.glb
@@ -11,6 +12,7 @@ import { surfaceFor, type PropModels } from './propModels';
  * logs, stumps and rocks, and the `_far` trees built here as cones. Each is
  * added only when no model of its root name is in, so the real ones swap in
  * by name. Crowns stay green-dominant (PropBatch finds leaves by colour).
+ * If forest.glb fails, its solid pieces stand in as boxes.
  */
 
 /** Recolour: material name → linear RGB (a crown darker or bluer, a trunk orange). */
@@ -76,6 +78,11 @@ export function addForestModels(models: PropModels): void {
     ]),
   );
   add('stump', () => standInGeometry('stump', [['wood', '#4f3825', 0, 0, 0, 0.9, 0.6, 0.9], ['wood', '#a88660', 0, 0.6, 0, 0.7, 0.02, 0.7]]));
+  // forest.glb's solid pieces, if it didn't load: their solid boxes, in a colour and to a height (world/countryProps.ts).
+  for (const [kind, boxes] of Object.entries(COUNTRY_SOLIDS)) {
+    const [hex, h] = PIECE[kind] ?? ['#7a6a5a', 2];
+    add(kind, () => standInGeometry(kind, boxes!.map(([x, z, hx, hz]) => ['paint', hex, x, 0, z, hx * 2, h, hz * 2] as const)));
+  }
   add('boulder_s', () => standInGeometry('boulder_s', [['rock', '#77797a', 0, 0, 0, 0.9, 0.55, 0.8], ['rock', '#9a9b98', 0.05, 0.55, 0, 0.6, 0.12, 0.55]]));
   add('boulder_m', () =>
     standInGeometry('boulder_m', [
@@ -85,6 +92,27 @@ export function addForestModels(models: PropModels): void {
     ]),
   );
 }
+
+/** The solid pieces' stand-ins: colour and height, m. */
+const PIECE: Readonly<Record<string, readonly [string, number]>> = {
+  car_stack: ['#7a6a5a', 2.2],
+  car_wreck: ['#6a4a3a', 1.2],
+  car_crusher: ['#d8b020', 3],
+  scrap_pile: ['#6a4a3a', 2],
+  chainlink_fence: ['#8a8c8e', 2.2],
+  guard_rail: ['#a0a4a8', 0.8],
+  barn: ['#9a2a22', 8],
+  silo: ['#a0a4a8', 10],
+  church_steeple: ['#e8e4dc', 10],
+  water_tower: ['#8a8c8e', 10],
+  wigwam_burner: ['#6a3a22', 10],
+  sawmill: ['#5a4a3a', 6],
+  gas_canopy: ['#e8e8e8', 4.6],
+  welcome_sign: ['#8a7a6a', 1.2],
+  boulder_l: ['#77797a', 2.6],
+  rock_cluster: ['#77797a', 2.2],
+  crag: ['#77797a', 8],
+};
 
 const m = new Matrix4();
 

@@ -11,6 +11,9 @@ import { Flyovers } from './flyovers';
 import { GLOW, GlowSprites } from './glowSprites';
 import { SOURCE_STRIDE, glintOf, inView, neonSources, onRoad, type Glint } from './neonReflect';
 import { planSearchlights, searchlightHeading } from '../world/searchlights';
+import { COUNTRY_PROP_KINDS } from '../world/countryProps';
+
+const COUNTRY_KIND: ReadonlySet<string> = new Set(COUNTRY_PROP_KINDS);
 
 /** A searchlight's beam reaches this far, m. */
 const SEARCH_REACH = 60;
@@ -179,7 +182,10 @@ export class Look {
     this.sky = createSky();
     scene.add(this.sky.mesh);
     const plans = this.plans;
-    this.props = new WorldProps(streetProps, plans, [publicUrl('assets/island.glb')], islandWorld.forest);
+    // forest.glb only where its models are used (a country map, or a map placing its pieces): the others never fetch it.
+    const country = islandWorld.forest !== null || streetProps.props.some((p) => COUNTRY_KIND.has(p.kind));
+    const files = [publicUrl('assets/island.glb'), ...(country ? [publicUrl('assets/forest.glb')] : [])];
+    this.props = new WorldProps(streetProps, plans, files, islandWorld.forest);
     scene.add(...this.props.objects);
     // The models replace the city's box stand-ins for lamps, rooftop kit and trees.
     this.props.onLoaded(() => {

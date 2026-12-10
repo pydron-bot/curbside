@@ -108,8 +108,7 @@ export function bakeRelief(shapes: readonly GroundShape[], open: (x: number, z: 
     }
   }
   const relief: Relief = { minX: gx + cell / 2, minZ: gz + cell / 2, cell, cols, rows, inside, height, gorge, walls: [] };
-  const segs: number[] = [];
-  for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) isoSegments(relief, c, r, segs);
+  const segs = reliefEdges(relief);
   for (let k = 0; k < segs.length; k += 6) {
     const ax = segs[k], az = segs[k + 1], bx = segs[k + 2], bz = segs[k + 3];
     const len = Math.hypot(bx - ax, bz - az);
@@ -123,6 +122,13 @@ export function bakeRelief(shapes: readonly GroundShape[], open: (x: number, z: 
     );
   }
   return relief;
+}
+
+/** Every edge of the relief as segments: ax, az, bx, bz and the inward normal nx, nz (6 numbers each). */
+export function reliefEdges(rl: Relief): number[] {
+  const segs: number[] = [];
+  for (let r = 0; r + 1 < rl.rows; r++) for (let c = 0; c + 1 < rl.cols; c++) isoSegments(rl, c, r, segs);
+  return segs;
 }
 
 /** The relief's height at (x, z), m (bilinear; 0 off it). */

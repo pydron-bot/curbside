@@ -110,6 +110,19 @@ const SHOPS: Record<string, Workplace> = {
   'TACKLE BOX': { staff: [2, 3], titles: ['Owner', 'Clerk'], shifts: [[6, 14], [11, 19]] },
   'REEF PAWN': { staff: [2, 3], titles: ['Owner', 'Clerk'], shifts: [[10, 19]] },
   'RESPRAY': { staff: [2, 3], titles: ['Owner', 'Painter'], shifts: [[8, 18]] },
+  // Northridge's.
+  'GENERAL STORE': { staff: [2, 4], titles: ['Owner', 'Clerk', 'Stock clerk'], shifts: [[6, 14], [12, 21]] },
+  'RIDGE GAS': { staff: [3, 5], titles: ['Manager', 'Attendant', 'Mechanic'], shifts: [[6, 14], [14, 22]] },
+  'TIMBER DINER': KITCHEN,
+  'ELK LODGE': BAR,
+  'STUMP BAR': BAR,
+  'HARDWARE': { staff: [2, 4], titles: ['Owner', 'Clerk'], shifts: [[7, 17]] },
+  'FEED & SEED': { staff: [2, 3], titles: ['Owner', 'Clerk'], shifts: [[7, 16]] },
+  'TRADING POST': { staff: [2, 3], titles: ['Owner', 'Trader'], shifts: [[9, 18]] },
+  'BAKERY': { staff: [2, 4], titles: ['Baker', 'Baker', 'Clerk'], shifts: [[4, 12], [8, 16]] },
+  'CHAINSAW ART': { staff: [1, 2], titles: ['Carver', 'Carver'], shifts: [[8, 17]] },
+  'SALVAGE': { staff: [3, 5], titles: ['Owner', 'Tow driver', 'Yard hand', 'Crusher operator'], shifts: [[7, 17]] },
+  'MOTOR LODGE': { staff: [3, 5], titles: ['Manager', 'Desk clerk', 'Housekeeper'], shifts: [[7, 15], [15, 23]] },
 };
 const BY_KIND: Partial<Record<Lot['kind'], Workplace>> = {
   police: { staff: [10, 13], titles: ['Chief', 'Sergeant', 'Officer', 'Officer', 'Officer', 'Dispatcher'], shifts: [[7, 19], [19, 31]] },

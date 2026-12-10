@@ -161,15 +161,17 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
   root.add(roofs);
 
   if (signs.length > 0) {
-    const signMesh = instanced(box, signs, signMaterial(signAtlas()));
-    const rows = new Float32Array(signs.length);
+    // Rows up to the last sign used (Northridge's names come after the island's).
+    const rows = Math.max(...signs.map((g) => g.row)) + 1;
+    const signMesh = instanced(box, signs, signMaterial(signAtlas(rows), rows));
+    const rowOf = new Float32Array(signs.length);
     const neon = new Float32Array(signs.length * 3);
     signs.forEach((s, i) => {
-      rows[i] = s.row;
+      rowOf[i] = s.row;
       col.set(s.neon);
       neon.set([col.r, col.g, col.b], i * 3);
     });
-    signMesh.geometry.setAttribute('aSignRow', new InstancedBufferAttribute(rows, 1));
+    signMesh.geometry.setAttribute('aSignRow', new InstancedBufferAttribute(rowOf, 1));
     signMesh.geometry.setAttribute('aNeon', new InstancedBufferAttribute(neon, 3));
     signMesh.castShadow = true;
     signMesh.name = 'island-signs';
@@ -262,15 +264,15 @@ function gableGeometry(): BufferGeometry {
 }
 
 /** Shop names on a canvas, one row each, white on transparent (tinted per sign in the shader). */
-function signAtlas(): CanvasTexture {
+function signAtlas(rows: number): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS_W;
-  canvas.height = ROW_PX * SIGNS.length;
+  canvas.height = ROW_PX * rows;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  SIGNS.forEach((s, i) => {
+  SIGNS.slice(0, rows).forEach((s, i) => {
     // As big as the row allows: the name fills its board.
     let size = 86;
     ctx.font = `900 ${size}px system-ui, -apple-system, 'Arial Black', sans-serif`;
@@ -431,7 +433,7 @@ vec3 roof(vec3 wall) {
 }
 `;
 
-function signMaterial(atlas: CanvasTexture): MeshLambertMaterial {
+function signMaterial(atlas: CanvasTexture, rows: number): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ color: '#ffffff' });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
@@ -445,7 +447,7 @@ function signMaterial(atlas: CanvasTexture): MeshLambertMaterial {
       uniform sampler2D uAtlas;
       varying float vSignRow;
       varying vec3 vNeon;
-      const float SIGN_ROWS = ${SIGNS.length}.0;`,
+      const float SIGN_ROWS = ${rows}.0;`,
     );
     shader.fragmentShader = replace(shader.fragmentShader, 'void main() {', `void main() {\n  ${seeThroughCut('vWorldI')}`);
     shader.fragmentShader = replace(

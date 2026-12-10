@@ -12,9 +12,11 @@ import { buildLampField, type LampField } from './lampField';
 import { bakeIslandField, RURAL_CELL, type IslandField } from './islandField';
 import { isRuralKind } from './mapFile';
 import { bakeRelief, type Relief } from './relief';
+import { dressMountainFoot } from './mountainFoot';
 import { stampCountryGround } from './countryGround';
 import { scatterForest, type Forest } from './forest';
-import type { LowKeyIsland } from './lowKey';
+import { obbRect, type LowKeyIsland } from './lowKey';
+import { COUNTRY_KNOCK, COUNTRY_SOLIDS, type CountryPropKind } from './countryProps';
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
@@ -99,6 +101,8 @@ const KNOCKABLE: Record<string, number> = {
   milk_crates: 0.4,
   old_sofa: 0.95,
   old_fridge: 0.85,
+  // Northridge's kerbside (world/countryProps.ts).
+  ...COUNTRY_KNOCK,
 };
 /** Trees take more room round their trunks. */
 const TREES = new Set(['tree_round', 'tree_tall', 'palm', 'flame_tree']);
@@ -158,7 +162,7 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   // Road works on the streets wide enough for them (roadworks.ts): cones, barrels and kit at the kerb.
   const works = placeGraphRoadworks(island.graph, keyedStream(island.seed, 0x60ad, 0, 0), streetPlacer(island, (x, z) => water.wet(x, z) || urbanAt(x, z)));
   const knockables: KnockableItem[] = [];
-  const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...ownCarts.solids, ...carts.solids];
+  const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...ownCarts.solids, ...carts.solids, ...countrySolids(island)];
   island.props.forEach((p, i) => {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
@@ -229,10 +233,28 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed, parkWater.fountains), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
   // The mountains' and gorges' walls go in last, after everything placed above has checked the obstacles.
   const relief = bakeRelief(island.shapes, openDeckAt(island));
+  // Cliffs, talus and crags along the mountains' foot (world/mountainFoot.ts), before the forest keeps clear of them.
+  if (relief) {
+    const foot = dressMountainFoot(relief, island.bounds);
+    landmarks.props.push(...foot.props);
+    island.obstacles.push(...foot.solids);
+  }
   // The forest last of all: everything it keeps clear of is placed (and none of the passes above walk its 30,000 trees).
   const forest = scatterForest(island, field, relief, seed);
   if (relief) island.obstacles.push(...relief.walls);
   return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater, relief, forest };
+}
+
+/** The solid parts of forest.glb's pieces the map places (world/countryProps.ts): car stacks, the barn, the mill's posts. */
+function countrySolids(island: LowKeyIsland): City['obstacles'] {
+  const out: City['obstacles'] = [];
+  for (const p of island.props) {
+    const boxes = COUNTRY_SOLIDS[p.kind as CountryPropKind];
+    if (!boxes) continue;
+    const c = Math.cos(p.heading), sn = Math.sin(p.heading), k = p.scale;
+    for (const [x, z, hx, hz] of boxes) out.push(obbRect({ cx: p.x + (x * c + z * sn) * k, cz: p.z + (-x * sn + z * c) * k, hx: hx * k, hz: hz * k, rot: p.heading }));
+  }
+  return out;
 }
 
 /** Is (x, z) on an open bridge's deck (where a gorge's rim gets no wall)? */

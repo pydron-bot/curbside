@@ -10,6 +10,7 @@ import type { Rect } from './city';
 import type { Roadworks } from './roadworks';
 import type { BusStop, VendorSpot } from './streetStops';
 import type { PoleItem } from '../systems/poles';
+import { COUNTRY_PROP_KINDS } from './countryProps';
 
 export const STREET_PROP_KINDS = [
   'streetlamp',
@@ -88,6 +89,8 @@ export const STREET_PROP_KINDS = [
   'old_sofa',
   'loose_litter',
   'old_fridge',
+  // Northridge's, from forest.glb (world/countryProps.ts): the junkyard, the kerbside, the town, mill and farm, big rocks.
+  ...COUNTRY_PROP_KINDS,
 ] as const;
 export type StreetPropKind = (typeof STREET_PROP_KINDS)[number];
 

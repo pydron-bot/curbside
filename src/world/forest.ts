@@ -17,6 +17,7 @@ import { RURAL, ruralAt, type IslandField } from './islandField';
 import type { LowKeyIsland } from './lowKey';
 import { reliefHeight, reliefInside, type Relief } from './relief';
 import { keyedStream } from './random';
+import { countryFootprint } from './countryProps';
 
 /** The forest family's trees (render/worldProps.ts FOREST_FAMILY). */
 export const FOREST_KINDS = ['fir', 'spruce', 'pine', 'fir_young', 'fir_stand', 'aspen'] as const;
@@ -24,7 +25,7 @@ export type ForestKind = (typeof FOREST_KINDS)[number];
 /** Drawn instead while the camera is high (render/forestModels.ts); a kind left out keeps its own. */
 export const FOREST_FAR: Partial<Record<ForestKind, string>> = { fir: 'fir_far', spruce: 'fir_far', pine: 'pine_far', fir_stand: 'stand_far' };
 /** Undergrowth, logs, stumps and rocks (the street family). */
-export const UNDER_KINDS = ['fern', 'salal', 'tall_grass', 'wildflowers', 'log_fallen', 'log_short', 'stump', 'boulder_s', 'boulder_m'] as const;
+export const UNDER_KINDS = ['fern', 'salal', 'tall_grass', 'wildflowers', 'log_fallen', 'log_short', 'stump', 'boulder_s', 'boulder_m', 'stump_cut', 'boulder_l', 'rock_cluster', 'rock_slab'] as const;
 export type UnderKind = (typeof UNDER_KINDS)[number];
 
 /** Scatter cell (each its own random stream), m. */
@@ -39,9 +40,11 @@ const UNDER_ROAD_GAP = 2.2;
 /** A lot's clearing reaches this far past its walls; a pad's this far, m. */
 const LOT_CLEAR = 6;
 const PAD_CLEAR = 2;
-/** A stand's footprint, and its solid core, m (radius). */
+/** A stand's footprint, m (radius). */
 const STAND_R = 6.5;
-const STAND_CORE = 2;
+/** Its six trunks (forest.glb's fir_stand: x, z in its frame), and how thick each stands, m. */
+const STAND_TRUNKS = [0, 0, 3.6, -1.8, -3.4, -2.4, -2.6, 3.0, 2.8, 3.2, 4.8, 0.4];
+const STAND_TRUNK_R = 0.45;
 /** A single tree's trunk, m (radius). */
 const TRUNK_R = 0.4;
 /**
@@ -49,7 +52,7 @@ const TRUNK_R = 0.4;
  * the foot (≤ ~7 m up), or the camera (20–27 m up on foot) would be in the
  * crowns. Further up the skirt paints its forest.
  */
-const SLOPE_FROM = 4;
+const SLOPE_FROM = 8;
 const SLOPE_TO = 28;
 
 export interface Scatter {
@@ -100,7 +103,10 @@ export function scatterForest(island: LowKeyIsland, field: IslandField, relief: 
   };
   for (const l of island.lots) stampRect(l.x, l.z, l.w / 2 + LOT_CLEAR, l.d / 2 + LOT_CLEAR, l.rot);
   for (const p of island.pads) stampRect(p.x, p.z, p.w / 2 + PAD_CLEAR, p.d / 2 + PAD_CLEAR, p.rot);
-  for (const p of island.props) stampRect(p.x, p.z, 1.5, 1.5, 0);
+  for (const p of island.props) {
+    const [hx, hz] = countryFootprint(p.kind);
+    stampRect(p.x, p.z, hx * p.scale + 0.5, hz * p.scale + 0.5, p.heading);
+  }
   for (const o of island.obstacles) stampRect((o.minX + o.maxX) / 2, (o.minZ + o.maxZ) / 2, (o.maxX - o.minX) / 2 + 1, (o.maxZ - o.minZ) / 2 + 1, 0);
   for (const s of island.parked) stampRect(s.x, s.z, 2, 3.5, s.heading);
   const g = island.graph;
@@ -207,7 +213,10 @@ export function scatterForest(island: LowKeyIsland, field: IslandField, relief: 
             kind = roll < 0.3 ? 'tall_grass' : roll < 0.42 ? 'wildflowers' : roll < 0.45 ? 'boulder_s' : null;
           } else {
             kind = roll < 0.35 ? 'fern' : roll < 0.5 ? 'salal' : roll < 0.56 ? 'stump' : roll < 0.6 ? 'log_fallen' : roll < 0.63 ? 'log_short' : roll < 0.7 ? 'boulder_s' : roll < 0.73 ? 'boulder_m' : null;
-            if (kind && (kind === 'log_fallen' || kind === 'boulder_m') && !free(x, z, kind === 'log_fallen' ? 4.5 : 1.2, UNDER_ROAD_GAP + 2)) kind = null;
+            // Now and then a big rock, an outcrop or a cut stump where nothing else went.
+            if (!kind && roll > 0.9) kind = pick < 0.25 ? 'boulder_l' : pick < 0.4 ? 'rock_cluster' : pick < 0.55 ? 'rock_slab' : ground === RURAL.woods && pick < 0.8 ? 'stump_cut' : null;
+            const reach = kind === 'log_fallen' ? 4.5 : kind === 'boulder_m' ? 1.2 : kind === 'boulder_l' || kind === 'rock_cluster' ? 2.2 : kind === 'rock_slab' ? 3.2 : 0;
+            if (kind && reach && !free(x, z, reach, UNDER_ROAD_GAP + 2)) kind = null;
           }
           if (kind) add(under, x, z, 0, turn, uk(kind), size + pick * 0.01);
         }
@@ -244,16 +253,33 @@ function trunksOf(trees: Scatter, under: Scatter, b: { minX: number; minZ: numbe
   const xs: number[] = [], zs: number[] = [], rs: number[] = [];
   const stand = FOREST_KINDS.indexOf('fir_stand');
   for (let i = 0; i < trees.count; i++) {
-    xs.push(trees.x[i]);
-    zs.push(trees.z[i]);
-    rs.push(trees.kind[i] === stand ? STAND_CORE * trees.scale[i] : TRUNK_R);
+    if (trees.kind[i] !== stand) {
+      xs.push(trees.x[i]);
+      zs.push(trees.z[i]);
+      rs.push(TRUNK_R);
+      continue;
+    }
+    // A stand's six trunks (forest.glb's fir_stand), turned and scaled with it.
+    const s = trees.scale[i], c = Math.cos(trees.heading[i]), sn = Math.sin(trees.heading[i]);
+    for (let k = 0; k < STAND_TRUNKS.length; k += 2) {
+      const lx = STAND_TRUNKS[k] * s, lz = STAND_TRUNKS[k + 1] * s;
+      xs.push(trees.x[i] + lx * c + lz * sn);
+      zs.push(trees.z[i] - lx * sn + lz * c);
+      rs.push(STAND_TRUNK_R);
+    }
   }
-  const log = UNDER_KINDS.indexOf('log_fallen'), boulder = UNDER_KINDS.indexOf('boulder_m');
+  const log = UNDER_KINDS.indexOf('log_fallen');
+  const rocks = new Map<number, number>([
+    [UNDER_KINDS.indexOf('boulder_m'), 0.8],
+    [UNDER_KINDS.indexOf('boulder_l'), 1.5],
+    [UNDER_KINDS.indexOf('rock_cluster'), 1.8],
+  ]);
   for (let i = 0; i < under.count; i++) {
-    if (under.kind[i] === boulder) {
+    const rock = rocks.get(under.kind[i]);
+    if (rock !== undefined) {
       xs.push(under.x[i]);
       zs.push(under.z[i]);
-      rs.push(0.8 * under.scale[i]);
+      rs.push(rock * under.scale[i]);
     } else if (under.kind[i] === log) {
       // A fallen log along its heading: three circles.
       const fx = Math.sin(under.heading[i]), fz = Math.cos(under.heading[i]);

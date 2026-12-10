@@ -14,6 +14,7 @@ import { addStandIns } from './propStandIns';
 import { addCritterModels } from './critterModels';
 import { addForestModels } from './forestModels';
 import { FOREST_FAR, FOREST_KINDS, UNDER_KINDS, type Forest } from '../world/forest';
+import { COUNTRY_LANDMARK_KINDS, COUNTRY_STREET_KINDS } from '../world/countryProps';
 import { worldUniforms } from './shaderLib';
 import { publicUrl } from '../core/paths';
 
@@ -50,6 +51,8 @@ const LENS_RGB = [
 export interface SignalClock {
   readonly time: number;
 }
+
+const LANDMARK_SET: ReadonlySet<string> = new Set(COUNTRY_LANDMARK_KINDS);
 
 /** The street family's models: every street prop kind but the lamps and trees (a kind left out doesn't draw). */
 export const STREET_FAMILY = [
@@ -124,8 +127,8 @@ export const STREET_FAMILY = [
   'old_sofa',
   'loose_litter',
   'old_fridge',
-  // Northridge's undergrowth, logs and rocks (world/forest.ts; stand-ins on that map only: forestModels.ts).
-  ...UNDER_KINDS,
+  // Northridge's undergrowth, logs and rocks (world/forest.ts; stand-ins on that map only: forestModels.ts), and its kerbside (world/countryProps.ts).
+  ...new Set<string>([...UNDER_KINDS, ...COUNTRY_STREET_KINDS].filter((k) => !LANDMARK_SET.has(k))),
 ];
 export const TREE_FAMILY = ['tree_round', 'tree_tall', 'palm', 'flame_tree'];
 /** Northridge's trees and their far versions (world/forest.ts). */
@@ -156,12 +159,7 @@ export class WorldProps {
   readonly street = new PropBatch('street', STREET_FAMILY, 1400);
   readonly roofs = new PropBatch('roofs', ['ac_unit', 'vent', 'water_tank', 'satellite_dish', 'rooftop_door', 'antenna'], 1400);
   readonly trees = new PropBatch('trees', TREE_FAMILY, 400, { receiveShadows: false, sway: true });
-  readonly landmarks = new PropBatch(
-    'landmarks',
-    // Then Low Key's: its boats (island.glb), lighthouse, lifeguard towers and the pier's jump; the firehouse (both maps).
-    ['spray_booth', 'export_bay', 'police_sign', 'safehouse_door', 'start_gantry', 'ramp', 'kicker', 'boat_skiff', 'boat_cruiser', 'lighthouse', 'lifeguard_tower', 'pier_ramp', 'fire_station'],
-    128,
-  );
+  readonly landmarks: PropBatch;
   /** Dynamic: refilled every frame by whoever draws pickups, packages, gems and roadblocks. */
   readonly things = new PropBatch(
     'things',
@@ -222,6 +220,13 @@ export class WorldProps {
     private readonly forestData: Forest | null = null,
   ) {
     this.forest = forestData ? new PropBatch('forest', FOREST_FAMILY, FOREST_CAPACITY, { receiveShadows: false, sway: true, far: FOREST_FAR }) : null;
+    this.landmarks = new PropBatch(
+      'landmarks',
+      // Then Low Key's: its boats (island.glb), lighthouse, lifeguard towers and the pier's jump; the firehouse (all maps); Northridge's big pieces (forest.glb).
+      ['spray_booth', 'export_bay', 'police_sign', 'safehouse_door', 'start_gantry', 'ramp', 'kicker', 'boat_skiff', 'boat_cruiser', 'lighthouse', 'lifeguard_tower', 'pier_ramp', 'fire_station', ...COUNTRY_LANDMARK_KINDS],
+      // A country map has its junkyard, cliffs and rocks in view too.
+      forestData ? 256 : 128,
+    );
     this.families = [this.lamps, this.street, this.roofs, this.trees, this.landmarks, this.things, this.debris];
     if (this.forest) this.families.push(this.forest);
     this.signalData = signalData(streetProps);
@@ -372,6 +377,8 @@ export class WorldProps {
   private addStreet(): void {
     const tint = new Color();
     this.streetProps.props.forEach((p, i) => {
+      // A map's big country pieces go in with the landmarks (addLandmarks).
+      if (LANDMARK_SET.has(p.kind)) return;
       const f = p.kind === 'streetlamp' ? this.lamps : this.trees.kindOf(p.kind) >= 0 ? this.trees : this.street;
       if (p.tint) tint.set(p.tint);
       else tint.setRGB(1, 1, 1);
@@ -387,12 +394,30 @@ export class WorldProps {
     forest.reserve(t.count);
     for (let i = 0; i < t.count; i++) forest.addStatic(FOREST_KINDS[t.kind[i]], t.x[i], t.y[i], t.z[i], t.heading[i], t.scale[i], t.height[i], t.scale[i]);
     const u = f.under;
-    for (let i = 0; i < u.count; i++) this.street.addStatic(UNDER_KINDS[u.kind[i]], u.x[i], u.y[i], u.z[i], u.heading[i], u.scale[i], u.height[i], u.scale[i]);
+    for (let i = 0; i < u.count; i++) {
+      const kind = UNDER_KINDS[u.kind[i]];
+      // The big rocks go in with the landmarks (addLandmarks).
+      if (!LANDMARK_SET.has(kind)) this.street.addStatic(kind, u.x[i], u.y[i], u.z[i], u.heading[i], u.scale[i], u.height[i], u.scale[i]);
+    }
   }
 
   private addLandmarks(): void {
     const l = this.landmarkData!;
     this.landmarks.clearStatic();
+    // The forest's big rocks (cleared with the rest) and the map's big country pieces (barns, car stacks, the mill).
+    const u = this.forestData?.under;
+    for (let i = 0; u && i < u.count; i++) {
+      const kind = UNDER_KINDS[u.kind[i]];
+      if (LANDMARK_SET.has(kind)) this.landmarks.addStatic(kind, u.x[i], u.y[i], u.z[i], u.heading[i], u.scale[i], u.height[i], u.scale[i]);
+    }
+    const tint = new Color();
+    this.streetProps.props.forEach((p, i) => {
+      if (!LANDMARK_SET.has(p.kind)) return;
+      if (p.tint) tint.set(p.tint);
+      else tint.setRGB(1, 1, 1);
+      // The sawmill's roof opens while you're under it (booth_roof).
+      this.handles.set(i, [this.landmarks, this.landmarks.addStatic(p.kind, p.x, 0, p.z, p.heading, p.scale, p.scale, p.scale, p.phase, p.kind === 'sawmill' ? ROOF_SIGN_HEIGHT : 0, 0, tint.r, tint.g, tint.b)]);
+    });
     l.props.forEach((p, i) => {
       const f = this.landmarks.kindOf(p.kind) >= 0 ? this.landmarks : this.street;
       const h = f.addStatic(p.kind, p.x, p.y, p.z, p.heading, p.sx, p.sy, p.sz, 0, ROOFED.has(p.kind) ? ROOF_SIGN_HEIGHT : 0);

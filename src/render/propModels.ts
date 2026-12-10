@@ -51,6 +51,8 @@ export function surfaceFor(material: string, root: string): number {
     case 'lamp':
     case 'lamp_glow':
     case 'lantern_glow':
+    // Northridge's campfires and the burner's grille (forest.glb): lit at night like a lamp (no flicker yet).
+    case 'fire_glow':
       return SURF.lamp;
     case 'window_glow':
       return SURF.window;
@@ -117,11 +119,20 @@ export class PropModels {
   /** Named empties and child nodes (a rotor hub, a seat), in their root's frame. */
   private readonly nodes = new Map<string, Vector3>();
 
+  /**
+   * Each file on its own: one that fails or is missing is left out (its
+   * roots keep their stand-ins) and the rest load. Only the first file
+   * (props.glb, the one everything leans on) failing fails the lot.
+   */
   static async load(...urls: string[]): Promise<PropModels> {
     const models = new PropModels();
     const loader = new GLTFLoader();
-    const files = await Promise.all(urls.map((u) => loader.loadAsync(u)));
-    for (const gltf of files) for (const root of [...gltf.scene.children]) models.add(root);
+    const files = await Promise.allSettled(urls.map((u) => loader.loadAsync(u)));
+    files.forEach((f, i) => {
+      if (f.status === 'fulfilled') for (const root of [...f.value.scene.children]) models.add(root);
+      else if (i === 0) throw f.reason;
+      else console.warn(`Props: ${urls[i]} didn't load; its models stay stand-ins`, f.reason);
+    });
     return models;
   }
 

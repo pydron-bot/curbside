@@ -482,7 +482,7 @@ def walk(eid, step_fn, start=14, end=14):
 
 SIDEWALK = 3
 # Civic and shops: picked as they're laid.
-TOWN_SIGNS = ["LIQUOR", "LAUNDRY", "TATTOO", "WASH & FOLD", "PAWN"]
+TOWN_SIGNS = ["GENERAL STORE", "TIMBER DINER", "HARDWARE", "STUMP BAR", "BAKERY", "TRADING POST", "FEED & SEED", "ELK LODGE"]
 stations = {}
 
 
@@ -632,9 +632,10 @@ for eid in ("trailer-loop", "trailer-back"):
     house_row(eid, setback=(5, 7), gap=(4, 7), skip_chance=0.05, trailer=0.95)
 
 # The mill and its yard (a big shed and an office), the junkyard's office.
-add_lot("shop", 760, -205, heading_of(-1, 0.3), 30, 16, 8.5, wall=10, roof=0)
+used.append((775, -215, 17))  # the sawmill (a model, placed below)
+R()  # the shed lot's seed, drawn as before so the rest of the file stays put
 add_lot("shop", 700, -150, heading_of(0.2, 1), 10, 8, 3.6, wall=5, roof=5)
-add_lot("shop", 662, 118, heading_of(-1, 0), 9, 7, 3.4, wall=10, roof=0, sign="USED CARS")
+add_lot("shop", 662, 118, heading_of(-1, 0), 9, 7, 3.4, wall=10, roof=0, sign="SALVAGE")
 
 # --- Grounds ---
 surfaces = [{"id": "land", "kind": "land", "poly": [[-1000, -1000], [1000, -1000], [1000, 1000], [-1000, 1000]]}]
@@ -829,19 +830,13 @@ for eid in ("yard-rd", "mill-rd"):
 for (x, z) in [(630, 110), (700, 100), (750, 150), (700, 200), (740, -250), (670, -240), (800, -150)]:
     props.append({"kind": "streetlamp", "x": x, "z": z, "heading": 0})
 
-# The junkyard: junk piles and a fence line of barriers (the stand-ins for the car stacks and chain-link: BLENDER_TODO §17.6).
+# The old junk piles' draws, kept so the rest of the file stays put (the junkyard is placed below).
 for k in range(26):
     x, z = 625 + R() * 130, 108 + R() * 90
     if math.hypot(x - 662, z - 118) < 10 or abs(z - 150) < 6:
         continue
-    props.append({"kind": rng.choice(["tyres", "tyres", "old_fridge", "pallets", "mattress", "skip"]), "x": round(x, 2), "z": round(z, 2), "heading": round(R() * 6.28, 3)})
-for k in range(10):
-    for (x, z, h) in [(614 + k * 15, 96, 0), (614 + k * 15, 208, 0)]:
-        props.append({"kind": "work_barrier", "x": x, "z": z, "heading": h})
-# Wrecks parked in rows (parked cars, until car_wreck and car_stack land).
-for row in range(3):
-    for k in range(6):
-        parking.append({"x": 690 + k * 9, "z": 120 + row * 12 + (0 if row < 2 else 50), "heading": 0})
+    rng.choice([0] * 6)
+    R()
 # Kerbside parking down Main Street.
 for i in range(4):
     for side in (1, -1):
@@ -854,6 +849,209 @@ for i in range(4):
             return 7
 
         walk(f"main{i}", kerb, start=22, end=22)
+
+
+# --- forest.glb's pieces (docs/BLENDER_TODO.md §17; world/countryProps.ts): their own stream, so the layout above stays put ---
+rng2 = random.Random(9417)
+R2 = rng2.random
+
+
+def put(kind, x, z, heading=0.0, scale=1.0, tint=None):
+    p = {"kind": kind, "x": round(x, 2), "z": round(z, 2), "heading": round(heading, 4)}
+    if scale != 1:
+        p["scale"] = round(scale, 3)
+    if tint:
+        p["tint"] = tint
+    props.append(p)
+
+
+def clear_spot(x, z, r, road=None):
+    """Free of lots, pads and other pieces, and `road` m from any road's edge (default r)."""
+    return free(x, z, r) and road_gap(x, z, (road if road is not None else r) + 2) >= (road if road is not None else r)
+
+
+def take(x, z, r):
+    used.append((x, z, r))
+
+
+# The junkyard (NORTHRIDGE SALVAGE): a chain-link fence round its gravel, the gate where the yard road comes in,
+# stacks of flattened cars in rows, rusting wrecks, the crusher and scrap piles, a few tyres.
+YARD = [(614, 98), (758, 102), (763, 203), (617, 208)]
+GATE = (636, 99.5)
+for i in range(4):
+    (ax, az), (bx, bz) = YARD[i], YARD[(i + 1) % 4]
+    L = math.hypot(bx - ax, bz - az)
+    tx, tz = (bx - ax) / L, (bz - az) / L
+    n = int(L // 4)
+    for k in range(n):
+        cx, cz = ax + tx * (k * 4 + 2), az + tz * (k * 4 + 2)
+        if math.hypot(cx - GATE[0], cz - GATE[1]) < 6:
+            continue
+        put("chainlink_fence", cx, cz, math.atan2(-tz, tx))  # its X along the side
+put("yard_gate", GATE[0], GATE[1], 0)
+FADED = ["#8a6a5a", "#5f6f7a", "#7a7a5a", "#6a5a6f", "#9a8a6a", "#5a6a5a", "#8a5a4a", "#6f6f6f"]
+for z in (168, 196):
+    x = 664
+    while x < 752:
+        if not (z == 168 and 716 < x < 734):
+            put("car_stack", x + (R2() - 0.5) * 0.4, z + (R2() - 0.5) * 0.8, (R2() - 0.5) * 0.12)
+        x += 2.6
+for row, z in enumerate((124, 137)):
+    for k in range(6):
+        put("car_wreck", 690 + k * 9 + (R2() - 0.5), z + (R2() - 0.5), (R2() - 0.5) * 0.3 + (math.pi if (row + k) % 3 == 0 else 0), tint=rng2.choice(FADED))
+put("car_crusher", 725, 176, 0)
+for (x, z) in [(628, 192), (752, 120), (742, 150)]:
+    put("scrap_pile", x, z, R2() * 6.28)
+for k in range(8):
+    x, z = 650 + R2() * 100, 145 + R2() * 12
+    if math.hypot(x - 662, z - 118) > 10 and abs(x - 640) > 8:
+        put("tyres", x, z, R2() * 6.28)
+take(690, 150, 75)
+
+# Mill Flats: the sawmill and its burner, log decks and lumber stacks, cut stumps round the yard.
+put("sawmill", 775, -215, 0)
+put("wigwam_burner", 805, -165, 0, 0.72)
+take(805, -165, 6)
+for (x, z, h) in [(745, -248, 0.05), (748, -234, -0.04), (800, -248, 0.02), (668, -232, 1.55)]:
+    if road_gap(x, z, 12) >= 4:
+        put("log_deck", x, z, h)
+for (x, z, h) in [(790, -140, 0), (790, -147, 0), (803, -140, 0), (803, -147, 0), (676, -150, 1.57), (684, -150, 1.57)]:
+    if road_gap(x, z, 10) >= 3:
+        put("lumber_stack", x, z, h)
+for k in range(14):
+    x, z = 660 + R2() * 160, -255 + R2() * 120
+    if clear_spot(x, z, 1.5, 3):
+        put("stump_cut", x, z, R2() * 6.28, 0.9 + R2() * 0.3)
+
+# The town: a gas station on Route 9 north of town (its canopy and pumps over the forecourt), a white church
+# with its steeple, the water tower on the edge of town, the welcome signs on the way in.
+gas, gr = station_lot("r9-5", 48, 1, 14, 11, "shop")
+gas.update(sign="RIDGE GAS", wall=3, roof=2, h=4.2)
+fx, fz = math.sin(gr["rot"]), math.cos(gr["rot"])
+put("gas_canopy", gr["px"], gr["pz"], gr["rot"])
+for a in (-2.25, 2.25):
+    put("gas_pump", gr["px"] + fz * a, gr["pz"] - fx * a, gr["rot"])
+# The church: the house lot nearest the north-west corner of town, whitewashed, its steeple at its front.
+church = min((l for l in lots if l["kind"] == "house" and in_town(l["x"], l["z"])), key=lambda l: math.hypot(l["x"] + 160, l["z"] + 78))
+church.update(wall=0, roof=6, h=5.0)
+cfx, cfz = math.sin(church["rot"]), math.cos(church["rot"])
+put("church_steeple", church["x"] + cfx * (church["d"] / 2 + 1.5), church["z"] + cfz * (church["d"] / 2 + 1.5), church["rot"], 0.7)
+for (x, z) in [(236, -112), (250, -70), (236, 236), (-236, 236)]:
+    if clear_spot(x, z, 6, 6):
+        put("water_tower", x, z, 0, 0.64)
+        take(x, z, 6)
+        break
+for (eid, s_at, side) in [("r9-4", 70, 1), ("r9-0", 30, 1), ("ridge-e1", 20, -1), ("ridge-w0", 40, -1)]:
+    def sign_at(x, z, tx, tz, s, side=side):
+        nx, nz = -tz * side, tx * side
+        hw = edge_line[eid][1]
+        put("welcome_sign", x + nx * (hw + 3.5), z + nz * (hw + 3.5), 0)
+        return 1e9
+    walk(eid, sign_at, start=s_at, end=0)
+
+# Farms in Elk Meadow: a red barn, a silo, round bales, split-rail fences round the yard.
+for (cx, cz) in [(-330, 600), (300, 640)]:
+    spots = [(cx + math.cos(a) * r, cz + math.sin(a) * r) for r in (0, 12, 24, 36) for a in [k * 0.785 for k in range(8)]]
+    for (bx, bz) in spots:
+        sx, sz = bx + 13, bz - 4
+        if clear_spot(bx, bz, 11, 8) and clear_spot(sx, sz, 3, 4):
+            put("barn", bx, bz, R2() * 0.3 - 0.15)
+            take(bx, bz, 11)
+            put("silo", sx, sz, 0, 0.78)
+            take(sx, sz, 3)
+            break
+    for k in range(9):
+        a = R2() * 6.28
+        x, z = cx + math.cos(a) * (18 + R2() * 20), cz + math.sin(a) * (14 + R2() * 16)
+        if clear_spot(x, z, 1.5, 3):
+            put("hay_bale", x, z, R2() * 6.28)
+            take(x, z, 1.2)
+    for k in range(int(2 * math.pi * 52 / 3)):
+        a = k * 3 / 52
+        x, z = cx + math.cos(a) * 52, cz + math.sin(a) * 40
+        if road_gap(x, z, 8) >= 4 and free(x, z, 1):
+            put("split_rail_fence", x, z, math.atan2(-math.cos(a) * 40, -math.sin(a) * 52))  # its X along the ring
+
+# The campground on Lookout Ridge: tents round fire rings, picnic tables, bear bins, an outhouse, its board.
+CAMP = (-520, -640)
+camp_done = 0
+for k in range(60):
+    if camp_done >= 14:
+        break
+    a, r = R2() * 6.28, 6 + R2() * 26
+    x, z = CAMP[0] + math.cos(a) * r, CAMP[1] + math.sin(a) * r
+    if not clear_spot(x, z, 2.5, 3):
+        continue
+    kind = ["tent", "tent", "campfire", "picnic_table", "tent", "bear_bin", "picnic_table", "campfire", "tent", "outhouse", "tent", "bear_bin", "campfire", "picnic_table"][camp_done]
+    tint = rng2.choice(["#d04a2a", "#2f6fc0", "#e8b923", "#3d8f4a", "#e86a2b"]) if kind == "tent" else None
+    put(kind, x, z, R2() * 6.28, tint=tint)
+    take(x, z, 2.2)
+    camp_done += 1
+
+# Along the roads: delineators down the highway out of town, guard rails through the south pass and up to the gorge,
+# DEER XING signs at the game trails, mailboxes at the country driveways and in rows where a gravel road meets the highway.
+for e in edges:
+    eid = e["id"]
+    line, hw, kind = edge_line[eid]
+    if kind != "highway" or e.get("access"):
+        continue
+    rail = eid in ("r9-pass", "r9-9")
+    def post(x, z, tx, tz, s, rail=rail, hw=hw):
+        if in_town(x, z, 20):
+            return 40
+        for side in (1, -1):
+            nx, nz = -tz * side, tx * side
+            px, pz = x + nx * (hw + 1.2), z + nz * (hw + 1.2)
+            if not free(px, pz, 0.8):
+                continue
+            put("guard_rail" if rail else "delineator", px, pz, math.atan2(-nx, -nz))
+        return 4 if rail else 46
+    walk(eid, post, start=10, end=10)
+for (eid, s_at, side) in [("r9-2", 60, 1), ("r9-7", 80, -1), ("ridge-w2", 50, 1), ("ridge-e3", 60, -1), ("r9-0", 90, -1)]:
+    def deer(x, z, tx, tz, s, side=side, eid=eid):
+        nx, nz = -tz * side, tx * side
+        hw = edge_line[eid][1]
+        # Facing the traffic coming this way on that side.
+        put("deer_sign", x + nx * (hw + 1.6), z + nz * (hw + 1.6), math.atan2(-tx * side, -tz * side))
+        return 1e9
+    walk(eid, deer, start=s_at, end=0)
+for p in pads:
+    if p["bays"] or in_town(p["x"], p["z"], 10) or abs(p["w"] - 3.4) > 0.01:
+        continue
+    fx, fz = math.sin(p["rot"]), math.cos(p["rot"])
+    mx, mz = p["x"] + fx * (p["d"] / 2 - 0.6) + fz * 2.4, p["z"] + fz * (p["d"] / 2 - 0.6) - fx * 2.4
+    if R2() < 0.75:
+        put("mailbox_rural", mx, mz, p["rot"], tint=rng2.choice(["#2a2a2a", "#c8342b", "#d9d6cc", "#2f6fc0", "#3d8f4a"]))
+    if R2() < 0.3:
+        # Firewood stacked by the cabin.
+        put("log_pile", p["x"] - fx * (p["d"] / 2 - 2) + fz * 2.8, p["z"] - fz * (p["d"] / 2 - 2) - fx * 2.8, p["rot"] + math.pi / 2)
+rows_done = 0
+for e in edges:
+    line, hw, kind = edge_line[e["id"]]
+    if kind not in ("gravel", "dirt") or rows_done >= 5:
+        continue
+    for end, nid in ((0, e["a"]), (-1, e["b"])):
+        touches = any(edge_line[f["id"]][2] in ("highway", "ridge") and nid in (f["a"], f["b"]) for f in edges)
+        if not touches:
+            continue
+        (x0, z0), (x1, z1) = (line[0], line[3]) if end == 0 else (line[-1], line[-4])
+        L = math.hypot(x1 - x0, z1 - z0) or 1
+        tx, tz = (x1 - x0) / L, (z1 - z0) / L
+        mx, mz = x0 + tx * 16 - tz * (hw + 1.6), z0 + tz * 16 + tx * (hw + 1.6)
+        if free(mx, mz, 1):
+            put("mailbox_row", mx, mz, math.atan2(tz, -tx))
+            rows_done += 1
+        break
+
+# A carving shop on Route 9 south of town: its bears out front.
+carve, cr = station_lot("r9-3", 80, -1, 11, 9, "shop")
+carve.update(sign="CHAINSAW ART", wall=5, roof=1, h=3.6)
+cfx, cfz = math.sin(cr["rot"]), math.cos(cr["rot"])
+for a in (-4.5, -1.5, 1.5, 4.5):
+    put("chainsaw_bear", cr["px"] + cfz * a + cfx * 4.5, cr["pz"] - cfx * a + cfz * 4.5, cr["rot"] + (R2() - 0.5) * 0.4)
+# A motor lodge on Ridge Road west of town.
+lodge, lr = station_lot("ridge-w1", 60, 1, 22, 10, "shop")
+lodge.update(sign="MOTOR LODGE", wall=4, roof=3, h=3.6)
 
 # --- Areas ---
 areas = [

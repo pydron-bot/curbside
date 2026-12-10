@@ -176,7 +176,22 @@ export const SIGNS: ReadonlyArray<{ name: string; colour: string }> = [
   { name: 'RESPRAY', colour: '#5dff9a' },
   { name: 'POLICE', colour: '#4fa8ff' },
   { name: 'HOSPITAL', colour: '#ff4a5a' },
+  // Northridge's (tools/maps/northridge.py): appended, so the island's indices stay put.
+  { name: 'GENERAL STORE', colour: '#ffd98a' },
+  { name: 'RIDGE GAS', colour: '#5dff9a' },
+  { name: 'TIMBER DINER', colour: '#ff6a4f' },
+  { name: 'ELK LODGE', colour: '#ffb03f' },
+  { name: 'STUMP BAR', colour: '#ff4fd8' },
+  { name: 'HARDWARE', colour: '#4fa8ff' },
+  { name: 'FEED & SEED', colour: '#b6ff4f' },
+  { name: 'TRADING POST', colour: '#ffe9a8' },
+  { name: 'BAKERY', colour: '#ff9ad5' },
+  { name: 'CHAINSAW ART', colour: '#ff8a5c' },
+  { name: 'SALVAGE', colour: '#ffd23f' },
+  { name: 'MOTOR LODGE', colour: '#3fe0ff' },
 ];
+/** The island generator's signs: the ones before Northridge's. */
+const ISLAND_SIGNS = 23;
 export const SIGN_MOTEL = 18;
 export const SIGN_MARINA = 19;
 export const SIGN_RESPRAY = 20;
@@ -539,7 +554,7 @@ export function generateLowKey(seed = 1337): LowKeyIsland {
     if (!onLand(b.cx, b.cz, margin) || !roadClear(b.cx, b.cz, SIDEWALK_W + 0.5)) return false;
     return !boxes.some((o) => obbOverlap(o, b));
   };
-  const signs = shuffled(rand, SIGNS.map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY && i !== SIGN_POLICE && i !== SIGN_HOSPITAL));
+  const signs = shuffled(rand, SIGNS.slice(0, ISLAND_SIGNS).map((_, i) => i).filter((i) => i !== SIGN_MOTEL && i !== SIGN_MARINA && i !== SIGN_RESPRAY && i !== SIGN_POLICE && i !== SIGN_HOSPITAL));
   let nextSign = 0;
   let motel = false;
 

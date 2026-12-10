@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STREET_FAMILY, TREE_FAMILY } from '../src/render/worldProps';
 import { CLUTTER_KINDS } from '../src/world/islandClutter';
+import { COUNTRY_LANDMARK_KINDS } from '../src/world/countryProps';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { cityWorld } from './cityWorld';
 import { lowKeyMap } from '../src/world/shippedMaps';
@@ -24,7 +25,8 @@ describe('the lived-in clutter', () => {
   it('has a model and a family to draw in for every kind (a kind left out of the families never shows)', () => {
     const roots = glbRoots('public/assets/props.glb');
     for (const kind of CLUTTER_KINDS) expect(roots.has(kind), kind).toBe(true);
-    const drawn = new Set<string>([...STREET_FAMILY, ...TREE_FAMILY, 'streetlamp']);
+    // Northridge's big pieces draw with the landmarks (world/countryProps.ts).
+    const drawn = new Set<string>([...STREET_FAMILY, ...TREE_FAMILY, 'streetlamp', ...COUNTRY_LANDMARK_KINDS]);
     for (const kind of STREET_PROP_KINDS) expect(drawn.has(kind), kind).toBe(true);
   });
 
