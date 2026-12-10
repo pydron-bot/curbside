@@ -4,8 +4,9 @@
  * with a pale rim at the shore, the beach's sand going dark and wet at the
  * waterline, foam, and the sea going from turquoise shallows to deep blue,
  * waves and the sun's glitter on it. Roads and paving are drawn before it
- * (islandPaving.ts), and it fills what they left. A MeshLambertMaterial underneath, so sun, shadows, fog
- * and the street lamps work as on the city's ground.
+ * (islandPaving.ts), and it fills what they left. A MeshLambertMaterial
+ * underneath, so sun, shadows, fog and the street lamps work as on the
+ * city's ground.
  */
 import { ClampToEdgeWrapping, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, NotEqualStencilFunc, PlaneGeometry, RGBAFormat, RGFormat, RedFormat, UnsignedByteType } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
