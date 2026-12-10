@@ -6,8 +6,8 @@
  * (the yards between buildings, parks, plazas, car parks), the districts as
  * named areas, every building as a city lot in its district's style, the
  * police station and hospital buildings, the fire station, the respray
- * booths, the street lamps, furniture, trees and clutter, the parked cars by
- * the spawn, and the content (maps/cityContent.json) folded in. What the
+ * booths, the street lamps, furniture, trees and clutter, the park water
+ * (fountains, sprinklers), the parked cars by the spawn, and the content (maps/cityContent.json) folded in. What the
  * graph engine places by itself (traffic lights, stop and street signs, bus
  * stops, carts, road works, crates, ramps) is left out. Runs the game's
  * modules through Vite.
@@ -43,6 +43,7 @@ try {
   const { placeSprayShops, placeFireStation, FIREHOUSE_W, FIREHOUSE_D } = await load('/src/world/landmarks.ts');
   const { placeStation } = await load('/src/world/landmarks.ts');
   const { placeHospital } = await load('/src/world/streetSpots.ts');
+  const { planParkWater, sprinklerHeading } = await load('/src/world/parkWater.ts');
   const { parseMapFile, serializeMapFile } = await load('/src/world/mapFile.ts');
 
   const city = buildCity(1337, NO_EDITS);
@@ -84,7 +85,8 @@ try {
   city.blocks.forEach((b, i) => {
     if (b.kind === 'buildings' || mergedAway(b)) return;
     const kind = b.kind === 'park' ? 'park' : b.kind === 'lot' ? 'waste' : isCarPark(city, bytes, i) ? 'carpark' : 'plaza';
-    surfaces.push({ id: `${kind}-${b.bx}-${b.bz}`, kind, poly: rect(b.interior) });
+    // Its seed as the grid's ground had it (a park's court where the trees and clutter kept clear of it).
+    surfaces.push({ id: `${kind}-${b.bx}-${b.bz}`, kind, seed: bytes[i] / 255, poly: rect(b.interior) });
   });
 
   // --- Areas: each district's blocks traced into outlines (to the road centrelines; the outer ones out to the quay).
@@ -189,18 +191,23 @@ try {
     .filter((p) => KEEP.has(p.kind))
     .map((p) => ({ kind: p.kind, x: r2(p.x), z: r2(p.z), heading: p.heading, ...(p.scale === 1 ? {} : { scale: p.scale }), ...(p.tint ? { tint: p.tint } : {}) }));
 
+  // Park water: a fountain in each open plaza, the sprinklers on the lawns (their cycles are seeded at load).
+  const water = planParkWater(city, dressing.solids);
+  const fountains = water.fountains.map((f) => ({ x: r2(f.x), z: r2(f.z) }));
+  const sprinklers = water.sprinklers.map((q) => ({ x: r2(q.x), z: r2(q.z), heading: sprinklerHeading(q.facing) }));
+
   // The cars parked round the spawn (main.ts's), less who drives them.
   const parking = [
     [5.5, -14, Math.PI], [-5.5, 16, 0], [20, 5.5, Math.PI / 2], [-11, 0, Math.PI / 2], [5.5, 34, Math.PI], [-20, -5.8, Math.PI / 2],
   ].map(([x, z, heading]) => ({ x, z, heading }));
 
   const content = JSON.parse(readFileSync('src/world/maps/cityContent.json', 'utf8'));
-  const raw = { format: 'curbside-map', version: 1, id: 'city', name: 'The City', author: '', seed: 1337, places, surfaces, areas, roads: { nodes, edges }, lots, pads: [], piers: [], boats: [], slips: [], parking, props, content };
+  const raw = { format: 'curbside-map', version: 1, id: 'city', name: 'The City', author: '', seed: 1337, places, surfaces, areas, roads: { nodes, edges }, lots, pads: [], piers: [], boats: [], slips: [], parking, props, fountains, sprinklers, content };
   const { map, problems } = parseMapFile(raw);
   if (!map) throw new Error(`the city doesn't read: ${problems.join('; ')}`);
   if (problems.length) console.warn(problems.join('\n'));
   writeFileSync(OUT, serializeMapFile(map));
-  console.log(`${OUT}: ${nodes.length} nodes, ${edges.length} roads, ${surfaces.length} grounds, ${areas.length} areas, ${lots.length} lots, ${props.length} props`);
+  console.log(`${OUT}: ${nodes.length} nodes, ${edges.length} roads, ${surfaces.length} grounds, ${areas.length} areas, ${lots.length} lots, ${props.length} props, ${fountains.length} fountains, ${sprinklers.length} sprinklers`);
 } finally {
   await server.close();
 }

@@ -206,12 +206,18 @@ the first time it comes into view.
       of it lit at 100%, about a third at 200% (0.30.1; before, a threshold
       on a smooth noise ate it away in blobs and, at 200%, almost whole).
     - *Park water* (`world/parkWater.ts`, tested; `render/waterLook.ts`):
-      every open plaza's fountain throws a plume and eight rim arcs (soft
-      particles, the hose's stretched drops, started along their flight;
-      lit cyan at night), and a faint rainbow on the side away from the sun
-      in the ground shader. Oscillating sprinklers on park grass (most in
-      residential and old town parks), clear of trees and landmark solids,
-      by day while dry, 45 s on in every 75.
+      the map file's fountains and sprinklers (`mapParkWater`;
+      [map-files.md](map-files.md)). A fountain throws a plume and eight
+      rim arcs (soft particles, the hose's stretched drops, started along
+      their flight; lit cyan at night) from the basin its plaza's ground
+      draws round it (`cityLotGlsl.ts`: the zone info's third row is the
+      fountain's offset), and a faint rainbow on the side away from the
+      sun in the ground shader. Oscillating sprinklers sweep ±65° about
+      their heading by day while dry, 45 s on in every 75 (the cycle
+      seeded per sprinkler). No new draws: the shared soft particles. The
+      City's are the grid's (a fountain in each open plaza, sprinklers in
+      most residential and old town parks, clear of trees and landmarks:
+      `planParkWater`, which the exporter wrote into its file).
     - *Morning mist* (`timeOfDay.morningMist`, tested; `shaderLib`
       `uMist`/`ubMist`): 05:00-08:15, drifting low haze on the ground
       (`ground.ts` `gMistWeight` blends the four nearest blocks' districts)

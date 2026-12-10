@@ -25,6 +25,7 @@ import { islandCarts, mapCarts } from './islandSpots';
 import { placeIslandBusStops } from './islandStops';
 import { clutterIsland, type Taken } from './islandClutter';
 import { polesOf, type StreetProps } from './streetProps';
+import { mapParkWater, type ParkWater } from './parkWater';
 import { carParkRects, cityBuildings, isCityLot, pavedCells, urbanCells, urbanZones, type UrbanZone } from './cityLots';
 import { placeGraphRoadworks } from './roadworks';
 import { placeMapLandmarks } from './landmarkProps';
@@ -57,6 +58,8 @@ export interface IslandWorld {
   seaside: SeasidePlan;
   /** The map's city, if it has any (city buildings or grounds): its zones and per-cell ground for the ground shader (world/cityLots.ts). */
   urban: { zones: UrbanZone[]; cells: Uint8Array } | null;
+  /** Its fountains (each in its plaza) and sprinklers (world/parkWater.ts). */
+  parkWater: ParkWater;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -212,8 +215,9 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   }
   const areaOf = areaLookup(island.areas, island.bounds);
   useAreas(island.areas, areaOf);
-  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown', pavedCells(field, island.graph)) } : null;
-  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban };
+  const parkWater = mapParkWater(map);
+  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed, parkWater.fountains), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown', pavedCells(field, island.graph)) } : null;
+  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater };
 }
 
 /** Cell size of streetPlacer's lookup of what's already standing, m. */

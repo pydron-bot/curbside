@@ -630,7 +630,7 @@ frameSystems.add('smokeLook', 'world', (dt) => smokeLook.update(dt));
 const steamLook = new SteamLook(effects, planSteamVents(city.seed));
 frameSystems.add('steamLook', 'world', (dt, f) => steamLook.update(dt, f.view));
 // Fountains in the plazas and sprinklers in the parks (render/waterLook.ts).
-const parkWater = planParkWater(city, dressing.solids);
+const parkWater = graphWorld ? graphWorld.parkWater : planParkWater(city, dressing.solids);
 /** Park water (render/waterLook.ts): fountains, sprinklers, and the look that sprays them. */
 expose('parkWater', parkWater);
 const waterLook = new WaterLook(effects, parkWater.fountains, parkWater.sprinklers);

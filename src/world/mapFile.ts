@@ -23,7 +23,7 @@ export const MAP_VERSION = 1;
 /** A map's roads, land and lots must fit in this square (2 × 2 km), m. */
 export const MAP_MAX_EXTENT = 2000;
 /** Caps a shared map can't pass (the iPhone's budget). */
-export const MAP_LIMITS = { nodes: 400, edges: 600, lots: 1500, pads: 1500, props: 12000, surfaces: 64, areas: 64, polyPoints: 4000 } as const;
+export const MAP_LIMITS = { nodes: 400, edges: 600, lots: 1500, pads: 1500, props: 12000, surfaces: 64, areas: 64, polyPoints: 4000, fountains: 64, sprinklers: 256 } as const;
 
 export type Pt = [number, number];
 
@@ -90,6 +90,8 @@ export interface MapSurface {
   kind: SurfaceKind;
   /** A closed outline. */
   poly: Pt[];
+  /** 0..1: a city ground's variety (whether a park has a basketball court and which half, a waste lot's old slab); left out, seeded. */
+  seed?: number;
 }
 export type SurfaceKind = 'land' | 'sand' | 'water' | UrbanGround;
 export type UrbanGround = 'paved' | 'park' | 'plaza' | 'carpark' | 'waste';
@@ -185,6 +187,15 @@ export interface MapSpot {
   heading: number;
 }
 
+/** A fountain: it stands in a plaza, its basin there (one to a plaza; world/parkWater.ts). */
+export interface MapFountain {
+  x: number;
+  z: number;
+}
+
+/** A lawn sprinkler: `heading` the middle of its sweep (facing (sin, cos)). */
+export interface MapSprinkler extends MapSpot {}
+
 export interface MapBay extends MapSpot {}
 
 export interface MapStation extends MapSpot {
@@ -218,6 +229,9 @@ export interface MapFile {
   boats: MapBoat[];
   slips: MapSlip[];
   props: MapProp[];
+  /** Park water (world/parkWater.ts): fountains in the plazas, sprinklers on the lawns. */
+  fountains: MapFountain[];
+  sprinklers: MapSprinkler[];
   /** Cars parked at the start of a life. */
   parking: MapSpot[];
   places: MapPlaces;
@@ -307,7 +321,12 @@ export function parseMapFile(input: unknown): MapRead {
     if (!SURFACE_KINDS.includes(o.kind as SurfaceKind)) return `unknown kind ${String(o.kind)}`;
     const poly = pts(o.poly, 3);
     if (!poly) return 'poly needs 3 or more [x, z] points';
-    return { id: sid, kind: o.kind as SurfaceKind, poly };
+    const surface: MapSurface = { id: sid, kind: o.kind as SurfaceKind, poly };
+    if (o.seed !== undefined) {
+      if (!num(o.seed) || o.seed < 0 || o.seed > 1) problems.push(`surfaces ${sid}: seed must be 0 to 1 (left out)`);
+      else surface.seed = o.seed;
+    }
+    return surface;
   });
 
   const areas = list<MapArea>('areas', MAP_LIMITS.areas, (o) => {
@@ -436,6 +455,8 @@ export function parseMapFile(input: unknown): MapRead {
     return nums(o, ['x', 'z', 'heading']) ?? prop;
   });
   const parking = list<MapSpot>('parking', MAP_LIMITS.pads, (o) => spot(o) ?? 'x, z, heading must be numbers');
+  const fountains = list<MapFountain>('fountains', MAP_LIMITS.fountains, (o) => nums(o, ['x', 'z']) ?? { x: o.x as number, z: o.z as number });
+  const sprinklers = list<MapSprinkler>('sprinklers', MAP_LIMITS.sprinklers, (o) => spot(o) ?? 'x, z, heading must be numbers');
 
   const placesRaw = isObj(raw.places) ? raw.places : {};
   const spawn = spot(placesRaw.spawn);
@@ -487,6 +508,8 @@ export function parseMapFile(input: unknown): MapRead {
     boats,
     slips,
     props,
+    fountains,
+    sprinklers,
     parking,
     places,
     content: parseContent(raw.content, problems),
@@ -590,7 +613,7 @@ export function serializeMapFile(map: MapFile): string {
     ['author', JSON.stringify(map.author)],
     ['seed', String(map.seed)],
     ['places', `{\n${Object.entries(places).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }`],
-    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, poly: s.poly.map(pt2) })), '  ')],
+    ['surfaces', block(map.surfaces.map((s) => line({ id: s.id, kind: s.kind, ...(s.seed === undefined ? {} : { seed: fine(s.seed) }), poly: s.poly.map(pt2) })), '  ')],
     ['areas', block(map.areas.map((a) => line({ id: a.id, name: a.name, style: a.style, poly: a.poly.map(pt2) })), '  ')],
     ['roads', `{\n    "nodes": ${block(nodes, '    ')},\n    "edges": ${block(edges, '    ')}\n  }`],
     [
@@ -618,6 +641,9 @@ export function serializeMapFile(map: MapFile): string {
     ['parking', block(map.parking.map((s) => line(spotOut(s))), '  ')],
     ['props', block(map.props.map((p) => line({ kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading), ...(p.scale === 1 ? {} : { scale: rad(p.scale) }), ...(p.tint ? { tint: p.tint } : {}) })), '  ')],
   ];
+  // Left out when empty: a map without park water reads and writes as before.
+  if (map.fountains.length) sections.push(['fountains', block(map.fountains.map((f) => line({ x: cm(f.x), z: cm(f.z) })), '  ')]);
+  if (map.sprinklers.length) sections.push(['sprinklers', block(map.sprinklers.map((s) => line(spotOut(s))), '  ')]);
   if (!contentEmpty(map.content)) sections.push(['content', serializeContent(map.content, '  ')]);
   return `{\n${sections.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`;
 }

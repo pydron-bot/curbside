@@ -135,6 +135,8 @@ const PLACE_OPTIONS: ReadonlyArray<{ group: string; items: ReadonlyArray<{ value
       { value: 'parking', label: 'PARKING SPOT', what: { what: 'parking' } },
       { value: 'pier', label: 'PIER', what: { what: 'pier' } },
       { value: 'boat', label: 'BOAT', what: { what: 'boat' } },
+      { value: 'fountain', label: 'FOUNTAIN (IN A PLAZA)', what: { what: 'fountain' } },
+      { value: 'sprinkler', label: 'LAWN SPRINKLER', what: { what: 'sprinkler' } },
     ],
   },
   { group: 'PROPS', items: STREET_PROP_KINDS.map((kind) => ({ value: `prop:${kind}`, label: kind.replace(/_/g, ' ').toUpperCase(), what: { what: 'prop', kind } as Placeable })) },
@@ -149,6 +151,8 @@ const LIST_LABEL: Readonly<Record<ItemList, string>> = {
   slips: 'BOAT SLIP',
   parking: 'PARKING SPOT',
   props: 'PROP',
+  fountains: 'FOUNTAIN',
+  sprinklers: 'SPRINKLER',
   places: 'PLACE',
   payphones: 'PAYPHONE',
   frenzies: 'FRENZY',
@@ -1618,6 +1622,10 @@ export class GraphEditor implements Panel {
       case 'slips':
       case 'parking':
         return `${title}<p class="me-note">${list === 'parking' ? 'A parked car (some are filled at the start of a life).' : `A boat's berth by pier ${esc(String(it.pier))}.`}</p><div class="me-row">${turn}${del}</div>`;
+      case 'fountains':
+        return `${title}<p class="me-note">Its basin is drawn round it on the plaza it stands in (one to a plaza; anywhere else it's left out).</p><div class="me-row">${del}</div>`;
+      case 'sprinklers':
+        return `${title}<p class="me-note">Sweeps its fan either side of the arrow by day while it's dry, on and off.</p><div class="me-row">${turn}${del}</div>`;
       case 'props':
         return `${title}${sel('itemText:kind', 'KIND', it.kind as string, STREET_PROP_KINDS.map((k) => [k, k.replace(/_/g, ' ').toUpperCase()] as const))}${num('item:scale', 'SCALE', it.scale as number, { min: 0.3, max: 3, step: 0.05 })}<div class="me-row">${turn}${del}</div>`;
       case 'payphones': {
@@ -1820,6 +1828,18 @@ export class GraphEditor implements Panel {
         polyPath(ctx, rectCorners(p.x, p.z, p.rot, 3, 8));
         ctx.stroke();
       }
+      // Park water: a fountain's basin, a sprinkler's dot.
+      ctx.fillStyle = '#3fa9d6';
+      for (const f of map.fountains) {
+        ctx.beginPath();
+        ctx.arc(f.x, f.z, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const q of map.sprinklers) {
+        ctx.beginPath();
+        ctx.arc(q.x, q.z, 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     if (s >= PROPS_FROM_SCALE) {
       for (const p of map.props) {
@@ -2015,7 +2035,7 @@ export class GraphEditor implements Panel {
           ctx.arc(it.x, it.z, 11 * px, 0, Math.PI * 2);
         }
         ctx.stroke();
-        const ang = sel.list === 'parking' || sel.list === 'props' ? it.heading : it.rot ?? it.heading;
+        const ang = sel.list === 'parking' || sel.list === 'props' || sel.list === 'sprinklers' ? it.heading : it.rot ?? it.heading;
         if (typeof ang === 'number') this.arrow(it.x, it.z, ang, cyan, px);
         break;
       }

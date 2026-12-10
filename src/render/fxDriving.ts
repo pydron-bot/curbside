@@ -242,6 +242,12 @@ export function useWetGround(wet: ((x: number, z: number) => boolean) | null): v
   wetAt = wet;
 }
 
+/** A map's park lawns (world/cityLots.ts groundKindAt) in place of the grid's park blocks, for the dust under the wheels. */
+let lawnAt: ((x: number, z: number) => boolean) | null = null;
+export function useLawns(lawn: ((x: number, z: number) => boolean) | null): void {
+  lawnAt = lawn;
+}
+
 export class DrivingFx {
   readonly fires: FireGlows = {
     count: 0,
@@ -358,7 +364,7 @@ export class DrivingFx {
           this.fx.tyreSmoke(side ? lx : qx, side ? lz : qz, s.vx, s.vz, Math.min(1, amount + heat * 0.5), this.tint.r, this.tint.g, this.tint.b);
         }
       }
-      if (sp > 4 && this.grass.isGrass(rx, rz)) {
+      if (sp > 4 && (lawnAt ? lawnAt(rx, rz) : this.grass.isGrass(rx, rz))) {
         rec.dustDebt += dt * Math.min(30, sp * 1.2) * scale;
         while (rec.dustDebt >= 1) {
           rec.dustDebt -= 1;

@@ -1,11 +1,15 @@
 /**
- * Water in the parks (pure; tests/parkWater.test.ts): the fountain in the
- * middle of every open plaza (world/ground.ts draws its basin), and lawn
- * sprinklers on the grass of some parks, most in the residential streets
- * and the old town. render/waterLook.ts makes them spray.
+ * Water in the parks (pure; tests/parkWater.test.ts): fountains in the
+ * plazas and lawn sprinklers in the parks. A map file lists them
+ * (`fountains`, `sprinklers`: mapParkWater); the grid City placed them
+ * itself (planParkWater: a fountain in the middle of every open plaza,
+ * sprinklers in some parks, most in the residential streets and the old
+ * town), which tools/maps/cityExport.mjs wrote into the City's file.
+ * render/waterLook.ts makes them spray; the plaza's ground draws the basin.
  */
 import { BLOCK_SIZE, HALF_EXTENT, isCarPark, lotBytes, mergedAway, type City, type Rect } from './city';
 import type { District } from './districts';
+import type { MapFile, Pt } from './mapFile';
 import { keyedStream } from './random';
 
 export interface Fountain {
@@ -20,6 +24,16 @@ export interface Sprinkler {
   facing: number;
   /** Where it is in its on/off cycle at time 0, s. */
   phase: number;
+}
+
+export interface ParkWater {
+  fountains: Fountain[];
+  sprinklers: Sprinkler[];
+}
+
+/** A map's fountain: the plaza it stands in (index into the map's surfaces), whose ground draws its basin round it. */
+export interface PlazaFountain extends Fountain {
+  surface: number;
 }
 
 /** Share of parks with sprinklers, by district. */
@@ -41,8 +55,53 @@ export const SPRINKLER_CYCLE = 75;
 /** Of which it runs this long, s. */
 export const SPRINKLER_ON = 45;
 
-/** `solids`: what's built on top of the city (landmarks), for the sprinklers to keep clear of. */
-export function planParkWater(city: City, solids: readonly Rect[] = []): { fountains: Fountain[]; sprinklers: Sprinkler[] } {
+/**
+ * A map file's park water. A fountain stands in a plaza (the ground on top
+ * where it is; the first in each: the plaza draws one basin), so one
+ * anywhere else is left out; a sprinkler stands anywhere, its place in its
+ * on/off cycle seeded from the map's seed and where it is.
+ */
+export function mapParkWater(map: Pick<MapFile, 'seed' | 'surfaces' | 'fountains' | 'sprinklers'>): { fountains: PlazaFountain[]; sprinklers: Sprinkler[] } {
+  const fountains: PlazaFountain[] = [];
+  for (const f of map.fountains) {
+    const surface = topSurface(map.surfaces, f.x, f.z);
+    if (surface < 0 || map.surfaces[surface].kind !== 'plaza' || fountains.some((q) => q.surface === surface)) continue;
+    fountains.push({ x: f.x, z: f.z, surface });
+  }
+  const sprinklers = map.sprinklers.map((s) => ({
+    x: s.x,
+    z: s.z,
+    facing: Math.PI / 2 - s.heading,
+    phase: keyedStream(map.seed, 0x5a71, Math.round(s.x * 100), Math.round(s.z * 100))() * SPRINKLER_CYCLE,
+  }));
+  return { fountains, sprinklers };
+}
+
+/** A sprinkler's facing (radians from +X) as a map heading (facing (sin, cos)), in (−π, π]. */
+export function sprinklerHeading(facing: number): number {
+  const h = Math.atan2(Math.cos(facing), Math.sin(facing));
+  return h <= -Math.PI ? h + Math.PI * 2 : h;
+}
+
+/** The ground on top at (x, z): the last surface holding it (they paint in order), or −1. */
+function topSurface(surfaces: MapFile['surfaces'], x: number, z: number): number {
+  for (let k = surfaces.length - 1; k >= 0; k--) if (inside(surfaces[k].poly, x, z)) return k;
+  return -1;
+}
+
+/** Even-odd point-in-polygon. */
+function inside(poly: readonly Pt[], x: number, z: number): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+/** The grid City's park water. `solids`: what's built on top of the city (landmarks), for the sprinklers to keep clear of. */
+export function planParkWater(city: City, solids: readonly Rect[] = []): ParkWater {
   const bytes = lotBytes(city);
   const fountains: Fountain[] = [];
   const sprinklers: Sprinkler[] = [];

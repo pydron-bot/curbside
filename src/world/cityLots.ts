@@ -158,12 +158,14 @@ export interface UrbanZone {
   hz: number;
   /** An axis-aligned rectangle (its edge is exact, not the field's 2 m cells). */
   rect: boolean;
-  /** 0..1, for variety (a park's court, a waste lot's slab). */
+  /** 0..1, for variety (a park's court, a waste lot's slab): the shape's own, or seeded. */
   seed: number;
+  /** A plaza's fountain (world/parkWater.ts), from its middle, m: its basin is drawn there; null, plain paving. */
+  fountain: [dx: number, dz: number] | null;
 }
 
-/** The ground shader's zones, by shape index (shapes that aren't city grounds read as kind −1). */
-export function urbanZones(shapes: readonly GroundShape[], seed: number): UrbanZone[] {
+/** The ground shader's zones, by shape index (shapes that aren't city grounds read as kind −1); `fountains` by the shape they stand in. */
+export function urbanZones(shapes: readonly GroundShape[], seed: number, fountains: readonly { x: number; z: number; surface: number }[] = []): UrbanZone[] {
   return shapes.map((s, i) => {
     const kind = URBAN_GROUNDS.indexOf(s.kind as (typeof URBAN_GROUNDS)[number]);
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -175,7 +177,19 @@ export function urbanZones(shapes: readonly GroundShape[], seed: number): UrbanZ
     }
     let rect = s.poly.length === 8;
     for (let k = 0; rect && k < 8; k += 2) rect = (s.poly[k] === minX || s.poly[k] === maxX) && (s.poly[k + 1] === minZ || s.poly[k + 1] === maxZ);
-    return { kind: landKind(s.kind) && s.kind !== 'land' ? kind : -1, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, hx: (maxX - minX) / 2, hz: (maxZ - minZ) / 2, rect, seed: keyedStream(seed, 0x2077, i, kind)() };
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const f = s.kind === 'plaza' ? fountains.find((q) => q.surface === i) : undefined;
+    return {
+      kind: landKind(s.kind) && s.kind !== 'land' ? kind : -1,
+      cx,
+      cz,
+      hx: (maxX - minX) / 2,
+      hz: (maxZ - minZ) / 2,
+      rect,
+      seed: s.seed ?? keyedStream(seed, 0x2077, i, kind)(),
+      fountain: f ? [f.x - cx, f.z - cz] : null,
+    };
   });
 }
 
@@ -265,4 +279,41 @@ export function carParkRects(shapes: readonly GroundShape[]): Rect[] {
     if (xs.every((x) => x === r.minX || x === r.maxX) && zs.every((z) => z === r.minZ || z === r.maxZ)) out.push(r);
   }
   return out;
+}
+
+/** The city ground on top at (x, z) (the field's cell: `paved`, `park`…), or null off the city's grounds. */
+export function groundKindAt(field: IslandField, shapes: readonly GroundShape[], x: number, z: number): GroundShape['kind'] | null {
+  const u = field.urban;
+  if (!u) return null;
+  const c = Math.floor((x - field.minX) / field.cell);
+  const r = Math.floor((z - field.minZ) / field.cell);
+  if (c < 0 || r < 0 || c >= field.cols || r >= field.rows) return null;
+  const k = u[r * field.cols + c];
+  return k > 0 ? shapes[k - 1].kind : null;
+}
+
+/** Bounding boxes of the grounds of a kind, for nearGround. */
+export function groundBoxes(shapes: readonly GroundShape[], kind: GroundShape['kind']): Rect[] {
+  return shapes
+    .filter((s) => s.kind === kind)
+    .map((s) => {
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < s.poly.length; i += 2) {
+        minX = Math.min(minX, s.poly[i]);
+        maxX = Math.max(maxX, s.poly[i]);
+        minZ = Math.min(minZ, s.poly[i + 1]);
+        maxZ = Math.max(maxZ, s.poly[i + 1]);
+      }
+      return { minX, minZ, maxX, maxZ };
+    });
+}
+
+/** Is (x, z) within `r` of one of these boxes (in one counts)? */
+export function nearGround(boxes: readonly Rect[], x: number, z: number, r: number): boolean {
+  for (const b of boxes) {
+    const dx = Math.max(b.minX - x, 0, x - b.maxX);
+    const dz = Math.max(b.minZ - z, 0, z - b.maxZ);
+    if (dx * dx + dz * dz <= r * r) return true;
+  }
+  return false;
 }

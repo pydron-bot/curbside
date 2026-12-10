@@ -54,8 +54,12 @@ vec3 cityPaving(vec2 w, vec2 p, float style, float d, float px) {
   return c * (0.92 + 0.12 * ubNoise(w * 0.35 + 9.0));
 }
 
-/** Block interior by lot kind; lp = position from the lot's centre, hl = its half-size (G_LOT both ways, more for a merged block). */
-vec3 cityLot(vec2 w, vec2 lp, vec2 hl, float kind, float seed, float px, inout vec3 glow) {
+/**
+ * Block interior by lot kind; lp = position from the lot's centre, hl = its
+ * half-size (G_LOT both ways, more for a merged block); fount = a plaza's
+ * fountain from its centre (xy) and whether it has one (z).
+ */
+vec3 cityLot(vec2 w, vec2 lp, vec2 hl, float kind, float seed, vec3 fount, float px, inout vec3 glow) {
   vec2 q = abs(lp);
   // How far inside the lot's edge (negative inside): max(q.x, q.y) - G_LOT for one block.
   float edge = max(q.x - hl.x, q.y - hl.y);
@@ -98,13 +102,15 @@ vec3 cityLot(vec2 w, vec2 lp, vec2 hl, float kind, float seed, float px, inout v
     return c;
   }
   if (kind < 2.5) {
-    // Plaza: big two-tone paving, a darker border, a fountain in the middle.
+    // Plaza: big two-tone paving, a darker border, its fountain (the middle on the grid; a map's where it stands).
     vec2 cell = floor(lp / 2.0);
     vec2 fr = fract(lp / 2.0);
     float slab = ubLine(fr.x - 0.5, 0.485, px / 2.0) * ubLine(fr.y - 0.5, 0.485, px / 2.0);
     vec3 c = mod(cell.x + cell.y, 2.0) < 0.5 ? srgb(0.72, 0.68, 0.6) : srgb(0.6, 0.56, 0.5);
     c *= (0.95 + 0.08 * ubHash(cell)) * (1.0 - (1.0 - slab) * 0.25);
     c = mix(c, srgb(0.42, 0.4, 0.38), ubBand(edge, -1.2, 1.0, px));
+    if (fount.z < 0.5) return c;
+    lp -= fount.xy;
     float rr = length(lp);
     float spokes = 0.6 + 0.4 * step(0.5, fract(atan(lp.y, lp.x) * 3.8197));
     c = mix(c, srgb(0.5, 0.5, 0.52), ubBand(rr, 6.0, 8.0, px) * spokes);

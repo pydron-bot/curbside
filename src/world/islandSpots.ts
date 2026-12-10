@@ -286,10 +286,15 @@ export function mapCarts(island: LowKeyIsland): { vendors: VendorSpot[]; solids:
 const PERCH_IN = 2.5;
 const PERCH_PIER_END = 3;
 const PERCH_PIER_WIDTH = 3;
+/** ...and on a city's open ground (a park, a plaza, a car park, a waste lot), this far in from its edges, m (the grid's 4 m in from the sidewalk). */
+const PERCH_GROUND_IN = 4;
+/** City grounds pigeons land on (the grid's open blocks). */
+const PERCH_GROUNDS: ReadonlySet<string> = new Set(['park', 'plaza', 'carpark', 'waste']);
 
 /**
  * Where a pigeon flock lands near (x, z) besides the sidewalks: the open
- * ground of a car park (spread round), or along a wide pier's deck (strung
+ * ground of a car park pad or a city's park, plaza, car park or waste lot
+ * (spread round), or along a wide pier's deck (strung
  * out along whichever axis it runs nearer). The nearer of the two within
  * `reach`, as (x, z, open, alongX, y: the deck's height) like systems/pigeons.ts's spots; null if
  * neither. Pure.
@@ -305,6 +310,22 @@ export function perchNear(island: LowKeyIsland, x: number, z: number, reach: num
     const px = p.x + u * c + v * s, pz = p.z - u * s + v * c;
     const d = len2(px - x, pz - z);
     if (d < reach && (!best || d < best.d)) best = { x: px, z: pz, open: true, alongX: true, y: 0, d };
+  }
+  for (const g of island.shapes) {
+    if (!PERCH_GROUNDS.has(g.kind)) continue;
+    // Clamped inside its bounding box (in from the edges), and still on it.
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < g.poly.length; i += 2) {
+      x0 = Math.min(x0, g.poly[i]);
+      x1 = Math.max(x1, g.poly[i]);
+      z0 = Math.min(z0, g.poly[i + 1]);
+      z1 = Math.max(z1, g.poly[i + 1]);
+    }
+    if (x1 - x0 < PERCH_GROUND_IN * 2 || z1 - z0 < PERCH_GROUND_IN * 2) continue;
+    const px = Math.max(x0 + PERCH_GROUND_IN, Math.min(x1 - PERCH_GROUND_IN, x));
+    const pz = Math.max(z0 + PERCH_GROUND_IN, Math.min(z1 - PERCH_GROUND_IN, z));
+    const d = len2(px - x, pz - z);
+    if (d < reach && (!best || d < best.d) && insidePoly(g.poly, px, pz)) best = { x: px, z: pz, open: true, alongX: true, y: 0, d };
   }
   for (const p of island.piers) {
     if (p.width < PERCH_PIER_WIDTH || p.length < PERCH_PIER_END * 2 + 4) continue;

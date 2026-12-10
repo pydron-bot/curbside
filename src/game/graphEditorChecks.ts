@@ -13,6 +13,7 @@ import { parseMapFile, serializeMapFile, mapExtent, MAP_MAX_EXTENT, type MapEdge
 import { edgeById, nodeById, type GraphSel, type ItemList, type PlaceKey } from './graphEditor';
 import { CurveCache, RoadIndex, groundAt, isWet, rectCorners } from './graphEditorPick';
 import type { Point } from './mapView';
+import { mapParkWater } from '../world/parkWater';
 
 export interface MapCheck {
   /** `error`: the reader drops or refuses something; `warn`: it reads, but plays badly. */
@@ -80,6 +81,11 @@ export function checkMap(map: MapFile, curves = new CurveCache()): MapCheck[] {
     const pts = [...rectCorners(l.x, l.z, l.rot, l.w * 0.8, l.d * 0.8), [l.x, l.z] as const];
     if (pts.some(([x, z]) => anyRoad.onRoad(x, z))) out.push({ level: 'warn', text: `lot ${l.id} (${l.kind}) stands on a road`, sel: { kind: 'item', list: 'lots', i } });
     else if (isWet(groundAt(map, l.x, l.z)) && l.kind !== 'boathouse') out.push({ level: 'warn', text: `lot ${l.id} (${l.kind}) is in the water`, sel: { kind: 'item', list: 'lots', i } });
+  });
+  // A fountain stands in a plaza, one to a plaza (world/parkWater.ts); the rest are left out.
+  const kept = mapParkWater(map).fountains;
+  map.fountains.forEach((f, i) => {
+    if (!kept.some((q) => q.x === f.x && q.z === f.z)) out.push({ level: 'warn', text: `fountain ${i + 1} isn't in a plaza of its own: it's left out`, sel: { kind: 'item', list: 'fountains', i } });
   });
   out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   return out;
@@ -300,7 +306,7 @@ export function problemTarget(map: MapFile, text: string): { sel?: GraphSel; at?
   }
   if (section === 'content.races') return map.content.races[i] ? { sel: { kind: 'race', i } } : {};
   const list = section.replace(/^content\./, '') as ItemList;
-  if (['lots', 'pads', 'piers', 'boats', 'slips', 'parking', 'props', 'places', 'payphones', 'frenzies', 'packages'].includes(list)) return { sel: { kind: 'item', list, i } };
+  if (['lots', 'pads', 'piers', 'boats', 'slips', 'parking', 'props', 'fountains', 'sprinklers', 'places', 'payphones', 'frenzies', 'packages'].includes(list)) return { sel: { kind: 'item', list, i } };
   return {};
 }
 
@@ -332,6 +338,8 @@ const UNKEYED = [
   ['slips', 'SLIPS'],
   ['parking', 'PARKING'],
   ['props', 'PROPS'],
+  ['fountains', 'FOUNTAINS'],
+  ['sprinklers', 'SPRINKLERS'],
   ['content.packages', 'PACKAGES'],
   ['content.gangs', 'GANGS'],
   ['content.arcs', 'ARCS'],

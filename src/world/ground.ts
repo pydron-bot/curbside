@@ -469,7 +469,7 @@ vec3 groundColour(vec2 w, inout vec3 glow) {
     c = mix(c, srgb(0.74, 0.73, 0.7), ubBand(kerb, -0.3, -0.02, px));
     c *= 1.0 - 0.45 * ubBand(kerb, -0.02, 0.0, px);
   } else {
-    c = cityLot(w, lotP, lotHalf, blk.r, blk.b / 255.0, px, glow);
+    c = cityLot(w, lotP, lotHalf, blk.r, blk.b / 255.0, vec3(0.0, 0.0, 1.0), px, glow);
   }
 
   c *= mix(0.5, 1.0, ao);

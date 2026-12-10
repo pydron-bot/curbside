@@ -49,6 +49,12 @@ import { secs, type LabelSink } from '../debugLabels';
 import { ambientRoom, handBack } from './people';
 import { len2 } from '../../core/len';
 
+/** A map's parks (world/cityLots.ts nearGround) in place of the grid's park blocks: is (x, z) by one? */
+let parkNear: ((x: number, z: number) => boolean) | null = null;
+export function useParkNear(near: ((x: number, z: number) => boolean) | null): void {
+  parkNear = near;
+}
+
 /** How often the walkers are topped up, s. */
 const MAINTAIN_EVERY = 2;
 /** The owner calls after a runaway this often, s; it barks this often while it bolts. */
@@ -212,6 +218,7 @@ export class DogWalkers implements Scene {
 
   /** Is (x, z) beside a park block (or in one)? */
   private byPark(x: number, z: number): boolean {
+    if (parkNear) return parkNear(x, z);
     const { bx, bz } = blockAt(x, z);
     return this.parks[bx * BLOCKS_PER_SIDE + bz] === 1;
   }
