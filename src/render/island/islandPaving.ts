@@ -21,7 +21,7 @@ import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '..
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import type { LowKeyIsland } from '../../world/lowKey';
 import { SIDEWALK_W } from '../../world/lowKey';
-import { laneOf, type Pose, type RoadGraph } from '../../world/roadGraph';
+import { laneOf, ruralRoad, type Pose, type RoadGraph, type RoadKind } from '../../world/roadGraph';
 import { CROSSWALK_HALF, crosswalkS, stopLineBack } from '../../world/crosswalks';
 import { armOf, junctionArms, kerbIn, outerCorner, roundPoint, walkFrom, type Arm } from '../../world/junctionShape';
 import { ARROW, ROAD_MARKS_GLSL, ROAD_WORDS } from '../roadMarksGlsl';
@@ -31,6 +31,19 @@ import { LAMP_FIELD_CELL, LAMP_FIELD_SLOTS } from '../../world/lampField';
 const ROAD_CAUSEWAY = 1;
 const ROAD_ONE_WAY = 2;
 const ROAD_PEDESTRIAN = 4;
+/** The country's road styles (8 × 1 highway, 2 gravel, 3 dirt): no sidewalk, no zebras. */
+const ROAD_STYLE = 8;
+const STYLE_OF: Partial<Record<RoadKind, number>> = { highway: 1, gravel: 2, dirt: 3 };
+/** A junction's surface: asphalt if any paved road meets there, else gravel if any gravel one does, else dirt. */
+function junctionStyle(g: RoadGraph, n: number): number {
+  let style = 3;
+  for (const e of g.nodes[n].edges) {
+    const k = g.edges[e].kind;
+    if (!ruralRoad(k) || k === 'highway') return 0;
+    if (k === 'gravel') style = 2;
+  }
+  return style;
+}
 
 /** Surface kinds (aKind). */
 export const K_ROAD = 0;
@@ -247,7 +260,7 @@ export function createIslandPaving(island: LowKeyIsland, urban: UrbanPaving | nu
     const s0 = armA ? Math.min(kerbIn(armA, 'right'), kerbIn(armA, 'left')) : Math.max(0, ra - 1);
     const s1 = E.length - (armB ? Math.min(kerbIn(armB, 'right'), kerbIn(armB, 'left')) : Math.max(0, rb - 1));
     const hw = E.width / 2;
-    const flags = (E.kind === 'causeway' ? ROAD_CAUSEWAY : 0) | (E.oneway !== 0 ? ROAD_ONE_WAY : 0) | (E.access === 'pedestrian' ? ROAD_PEDESTRIAN : 0);
+    const flags = (E.kind === 'causeway' ? ROAD_CAUSEWAY : 0) | (E.oneway !== 0 ? ROAD_ONE_WAY : 0) | (E.access === 'pedestrian' ? ROAD_PEDESTRIAN : 0) | ((STYLE_OF[E.kind] ?? 0) * ROAD_STYLE);
     const p1 = [hw, E.median, E.lanes, flags];
     // Stop lines short of each junction, on the side arriving there (if traffic does), behind its crossing if it has one.
     const stopA = ra > 0 && g.drivable(e * 2 + 1) ? ra + stopLineBack(g, e * 2 + 1) : -1;
@@ -271,7 +284,8 @@ export function createIslandPaving(island: LowKeyIsland, urban: UrbanPaving | nu
       prevR = R;
     }
     b.marks = NONE;
-    if (E.kind === 'causeway') continue;
+    // No sidewalks on a causeway or out in the country (the walkers keep to the verge).
+    if (E.kind === 'causeway' || ruralRoad(E.kind)) continue;
     // Sidewalks either side, u running 0 at the kerb out to SIDEWALK_W: on city streets from past the corners' rounds (from the node on a flat side).
     b.on(L_WALK);
     for (const side of [-1, 1]) {
@@ -308,18 +322,21 @@ export function createIslandPaving(island: LowKeyIsland, urban: UrbanPaving | nu
       const d = Math.min(N.radius, E.length / 2);
       g.centre(e, E.a === n ? d : E.length - d, P);
       const hw = E.width / 2;
-      // No sidewalk up a deck's ramp.
-      const ww = E.deck ? hw : hw + SIDEWALK_W;
+      // No sidewalk up a deck's ramp, nor on a country road.
+      const ww = E.deck || ruralRoad(E.kind) ? hw : hw + SIDEWALK_W;
       for (const side of [-1, 1]) {
         road.push(P.x - P.tz * hw * side, P.z + P.tx * hw * side);
         walk.push(P.x - P.tz * ww * side, P.z + P.tx * ww * side);
       }
     }
+    // A country junction's surface (its style, in the road's flags' place).
+    const jp1 = [0, 0, 0, junctionStyle(g, n) * ROAD_STYLE];
     const fan = (pts: number[], kind: number, y: number, u: number) => {
       const hull = convexHull(pts);
-      const c = b.vert(N.x, y, N.z, kind, u, 0, none, none);
+      const p1 = kind === K_JUNCTION ? jp1 : none;
+      const c = b.vert(N.x, y, N.z, kind, u, 0, p1, none);
       const ring = [];
-      for (let k = 0; k < hull.length; k += 2) ring.push(b.vert(hull[k], y, hull[k + 1], kind, u, k, none, none));
+      for (let k = 0; k < hull.length; k += 2) ring.push(b.vert(hull[k], y, hull[k + 1], kind, u, k, p1, none));
       // The hull runs anticlockwise in (x, z); from above (+y) that's clockwise: wind c, k+1, k.
       for (let k = 0; k < ring.length; k++) b.idx.push(c, ring[(k + 1) % ring.length], ring[k]);
     };
@@ -717,6 +734,60 @@ vec3 asphaltAt(vec2 w) {
   return mix(c, srgbP(0.27, 0.27, 0.29), patch_ * 0.4);
 }
 
+/**
+ * A country road (Northridge), u across from the middle, v along: the
+ * highway's asphalt with white edge lines and a double yellow, a gravel
+ * shoulder each side; gravel with two worn tracks and loose edges into the
+ * verge; dirt with a grass crown and ruts (puddles in them in the rain).
+ * A junction passes a u far from the middle (no tracks, no edge).
+ */
+vec3 countryRoad(vec2 w, float u, float v, float hw, float style, float wpx, float aa, float av) {
+  float au = abs(u);
+  float edgeWob = (ubNoise(w * 0.8) - 0.5) * 0.9 + (ubNoise(w * 3.1) - 0.5) * 0.3;
+  vec3 verge = islandGrass(w, -100.0) * vec3(0.95, 1.0, 0.8);
+  if (style < 1.5) {
+    vec3 c = asphaltAt(w);
+    float shoulder = smoothstep(-0.05, 0.05, au - (hw - 1.1) + edgeWob * 0.25);
+    vec3 grav = srgbP(0.5, 0.47, 0.42) * (0.8 + 0.35 * ubNoise(w * 7.0));
+    c = mix(c, grav, shoulder);
+    float paint = ubLine(au - (hw - 1.45), 0.08, aa) * (1.0 - shoulder);
+    float y = max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa));
+    // Passing zones: the near line broken on long stretches.
+    float pass = step(0.6, ubNoise(vec2(v * 0.004, 3.0)));
+    y = mix(y, max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa) * step(0.5, fract(v / 9.0))), pass);
+    paint = max(paint, y);
+    vec3 ink = mix(srgbP(0.9, 0.9, 0.86), srgbP(0.93, 0.72, 0.2), y);
+    paint *= 0.7 + 0.3 * ubNoise(w * 1.3);
+    c = mix(c, ink, paint * 0.9);
+    return mix(c, verge, smoothstep(hw - 0.4, hw, au + edgeWob * 0.3));
+  }
+  // The wheels' tracks: a lane each way, the tracks a car's width apart in each.
+  float lane = hw * 0.5;
+  float t1 = abs(au - (lane - 0.8)), t2 = abs(au - (lane + 0.8));
+  float track = 1.0 - smoothstep(0.25, 0.65, min(t1, t2));
+  if (style < 2.5) {
+    vec3 c = mix(srgbP(0.52, 0.49, 0.43), srgbP(0.6, 0.56, 0.48), ubNoise(w * 0.45));
+    float fine = 1.0 - smoothstep(0.04, 0.18, wpx);
+    c *= mix(1.0, 0.78 + 0.45 * (ubNoise(w * 11.0) * 0.6 + ubNoise(w * 23.0) * 0.4), fine * (1.0 - track * 0.6));
+    c = mix(c, srgbP(0.45, 0.42, 0.37), track * 0.45);
+    c = mix(c, c * 0.7, uWetness * 0.5);
+    // Loose stones spill into the verge.
+    float loose = smoothstep(hw - 1.6, hw - 0.1, au + edgeWob);
+    return mix(c, verge, loose * (0.55 + 0.45 * smoothstep(0.4, 0.6, ubNoise(w * 2.2))));
+  }
+  vec3 c = mix(srgbP(0.42, 0.32, 0.21), srgbP(0.5, 0.39, 0.26), ubNoise(w * 0.5));
+  c *= 0.9 + 0.2 * ubNoise(w * 4.1);
+  c = mix(c, srgbP(0.32, 0.24, 0.16), track * 0.5);
+  // Mud and puddles in the ruts in the rain.
+  c = mix(c, srgbP(0.2, 0.15, 0.1), uWetness * (0.35 + 0.4 * track));
+  float puddle = uWetness * track * smoothstep(0.55, 0.7, ubNoise(w * 0.35 + vec2(0.0, 4.0)));
+  c = mix(c, srgbP(0.12, 0.13, 0.15), puddle * 0.8);
+  // The grass crown up the middle, and the verge creeping in at the edges.
+  float crown = (1.0 - smoothstep(0.35, 0.9, au + (ubNoise(w * 1.7) - 0.5) * 0.5)) * step(au, 50.0);
+  c = mix(c, verge * 0.85, crown * 0.8);
+  return mix(c, verge, smoothstep(hw - 1.2, hw, au + edgeWob));
+}
+
 vec3 paving() {
   float kind = vSurf.x;
   float u = vSurf.y;
@@ -737,7 +808,9 @@ vec3 paving() {
     float au = abs(u);
     float aa = max(fwidth(u), 0.01);
     float av = max(fwidth(v), 0.01);
-    if (flags > 3.5) {
+    float style = floor(flags / 8.0);
+    if (style > 0.5) return countryRoad(w, u, v, hw, style, wpx, aa, av);
+    if (mod(flags, 8.0) > 3.5) {
       // A pedestrian street: paving slabs kerb to kerb, no markings.
       vec3 c = srgbP(0.76, 0.75, 0.71) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
       float jv = ubLine(fract(v / 1.5) - 0.5, 0.47, max(fwidth(v / 1.5), 0.01));
@@ -815,7 +888,10 @@ vec3 paving() {
 #ifdef CITY_STREETS
   if (kind < 1.5) return cityJunction(w, wpx);
 #else
-  if (kind < 1.5) return asphaltAt(w);
+  if (kind < 1.5) {
+    float js = floor(floor(vRoad.w + 0.5) / 8.0);
+    return js > 1.5 ? countryRoad(w, 100.0, 0.0, 200.0, js, wpx, 0.01, 0.01) : asphaltAt(w);
+  }
 #endif
   if (kind < 2.5) {
     // Sidewalk: pale concrete slabs, joints every 1.5 m, a kerb along the road.

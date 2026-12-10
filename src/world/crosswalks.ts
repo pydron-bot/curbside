@@ -8,7 +8,7 @@
  * Walkers cross on the parallel traffic's green: an arm's crossing is safe
  * while the arms across it have the green and its own lanes the red.
  */
-import type { Pose, RoadGraph } from './roadGraph';
+import { ruralRoad, type Pose, type RoadGraph } from './roadGraph';
 import { armOf } from './junctionShape';
 
 /** The crossing's middle line, this far out from the junction disc, m; its stripes this far either side of it, m. */
@@ -67,14 +67,15 @@ export interface Crosswalks {
 /**
  * Is there a crossing over edge `e` where it meets node `n`? A junction of
  * two roads or more (a bend gets one, over its first arm; never a dead
- * end), not on a causeway, with
+ * end), not on a causeway or a country road, with
  * room for it: on an arm too short for one at each end, only at the end
  * with more roads (the a end if they're level).
  */
 export function hasCrosswalk(g: RoadGraph, e: number, n: number): boolean {
   const E = g.edges[e];
   const N = g.nodes[n];
-  if (E.kind === 'causeway' || E.deck || N.edges.length < 2) return false;
+  // (None out in the country: crossings are only in town.)
+  if (E.kind === 'causeway' || ruralRoad(E.kind) || E.deck || N.edges.length < 2) return false;
   // A bend: one crossing (over its first arm), not one each side of it.
   if (N.edges.length === 2 && e !== N.edges[0]) return false;
   const clear = E.length - g.nodes[E.a].radius - g.nodes[E.b].radius;

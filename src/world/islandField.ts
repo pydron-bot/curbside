@@ -146,7 +146,7 @@ function claimRectEdges(shapes: readonly GroundShape[], urban: Uint8Array, minX:
 }
 
 /** 1 for cells whose centre is inside the polygon (even-odd scanline fill). */
-function fill(poly: ArrayLike<number>, minX: number, minZ: number, cell: number, cols: number, rows: number): Uint8Array {
+export function fill(poly: ArrayLike<number>, minX: number, minZ: number, cell: number, cols: number, rows: number): Uint8Array {
   const out = new Uint8Array(cols * rows);
   const n = poly.length / 2;
   const xs: number[] = [];
@@ -171,7 +171,7 @@ function fill(poly: ArrayLike<number>, minX: number, minZ: number, cell: number,
 }
 
 /** Signed distance (m) from a mask: + inside (to the nearest outside cell), − outside. */
-function signedDistance(mask: Uint8Array, cols: number, rows: number, cell: number): Float32Array {
+export function signedDistance(mask: Uint8Array, cols: number, rows: number, cell: number): Float32Array {
   const toOut = edt(mask, cols, rows, 0);
   const toIn = edt(mask, cols, rows, 1);
   const out = new Float32Array(cols * rows);

@@ -16,6 +16,7 @@ import type { Rect } from '../../world/city';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import { CITY_LOT_GLSL } from './cityLotGlsl';
 import { PAVED, PAVING_ORDER } from './islandPaving';
+import { RURAL_GROUND_GLSL } from './ruralGlsl';
 
 /** A map's city (world/islandWorld.ts `urban`): its grounds' zones and per-cell facts, and the buildings whose footprints darken the ground round them. */
 export interface UrbanGroundInput {
@@ -33,6 +34,7 @@ const SEA_SIZE = 6000;
 export function createIslandGround(field: IslandField, urban: UrbanGroundInput | null = null): Mesh {
   const tex = fieldTexture(field);
   const city = urban ? urbanTextures(field, urban) : null;
+  const rural = field.rural ? ruralTexture(field) : null;
   // No depth written: on the iPhone the depth across this one huge quad is
   // centimetres out, enough for the grass to poke through the paving (8 mm
   // up) and hide the marker ring. Drawn after everything opaque that stands
@@ -59,6 +61,10 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
       shader.uniforms.uAoInfo = city.aoInfo;
       shader.defines = { ...shader.defines, URBAN: '', FIELD_CELL: field.cell.toFixed(3) };
     }
+    if (rural) {
+      shader.uniforms.uRural = { value: rural };
+      shader.defines = { ...shader.defines, RURAL: '', FIELD_CELL: field.cell.toFixed(3) };
+    }
     shader.vertexShader = after(shader.vertexShader, '#include <common>', 'varying vec2 vGroundXZ;');
     shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = after(
@@ -72,6 +78,7 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
       ${UB_STREET_LIGHT}
       ${ISLAND_GRASS_GLSL}
       ${city ? URBAN_GROUND_GLSL : 'vec3 srgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }'}
+      ${rural ? RURAL_GROUND_GLSL : ''}
       ${ISLAND_GROUND_GLSL}`,
     );
     shader.fragmentShader = replace(
@@ -92,7 +99,7 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
       totalEmissiveRadiance += gLamp * groundWater * 0.6;`,
     );
   };
-  mat.customProgramCacheKey = () => (city ? 'curbside-island-ground-urban' : 'curbside-island-ground');
+  mat.customProgramCacheKey = () => (city ? 'curbside-island-ground-urban' : rural ? 'curbside-island-ground-rural' : 'curbside-island-ground');
   const ground = new Mesh(new PlaneGeometry(SEA_SIZE, SEA_SIZE), mat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -113,6 +120,16 @@ function fieldTexture(f: IslandField): DataTexture {
   const tex = new DataTexture(data, f.cols, f.rows, RGFormat, HalfFloatType);
   tex.minFilter = tex.magFilter = LinearFilter;
   tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** The country's ground kind per field cell (world/islandField.ts RURAL), read unfiltered. */
+function ruralTexture(f: IslandField): DataTexture {
+  const tex = new DataTexture(f.rural!, f.cols, f.rows, RedFormat, UnsignedByteType);
+  // Rows of bytes, not of four.
+  tex.unpackAlignment = 1;
+  tex.minFilter = tex.magFilter = NearestFilter;
   tex.needsUpdate = true;
   return tex;
 }
@@ -195,6 +212,9 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   // Well inland (past the waves' reach, the shore's rim and the sand, whatever
   // their wobble): the land alone.
   if (fd.r > 12.0 && fd.g < -12.0) {
+#ifdef RURAL
+    return ruralGround(w, wpx);
+#endif
 #ifdef URBAN
     return zone.r > 0.5 ? urbanGround(w, zone, wpx, glow) : islandGrass(w, sand);
 #else

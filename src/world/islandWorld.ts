@@ -11,6 +11,8 @@ import type { Dressing } from './dressing';
 import { buildLampField, type LampField } from './lampField';
 import { bakeIslandField, RURAL_CELL, type IslandField } from './islandField';
 import { isRuralKind } from './mapFile';
+import { bakeRelief, type Relief } from './relief';
+import { stampCountryGround } from './countryGround';
 import type { LowKeyIsland } from './lowKey';
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
@@ -61,6 +63,8 @@ export interface IslandWorld {
   urban: { zones: UrbanZone[]; cells: Uint8Array } | null;
   /** Its fountains (each in its plaza) and sprinklers (world/parkWater.ts). */
   parkWater: ParkWater;
+  /** Its mountains and gorges (world/relief.ts), or null with none; their walls are among the island's obstacles. */
+  relief: Relief | null;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -113,6 +117,7 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   });
   // The country's 2 km at the coast's 2 m would be nine times Low Key's field: its grounds are coarse enough at 4.
   const field = bakeIslandField(island.shapes, island.bounds, island.shapes.some((s) => isRuralKind(s.kind)) ? RURAL_CELL : 2);
+  stampCountryGround(field, island.lots, island.graph);
   /** On a city ground (the yards, parks, plazas): no power lines or verge planting there. */
   const urbanAt = (x: number, z: number): boolean => {
     const u = field.urban;
@@ -219,7 +224,22 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   useAreas(island.areas, areaOf);
   const parkWater = mapParkWater(map);
   const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed, parkWater.fountains), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
-  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater };
+  // The mountains' and gorges' walls go in last, after everything placed above has checked the obstacles.
+  const relief = bakeRelief(island.shapes, openDeckAt(island));
+  if (relief) island.obstacles.push(...relief.walls);
+  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater, relief };
+}
+
+/** Is (x, z) on an open bridge's deck (where a gorge's rim gets no wall)? */
+function openDeckAt(island: LowKeyIsland): (x: number, z: number) => boolean {
+  const g = island.graph;
+  const decks = g.edges.filter((E) => E.deck && E.access === 'open');
+  return (x, z) =>
+    decks.some((E) => {
+      const reach = E.width / 2 + 0.5;
+      for (let i = 0; i < E.xs.length; i++) if (Math.hypot(E.xs[i] - x, E.zs[i] - z) < reach) return true;
+      return false;
+    });
 }
 
 /** Cell size of streetPlacer's lookup of what's already standing, m. */

@@ -38,6 +38,7 @@ import { createIslandDecks } from './island/islandDecks';
 import { createIslandBuildings } from './island/islandBuildings';
 import { createSky, type Sky } from './island/sky';
 import { createPowerLines } from './island/powerLines';
+import { createReliefMesh } from './island/reliefMesh';
 import { useLampField } from './shaderLib';
 
 /** Where the player is, for the marker that keeps them findable. */
@@ -158,6 +159,8 @@ export class Look {
     const buildings = createIslandBuildings(islandWorld.island);
     root.add(buildings.root);
     root.add(createPowerLines(islandWorld.power));
+    // A valley's mountains and gorges (world/relief.ts).
+    if (islandWorld.relief) root.add(createReliefMesh(islandWorld.relief));
     this.addGlowSource((g, view) => buildings.drawGlows(g, view));
     scene.add(root);
     this.island = root;
