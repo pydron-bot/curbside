@@ -123,6 +123,14 @@ def mats():
         "raccoon_dark": material("raccoon_dark", (40, 38, 38), 0.9),
         "raccoon_mask": material("raccoon_mask", (26, 24, 24), 0.9),
         "owl_pale": material("owl_pale", (214, 196, 164), 0.9),
+        # The owner's picks.
+        "window_glow": material("window_glow", (40, 52, 66), 0.15),
+        "concrete": material("concrete", (168, 166, 158), 0.9),
+        "tunnel_dark": material("tunnel_dark", (28, 28, 30), 0.9),
+        "lift_yellow": material("lift_yellow", (222, 176, 36), 0.5),
+        "cedar_siding": material("cedar_siding", (150, 96, 62), 0.85),
+        "roof_shingle": material("roof_shingle", (72, 62, 58), 0.9),
+        "bigfoot_face": material("bigfoot_face", (54, 44, 38), 0.9),
     }
 
 
@@ -1888,6 +1896,288 @@ def hay_bale(m):
     return [mb.done()]
 
 
+# ---------------------------------------------------------------- 17.10 the owner's picks
+
+def lookout_tower(m):
+    # Fire lookout: four braced timber legs, flights of stairs, a 4 x 4 cab at 12 m with
+    # window_glow all round under a pyramid roof, a catwalk round it.
+    mb = Mesh("lookout_tower_mesh")
+    t = m["weathered"]
+    top_z = 11.6
+    feet = [(3.0, 3.0), (-3.0, 3.0), (-3.0, -3.0), (3.0, -3.0)]
+    heads = [(1.8, 1.8), (-1.8, 1.8), (-1.8, -1.8), (1.8, -1.8)]
+    for (fx, fy), (hx, hy) in zip(feet, heads):
+        limb(mb, fx, fy, 0.0, hx, hy, top_z, 0.14, t)
+
+    def at(i, z):  # a point on leg i at height z
+        (fx, fy), (hx, hy) = feet[i], heads[i]
+        k = z / top_z
+        return (fx + (hx - fx) * k, fy + (hy - fy) * k, z)
+    for z0, z1 in ((0.4, 5.8), (5.8, 11.2)):
+        for i in range(4):
+            j = (i + 1) % 4
+            limb(mb, *at(i, z1), *at(j, z1), 0.07, t)             # girt
+            limb(mb, *at(i, z0), *at(j, z1), 0.05, t)             # brace
+    # Stairs: three flights zigzagging up inside the legs.
+    for k, (z0, z1, y0, y1) in enumerate(((0.0, 4.0, 1.8, -1.6), (4.0, 8.0, -1.4, 1.4), (8.0, 11.6, 1.2, -1.2))):
+        x = 0.9 if k % 2 == 0 else -0.9
+        L = math.hypot(y1 - y0, z1 - z0)
+        ang = math.degrees(math.atan2(z1 - z0, y1 - y0))
+        bx(mb, (0.9, L, 0.12), (x, (y0 + y1) / 2, (z0 + z1) / 2), t, rot=(ang, 0, 0), bottom=True)
+    # Catwalk, cab, glass band, roof, railing.
+    bx(mb, (5.6, 5.6, 0.15), (0, 0, 11.75), t, bottom=True)
+    bx(mb, (4.0, 4.0, 2.4), (0, 0, 13.0), m["canopy_white"])
+    bx(mb, (4.04, 4.04, 1.1), (0, 0, 13.35), m["window_glow"], skip=("top",))
+    cap(mb, ring(mb, 0, 0, 14.2, [3.2] * 4, math.pi / 4), (0, 0, 15.4), m["tin_dark"])
+    for i in range(4):
+        a, b = [(2.8, 2.8), (-2.8, 2.8), (-2.8, -2.8), (2.8, -2.8)][i], [(-2.8, 2.8), (-2.8, -2.8), (2.8, -2.8), (2.8, 2.8)][i]
+        limb(mb, a[0], a[1], 12.85, b[0], b[1], 12.85, 0.05, t)
+    return [mb.done()]
+
+
+def tunnel_portal(m):
+    # A concrete portal 16 x 9 m round an arched mouth 8 m wide, 7 m high; the face at the origin
+    # toward the valley (game +Z), the barrel running back into the cliff, dark inside.
+    mb = Mesh("tunnel_portal_mesh")
+    c = m["concrete"]
+    R, cz = 4.0, 3.0
+    arch = [(-R, 0.0)] + [(R * math.cos(math.pi - math.pi * i / 8), cz + R * math.sin(math.pi - math.pi * i / 8))
+                          for i in range(9)] + [(R, 0.0)]
+
+    def outer(x, z):  # push an arch point out to the portal's rectangle, from the arch centre
+        if z <= cz:
+            return (math.copysign(8.0, x), z)
+        dx, dz = x, z - cz
+        tx = 8.0 / abs(dx) if abs(dx) > 1e-6 else 1e9
+        tz = 6.0 / dz
+        t = min(tx, tz)
+        return (dx * t, cz + dz * t)
+    outs = [outer(x, z) for x, z in arch]
+    for i in range(len(arch) - 1):
+        (ax, az), (bx_, bz), (ox, oz), (px, pz) = arch[i], arch[i + 1], outs[i], outs[i + 1]
+        quad(mb, (ax, 0, az), (bx_, 0, bz), (px, 0, pz), (ox, 0, oz), c)
+        # the corners the rays skip
+        if (abs(ox) == 8.0) != (abs(px) == 8.0):
+            corner = (math.copysign(8.0, ox if abs(ox) == 8.0 else px), 9.0)
+            mb.face([mb.v((px, 0, pz)), mb.v((corner[0], 0, corner[1])), mb.v((ox, 0, oz))], c)
+    # A heavier header along the top, angled wing walls either side.
+    bx(mb, (17.0, 1.2, 0.8), (0, 0.4, 9.2), c)
+    for s in (-1, 1):
+        bx(mb, (0.6, 5.0, 4.0), (s * 9.6, -1.6, 2.0), c, rot=(0, 0, s * 25))
+    # The barrel: the arch extruded 4 m back, dark, and a black back wall.
+    back = [mb.v((x, 4.0, z)) for x, z in arch]
+    front = [mb.v((x, 0.0, z)) for x, z in arch]
+    for i in range(len(arch) - 1):
+        mb.face((front[i], back[i], back[i + 1], front[i + 1]), m["tunnel_dark"])
+    quad(mb, (-R, 4.0, 0), (R, 4.0, 0), (R, 4.0, 7.0), (-R, 4.0, 7.0), m["window_dark"])
+    return [mb.done()]
+
+
+def drive_in_screen(m):
+    # A drive-in screen 20 x 12 m on a timber frame, its face `screen` toward game +Z.
+    mb = Mesh("drive_in_screen_mesh")
+    bx(mb, (20.0, 0.4, 8.5), (0, 0, 7.75), m["weathered"], skip=("-y",))
+    quad(mb, (-10, -0.2, 3.5), (10, -0.2, 3.5), (10, -0.2, 12.0), (-10, -0.2, 12.0), m["screen"])
+    for x in (-8.0, -2.7, 2.7, 8.0):
+        limb(mb, x, 0.3, 0.0, x, 0.3, 11.8, 0.15, m["weathered"])
+        limb(mb, x, 2.0, 0.0, x, 0.35, 8.0, 0.1, m["weathered"])
+    return [mb.done()]
+
+
+def chairlift_tower(m):
+    # A 10 m steel pylon with a cross-arm, a sheave wheel at each end, a ladder up it.
+    mb = Mesh("chairlift_tower_mesh")
+    bx(mb, (1.4, 1.4, 0.6), (0, 0, 0.3), m["concrete"])
+    lo = ring(mb, 0, 0, 0.6, [0.4] * 4, math.pi / 4)
+    hi = ring(mb, 0, 0, 9.7, [0.22] * 4, math.pi / 4)
+    band(mb, lo, hi, m["lift_yellow"])
+    bx(mb, (4.4, 0.35, 0.35), (0, 0, 9.85), m["steel"], bottom=True)
+    for x in (-2.0, 2.0):
+        w = [(x + 0.35 * math.cos(a), -0.2, 9.75 + 0.35 * math.sin(a)) for a in (2 * math.pi * i / 6 for i in range(6))]
+        vs = [mb.v(p) for p in w]
+        mb.face(vs, m["tyre_dark"])
+        mb.face([mb.v(p) for p in w[::-1]], m["tyre_dark"])
+    limb(mb, 0, -0.32, 0.6, 0, -0.26, 9.6, 0.04, m["steel_light"])
+    return [mb.done()]
+
+
+def ski_lodge(m):
+    # An A-frame lodge: the roof sweeps nearly to the ground, the front (game +Z) gable is a big
+    # lit window, a stone chimney, a deck across the front. 14 m wide (X), 18 deep.
+    mb = Mesh("ski_lodge_mesh")
+    W, D, H = 7.0, 9.0, 11.0
+    wood, roof = m["cedar_siding"], m["roof_shingle"]
+    for y, face_front in ((-D, True), (D, False)):
+        pts = [(-W, y, 0.0), (W, y, 0.0), (0.0, y, H)]
+        vs = [mb.v(p) for p in pts]
+        mb.face(vs if face_front else vs[::-1], wood)
+    for s in (-1, 1):  # the two roof slopes with a little overhang, eaves at 0.6 m
+        e0, e1 = (s * (W + 0.5), -D - 0.6, 0.4), (s * (W + 0.5), D + 0.6, 0.4)
+        r0, r1 = (0.0, -D - 0.6, H + 0.3), (0.0, D + 0.6, H + 0.3)
+        quad(mb, *((e0, e1, r1, r0) if s > 0 else (e1, e0, r0, r1)), roof)
+    # The window: a tall pentagon in the gable, with mullions.
+    win = [(-4.2, -D - 0.02, 1.0), (4.2, -D - 0.02, 1.0), (4.2, -D - 0.02, 3.6), (0.0, -D - 0.02, 9.2),
+           (-4.2, -D - 0.02, 3.6)]
+    mb.face([mb.v(p) for p in win], m["window_glow"])
+    from mathutils import Vector
+    for p, q in (((0, 1.0), (0, 9.2)), ((-2.1, 1.0), (-2.1, 6.4)), ((2.1, 1.0), (2.1, 6.4)), ((-4.2, 3.6), (4.2, 3.6)),
+                 ((-3.2, 6.0), (3.2, 6.0))):
+        p, q = Vector(p), Vector(q)
+        d = (q - p).normalized()
+        n = Vector((-d.y, d.x)) * 0.09
+        quad(mb, *((c.x, -D - 0.05, c.y) for c in (p - n, q - n, q + n, p + n)), wood)
+    bx(mb, (1.6, 1.6, 13.0), (3.0, 3.0, 6.5), m["fieldstone"])
+    bx(mb, (14.0, 4.0, 0.3), (0, -D - 2.0, 0.6), m["weathered"], bottom=True)
+    for x in (-6.8, 6.8):
+        limb(mb, x, -D - 3.9, 0.75, x, -D - 0.1, 0.75 + 0.0, 0.05, m["weathered"])
+        limb(mb, x, -D - 3.9, 0.0, x, -D - 3.9, 1.7, 0.08, m["weathered"])
+    limb(mb, -6.8, -D - 3.9, 1.7, 6.8, -D - 3.9, 1.7, 0.06, m["weathered"])
+    return [mb.done()]
+
+
+def covered_bridge(m):
+    # A red timber covered bridge 24 m long (along game Z), 6 m wide inside, open ends; origin at
+    # the deck's middle at road height. A dry creek bed runs under it along X.
+    mb = Mesh("covered_bridge_mesh")
+    red, trim = m["barn_red"], m["canopy_white"]
+    L, w = 12.0, 3.0
+    bx(mb, (7.0, 24.4, 0.5), (0, 0, -0.25), m["weathered"], bottom=True)
+    for s in (-1, 1):
+        bx(mb, (0.3, 24.0, 4.0), (s * (w + 0.15), 0, 2.0), red)
+        quad(mb, *[(s * (w + 0.31), y, z) for y, z in ((-L, 3.2), (L, 3.2), (L, 3.5), (-L, 3.5))][::(1 if s > 0 else -1)], trim)
+        e0, e1 = (s * (w + 0.8), -L - 0.5, 3.8), (s * (w + 0.8), L + 0.5, 3.8)
+        r0, r1 = (0.0, -L - 0.5, 6.2), (0.0, L + 0.5, 6.2)
+        quad(mb, *((e0, e1, r1, r0) if s > 0 else (e1, e0, r0, r1)), m["tin_dark"], both=True)
+    for y, front in ((-L, True), (L, False)):  # the gables over the open ends, white-edged
+        pts = [(-w - 0.3, y, 4.0), (w + 0.3, y, 4.0), (0.0, y, 6.0)]
+        vs = [mb.v(p) for p in pts]
+        mb.face(vs if front else vs[::-1], red)
+        vs2 = [mb.v(p) for p in pts]
+        mb.face(vs2[::-1] if front else vs2, red)
+    for y in (-L - 1.0, L + 1.0):  # stone abutments
+        bx(mb, (8.0, 2.0, 2.2), (0, y, -1.3), m["fieldstone"])
+    # The dry creek: gravel banks falling to a stony bed under the middle, running along X.
+    quad(mb, (-14, -10.0, -0.3), (14, -10.0, -0.3), (14, -2.0, -2.2), (-14, -2.0, -2.2), m["scree"])
+    quad(mb, (-14, 2.0, -2.2), (14, 2.0, -2.2), (14, 10.0, -0.3), (-14, 10.0, -0.3), m["scree"])
+    quad(mb, (-14, -2.0, -2.2), (14, -2.0, -2.2), (14, 2.0, -2.2), (-14, 2.0, -2.2), m["granite"])
+    return [mb.done()]
+
+
+def mine_entrance(m):
+    # A timbered adit in a cliff: a rock face, a post-and-lintel frame round a dark mouth,
+    # ore-cart rails running out toward game +Z, a lantern on the frame (lamp_glow).
+    rnd = random.Random(1781)
+    mb = Mesh("mine_entrance_mesh")
+    shade = rock_shade(m, rnd, moss=0.3)
+    xs = [-4.0 + 8.0 * i / 6 for i in range(7)]
+    rows = [(-0.2, 0.2), (2.5, 0.4), (4.2, 0.9)]
+    wall(mb, rnd, shade, xs, rows, [(-0.3, 2.5)], jitter=0.2)
+    quad(mb, (-1.1, 0.0, 0.0), (1.1, 0.0, 0.0), (1.1, 0.0, 2.6), (-1.1, 0.0, 2.6), m["tunnel_dark"])
+    for x in (-1.25, 1.25):
+        bx(mb, (0.3, 0.3, 2.8), (x, -0.1, 1.4), m["weathered"])
+    bx(mb, (3.2, 0.35, 0.35), (0, -0.1, 2.95), m["weathered"])
+    bx(mb, (0.18, 0.18, 0.28), (1.25, -0.35, 2.3), m["lamp_glow"])
+    for x in (-0.4, 0.4):
+        limb(mb, x, 1.5, 0.08, x, -6.0, 0.08, 0.04, m["steel"])
+    for k in range(5):
+        y = 0.8 - k * 1.5
+        quad(mb, (-0.65, y - 0.12, 0.03), (0.65, y - 0.12, 0.03), (0.65, y + 0.12, 0.03), (-0.65, y + 0.12, 0.03), m["weathered"])
+    bx(mb, (1.0, 1.4, 0.8), (0, -4.4, 0.55), m["rust"])  # an ore cart on the rails
+    return [mb.done()]
+
+
+def bigfoot(look):
+    # 2.4 m, shaggy dark brown, mid-stride (left leg forward); `_look` has the head and shoulders
+    # turned to look back over its right shoulder. The dog's rigid contract: coat `paint`.
+    def make(m):
+        from mathutils import Matrix, Vector
+
+        mb = Mesh("bigfoot_look_mesh" if look else "bigfoot_mesh")
+        coat = m["paint"]
+        torso = []
+        for z, w, d in ((1.05, 0.28, 0.2), (1.55, 0.34, 0.26), (1.95, 0.4, 0.28)):
+            torso += [(w * math.cos(a), d * math.sin(a) + 0.04 * (z - 1.05), z)
+                      for a in (2 * math.pi * i / 6 + math.pi / 6 for i in range(6))]
+        add_hull(mb, torso, coat)
+        head = [(x, y, z) for x in (-0.14, 0.14) for y in (-0.16, 0.12) for z in (2.0, 2.3)] + [(0, 0.0, 2.42),
+                                                                                                (0, -0.2, 2.2)]
+        n_before = len(mb.bm.verts)
+        add_hull(mb, head, coat)
+        add_hull(mb, [(-0.11, -0.17, 2.08), (0.11, -0.17, 2.08), (0, -0.21, 2.2), (0, -0.15, 2.24)], m["bigfoot_face"])
+        for s in (-1, 1):
+            e = [mb.v((s * 0.06, -0.175, 2.22)), mb.v((s * 0.12, -0.16, 2.22)), mb.v((s * 0.09, -0.17, 2.25))]
+            mb.face(e if s < 0 else e[::-1], m["eye_glow"])
+        head_verts = list(mb.bm.verts)[n_before:]
+        # Legs: left (x < 0) forward, right back; arms swing the other way.
+        for s, fwd in ((-1, 1), (1, -1)):
+            hip = Vector((s * 0.17, 0.0, 1.05))
+            knee = hip + Vector((0, -0.28 * fwd, -0.5))
+            foot = Vector((s * 0.19, -0.45 * fwd, 0.08))
+            limb(mb, *hip, *knee, 0.13, coat)
+            limb(mb, *knee, *foot, 0.1, coat)
+            add_hull(mb, [foot + Vector(v) for v in ((-0.08, -0.2, -0.08), (0.08, -0.2, -0.08), (0, 0.1, -0.08),
+                                                       (0, -0.05, 0.04))], m["bigfoot_face"])
+            sh = Vector((s * 0.42, 0.0, 1.9))
+            elbow = sh + Vector((s * 0.06, 0.25 * fwd, -0.55))
+            hand = elbow + Vector((0, 0.18 * fwd, -0.5))
+            limb(mb, *sh, *elbow, 0.1, coat)
+            limb(mb, *elbow, *hand, 0.08, coat)
+        # Shaggy tufts on the shoulders and back.
+        for x, y, z in ((-0.36, 0.1, 1.98), (0.36, 0.1, 1.98), (0.0, 0.24, 1.7), (-0.2, 0.22, 1.35), (0.2, 0.22, 1.35)):
+            add_hull(mb, [(x - 0.1, y, z), (x + 0.1, y, z), (x, y + 0.05, z + 0.12), (x, y + 0.12, z - 0.18)], coat)
+        if look:  # turn the head 110 degrees toward its right shoulder (looking back)
+            R = Matrix.Rotation(math.radians(-110), 3, "Z")
+            for v in head_verts + [v for v in mb.bm.verts if v.co.z > 2.05 and v not in head_verts]:
+                p = R @ Vector((v.co.x, v.co.y, 0))
+                v.co.x, v.co.y = p.x, p.y
+        return [mb.done()]
+    return make
+
+
+def quarry_crusher(m):
+    # A rusty jaw crusher on steel legs, a conveyor out of it over a gravel heap: ~12 m along X.
+    mb = Mesh("quarry_crusher_mesh")
+    for x in (-4.5, -2.5):
+        for y in (-1.0, 1.0):
+            limb(mb, x, y, 0.0, x, y, 3.0, 0.12, m["steel"])
+    bx(mb, (3.0, 2.6, 1.6), (-3.5, 0, 3.8), m["rust"])
+    lo = ring(mb, -3.5, 0, 4.6, [1.4] * 4, math.pi / 4)
+    hi = ring(mb, -3.5, 0, 5.8, [2.4] * 4, math.pi / 4)
+    for i in range(4):  # the hopper: an open funnel, inside and out
+        j = (i + 1) % 4
+        mb.face((lo[i], lo[j], hi[j], hi[i]), m["rust_dark"])
+        mb.face([mb.v(v.co.copy()) for v in (hi[i], hi[j], lo[j], lo[i])], m["rust_dark"])
+    bx(mb, (1.2, 1.0, 1.0), (-3.5, -1.8, 3.6), m["crusher_yellow"])  # motor
+    bx(mb, (9.0, 1.0, 0.25), (1.8, 0, 3.0), m["steel"], rot=(0, -14, 0), bottom=True)
+    for x in (1.0, 4.0):
+        limb(mb, x, 0.0, 0.0, x, 0.0, 3.0 + (x - 1.8) * 0.25 - 0.2, 0.08, m["steel"])
+    cone(mb, random.Random(1791), 6.0, 0.0, 0.0, 3.2, 3.0, 8, m["scree"], ragged=0.15)
+    return [mb.done()]
+
+
+def carving_shop_sign(m):
+    # A wooden sign on two posts, CHAINSAW ART in strokes on a board leant back 35 deg, a carved
+    # bear standing on the top beam.
+    mb = Mesh("carving_shop_sign_mesh")
+    for x in (-1.25, 1.25):
+        limb(mb, x, 0.05, 0.0, x, 0.05, 2.45, 0.07, m["weathered"])
+    lean = 35
+    bx(mb, (2.4, 0.08, 1.0), (0, 0, 1.6), m["sign_wood"], rot=(-lean, 0, 0), bottom=True)
+    a = math.radians(lean)
+    up = (0.0, math.sin(a), math.cos(a))
+    face = (0.0, -0.045 * math.cos(a), 1.6 + 0.045 * math.sin(a))
+
+    def on_face(v):
+        return tuple(f + u * v for f, u in zip(face, up))
+    word(mb, "CHAINSAW", on_face(0.06), (1, 0, 0), up, 0.32, m["sign_letter"], thick=0.055)
+    word(mb, "ART", on_face(-0.38), (1, 0, 0), up, 0.32, m["sign_letter"], thick=0.055)
+    bx(mb, (2.7, 0.2, 0.15), (0, 0.05, 2.5), m["weathered"], bottom=True)
+    wood = m["carved_wood"]
+    add_hull(mb, [(-0.22, -0.1, 2.58), (0.22, -0.1, 2.58), (-0.2, 0.15, 2.58), (0.2, 0.15, 2.58), (0, 0.02, 2.98)], wood)
+    add_hull(mb, [(-0.1, -0.1, 2.85), (0.1, -0.1, 2.85), (0, -0.26, 2.9), (0, -0.05, 3.05)], wood)
+    return [mb.done()]
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
@@ -1918,6 +2208,10 @@ MODELS = {
     "owl": owl(False), "owl_fly": owl(True),
     "cedar": cedar, "fir_tall": fir_tall, "aspen": aspen, "snag": snag, "pine_stand": pine_stand,
     "spruce_stand": spruce_stand,
+    "lookout_tower": lookout_tower, "tunnel_portal": tunnel_portal, "drive_in_screen": drive_in_screen,
+    "chairlift_tower": chairlift_tower, "ski_lodge": ski_lodge, "covered_bridge": covered_bridge,
+    "mine_entrance": mine_entrance, "bigfoot": bigfoot(False), "bigfoot_look": bigfoot(True),
+    "quarry_crusher": quarry_crusher, "carving_shop_sign": carving_shop_sign,
 }
 
 

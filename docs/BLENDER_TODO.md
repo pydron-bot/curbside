@@ -1707,3 +1707,54 @@ In forest.glb (`things`), and the new crow.glb (new generator
   five spires (8, 7.6, 7.2, 6.6, 6 m) at (0, 0), (−2, 2.6), (−2.7, −1.4),
   (2.8, −1.6), (1.4, 2.8). Neither has a `_far` version (none was asked
   for); say if you want them.
+
+**Priority 10, part one: the owner's picks (2026-12-10): done.** In
+forest.glb. (The vehicles, including `snowplough` and `snowmobile`, come
+next in vehicles.glb.)
+
+| root | tris | budget | family |
+|---|---|---|---|
+| `lookout_tower` | 214 | 300 | `landmarks` |
+| `tunnel_portal` | 74 | 200 | `landmarks` |
+| `drive_in_screen` | 58 | 120 | `landmarks` |
+| `chairlift_tower` | 52 | 80 | `landmarks` |
+| `ski_lodge` | 71 | 500 | `landmarks` |
+| `covered_bridge` | 74 | 300 | `landmarks` |
+| `mine_entrance` | 110 | 200 | `landmarks` |
+| `bigfoot`, `bigfoot_look` | 130 | 300 | `things` |
+| `quarry_crusher` | 92 | 300 | `landmarks` |
+| `carving_shop_sign` | 116 | 120 | `street` |
+
+- **Lit** (`check_assets.py` requires them): `lookout_tower` and
+  `ski_lodge` `window_glow` (the cab's band all round at 12.8–13.9 m; the
+  lodge's whole front gable window), `mine_entrance` `lamp_glow` (a lantern
+  on the right post), `drive_in_screen` `screen` (20 × 8.5 m, from 3.5 to
+  12 m, facing +Z).
+- **`tunnel_portal`**: the face is at game Z 0, toward +Z; mouth 8 m wide,
+  7 m to the arch's crown, centred on X 0; the barrel (`tunnel_dark`) runs
+  4 m back to a black wall. Set it into a cliff with the road running in;
+  wing walls splay forward either side.
+- **`covered_bridge`**: runs along game Z, 24 m (Z ±12), 6 m clear inside
+  (walls at X ±3.15), the deck's top at the origin (road height). Open ends
+  with red gables; roof `tin_dark`, both sides, for the angled view through
+  the ends. Stone abutments at the ends and a dry creek under it along X
+  (gravel banks down to a `granite` bed at −2.2 m, 4 m wide). Cut a gap in
+  the ground there.
+- **`ski_lodge`**: 14 m wide (X) by 18 deep, an A-frame to 11 m with eaves
+  at 0.4 m; the front gable (+Z) is the lit window with mullions; a
+  fieldstone chimney to 13 m; a deck 14 × 4 across the front at 0.6 m.
+- **`mine_entrance`**: a 8 m wide rock face (back and ends open), a dark
+  mouth 2.2 × 2.6 m in a timber frame, rails running 6 m out toward +Z with
+  an ore cart on them; the hidden package can sit just inside the mouth
+  (Z −0.5 or so).
+- **`bigfoot`**: 2.4 m, coat `paint` (tint dark brown ~(70, 50, 36)),
+  `bigfoot_face` (face, hands and feet) fixed, `eye_glow` eyes, shaggy
+  tufts on the shoulders and back. Mid-stride, the left leg forward.
+  `bigfoot_look` turns the head 110° to look back over the right shoulder.
+- **`carving_shop_sign`**: CHAINSAW / ART in strokes on a board leant back
+  35°, a carved bear on the top beam.
+- **`quarry_crusher`**: the jaw crusher and its open hopper at X −3.5 on
+  four legs, a conveyor rising to +X over a gravel heap at X +6.
+- **Snow look**: nothing new to add. Every crown's top faces are already
+  their own faces (each tier's cap is separate from its skirt), so a
+  shader can whiten them by normal.

@@ -104,6 +104,10 @@ NORTHRIDGE = {
     "owl": 60, "owl_fly": 60,
     # 17.1 the other trees
     "cedar": 180, "fir_tall": 200, "aspen": 120, "snag": 60, "pine_stand": 400, "spruce_stand": 320,
+    # 17.10 the owner's picks
+    "lookout_tower": 300, "tunnel_portal": 200, "drive_in_screen": 120, "chairlift_tower": 80, "ski_lodge": 500,
+    "covered_bridge": 300, "mine_entrance": 200, "bigfoot": 300, "bigfoot_look": 300, "quarry_crusher": 300,
+    "carving_shop_sign": 120,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)
@@ -126,10 +130,12 @@ REQUIRED_MATERIALS["campfire"] = {"fire_glow"}
 REQUIRED_MATERIALS["wigwam_burner"] = {"fire_glow"}
 REQUIRED_MATERIALS["gas_canopy"] = {"lamp_glow", "stripe_gas"}
 REQUIRED_MATERIALS["sawmill"] = {"booth_roof"}
+REQUIRED_MATERIALS.update({"lookout_tower": {"window_glow"}, "ski_lodge": {"window_glow"},
+                           "drive_in_screen": {"screen"}, "mine_entrance": {"lamp_glow"}})
 # Northridge's animals: a tinted coat and eyes that shine in headlights.
 for _a in ("deer", "deer_stride", "deer_graze", "buck", "buck_stride", "buck_graze", "elk", "elk_stride",
            "elk_graze", "moose", "moose_stride", "bear", "bear_stride", "bear_up", "raccoon", "raccoon_stride",
-           "rabbit", "rabbit_hop", "owl", "owl_fly"):
+           "rabbit", "rabbit_hop", "owl", "owl_fly", "bigfoot", "bigfoot_look"):
     REQUIRED_MATERIALS[_a] = {"paint", "eye_glow"}
 
 problems = []
