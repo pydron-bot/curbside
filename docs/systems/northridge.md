@@ -45,10 +45,18 @@ crosses it; gravel and dirt roads reach the rest. Regenerate with
   grounds at 8 m (by distance in from the edge, noise further up, capped
   at 96 m; the gorge 14 m down), and solid walls (oriented boxes, in
   `island.obstacles`) along the foot, left open where a deck crosses.
-  `render/island/reliefMesh.ts` draws it as tiles of 32×32 samples
-  (scree, forest, rock by slope, snow over ~64 m; the gorge's walls and
-  creek), Lambert with vertex colours, claiming its pixels in the stencil
-  as the paving does. 2–4 draws near the ring, none in the town.
+  `render/island/reliefMesh.ts` draws it as indexed tiles of 32×32
+  samples (squares further than `SEEN_PAST` 200 m past the map's bounds
+  aren't built; ~2 MB in all), Lambert, claiming its pixels in the stencil
+  as the paving does. 2–4 draws near the ring, none in the town. Seen from
+  straight above a height field reads flat, so the climb is drawn in: a
+  hill-shade in the vertex colours (slopes exaggerated 2.6×), and in the
+  fragment (`RELIEF_GLSL`, by `aRelD`, metres in from the foot) a scree
+  bank at the foot, painted crowns up to a wandering treeline 22–46 m in,
+  then rock with a ledge every 3 m of height, snow over ~64 m; the gorge
+  is coloured per vertex (walls, moss, creek).
+- **The passes**: the pocket ends across each corridor stand at ±988 and
+  the barriers' links at ±978, so no camera sees past them to the sea.
 - **Road looks** (`islandPaving.ts countryRoad`, same program): highway
   (gravel shoulder, white edge lines, double yellow with passing dashes),
   gravel (stones, two worn tracks), dirt (ruts, grass crown, mud in rain).
@@ -83,12 +91,16 @@ crosses it; gravel and dirt roads reach the rest. Regenerate with
   the lit pass, a swaying tree whose trunk is within 7 m of the player on
   foot (10–14 m driving, with speed: `look.ts canopyRadius`) draws its
   leaves in to its trunk over the last 4 m. No discard; the shadow stays.
+  Every tree is also scaled down to reach at most halfway up to the lens
+  (the phone's camera on foot is 20 m up; a 26 m stand would pass it).
 - **Far swap**: above 42 m of camera height (back below 36 m) the
   family draws `fir_far`, `pine_far`, `stand_far` (`FOREST_FAR`,
   `PropBatch.setFar`, a refill on the change).
 - **Tiers**: low draws half the statics by a hash (`PropBatch.setThin`,
   `Look.applyTier`).
-- **Capacity**: `PropBatch.dropped` counts statics left out of the last
+- **Capacity**: `addForest` reserves the scatter's count once
+  (`PropBatch.reserve`; doubling would leave ~1.7 MB spare).
+  `PropBatch.dropped` counts statics left out of the last
   refill for want of room (any family). The smoke test checks it's 0 on a
   forest drive.
 - **forest.glb** isn't loaded yet: when it lands, add
@@ -110,6 +122,18 @@ dirt (≤ 16 a second a car, ≤ 4 a frame in all), brown ruts
 the ground's colour. The tyre voice crunches on loose ground
 (`CarSound.loose`, `crunchOf`), its noise made on first use.
 
+## Walkers and talk
+
+`systems/countryWalkers.ts` (pure): `walkerShare(walks, graph)` gives a
+point's share of walkers, 1 by town streets and `COUNTRY_WALKERS` 0.06
+by highway, gravel and dirt (64 m cells, each the mean of its
+neighbourhood, read bilinear); null on maps with no rural roads. main.ts
+scales `crowdScale` and the crowd's `spawnWeight` by it: ~30–40 walkers
+within 90 m in town, 2–3 out in the country. `Barks.country` (set where
+the share is under 0.5) keeps lines matching `TOWN_TALK` (crosswalks,
+kids, the city, the island…) and the town news out of country mouths;
+`say` takes the speaker's x, z. Stage 4 writes country lines.
+
 ## Measured
 
 Build, iPhone 852×393, SwiftShader (`framecost --heap`, boot = first
@@ -117,10 +141,16 @@ frame after load, two runs):
 
 | | calls | tris | JS ms | boot s | heap MB |
 |---|---|---|---|---|---|
-| Northridge, forest by the ring (`--at -486,757`) | 17 (max 23) | 112k | 4.2 | | |
-| Northridge, spawn | 41 (max 43) | 94k | 6.0 | 9.0–10.6 | 69 |
-| Low Key | 40 (max 42) | 92k | 6.2 | 7.7–8.1 | 40 |
-| City | 49 (max 51) | 219k | 6.3 | 9.5–10.3 | 64 |
+| Northridge, forest by the ring (`--at -486,757`) | 17 (max 17) | 112k | 3.9 | | |
+| Northridge, spawn | 41 (max 43) | 94k | 5.8 | 8.7–9.6 | 53 |
+| Low Key | 40 (max 44) | 93k | 5.3 | 6.6–7.1 | 40 |
+| City | 49 (max 51) | 219k | 6.1 | 9.1–9.4 | 64 |
+
+Northridge's extra heap over Low Key (~13 MB): the relief mesh 2.2 MB,
+the field (4 m, coast and rural codes) ~1.4 MB, the relief's samples
+1.1 MB, the paving 1.0 MB (Low Key 0.55), the forest batch ~1.9 MB and
+its scatter/trunk arrays ~1.4 MB, and the extra programs. The arrays are
+kept after upload: a lost GL context rebuilds from them.
 
 The worst Northridge spot seen in screenshots: 54 calls, 97k tris (a gravel
 road through dense forest, driving). `PropBatch.dropped` stayed 0.
@@ -129,6 +159,7 @@ road through dense forest, driving). `PropBatch.dropped` stayed 0.
 
 `tests/ruralFormat.test.ts` (format, relief extent, closed links, field
 codes), `tests/northridgeWorld.test.ts` (relief, ground, the scatter's
-counts, clearances and keyed streams, TrunkGrid), `tests/looseGround.test.ts`;
+counts, clearances and keyed streams, TrunkGrid), `tests/looseGround.test.ts`,
+`tests/countryWalkers.test.ts` (walker share, town talk kept in town);
 the smoke test's 852×393 profile boots Northridge and drives a gravel road
 through the forest (`northridgeCheck`).

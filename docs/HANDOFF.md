@@ -365,11 +365,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    iPhone 852×393, SwiftShader: the forest by the ring driving 17–23 calls,
    112k tris (`framecost --world northridge --at -486,757`); the worst spot
    seen in screenshots 54 calls (a gravel road through dense forest);
-   framecost JS 4–6 ms against Low Key's 6.2 and the City's 6.3; boot to
-   first frame 9.0–10.6 s (Low Key 7.7–8.1, City 9.5–10.3); heap after GC
-   69 MB (Low Key 40, City 64): the field, relief and forest arrays, not yet
-   broken down. Next: stage 4 (the town's own look, welcome sign and
-   content, walkers kept off country verges, a real junkyard, the title
+   framecost JS 4–6 ms against Low Key's 5.3 and the City's 6.1; boot to
+   first frame 8.7–9.6 s (Low Key 6.6–7.1, City 9.1–9.4); heap after GC
+   53 MB (Low Key 40, City 64; broken down in the system doc). Walkers are
+   thinned to 6% on country roads and town-talk barks kept off them.
+   Open for the owner: the forest floor's darkness, AI grip off the
+   tarmac, the north link's id. Next: stage 4 (the town's own look,
+   welcome sign and content, country bark lines, a real junkyard, the title
    entry), then wildlife, the Low Key link (its east causeway and the pass,
    one link id both sides), snow and the owner's picks; `forest.glb` goes in
    Look's extra files on this map only when it lands.
