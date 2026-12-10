@@ -384,6 +384,7 @@ export class WorldProps {
   private addForest(f: Forest): void {
     const forest = this.forest!;
     const t = f.trees;
+    forest.reserve(t.count);
     for (let i = 0; i < t.count; i++) forest.addStatic(FOREST_KINDS[t.kind[i]], t.x[i], t.y[i], t.z[i], t.heading[i], t.scale[i], t.height[i], t.scale[i]);
     const u = f.under;
     for (let i = 0; i < u.count; i++) this.street.addStatic(UNDER_KINDS[u.kind[i]], u.x[i], u.y[i], u.z[i], u.heading[i], u.scale[i], u.height[i], u.scale[i]);

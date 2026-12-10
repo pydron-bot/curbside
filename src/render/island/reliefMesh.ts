@@ -108,20 +108,8 @@ export function createReliefMesh(relief: Relief, bounds: Rect): Object3D {
       nrm[i * 3 + 2] = nz / l;
     }
   }
-  const mat = new MeshLambertMaterial({ vertexColors: true });
-  mat.onBeforeCompile = (shader) => {
-    useWorldUniforms(shader);
-    shader.vertexShader = after(shader.vertexShader, '#include <common>', 'attribute float aRelD;\nvarying vec3 vRelW;\nvarying float vRelD;\nvarying float vRelUp;');
-    shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vRelW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRelD = aRelD; vRelUp = normal.y;');
-    shader.fragmentShader = after(shader.fragmentShader, '#include <common>', `varying vec3 vRelW;\nvarying float vRelD;\nvarying float vRelUp;\n${UB_COMMON}\n${RELIEF_GLSL}`);
-    shader.fragmentShader = after(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb *= ${COLOUR_SCALE.toFixed(2)}; if (vRelD >= 0.0) diffuseColor.rgb *= reliefSurface(vRelW, vRelD, vRelUp);`);
-  };
-  mat.customProgramCacheKey = () => 'curbside-relief';
-  // Drawn with the opaque things (before the paving), marking its pixels so the paving and ground skip them.
-  mat.stencilWrite = true;
-  mat.stencilRef = PAVED;
-  mat.stencilFunc = AlwaysStencilFunc;
-  mat.stencilZPass = ReplaceStencilOp;
+  // Made apart from here: a closure made here would keep the build's arrays (nrm, H) alive with the material.
+  const mat = reliefMaterial();
   const poly: number[] = [];
   const col = new Color();
   const tileVert = new Int32Array((TILE + 1) * (TILE + 1));
@@ -203,6 +191,25 @@ export function createReliefMesh(relief: Relief, bounds: Rect): Object3D {
     }
   }
   return root;
+}
+
+/** The relief's material: Lambert with the vertex colours, the surface drawn in (RELIEF_GLSL), marking the stencil. */
+function reliefMaterial(): MeshLambertMaterial {
+  const mat = new MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (shader) => {
+    useWorldUniforms(shader);
+    shader.vertexShader = after(shader.vertexShader, '#include <common>', 'attribute float aRelD;\nvarying vec3 vRelW;\nvarying float vRelD;\nvarying float vRelUp;');
+    shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vRelW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRelD = aRelD; vRelUp = normal.y;');
+    shader.fragmentShader = after(shader.fragmentShader, '#include <common>', `varying vec3 vRelW;\nvarying float vRelD;\nvarying float vRelUp;\n${UB_COMMON}\n${RELIEF_GLSL}`);
+    shader.fragmentShader = after(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb *= ${COLOUR_SCALE.toFixed(2)}; if (vRelD >= 0.0) diffuseColor.rgb *= reliefSurface(vRelW, vRelD, vRelUp);`);
+  };
+  mat.customProgramCacheKey = () => 'curbside-relief';
+  // Drawn with the opaque things (before the paving), marking its pixels so the paving and ground skip them.
+  mat.stencilWrite = true;
+  mat.stencilRef = PAVED;
+  mat.stencilFunc = AlwaysStencilFunc;
+  mat.stencilZPass = ReplaceStencilOp;
+  return mat;
 }
 
 function insideCorner(rl: Relief, c: number, r: number): number {

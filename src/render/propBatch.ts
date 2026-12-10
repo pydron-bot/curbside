@@ -481,8 +481,13 @@ export class PropBatch {
     this.matrix.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz));
   }
 
-  private grow(): void {
-    const n = this.sX.length * 2;
+  /** Room for `more` statics on top of those in: one exact grow instead of doublings (Northridge's 20,000 trees, all added at once). */
+  reserve(more: number): void {
+    if (this.sCount + more > this.sX.length) this.grow(this.sCount + more);
+  }
+
+  private grow(size = this.sX.length * 2): void {
+    const n = size;
     const data = new Float32Array(n * STRIDE);
     data.set(this.sData);
     this.sData = data;
