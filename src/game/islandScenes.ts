@@ -17,7 +17,7 @@ import { JAYWALK_CORNER } from '../systems/passersBy';
 import { useBuskSpots } from './scenes/buskers';
 import { len2 } from '../core/len';
 
-/** Buskers stand this far behind the sidewalk (their watchers on it), m, a pitch every this far along. */
+/** Buskers stand this far behind the sidewalk (their watchers on it; in a park or plaza, on its edge), m, a pitch every this far along. */
 const BUSK_BACK = 2.2;
 const BUSK_STEP = 15;
 
@@ -33,5 +33,6 @@ export function useIslandScenes(world: IslandWorld, walks: Walks): void {
       graphCrossing(g, x, z, SIDEWALK_W / 2, JAYWALK_CORNER, out) && walkSpot(walks, out.x, out.z, 4.5) !== null && (!out.refuge || onMedian(out.mx!, out.mz!)),
   );
   const clear = (x: number, z: number) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, 1.5)) && !solids.some((o) => inRect(o, x, z, 1.5));
-  useBuskSpots(islandVerges(island, BUSK_BACK, BUSK_STEP, clear));
+  // On the boulevard, by the beach, and just inside a city's parks and plazas.
+  useBuskSpots(islandVerges(island, BUSK_BACK, BUSK_STEP, clear, true));
 }

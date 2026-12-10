@@ -120,7 +120,7 @@ export interface Verge {
   alongX: number;
   alongZ: number;
   edge: number;
-  /** By the beach (else on the boulevard). */
+  /** By the beach (else on the boulevard, or in a park or plaza). */
   beach: boolean;
 }
 
@@ -129,12 +129,14 @@ export interface Verge {
  * boulevard and the roads by the beach, facing the road: on land
  * (`clear`), off the car parks and driveways, clear of the buildings and
  * the street furniture, with no other road nearer. Where buskers and food
- * carts go.
+ * carts go. `open`: also along any road into a park or a plaza (a map
+ * city's: the grid's buskers stood just inside them).
  */
-export function islandVerges(island: LowKeyIsland, back: number, step: number, clear: (x: number, z: number) => boolean): Verge[] {
+export function islandVerges(island: LowKeyIsland, back: number, step: number, clear: (x: number, z: number) => boolean, open = false): Verge[] {
   const g = island.graph;
   const out: Verge[] = [];
   const near = 2.5;
+  const grounds = open ? island.shapes.filter((q) => q.kind === 'park' || q.kind === 'plaza') : [];
   for (let e = 0; e < g.edges.length; e++) {
     const E = g.edges[e];
     if (E.kind === 'causeway' || E.deck) continue;
@@ -148,7 +150,7 @@ export function islandVerges(island: LowKeyIsland, back: number, step: number, c
         const z = P.z + P.tx * off;
         // By the beach: on the sand side of the road, the sand a few steps off.
         const beach = insidePoly(island.beach, x, z) || polyDistance(island.beach, x, z) < 8;
-        if (E.kind !== 'boulevard' && !beach) continue;
+        if (E.kind !== 'boulevard' && !beach && !grounds.some((q) => insidePoly(q.poly, x, z))) continue;
         if (!clear(x, z)) continue;
         const hit = g.nearest(x, z, 40, HIT);
         if (!hit || hit.edge !== e || hit.node >= 0) continue;

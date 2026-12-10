@@ -11,10 +11,10 @@ import { cityMap } from '../src/world/shippedMaps';
 import { islandFromMap } from '../src/world/mapIsland';
 import { bakeIslandField } from '../src/world/islandField';
 import { groundBoxes, groundKindAt, nearGround, urbanZones } from '../src/world/cityLots';
-import { perchNear } from '../src/world/islandSpots';
+import { islandVerges, perchNear } from '../src/world/islandSpots';
 import { newMap, place } from '../src/game/graphEditor';
 import { checkMap } from '../src/game/graphEditorChecks';
-import type { GroundShape } from '../src/world/lowKey';
+import { insidePoly, type GroundShape } from '../src/world/lowKey';
 
 const sq = (x0: number, z0: number, x1: number, z1: number): [number, number][] => [
   [x0, z0],
@@ -173,5 +173,18 @@ describe("a map city's open grounds", () => {
     const parks = groundBoxes(shapes, 'park');
     expect(nearGround(parks, 30, 0, 12)).toBe(true);
     expect(nearGround(parks, 40, 0, 12)).toBe(false);
+  });
+});
+
+describe("the City's buskers", () => {
+  test('have pitches just inside its parks and plazas (it has no boulevard or beach)', () => {
+    const island = islandFromMap(cityMap());
+    const open = island.shapes.filter((s) => s.kind === 'park' || s.kind === 'plaza');
+    const free = () => true;
+    expect(islandVerges(island, 2.2, 15, free).length).toBe(0);
+    const spots = islandVerges(island, 2.2, 15, free, true);
+    expect(spots.length).toBeGreaterThan(open.length * 2);
+    const inOne = (x: number, z: number) => open.some((s) => insidePoly(s.poly, x, z));
+    expect(spots.every((v) => inOne(v.x, v.z))).toBe(true);
   });
 });

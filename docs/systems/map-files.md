@@ -206,7 +206,9 @@ What makes a map a city (any map can have them):
   tyres kick up dust off a park's lawn (`fxDriving.ts` `useLawns`), dog
   walkers come out by a park (`dogWalkers.ts` `useParkNear`) and ice
   cream vans pull in by a park or plaza (`iceCream.ts` `useNiceStops`),
-  within 12 m (`cityLots.ts` `groundKindAt`, `nearGround`).
+  within 12 m (`cityLots.ts` `groundKindAt`, `nearGround`); buskers
+  play just inside the parks and plazas along their roads
+  (`islandVerges(…, open)`), as well as on the boulevard and by the beach.
 - **On any map's roads**: road works on streets with room at the kerb
   (`roadworks.ts` `placeGraphRoadworks`), bus stops at the content's
   shelters first (`islandStops.ts`; on city streets the equal lanes in a
