@@ -1042,3 +1042,16 @@ most this.
   perks are kept across maps, the first unit off the bridge is fine, the
   welcome sign over the mist is fine, two tabs (last save wins the wallet)
   noted.
+- **0.69.0 / 0.70.0, Northridge** (2026-12-10), the owner's third map
+  ([NORTHRIDGE.md](NORTHRIDGE.md), [systems/northridge.md](systems/northridge.md)):
+  0.69.0 behind `?world=northridge`: the valley, a code-drawn mountain
+  ring, about 20k trees and 14k undergrowth, loose gravel and dirt
+  (grip, dust, ruts, mud in the rain), country walkers. 0.70.0: forest.glb
+  (§17 priorities 1–7) loaded on country maps only, stand-ins if it
+  fails; the town's look, welcome sign, line bank, pickup-heavy traffic,
+  scenes, ambience and radar; Mavis's starter content; NORTHRIDGE on the
+  title; Low Key's east causeway linked to the south pass, both ways,
+  grey-green mountain fog. Build, iPhone 852×393: spawn 35 calls, boot
+  8.3 s, heap 60 MB (Low Key 40, 6.1 s, 42 MB; City 49, 8.7 s,
+  64–68 MB). The owner: the dark forest floor is fine, AI grip off the
+  tarmac equals the player's (same code path), the heap is fine.

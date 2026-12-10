@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.70.0',
+    date: '2026-12-10',
+    title: 'The Road to the Mountains',
+    notes: [
+      'Northridge is on the title: NORTHRIDGE, beside LOW KEY. Or drive there: Low Key\'s east causeway now runs into the mountain fog and comes out on Route 9, and the road back works too.',
+      'The real models are in: firs, spruces and pines, rocks and logs, a junkyard, a sawmill, farms, a gas station, a church, a water tower, a campground, and cliffs at the mountains\' foot.',
+      'Northridge has its own town: log-sided shops with porches and false fronts, a mountain welcome sign, pickups on the roads, trailhead boards, and locals with their own things to say.',
+      'A starter set of things to do there: Mavis on the payphones with three jobs, frenzies, hidden packages, and two races, one of them on the gravel.',
+    ],
+  },
+  {
     version: '0.69.0',
     date: '2026-12-10',
     title: 'Into the Woods',

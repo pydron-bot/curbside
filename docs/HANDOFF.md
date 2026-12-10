@@ -357,19 +357,11 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    **Northridge**, the owner's third map (a forest valley in a mountain
    ring, 2 × 2 km, a bridge north to a future map;
    [NORTHRIDGE.md](NORTHRIDGE.md), [systems/northridge.md](systems/northridge.md)):
-   stages 1–4 are built on branch `claude/northridge-town` (not yet on
-   `main`): the valley, the forest, loose ground, forest.glb's models
-   (§17 priorities 1–7), the town (its look, welcome sign, line bank,
-   traffic, scenes, ambience, radar, Mavis's starter content), on the
-   title, and the road from Low Key's east causeway to the south pass,
-   both ways ([crossing.md](systems/crossing.md)). Build, iPhone 852×393:
-   spawn 35 calls, boot 8.3 s, heap 60 MB (Low Key 40 calls, 6.1 s,
-   42 MB; City 49, 8.7 s, 64–68 MB); the forest by the ring 133k tris on
-   dev. The owner: the dark forest floor is fine, AI grip off the tarmac
-   equals the player's (same code path), the heap is fine. Next: wildlife
+   stages 1–4 shipped in 0.69.0 and 0.70.0 (see HISTORY). Next: wildlife
    (stage 5; the animals and crow.glb are in, not drawn), snow, the
    owner's picks, §17 priorities 9–10, a MILE 12 marker (lines only now);
-   the north link's id waits on the next map.
+   the north link's id waits on the next map. OBSERVE's subtitle still
+   says "Watch the city" on every map.
 6. **Known gaps, low priority:** NO KERB, NO CURBSIDE's diggers are
    works-yellow pickups until there's a digger to drive (a GLB per
    [BLENDER_TODO.md](BLENDER_TODO.md) and a `VehicleArchetype`; swap
