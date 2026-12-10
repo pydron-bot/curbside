@@ -1758,3 +1758,50 @@ next in vehicles.glb.)
 - **Snow look**: nothing new to add. Every crown's top faces are already
   their own faces (each tier's cap is separate from its skirt), so a
   shader can whiten them by normal.
+
+**Priority 10, part two: the vehicles (2026-12-10): done.** In
+`vehicles.glb` (`blender/generators/vehicles.py`); that finishes §17.
+`check_assets.py` requires the six roots and checks their budgets
+(`VEHICLE_BUDGET`; the atv and the snowmobile join `TWO_WHEELERS`, the
+ridden contract).
+
+| root | tris | budget | length × width (m) | contract |
+|---|---|---|---|---|
+| `logging_truck` | 1,140 | 1,200 | 14.1 × 2.5 | truck, `decals` |
+| `rv` | 500 | 1,000 | 8.6 × 2.4 | truck, `decals` |
+| `snowplough` | 560 | 900 | 7.6 (+1.3 blade) × 2.5 (blade 3.4) | truck, `decals` |
+| `wagon` | 850 | 900 | 5.0 × 1.9 | car, `decals` |
+| `atv` | 408 | 500 | 2.0 × 1.2 | bike (§9) |
+| `snowmobile` | 240 | 400 | 2.9 × 1.0 | bike (§9) |
+
+- **`logging_truck`**: front axle at game Z +5.3 (`_FL/_FR`), then `_RL/_RR`
+  at +1.6, `_RL2/_RR2` at +0.35 and `_RL3/_RR3` at −5.5 (game Z = −Blender
+  Y). The load is one child mesh, `logging_truck_load`, of nine logs (4, 3,
+  2) from Z +2.65 back to ~−7.6, over the bunks, in `bark` and `log_end`
+  (fixed colours, no paint, so no decals). Hide that node to drop the
+  load. Long-nose cab in `paint` with TIMBER on the doors, an `amber`
+  beacon on the cab roof, chrome stacks and tanks. For the circles, the
+  body runs Z +7.1 to −7.0 and the logs overhang the back by ~0.4 m.
+- **`rv`**: class C. Van bonnet and cab, the overcab bunk over the cab, a
+  box house to 3.3 m. All of it `paint` (spawn it cream), with fixed bands
+  `stripe_rv_brown` and `stripe_rv_orange` down both sides. Windows are
+  `glass`; the door is `trim` on the kerb side (the right).
+- **`snowplough`**: the truck cab and a V salt hopper, both `paint` (spawn
+  it orange). The blade is `hazard` yellow, 3.4 m wide, angled 24° (its
+  right end forward) and leaning back. `siren_amber_glow` is the light
+  bar: flash it like a siren. Headlamps sit up on the cab, clear of the
+  blade. ROADS is on the hopper and hazard stripes are on the back.
+- **`wagon`**: the car builder, roof to an upright tailgate, four side
+  windows, roof rails and two rack bars. The `wood` side panels (with a
+  `chrome` strip) are fixed colour, so tint `paint` around them.
+- **`atv`**: four plain wheels, `atv_wheel_FL/FR` (steer) and `_RL/_RR`.
+  `atv_seat` is at game Z −0.2, 0.9 m up. Racks front and back.
+- **`snowmobile`**: `snowmobile_wheel_FL` is the two skis and their
+  spindles as one object, origin on the spindles (game Z +0.85, 0.2 m up),
+  so it steers like a front wheel. `snowmobile_wheel_RL` is the track
+  (`tyre`); nothing turns it. `snowmobile_seat` is at game Z −0.35, 0.72 m
+  up.
+- **Decal atlas**: 21 vehicles now. The big three use a coarser 24 px/m
+  (`COUNTRY_PPM`), but the shared density still dropped from ×0.95 to
+  ×0.90 for every vehicle (5% fewer pixels per metre on the city's cars).
+  If that shows, the next step is 2048 × 2048.

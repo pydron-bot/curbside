@@ -25,7 +25,10 @@ CHAR_CLIPS = {
     "Ride": (1.0, 0.05),
 }
 CHARACTER_FILES = re.compile(r"^(player(_f)?|ped_\w+|cop|vex|tuna|pike)\.glb$")
-TWO_WHEELERS = {"scooter": 600, "cop_bike": 600}
+# Ridden ones (the bike contract, §9): the quad and the snowmobile too (Northridge, §17.9/§17.10).
+TWO_WHEELERS = {"scooter": 600, "cop_bike": 600, "atv": 500, "snowmobile": 400}
+# Northridge's cars and trucks (BLENDER_TODO §17.9, §17.10), under the 1,500 car budget.
+VEHICLE_BUDGET = {"logging_truck": 1200, "wagon": 900, "rv": 1000, "snowplough": 900}
 BUDGET = {"pigeon": 40, "crow": 50, "character": 700, "vehicle": 1500, "vehicle_heli": 1500, "prop": 300, "debris": 80}
 # Large props that are allowed more than the small-prop budget.
 PROP_BUDGET_OVERRIDE = {"rocket": 60, "frenzy_token": 120, "spray_booth": 300, "streetlamp": 300, "traffic_light": 300, "water_tank": 300, "palm": 300, "ramp": 300}
@@ -51,6 +54,7 @@ PROP_BUDGET_OVERRIDE.update(LOW_KEY_ISLAND)
 PROP_BUDGET_OVERRIDE.update(LOW_KEY_PROPS)
 NEEDS_GLOW |= {"boat_cruiser", "buoy", "pier_lamp", "traffic_signal_island", "lighthouse"}
 REQUIRED_ROOTS["island.glb"] = set(LOW_KEY_ISLAND)
+REQUIRED_ROOTS["vehicles.glb"] = {"logging_truck", "atv", "wagon", "rv", "snowplough", "snowmobile"}
 REQUIRED_ROOTS["props.glb"] |= set(LOW_KEY_PROPS)
 # The fire station (both maps): a whole small building, its door windows lit at night.
 PROP_BUDGET_OVERRIDE["fire_station"] = 600
@@ -117,9 +121,15 @@ REQUIRED_NODES = {
     "power_pole": {"wire_l", "wire_c", "wire_r"},
     "power_pole_transformer": {"wire_l", "wire_c", "wire_r"},
     "shark": {"root", "spine", "tail"},
+    "logging_truck": {"logging_truck_load", "logging_truck_wheel_RL2", "logging_truck_wheel_RL3"},
+    "atv": {"atv_wheel_FR", "atv_wheel_RR"},
 }
 # Lit faces the code switches on by name.
 REQUIRED_MATERIALS = {
+    "logging_truck": {"amber"},
+    "snowplough": {"siren_amber_glow"},
+    "wagon": {"wood"},
+    "rv": {"stripe_rv_brown", "stripe_rv_orange"},
     "traffic_signal_island": {"signal_red_glow", "signal_amber_glow", "signal_green_glow"},
     "lighthouse": {"lantern_glow"},
     "boat_cruiser": {"window_glow"},
@@ -257,7 +267,7 @@ def check_multi_root(path, gltf, kind, allowed_kinds=None):
         if kind == "prop":
             budget = PROP_BUDGET_OVERRIDE.get(name, budget)
         if kind == "vehicle":
-            budget = TWO_WHEELERS.get(name, budget)
+            budget = TWO_WHEELERS.get(name, VEHICLE_BUDGET.get(name, budget))
         flag = "" if tris <= budget else f"  (> {budget})"
         print(f"  {name:16s} {tris:5d} tris  {', '.join(sorted(mats))}{flag}")
         if tris > budget:
