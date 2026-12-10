@@ -194,15 +194,16 @@ const PARK_KERB: KerbSpot = { lane: 0, s: 0, x: 0, z: 0, heading: 0 };
 /**
  * pickParkingSpot on a map's roads: at the kerb of the street nearest
  * (px, pz), on a side picked at random, where there's room beside the lane
- * (a City-wide street: one lane each way, 15 m or more), clear of the
- * junctions.
+ * (a City-wide street: one lane each way, 15 m or more, not a causeway),
+ * clear of the junctions.
  */
 function graphParking(g: RoadGraph, px: number, pz: number, x: number, z: number, lo: number, hi: number, rand: () => number, avoid: readonly Avoid[], out: RoadSpot): RoadSpot | null {
   const h = g.nearest(px, pz, 40, PARK_HIT);
   const back = rand() < 0.5 ? 0 : 1;
   if (!h || h.node >= 0) return null;
   const E = g.edges[h.edge];
-  if (E.width < 15 || E.lanes !== 1 || E.oneway !== 0 || E.deck) return null;
+  // No kerb on a causeway (or a deck): nobody parks on a bridge.
+  if (E.width < 15 || E.lanes !== 1 || E.oneway !== 0 || E.deck || E.kind === 'causeway') return null;
   const lane = laneOf(h.edge, back);
   if (!g.drivable(lane)) return null;
   const s = back === 0 ? h.s : E.length - h.s;

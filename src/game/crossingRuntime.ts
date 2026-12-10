@@ -56,7 +56,9 @@ const OPEN_TIME = 0.9;
 /** Police come in off the bridge (not the station) this long after arriving, s, while the mist hides it or it's off screen. */
 const ENTRY_FOR = 24;
 /** Where they come in: these far from the road's end, a little in from the centreline (the lane in), m. Tried in turn: traffic turning at the end can block one. */
-const ENTRY_AT = [10, 24, 38] as const;
+const ENTRY_AT = [12, 18, 24, 30] as const;
+/** Not on top of the player (stopped on the bridge, or back toward the end): this far off at least, m. */
+const ENTRY_CLEAR = 22;
 /** The "finish the job" line once per approach, within this of the crossing, m. */
 const BUSY_NOTICE_AT = 70;
 
@@ -326,7 +328,9 @@ export class Crossing {
     const e = this.entries[this.nextEntry++ % this.entries.length];
     const v = d.view();
     const seen = e.x > v.minX - 8 && e.x < v.maxX + 8 && e.z > v.minZ - 8 && e.z < v.maxZ + 8;
-    d.heat.entry = seen && this.level < 0.35 ? null : e;
+    const p = d.player.driving ? d.player.driving.sim : d.player.ped;
+    const close = (p.x - e.x) * (p.x - e.x) + (p.z - e.z) * (p.z - e.z) < ENTRY_CLEAR * ENTRY_CLEAR;
+    d.heat.entry = close || (seen && this.level < 0.35) ? null : e;
   }
 }
 

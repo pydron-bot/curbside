@@ -63,9 +63,10 @@ CRED aren't in it: they're the shared save ([progression.md](progression.md)
   call: dispatch tracks you for the first seconds, the search circle on
   you) and, for 24 s while the mist hides it or it's off screen, units
   come in off the bridge behind you (`PoliceContext.entry`, set through
-  `Heat.entry`: 10, 24 or 38 m from the end in turn, as traffic turning
-  at the end can block one, rolling in at speed) instead of out of
-  the station.
+  `Heat.entry`: 12 to 30 m from the end in turn, as traffic (turning at
+  the end, or parked out of view by the sim LOD) can block one, rolling
+  in at speed; never within 22 m of you)
+  instead of out of the station.
 
 ## Map data
 

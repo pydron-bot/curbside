@@ -49,6 +49,20 @@ describe('pickParkingSpot', () => {
     }
     expect(found).toBeGreaterThan(100);
   });
+
+  it('never parks on the bridge off the east edge (a causeway: no kerb)', () => {
+    const rand = random(11);
+    const out: RoadSpot = { x: 0, z: 0, heading: 0 };
+    let found = 0;
+    for (let i = 0; i < 600; i++) {
+      const s = pickParkingSpot(640, 30, 0, 200, rand, [], out);
+      if (!s) continue;
+      found++;
+      // The paved square ends at ±530: past it is the bridge over the water.
+      expect(s.x).toBeLessThan(545);
+    }
+    expect(found).toBeGreaterThan(10);
+  });
 });
 
 describe('placeHospital', () => {
