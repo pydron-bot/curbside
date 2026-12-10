@@ -1592,6 +1592,22 @@ export function yelp(v: Voice): void {
   perc(g.gain, t, 0.7, 0.01, 0.07);
 }
 
+/**
+ * Animals bolting (Northridge's wildlife): a scatter of hoof beats on the
+ * ground, heavy and few for elk and moose, light and quick for deer; or a
+ * flurry of wings (the crows' take-off reuses throwWhoosh).
+ */
+export function hooves(v: Voice, heavy: boolean): void {
+  const n = heavy ? 5 : 7;
+  const gap = heavy ? 0.13 : 0.085;
+  for (let i = 0; i < n; i++) {
+    const at = v.t + i * gap * rnd(0.7, 1.3);
+    const k = 1 - i / (n + 2);
+    thump(v, at, heavy ? 120 : 190, heavy ? 55 : 90, 0.04, (heavy ? 0.5 : 0.32) * k, 0.03);
+    noiseHit(v, v.bank.brown, at, 'lowpass', heavy ? 600 : 1100, 0.8, 0.5 * k, 0.002, 0.025);
+  }
+}
+
 /** Far-off city life for the ambient bed: a car swishing past somewhere. */
 export function carPass(v: Voice): void {
   const t = v.t;

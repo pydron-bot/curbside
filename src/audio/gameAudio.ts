@@ -470,6 +470,15 @@ export class GameAudio {
     this.oneShot('ambient', { x, z }, FALLOFF.crash, 0.5, 0.2, sfx.gush);
   }
 
+  /** Northridge's wildlife: a thump as one's knocked over, hooves as a herd bolts (the owl's wings are silent). */
+  private onAnimal(e: EventOf<'animal'>): void {
+    if (e.kind === 'owl') return;
+    const big = e.kind === 'elk' || e.kind === 'moose' || e.kind === 'bear';
+    if (e.what === 'hit') return this.oneShot('body', e, FALLOFF.crash, big ? 0.9 : e.kind === 'rabbit' || e.kind === 'raccoon' ? 0.4 : 0.7, 0.15, sfx.bodyHit);
+    if (e.kind === 'rabbit' || e.kind === 'raccoon') return;
+    this.oneShot('ambient', e, FALLOFF.punch, big ? 0.55 : 0.45, 0.2, (v) => sfx.hooves(v, big));
+  }
+
   /** A gull crying at (x, z). */
   gullCry(x: number, z: number): void {
     this.oneShot('ambient', { x, z }, FALLOFF.horn, 0.35, 0.3, sfx.gullCry);
@@ -770,6 +779,8 @@ export class GameAudio {
         return; // read, not heard: the subtitle carries it
       case 'splash':
         return this.oneShot('ambient', e, FALLOFF.crash, e.car ? 0.9 : 0.4, 0.2, sfx.gush);
+      case 'animal':
+        return this.onAnimal(e);
       case 'shark':
         // A warning thud as the fin shows, a harder one as it turns in, then the bite.
         if (e.phase === 'bite') {

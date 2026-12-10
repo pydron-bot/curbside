@@ -224,6 +224,10 @@ import { crunchOf, gripOf, surfaceSampler } from './world/looseGround';
 import { useLooseGround } from './render/fxDriving';
 import { walkerShare } from './systems/countryWalkers';
 import { activeWalks } from './systems/crowd';
+import { WildlifeLife } from './game/wildlifeLife';
+import { WildlifeLook } from './render/wildlifeLook';
+import { crowSpots, habitatSampler, wildSpots } from './world/wildHabitat';
+import { Pigeons, usePigeonSpots } from './systems/pigeons';
 
 const app = document.getElementById('app')!;
 
@@ -342,8 +346,12 @@ const rampGrid = new StaticGrid(rampSolids(ramps));
 scene.add(new RampMesh(ramps, look).mesh);
 const stunts = new StuntTracker();
 expose('stunts', stunts);
+/** Northridge's wildlife lives here (world/wildHabitat.ts): the ground as habitats, the nearest road; null elsewhere. */
+const wildHabitat = ridgeWays ? habitatSampler(world.island.graph, world.field, walkersAt) : null;
+// On a mountain map the flocks are crows (crow.glb), warier, on the verges and fields as well as the town's pavements.
+if (wildHabitat) usePigeonSpots(crowSpots(wildHabitat, Pigeons.spots()));
 /** Pigeon flocks on plazas, parks and pavements that scatter at cars, runners and gunfire (one draw call). */
-const pigeons = new PigeonLook(scene, look, collision, events, mulberry32((Date.now() ^ 0x5eed) >>> 0));
+const pigeons = new PigeonLook(scene, look, collision, events, mulberry32((Date.now() ^ 0x5eed) >>> 0), publicUrl(ridgeWays ? 'assets/crow.glb' : 'assets/pigeon.glb'), ridgeWays ? 3 : 1);
 expose('pigeons', pigeons);
 /** Seagulls wheeling over the docks' shore (Low Key's piers) by day (one draw call while any is in view). */
 const gulls = new GullLook(scene, look, city.seed, world.gulls);
@@ -827,6 +835,29 @@ if (ridgeWays && walkersAt)
     const r = 18 + Math.random() * 30;
     audio.forestCall(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, night);
   });
+/** Northridge's deer, elk, moose, bear, raccoons, rabbits and owl (game/wildlifeLife.ts), in `things` (render/wildlifeLook.ts); null elsewhere. */
+const wildlife = wildHabitat
+  ? new WildlifeLife({
+      bus: events,
+      rand: mulberry32((Date.now() ^ 0xdee5) >>> 0),
+      habitat: wildHabitat,
+      spots: wildSpots(dressing.street.props),
+      blocked: (x, z, r) => collision.touches(x, z, r),
+      vehicles,
+      crowd: population.crowd,
+      player,
+      playing: () => !attract.active,
+      focus: () => (attract.active ? attract : player.position),
+      hour: () => look.time.hour,
+      night: () => worldUniforms.uNight.value,
+    })
+  : null;
+if (wildlife) {
+  const wildLook = new WildlifeLook(wildlife.wild, look.props);
+  look.addGlowSource((g, view) => wildLook.draw(g, view));
+  frameSystems.add('wildlife', 'sim', (dt, f) => wildlife.step(dt, f.view));
+}
+expose('wildlife', wildlife);
 mountRadioToast(document.body, audio);
 const streetLife = new StreetLife({
   vehicles,
@@ -1061,6 +1092,7 @@ function respawnPlayer() {
   breaches.reset();
   destruction.clear();
   cityLife.reset();
+  wildlife?.reset();
   maintainPopulation(true);
   // The run is over anyway: a good moment to pick up a waiting app update.
   updates.atSafePoint();
@@ -1214,6 +1246,7 @@ function simulate(dt: number) {
     addObstacle(c.agent.s.x, c.agent.s.z, pedObstacleWidth(c.agent));
   }
   cityLife.dogWalks.obstacles(addObstacle);
+  wildlife?.obstacles(addObstacle);
   prof.end(P_OBSTACLES);
 
   for (let i = 0; i < vehicles.length; i++) {

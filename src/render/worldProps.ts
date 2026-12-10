@@ -17,6 +17,7 @@ import { FOREST_FAR, FOREST_KINDS, UNDER_KINDS, type Forest } from '../world/for
 import { COUNTRY_LANDMARK_KINDS, COUNTRY_STREET_KINDS } from '../world/countryProps';
 import { worldUniforms } from './shaderLib';
 import { publicUrl } from '../core/paths';
+import { WILDLIFE_ROOTS } from './wildlifeLook';
 
 /** The rooftop kit's models by plan kind (chimneys and solar panels stay boxes in the city mesh). */
 const ROOF_MODEL: Partial<Record<RoofProp['kind'], string>> = {
@@ -188,6 +189,8 @@ export class WorldProps {
       'dog_stride',
       'umbrella',
       'dog_lead',
+      // Northridge's wildlife (forest.glb, §17.8; render/wildlifeLook.ts): no geometry on the other maps.
+      ...WILDLIFE_ROOTS,
     ],
     192,
   );

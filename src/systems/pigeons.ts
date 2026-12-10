@@ -151,7 +151,14 @@ export class Pigeons {
     private readonly rand: () => number,
     /** Share of spooked flocks that land again (the rest fly off for good). */
     private readonly returnShare = RETURN_SHARE,
+    /** How far off they're spooked, × the pigeons' (Northridge's crows are wary: they lift as you come). */
+    private readonly wary = 1,
   ) {}
+
+  /** The map's spots now (usePigeonSpots), so a map can wrap them. */
+  static spots(): ((x: number, z: number) => PigeonSpot | null) | null {
+    return spotFinder;
+  }
 
   /** Every bird alive (flock or leaving), for drawing. Fills `out` (cleared first). */
   collect(out: Pigeon[]): Pigeon[] {
@@ -184,9 +191,9 @@ export class Pigeons {
       for (const t of w.threats) {
         const d = len2(t.x - f.x, t.z - f.z);
         const scared =
-          (t.car && t.speed > CAR_SPOOK_SPEED && d < CAR_REACH) ||
-          (!t.car && t.speed > RUN_SPOOK_SPEED && d < RUN_REACH) ||
-          (t.player && d < WALK_UP);
+          (t.car && t.speed > CAR_SPOOK_SPEED && d < CAR_REACH * this.wary) ||
+          (!t.car && t.speed > RUN_SPOOK_SPEED && d < RUN_REACH * this.wary) ||
+          (t.player && d < WALK_UP * this.wary);
         if (scared) {
           this.spook(f, t.x, t.z);
           break;

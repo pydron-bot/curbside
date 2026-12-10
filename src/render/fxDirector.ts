@@ -158,6 +158,7 @@ export class FxDirector {
     bus.on('bulletHit', (e) => this.onBulletHit(e));
     bus.on('punch', (e) => this.onPunch(e));
     bus.on('pedDown', (e) => this.onPedDown(e));
+    bus.on('animal', (e) => e.what === 'hit' && this.onAnimalHit(e));
     bus.on('pickup', (e) => {
       const c = PICKUP_COLOUR[e.kind];
       this.d.effects.burst(e.x, e.z, c.r, c.g, c.b, Math.round(14 * this.d.effects.scale), 2.6);
@@ -483,6 +484,17 @@ export class FxDirector {
     } else {
       fx.puff(e.x, 1, e.z, 0.7, 0.2, 0.7, 0.18, 0, 0.2, 0, 0.35);
     }
+  }
+
+  /** An animal knocked over (Northridge's wildlife): a puff of dust where it goes down; the player's car feels a deer, more an elk. */
+  private onAnimalHit(e: EventOf<'animal'>): void {
+    const fx = this.d.effects;
+    const big = e.kind === 'elk' || e.kind === 'moose' || e.kind === 'bear';
+    const small = e.kind === 'rabbit' || e.kind === 'raccoon' || e.kind === 'owl';
+    fx.dustRing(e.x, e.z, Math.max(3, Math.round((small ? 4 : 8) * fx.scale)), small ? 0.25 : 0.6, small ? 1.6 : 2.6);
+    if (!this.playing || !e.byPlayer || small) return;
+    this.d.rig.addTrauma(big ? 0.3 : 0.16);
+    this.hitStop.hit(0.04, big ? 0.2 : 0.12);
   }
 
   private onPedDown(e: EventOf<'pedDown'>): void {

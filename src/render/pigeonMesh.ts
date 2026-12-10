@@ -92,13 +92,10 @@ export class PigeonLook {
     bus: EventBus,
     rand: () => number,
     url = publicUrl('assets/pigeon.glb'),
+    /** How warily they're spooked (Pigeons: Northridge's crows, from crow.glb, lift off as you come). */
+    wary = 1,
   ) {
-    this.flocks = new Pigeons(
-      {
-        blocked: (x, z, r) => grid.near(x, z, r).some((o) => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r),
-      },
-      rand,
-    );
+    this.flocks = new Pigeons({ blocked: (x, z, r) => grid.touches(x, z, r) }, rand, undefined, wary);
     this.uniforms = {
       uWingQ: { value: Array.from({ length: FLAP_SAMPLES * 2 }, () => new Vector4(0, 0, 0, 1)) },
       uRestQ: { value: [new Vector4(0, 0, 0, 1), new Vector4(0, 0, 0, 1)] },

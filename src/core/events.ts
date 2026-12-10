@@ -14,6 +14,7 @@ import type { StampId } from '../systems/stamps';
 import type { WantedReason } from '../systems/wanted';
 import type { WeaponKind } from '../systems/weapons';
 import type { PickupKind } from '../world/pickups';
+import type { AnimalKind } from '../systems/wildlife';
 
 export type GameEvent =
   /**
@@ -199,6 +200,13 @@ export type GameEvent =
   /** Low Key: the shark (systems/shark.ts) showed up, turned in to attack, or bit the swimmer. */
   | { type: 'shark'; x: number; z: number; phase: 'circling' | 'charge' | 'bite' }
   | { type: 'respawn' }
+  /**
+   * Northridge's wildlife (systems/wildlife.ts): an animal knocked over (by a
+   * car, a punch or a blast; `impact` the closing speed, m/s; it gets up and
+   * bolts), or a herd (a flock, the owl) bolting. Never a crime: nothing that
+   * raises heat listens.
+   */
+  | { type: 'animal'; what: 'hit' | 'flee'; kind: AnimalKind; x: number; z: number; impact: number; byPlayer: boolean }
   /** Something went into the sea (Low Key): a car off the shore, or someone wading out. */
   | { type: 'splash'; x: number; z: number; car: boolean; byPlayer: boolean }
   /**
