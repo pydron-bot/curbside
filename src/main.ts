@@ -415,8 +415,8 @@ function cityRoster(): IslanderRoster {
 }
 population.useRoster(islanders);
 expose('islanders', islanders);
-// Low Key's welcome sign (ui/welcomeSign.ts), up the first time a run starts on the island.
-const welcomeSign = !cityWays ? new WelcomeSign(document.body, WORLD_ENTRY.name, islanders.people.length) : null;
+// The map's welcome sign (ui/welcomeSign.ts), up the first time a run starts on it.
+const welcomeSign = !cityWays ? new WelcomeSign(document.body, WORLD_ENTRY.name, islanders.people.length, ridgeWays ? 'mountain' : 'beach') : null;
 expose('welcomeSign', welcomeSign);
 /** What the islanders remember of the player (game/islanderMemory.ts); loaded from the save once Progress is up. */
 const townMemory = islanders ? new IslanderMemory(islanders) : null;

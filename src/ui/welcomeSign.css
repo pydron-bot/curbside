@@ -225,6 +225,74 @@ body:not([data-scene='play']) #welcome-sign {
   box-shadow: 0 3px 8px rgb(0 0 0 / 0.5);
 }
 
+/* Northridge's: mountain dusk, peaks for the sun, firs for the palms, an amber tube. */
+.ws-mountain {
+  background: #10182e;
+  box-shadow:
+    0 0 0 2px #ffb02e,
+    0 0 18px rgb(255 176 46 / 0.5),
+    0 10px 30px rgb(0 0 0 / 0.55);
+}
+
+.ws-mountain .ws-sky {
+  background: linear-gradient(180deg, #10182e 0%, #2c3466 34%, #a8506a 60%, #ff9a4a 80%);
+}
+
+.ws-mountain .ws-sky svg {
+  bottom: 0;
+  width: 100%;
+  height: 62%;
+  opacity: 1;
+}
+
+.ws-mountain .ws-far {
+  fill: #3a3f6e;
+}
+
+.ws-mountain .ws-snow {
+  fill: #e8ecff;
+}
+
+.ws-mountain .ws-near {
+  fill: #1b2a2a;
+}
+
+.ws-mountain .ws-palm {
+  width: 17%;
+  fill: #0d1a16;
+}
+
+.ws-mountain .ws-palm.l {
+  left: -2%;
+}
+
+.ws-mountain .ws-palm.r {
+  right: -2%;
+}
+
+.ws-mountain .ws-name {
+  font-size: clamp(30px, 10vmin, 60px);
+}
+
+.ws-mountain .ws-name::before {
+  -webkit-text-stroke-color: #ffb02e;
+  filter: drop-shadow(0 0 0.08em #ffb02e);
+}
+
+.ws-mountain .ws-wave path {
+  stroke: #ffb02e;
+  filter: drop-shadow(0 0 3px rgb(255 176 46 / 0.8));
+}
+
+.ws-mountain .ws-tag i {
+  background: #7fe08a;
+  box-shadow: 0 0 6px #7fe08a;
+}
+
+.ws-mountain .ws-pop {
+  background: #2f5a34;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ws-board,
   #welcome-sign.in .ws-board,

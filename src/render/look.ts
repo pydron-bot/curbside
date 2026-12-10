@@ -171,7 +171,8 @@ export class Look {
     // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
     const decks = createIslandDecks(islandWorld.island);
     if (decks) root.add(decks.deck, decks.shadow);
-    const buildings = createIslandBuildings(islandWorld.island);
+    // A mountain map (a forest or rural grounds) builds like a mountain town.
+    const buildings = createIslandBuildings(islandWorld.island, islandWorld.forest !== null || islandWorld.field.rural !== null);
     root.add(buildings.root);
     root.add(createPowerLines(islandWorld.power));
     // A valley's mountains and gorges (world/relief.ts).

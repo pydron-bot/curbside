@@ -5,7 +5,9 @@
  * coordinates: doors and windows on the houses, glass shopfronts, the
  * motel's two floors of doors, the police station's blue band, plank decks; windows light up at night and
  * the signs turn to neon. Same lighting as the city's (lamps, sirens,
- * blasts, the see-through cut in the tilted view).
+ * blasts, the see-through cut in the tilted view). A country map (Northridge)
+ * wears a mountain town's look under UB_COUNTRY: log and plank siding, stone
+ * foundations and chimneys, porches under the eaves, false fronts on the shops.
  */
 import {
   BoxGeometry,
@@ -30,7 +32,11 @@ import { ROOFS, SIGNS, WALLS, type LotKind, type LowKeyIsland } from '../../worl
 import { DECK_TOP } from '../../world/islandWater';
 
 /** Facade kinds (aBox.x). */
-const KIND: Record<Exclude<LotKind, 'building'> | 'wood' | 'unit' | 'skylight', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8, hospital: 9, unit: 10, skylight: 11 };
+const KIND: Record<Exclude<LotKind, 'building'> | 'wood' | 'unit' | 'skylight' | 'front' | 'stone', number> = { house: 0, shop: 1, motel: 2, trailer: 3, boathouse: 4, lighthouse: 5, wood: 6, police: 7, fire: 8, hospital: 9, unit: 10, skylight: 11, front: 12, stone: 13 };
+/** A mountain town's paints, by the lot's wall index (white stays white: the police, the hospital). */
+const COUNTRY_WALLS: readonly string[] = ['#ece6d8', '#8e3b2e', '#5d6b4a', '#4e5d6e', '#c9a24a', '#efe9dc', '#7a5a40', '#a8584a', '#9aa38a', '#ffffff', '#b89a74', '#6f7f86'];
+/** How deep a country house's porch is, under the front eaves. */
+const PORCH = 1.8;
 /** Flat-roofed lots, which get rooftop units. */
 const FLAT: ReadonlySet<LotKind> = new Set(['shop', 'motel', 'police', 'hospital']);
 const ROW_PX = 112;
@@ -44,7 +50,8 @@ export interface IslandBuildings {
   drawGlows(g: GlowSprites, view: Rect): void;
 }
 
-export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
+/** `country`: a mountain town's look (Northridge). */
+export function createIslandBuildings(island: LowKeyIsland, country = false): IslandBuildings {
   const root = new Object3D();
   root.name = 'island-buildings';
   const m = new Matrix4();
@@ -65,13 +72,32 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
   for (const l of island.lots) {
     // Models (world/islandDressing.ts): the lighthouse, the firehouse. City buildings: world/cityMesh.ts.
     if (l.kind === 'lighthouse' || l.kind === 'fire' || l.kind === 'building' || l.style) continue;
-    const wall = WALLS[l.wall];
+    const wall = (country ? COUNTRY_WALLS : WALLS)[l.wall];
     const roof = ROOFS[l.roof];
-    boxes.push({ x: l.x, y: 0, z: l.z, rot: l.rot, w: l.w, h: l.h, d: l.d, kind: KIND[l.kind], seed: l.seed, wall, roof });
+    const c = Math.cos(l.rot), sn = Math.sin(l.rot);
+    /** A box at (u across, v forward) in the lot's frame. */
+    const part = (u: number, v: number, y: number, w: number, h: number, d: number, kind: number, paint = wall) =>
+      boxes.push({ x: l.x + c * u + sn * v, y, z: l.z - sn * u + c * v, rot: l.rot, w, h, d, kind, seed: l.seed, wall: paint, roof });
+    const porch = country && l.kind === 'house' && l.d >= 7 && frac(l.seed * 5.3) < 0.65;
+    if (porch) {
+      // The walls step back; the porch sits under the front eaves: a plank deck, posts at the corners.
+      part(0, -PORCH / 2, 0, l.w, l.h, l.d - PORCH, KIND.house);
+      part(0, l.d / 2 - PORCH / 2, 0, l.w - 0.6, 0.35, PORCH, KIND.wood, '#8a6a4c');
+      for (const u of [-(l.w / 2 - 0.5), l.w / 2 - 0.5, -0.9, 0.9]) part(u, l.d / 2 - 0.2, 0.35, 0.18, l.h - 0.35, 0.18, KIND.wood, '#efe6d6');
+    } else boxes.push({ x: l.x, y: 0, z: l.z, rot: l.rot, w: l.w, h: l.h, d: l.d, kind: KIND[l.kind], seed: l.seed, wall, roof });
+    if (country && l.kind === 'house' && frac(l.seed * 3.7) < 0.7) {
+      // A stone chimney up one side wall, over the ridge's height.
+      const end = frac(l.seed * 9.1) < 0.5 ? -1 : 1;
+      part(end * (l.w / 2 + 0.25), -l.d * 0.12, 0, 1.0, l.h + 2.9 + l.seed, 0.9, KIND.stone, '#8d8a84');
+    }
+    if (country && l.kind === 'shop' && l.sign >= 0) {
+      // A false front: the facade carried up past the flat roof, the name painted across it on the roof's board.
+      part(0, l.d / 2 - 0.12, l.h - 0.3, l.w + 0.3, 1.7, 0.24, KIND.front);
+    }
     if (l.kind === 'house') {
       // Some hipped (the ends slope at the sides' pitch, up to a pyramid), some with solar panels on the front.
       const hip = frac(l.seed * 7.13 + 0.3) < 0.45 ? Math.min(0.5, (l.d + 0.7) / 2 / (l.w + 0.7)) : 0;
-      const solar = frac(l.seed * 13.7) < 0.22 ? 1 : 0;
+      const solar = !country && frac(l.seed * 13.7) < 0.22 ? 1 : 0;
       gables.push({ x: l.x, y: l.h, z: l.z, rot: l.rot, w: l.w + 0.7, h: 1.6 + l.seed * 1.0, d: l.d + 0.7, kind: 0, seed: l.seed, wall, roof, hip, solar });
     }
     if (FLAT.has(l.kind)) rooftop(l.x, l.z, l.rot, l.w, l.d, l.h, l.seed, l.kind === 'hospital');
@@ -150,12 +176,12 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
 
   const box = new BoxGeometry(1, 1, 1);
   box.translate(0, 0.5, 0);
-  const walls = instanced(box, boxes, wallMaterial());
+  const walls = instanced(box, boxes, wallMaterial(country));
   walls.castShadow = walls.receiveShadow = true;
   walls.name = 'island-walls';
   root.add(walls);
 
-  const roofs = instanced(gableGeometry(), gables, roofMaterial());
+  const roofs = instanced(gableGeometry(), gables, roofMaterial(country));
   roofs.castShadow = roofs.receiveShadow = true;
   roofs.name = 'island-roofs';
   root.add(roofs);
@@ -236,6 +262,17 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
 }
 
 const frac = (v: number) => v - Math.floor(v);
+
+/** Round logs 0.3 m a course, pale chinking between, each log its own brown; the ends darker at the corners. */
+const LOGS_GLSL = /* glsl */ `
+vec3 logs(float y, float seed) {
+  float f = fract(y / 0.3);
+  float row = floor(y / 0.3);
+  vec3 wood = vec3(0.5, 0.33, 0.2) * (0.82 + 0.3 * ubHash(vec2(row, seed * 53.0)));
+  vec3 c = wood * (0.62 + 0.45 * sin(f * 3.1416));
+  return mix(c, vec3(0.78, 0.74, 0.64), step(f, 0.07));
+}
+`;
 
 /**
  * A gable roof's prism: ridge along local x at y = 1, eaves at z = ±0.5, y = 0. The vertex shader pulls the
@@ -333,8 +370,9 @@ ${UB_SEE_THROUGH}
 
 const LIT = `totalEmissiveRadiance += diffuseColor.rgb * (ubStreetLight(vWorldI, vNormI) + ubSirenWash(vWorldI, vNormI) + ubBlastFlash(vWorldI, vNormI));`;
 
-function wallMaterial(): MeshLambertMaterial {
+function wallMaterial(country: boolean): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ color: '#ffffff' });
+  if (country) mat.defines = { UB_COUNTRY: '' };
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     boxVertex(shader);
@@ -349,12 +387,13 @@ function wallMaterial(): MeshLambertMaterial {
     );
     shader.fragmentShader = after(shader.fragmentShader, '#include <emissivemap_fragment>', `totalEmissiveRadiance += facadeGlow;\n${LIT}`);
   };
-  mat.customProgramCacheKey = () => 'curbside-island-walls' + seeThroughKey();
+  mat.customProgramCacheKey = () => 'curbside-island-walls' + (country ? '-country' : '') + seeThroughKey();
   return mat;
 }
 
-function roofMaterial(): MeshLambertMaterial {
+function roofMaterial(country: boolean): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ color: '#ffffff' });
+  if (country) mat.defines = { UB_COUNTRY: '' };
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     boxVertex(shader);
@@ -371,7 +410,7 @@ function roofMaterial(): MeshLambertMaterial {
     );
     shader.fragmentShader = after(shader.fragmentShader, '#include <emissivemap_fragment>', LIT);
   };
-  mat.customProgramCacheKey = () => 'curbside-island-roofs' + seeThroughKey();
+  mat.customProgramCacheKey = () => 'curbside-island-roofs' + (country ? '-country' : '') + seeThroughKey();
   return mat;
 }
 
@@ -381,6 +420,7 @@ function roofMaterial(): MeshLambertMaterial {
  * drip edge at the eaves, solar panels on some fronts; a gable end in the walls' siding with a vent.
  */
 const ROOF_GLSL = /* glsl */ `
+${LOGS_GLSL}
 vec3 roof(vec3 wall) {
   float hip = vBox.z;
   bool end_ = abs(vLocalN.x) > 0.5;
@@ -389,6 +429,9 @@ vec3 roof(vec3 wall) {
     // Gable end: lap siding, an attic vent under the apex, the eave's shade along the top.
     float zm = vLocal.z * vSize.z;
     vec3 c = wall * 0.95 * (1.0 - 0.1 * smoothstep(0.82, 1.0, fract(vWorldI.y / 0.2)));
+    #ifdef UB_COUNTRY
+    if (fract(vBox.y * 37.0) < 0.45) c = logs(vWorldI.y, vBox.y);
+    #endif
     float vent = step(abs(zm), 0.32) * step(abs(hm - vSize.y * 0.5), 0.2);
     c = mix(c, wall * 0.45 * (0.7 + 0.3 * step(0.5, fract(hm / 0.08))), vent);
     float slopeEdge = (0.5 - abs(vLocal.z)) * vSize.z - (vLocal.y * 0.5) * vSize.z;
@@ -494,6 +537,7 @@ function signMaterial(atlas: CanvasTexture, rows: number): MeshLambertMaterial {
  * ±0.5, y 0..1; vSize: metres). The front is local +z.
  */
 const FACADE_GLSL = /* glsl */ `
+${LOGS_GLSL}
 float winHash(vec2 p) { return ubHash(p + floor(vBox.y * 997.0)); }
 
 /** A window pane at facade coords (u across, v up, m): 1 inside, frame darkens the edge. */
@@ -523,6 +567,14 @@ void addWindow(float u, float v, float cu, float cv, float hw, float hh, float b
 
 /** One of five Keys colours (teal, navy, green, coral, yellow), or the roof's, by hash. */
 vec3 accent(float hsh) {
+  #ifdef UB_COUNTRY
+  // A mountain town's: barn red, forest green, navy, mustard, or the roof's.
+  if (hsh < 0.22) return vec3(0.5, 0.14, 0.1);
+  if (hsh < 0.42) return vec3(0.14, 0.26, 0.17);
+  if (hsh < 0.58) return vec3(0.13, 0.17, 0.28);
+  if (hsh < 0.7) return vec3(0.7, 0.52, 0.18);
+  return vRoofC * 0.85;
+  #endif
   if (hsh < 0.18) return vec3(0.1, 0.42, 0.45);
   if (hsh < 0.34) return vec3(0.14, 0.2, 0.36);
   if (hsh < 0.5) return vec3(0.17, 0.33, 0.22);
@@ -560,6 +612,26 @@ vec3 facade(vec3 wall, inout vec3 glow) {
   float kind = vBox.x;
   vec3 n = vLocalN;
   float h = vLocal.y * vSize.y;
+  if (kind > 12.5) {
+    // Stone (a chimney): rough courses, a dark flue on top.
+    vec2 q = vec2((abs(n.x) > 0.5 ? vLocal.z * vSize.z : vLocal.x * vSize.x), h);
+    float row = floor(q.y / 0.32);
+    float st = ubHash(vec2(floor(q.x / 0.42 + row * 0.5), row));
+    vec3 c = wall * (0.78 + 0.3 * st);
+    c *= 1.0 - 0.35 * max(step(0.86, fract(q.y / 0.32)), step(fract(q.x / 0.42 + row * 0.5), 0.07));
+    if (n.y > 0.5) c = mix(c, vec3(0.05), step(length(vLocal.xz * vSize.xz), 0.25));
+    return c;
+  }
+  if (kind > 11.5) {
+    // A false front: planks up the face, a cornice along the top, trim at the ends; plain boards behind.
+    if (abs(n.y) > 0.5) return wall * 0.8;
+    float width = abs(n.z) > 0.5 ? vSize.x : vSize.z;
+    float u = vLocal.x * width;
+    vec3 c = wall * (0.9 + 0.1 * ubHash(vec2(floor(u / 0.3), 2.0))) * (1.0 - 0.18 * step(fract(u / 0.3), 0.06));
+    if (n.z < 0.5) return c * 0.8;
+    c = mix(c, vec3(0.93, 0.9, 0.84), max(step(vSize.y - 0.28, h), step(width * 0.5 - 0.16, abs(u))));
+    return c * (1.0 - 0.3 * step(abs(h - vSize.y + 0.33), 0.04));
+  }
   if (kind > 9.5) return rooftopUnit(n, h);
   // Roof tops (flat roofs).
   if (n.y > 0.5) {
@@ -620,6 +692,12 @@ vec3 facade(vec3 wall, inout vec3 glow) {
     // House: siding (lap boards, board and batten, or shingles), corner boards, a frieze under the eaves,
     // lattice over the crawl space; a door in the middle of the front, shuttered windows either side, windows round the sides.
     float sid = fract(seed * 37.0);
+    #ifdef UB_COUNTRY
+    // Half the houses are log cabins; the rest board and batten or shingles below.
+    if (sid < 0.45) c = logs(vWorldI.y, seed);
+    else if (sid < 0.6) sid = 0.7;
+    if (sid < 0.45) {} else
+    #endif
     if (sid < 0.6) {
       float f = fract(v / 0.2);
       c *= (0.96 + 0.04 * f) * (1.0 - 0.13 * smoothstep(0.8, 1.0, f));
@@ -635,8 +713,14 @@ vec3 facade(vec3 wall, inout vec3 glow) {
     c *= 1.0 - 0.18 * smoothstep(vSize.y - 0.7, vSize.y - 0.2, v);
     c = mix(c, trim, max(step(half_ - 0.14, abs(u)), step(vSize.y - 0.2, v)));
     if (v < 0.45) {
+      #ifdef UB_COUNTRY
+      // A fieldstone footing.
+      float st = ubHash(floor(vec2(u / 0.5 + step(0.22, v) * 0.5, v / 0.22)));
+      c = vec3(0.5, 0.49, 0.46) * (0.75 + 0.35 * st) * (1.0 - 0.3 * step(fract(v / 0.22), 0.12));
+      #else
       float lat = max(step(fract((u + v) / 0.2), 0.25), step(fract((u - v) / 0.2), 0.25));
       c = mix(vec3(0.07, 0.07, 0.07), trim * 0.8, max(lat, step(0.38, v)));
+      #endif
     }
     if (front) {
       door = pane(u, v, 0.0, 1.1, 0.48, 1.05);
@@ -651,7 +735,13 @@ vec3 facade(vec3 wall, inout vec3 glow) {
     }
   } else if (kind < 1.5 || (kind > 3.5 && kind < 4.5)) {
     // Shop / boathouse: stucco, a cornice; a glass front between pillars, a door, a band for the awning.
+    #ifdef UB_COUNTRY
+    // Board and batten, not stucco.
+    float bb = abs(fract(u / 0.5) - 0.5) * 0.5;
+    c *= (0.92 + 0.08 * ubHash(vec2(floor(u / 0.5), 4.0))) * (1.0 + 0.06 * step(bb, 0.03) - 0.08 * step(0.03, bb) * step(bb, 0.05));
+    #else
     c *= 0.95 + 0.08 * ubNoise(vec2(u, v) * 5.0);
+    #endif
     c = mix(c, trim, step(vSize.y - 0.4, v));
     c *= 1.0 - 0.2 * step(abs(v - vSize.y + 0.44), 0.04);
     if (front) {

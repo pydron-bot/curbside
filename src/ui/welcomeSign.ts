@@ -3,7 +3,8 @@
  * the island's head count, a tagline) that slams in over the road the first
  * time a run starts on the island, then drifts off. The Curbside wordmark's
  * slanted black type and neon outline, in beach colours. Once a page load:
- * quitting to the title and back doesn't bring it again.
+ * quitting to the title and back doesn't bring it again. Northridge's is the
+ * same board at mountain dusk: peaks for the sun, firs for the palms.
  */
 import './welcomeSign.css';
 
@@ -31,6 +32,24 @@ const SUN =
 const WAVE =
   '<svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5 Q7.5 0 15 5 T30 5 T45 5 T60 5 T75 5 T90 5 T105 5 T120 5" /></svg>';
 
+/** Peaks against the dusk, snow on the tops (viewBox 0 0 100 50). */
+const PEAKS =
+  '<svg viewBox="0 0 100 50" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+  '<path class="ws-far" d="M0 50 L0 30 L14 18 L24 26 L38 8 L52 24 L62 14 L76 28 L88 16 L100 26 L100 50 Z" />' +
+  '<path class="ws-snow" d="M33.5 14 L38 8 L42.6 14.4 L40 13 L38 15 L36 13 Z M58.6 18.4 L62 14 L65.4 18 L63 17 L61 18.6 Z M84.8 19.6 L88 16 L91 19 L89 18.4 L87 19.8 Z" />' +
+  '<path class="ws-near" d="M0 50 L0 40 L10 34 L22 42 L34 30 L48 40 L60 32 L74 42 L86 34 L100 40 L100 50 Z" /></svg>';
+
+/** A fir's silhouette (viewBox 0 0 60 100). */
+const FIR =
+  '<svg viewBox="0 0 60 100" aria-hidden="true"><path d="M30 0 L44 26 L37 26 L50 50 L41 50 L56 78 L34 78 L34 100 L26 100 L26 78 L4 78 L19 50 L10 50 L23 26 L16 26 Z" /></svg>';
+
+/** The ridge line under the name. */
+const RIDGE =
+  '<svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 L12 4 L20 7 L34 1 L46 7 L58 3 L70 8 L84 2 L96 6 L108 3 L120 8" /></svg>';
+
+/** The look of a map's sign: Low Key's beach or Northridge's mountains. */
+export type WelcomeStyle = 'beach' | 'mountain';
+
 export class WelcomeSign {
   private readonly el: HTMLElement;
   private shown = false;
@@ -38,18 +57,19 @@ export class WelcomeSign {
   private goneTimer = 0;
 
   /** `name`: the map's (LOW KEY); `people`: its head count, for the POP. plate. */
-  constructor(parent: HTMLElement, name: string, people: number) {
+  constructor(parent: HTMLElement, name: string, people: number, style: WelcomeStyle = 'beach') {
     const el = document.createElement('div');
     el.id = 'welcome-sign';
     el.hidden = true;
     el.setAttribute('role', 'status');
+    const hills = style === 'mountain';
     el.innerHTML =
-      `<div class="ws-board"><div class="ws-sky">${SUN}<i class="ws-sea"></i></div>` +
-      `<span class="ws-palm l">${PALM}</span><span class="ws-palm r">${PALM}</span>` +
+      `<div class="ws-board${hills ? ' ws-mountain' : ''}"><div class="ws-sky">${hills ? PEAKS : `${SUN}<i class="ws-sea"></i>`}</div>` +
+      `<span class="ws-palm l">${hills ? FIR : PALM}</span><span class="ws-palm r">${hills ? FIR : PALM}</span>` +
       '<small class="ws-welcome">WELCOME TO</small>' +
       `<b class="ws-name" data-text="${name}">${name}</b>` +
-      `<i class="ws-wave">${WAVE}</i>` +
-      '<span class="ws-tag">SUN <i></i> SAND <i></i> NO QUESTIONS ASKED</span>' +
+      `<i class="ws-wave">${hills ? RIDGE : WAVE}</i>` +
+      `<span class="ws-tag">${hills ? 'FIRS <i></i> FOG <i></i> NO QUESTIONS ASKED' : 'SUN <i></i> SAND <i></i> NO QUESTIONS ASKED'}</span>` +
       `<span class="ws-pop">POP. ${people.toLocaleString('en-US')}</span></div>`;
     parent.append(el);
     this.el = el;
