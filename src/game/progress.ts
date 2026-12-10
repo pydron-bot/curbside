@@ -48,6 +48,7 @@ export class Progress {
   readonly data: SaveData;
   private readonly listeners: Array<(c: CashChange) => void> = [];
   private dirty = false;
+  private stopped = false;
   private saveIn = SAVE_EVERY;
 
   constructor(
@@ -161,9 +162,14 @@ export class Progress {
     if (this.dirty) this.flush();
   }
 
+  /** Write nothing more (MY MAPS deleted this map's progress while it's being played). */
+  stopSaving(): void {
+    this.stopped = true;
+  }
+
   /** Write the save now if anything changed. */
   flush(): void {
-    if (!this.dirty) return;
+    if (!this.dirty || this.stopped) return;
     this.dirty = false;
     if (this.store === null) return;
     storeSave(this.data, this.store);

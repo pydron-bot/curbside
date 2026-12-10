@@ -196,7 +196,8 @@ it (testlake) plays free roam with lifts, deliveries and Borrowed Blues.
 Each part turns its mode on where it's there (progressDirector.ts): a
 safehouse the shop, an `exports` bay the export lists, a `yard` the tow
 side job's delivery, payphones and jobs the missions, a gate job the side
-modes' lock. Taxi fares and the Chaos Run are the grid's (stage 5).
+modes' lock. Taxi fares and the Chaos Run need no content: they run on
+any map with a road anyone drives, and count toward its 100%.
 
 ```json
 "places":    [{"id":"safehouse","x":-40,"z":30,"snap":"pavement","role":"safehouse"},
@@ -269,4 +270,7 @@ modes' lock. Taxi fares and the Chaos Run are the grid's (stage 5).
 Low Key's save key is `curbside.save.lowkey`, the map's id (`lowkey`).
 Keys for other map files follow `curbside.save.<id>` (stage 2 onwards). A
 player's map kept on this device plays as the world `custom:<id>`, its
-save `curbside.save.custom:<id>` ([map-editor.md](map-editor.md)).
+save `curbside.save.custom:<id>` ([map-editor.md](map-editor.md)); MY
+MAPS on the title keeps them ([ui.md](ui.md) *MY MAPS*: a deleted map's
+progress can stay, and comes back with the map imported under the same
+id).

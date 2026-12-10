@@ -54,13 +54,13 @@ import type { Vehicle } from './population';
 import { Progress, bustFine, hospitalBill } from './progress';
 import { ChainBank, chainLive } from './progressBank';
 import { pruneSave } from './progressSave';
-import { TAXI_GOAL, completion } from './progressStats';
+import { PART_NAMES, TAXI_GOAL, completion, completionBreakdown, roadParts, type CompletionTotals } from './progressStats';
 import { OPENING_JOB, SIDE_MODES, pastOpening, sideModesOpen, stillToCome, titleOffer, type TitleOffer } from './opening';
 import { OpeningMode } from './modes/openingMode';
 import { len2 } from '../core/len';
 import { settings } from '../core/settings';
 import { content } from './content';
-import { GRAPH_WORLD } from '../world/mapChoice';
+import { GRAPH_WORLD, WORLD_ENTRY } from '../world/mapChoice';
 import { worldMap } from '../world/worldMap';
 
 /** Stand on the safehouse door this long to open the shop, s. */
@@ -105,8 +105,8 @@ export class ProgressDirector implements ModeCtx {
   /** CRED, LEVEL UP and the perks' effects. */
   readonly cred: CredKeeper;
   private readonly modes: Mode[];
-  /** The City: taxi fares and the Chaos Run count toward its 100% (they run on every map; elsewhere they're extras). */
-  private readonly cityExtras = !GRAPH_WORLD || worldMap()?.id === 'city';
+  /** Taxi fares and the Chaos Run: on any map with roads, and then they count toward its 100% (its own save). */
+  private readonly roadModes = roadParts(GRAPH_WORLD ? worldMap() : null);
   private readonly props: ProgressProps;
   private readonly bank = new ChainBank();
   private readonly results: ResultsCard;
@@ -566,17 +566,8 @@ export class ProgressDirector implements ModeCtx {
     const st = s.stats;
     const n = (v: number) => fmt(Math.round(v));
     const story = this.hasStory();
-    const done = story
-      ? completion(s, {
-          missions: this.missions.jobsIn('main').map((m) => m.id),
-          frenzies: ACTIVE_FRENZIES.length,
-          packages: PACKAGE_COUNT,
-          races: RACES.map((r) => r.id),
-          exportOrders: this.exports.docks ? ORDERS_PER_LIST : 0,
-          taxi: this.cityExtras,
-          chaosRun: this.cityExtras,
-        })
-      : null;
+    const totals = this.completionTotals();
+    const done = story ? completion(s, totals) : null;
     // Locked side modes aren't listed as things to do yet: STILL TO COME says when they open.
     const side = sideModesOpen(s);
     const sideOnly = <T>(rows: T[]): T[] => (side ? rows : []);
@@ -586,15 +577,15 @@ export class ProgressDirector implements ModeCtx {
       cash: p.cash,
       sections: [
         ...(toCome ? [{ title: 'STILL TO COME', ...toCome }] : []),
-        ...(story ? [this.storySection(side)] : []),
+        ...(story ? [this.storySection(side), this.completionSection(totals)] : []),
         this.credSection(),
         {
           title: 'BEST',
           rows: [
-            ...sideOnly([{ label: 'Chaos Run', value: n(p.best(CHAOS_RUN_ID)), medal: p.medal(CHAOS_RUN_ID) }]),
+            ...sideOnly(this.roadModes.chaosRun ? [{ label: 'Chaos Run', value: n(p.best(CHAOS_RUN_ID)), medal: p.medal(CHAOS_RUN_ID) }] : []),
             { label: 'Free roam run', value: n(p.best('free')) },
             ...sideOnly(RACES.map((r) => ({ label: r.name, value: s.raceTimes[r.id] !== undefined ? formatRaceTime(s.raceTimes[r.id]) : '—', medal: p.medal(r.id) }))),
-            ...sideOnly([{ label: 'Best taxi streak', value: `${s.taxi.bestStreak}` }]),
+            ...sideOnly(this.roadModes.taxi ? [{ label: 'Best taxi streak', value: `${s.taxi.bestStreak}` }] : []),
           ],
         },
         {
@@ -622,9 +613,30 @@ export class ProgressDirector implements ModeCtx {
     };
   }
 
+  /** What this map has to complete (its content, and taxi fares and the Chaos Run where it has roads). */
+  private completionTotals(): CompletionTotals {
+    return {
+      missions: this.missions.jobsIn('main').map((m) => m.id),
+      frenzies: ACTIVE_FRENZIES.length,
+      packages: PACKAGE_COUNT,
+      races: RACES.map((r) => r.id),
+      exportOrders: this.exports.docks ? ORDERS_PER_LIST : 0,
+      taxi: this.roadModes.taxi,
+      chaosRun: this.roadModes.chaosRun,
+    };
+  }
+
+  /** PROGRESS: what counts toward this map's 100%, each part's share and how far it is. */
+  private completionSection(t: CompletionTotals): StatsModel['sections'][number] {
+    return {
+      title: `${WORLD_ENTRY.name}: TOWARD 100%`,
+      rows: completionBreakdown(this.progress.data, t).map((r) => ({ label: `${PART_NAMES[r.part]} · ${Math.round(r.share * 100)}%`, value: `${Math.floor(r.done * 100)}%`, bar: r.done })),
+    };
+  }
+
   /** Has the map content PROGRESS counts (a story, activities, collectibles)? */
   private hasStory(): boolean {
-    return this.cityExtras || this.missions.missions.length > 0 || ACTIVE_FRENZIES.length > 0 || PACKAGE_COUNT > 0 || RACES.length > 0 || this.exports.docks !== null;
+    return this.roadModes.taxi || this.roadModes.chaosRun || this.missions.missions.length > 0 || ACTIVE_FRENZIES.length > 0 || PACKAGE_COUNT > 0 || RACES.length > 0 || this.exports.docks !== null;
   }
 
   /** PROGRESS's story and activities: the parts the map has. */
@@ -654,7 +666,7 @@ export class ProgressDirector implements ModeCtx {
         ...(PACKAGE_COUNT ? [{ label: 'Hidden packages', value: `${s.packages.length}/${PACKAGE_COUNT}`, bar: s.packages.length / PACKAGE_COUNT }] : []),
         ...sideOnly([
           ...(RACES.length ? [{ label: 'Races with a medal', value: `${medalRaces}/${RACES.length}`, bar: medalRaces / RACES.length }] : []),
-          { label: 'Taxi fares', value: `${st.fares}`, bar: st.fares / TAXI_GOAL },
+          ...(this.roadModes.taxi ? [{ label: 'Taxi fares', value: `${st.fares}`, bar: st.fares / TAXI_GOAL }] : []),
           ...(this.exports.docks ? [{ label: 'Cars exported', value: `${st.exportsDelivered}`, bar: s.exports.lists > 0 ? 1 : s.exports.done.length / ORDERS_PER_LIST }] : []),
         ]),
       ],
@@ -679,7 +691,7 @@ export class ProgressDirector implements ModeCtx {
   /** The title shows the career: cash, and the Chaos Run's best and medal (once the side modes are open). */
   private refreshTitle(): void {
     const title = this.deps.frontDoor.title;
-    if (this.offer.sideModes) title.addMode(this.chaosTitleMode());
+    if (this.offer.sideModes && this.roadModes.chaosRun) title.addMode(this.chaosTitleMode());
     else title.removeMode(this.chaos.titleMode.id);
     const cash = this.progress.cash;
     this.titleCash.hidden = cash <= 0;

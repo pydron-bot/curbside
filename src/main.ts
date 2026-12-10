@@ -146,6 +146,8 @@ import { AttractHighlights } from './game/attractHighlights';
 import { storyScenes } from './game/sceneStarter';
 import { dominoAward } from './systems/mess';
 import { FrontDoor } from './ui/frontDoor';
+import { finePointer, mountMyMaps } from './ui/myMaps';
+import { listCustomMaps } from './world/customMaps';
 import { addDiagnosticsButton, Diagnostics } from './ui/diagnostics';
 import { blockBrowserGestures } from './ui/gestures';
 import { Haptics } from './ui/haptics';
@@ -2123,7 +2125,7 @@ if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
 const onCity = WORLD === 'city';
 frontDoor.title.addEntry(
   onCity ? 'LOW KEY' : 'THE CITY',
-  onCity ? 'To the island' : 'To the mainland',
+  onCity ? 'To the island' : WORLD === 'lowkey' ? 'To the mainland' : 'Back to the city',
   'sun',
   'title-world',
   () => switchWorld(onCity ? 'lowkey' : 'city'),
@@ -2156,6 +2158,24 @@ const progress = new ProgressDirector({
   enterTitle: () => enterTitle(),
 });
 expose('progress', progress);
+// MY MAPS on the title: the player's maps kept here (play, rename, export, delete, import); after the cold open, or once there are some.
+const myMaps = mountMyMaps(
+  frontDoor.title,
+  frontDoor,
+  {
+    audio,
+    world: WORLD,
+    switchTo: (w) => (progress.progress.flush(), switchWorld(w)),
+    playHere: () => frontDoor.play(),
+    openEditor: (closed) => void openMapEditor(closed),
+    editorHere: finePointer,
+    forgetSave: () => progress.progress.stopSaving(),
+    showFocus: () => input.lastDevice !== 'touch',
+  },
+  () => progress.offer.extras || listCustomMaps().length > 0,
+);
+/** MY MAPS: open() (resolves the sheet: kept(), importText(text, name)), sheet (null until first opened). */
+expose('myMaps', myMaps);
 events.on('draggedOut', (e) => progress.notice(e.stolen ? 'DRAGGED OUT · CAR STOLEN' : 'DRAGGED OUT', 'lost'));
 // The townsfolk remember the player across sessions (SaveData.town; each map saves apart).
 if (townMemory) {
@@ -2422,12 +2442,16 @@ const loadGraphEditor = (): Promise<GraphEditor> =>
       hud.score.notice("MAP EDITOR DIDN'T LOAD", 'progress');
       throw err;
     }));
-async function openMapEditor(): Promise<void> {
+async function openMapEditor(closed?: () => void): Promise<void> {
   const editor = await loadGraphEditor().catch(() => null);
   if (!editor || editor.isOpen) return;
-  if (!paused) setPaused(true);
+  // In play the run waits; over the title (MY MAPS) the attract city carries on behind it.
+  if (!paused && !frontDoor.inTitle) setPaused(true);
   frontDoor.openPanel(editor);
-  editor.open(() => frontDoor.closePanel(editor));
+  editor.open(() => {
+    frontDoor.closePanel(editor);
+    closed?.();
+  });
 }
 // LOOK panel (TEST → LOOK): sliders over the look, down one edge of live play (ui/lookPanel.ts, render/lookTuning.ts).
 let lookStore: Storage | null = null;

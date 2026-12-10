@@ -224,9 +224,20 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   the NEON MILE teleport's spot (the area's middle). On the build, heap
   after GC ~60 MB against main's 47 (the map engine's baked fields and
   textures, the paving, the City's file in the bundle); SwiftShader frame
-  ~16% slower at 1280×720 (the paving is a second pass over the roads). **Ask the owner**
-  whether taxi fares and the Chaos Run should count toward Low Key's 100%
-  (they run there now; they count on the City only).
+  ~16% slower at 1280×720 (the paving is a second pass over the roads).
+  **0.66.0**, stage 6: MY MAPS
+  on the title ([ui.md](systems/ui.md) *MY MAPS*): the maps kept on this
+  device with PLAY, RENAME, EXPORT (a phone shares the file), DELETE (its
+  progress kept or deleted too) and IMPORT (a file picked, or dropped on
+  a desktop; the reader's reasons listed; a taken id replaced or kept
+  both), on the phone too, MAP EDITOR from it on a desktop. The owner
+  answered: taxi fares and the Chaos Run count toward each map's own 100%
+  wherever they run (Low Key, the test lake, player maps), and PROGRESS
+  lists what counts on this map ([progression.md](systems/progression.md)
+  *Completion per map*). **Ask the owner** whether MY MAPS should show
+  before the cold open on the City (now: after it, or once a map is kept),
+  and whether PLAY should go straight into a run after the reload (now: the
+  map's title, so the first tap unlocks sound on iOS).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro

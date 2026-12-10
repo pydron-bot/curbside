@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.66.0',
+    date: '2026-12-10',
+    title: 'My Maps',
+    notes: [
+      'MY MAPS on the title screen lists the maps kept on this device: play, rename, export or delete them. IMPORT a map file someone shared (or drop it on the window on a computer); a broken file tells you what\'s wrong with it.',
+      'Maps are made in the MAP EDITOR on a computer; on a phone you can import and play them.',
+      'Taxi fares and the Chaos Run now count towards 100% on every map, Low Key and your own maps included. Each map keeps its own progress, and PROGRESS shows what counts on the map you\'re on.',
+    ],
+  },
+  {
     version: '0.65.0',
     date: '2026-12-10',
     title: 'One City',
