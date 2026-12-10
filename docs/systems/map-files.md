@@ -3,8 +3,7 @@
 A map as one JSON file: what an author decides is stored, what the game
 works out from it is derived at load. Plan and stages:
 [../MAP_FORMAT.md](../MAP_FORMAT.md). Low Key ships as
-`src/world/maps/lowkey.json`; the City is still generated (stage 5), its
-content in `src/world/maps/cityContent.json` (the same `content` schema).
+`src/world/maps/lowkey.json`, The City as `src/world/maps/city.json`.
 
 ## The format (`world/mapFile.ts`, version 1)
 
@@ -124,21 +123,19 @@ mattress or two); tests that count rare scatter look over a few seeds.
 
 ## The City's file and map cities
 
-`maps/city-graph.json` (map id `city`) is the grid City written out once by
-`tools/maps/cityExport.mjs` (stage 5): every junction a node (signals where
-the grid had them, stop signs elsewhere), every road an edge 16 m wide with
+`maps/city.json` (map id `city`) is the old grid City written out once
+(stage 5, 0.65; the exporter and the generator are gone since): every
+junction a node (signals where the grid had them, stop signs elsewhere), every road an edge 16 m wide with
 a lane each way (the ring road `major`), every building a lot with a
 `style` (its district; civic lots `police` and `hospital` turned to face
 their street) at its exact footprint, height and roof box, the open blocks
 as `park`, `plaza`, `carpark` and `waste` surfaces over one `paved`
 square, the districts as areas, the street furniture (café umbrellas and
 vending machines with their colours, the food carts) as props, the spray
-shops as `places.sprays`, the six parked cars and the City's content
-(`cityContent.json`, snapped). So the buildings' plans, shop signs and
-people are the grid's, and a save from the grid City (packages by index,
-story, unlocks, City memory: its roster signature) carries over
-unchanged. Change it in the map editor now; the exporter needs the grid
-generator and goes with it.
+shops as `places.sprays`, the six parked cars and the City's content. So
+the buildings' plans, shop signs and people are the grid's, and a save
+from the grid City (packages by index, story, unlocks, City memory: its
+roster signature) carries over unchanged. Change it in the map editor.
 
 What makes a map a city (any map can have them):
 
@@ -151,7 +148,7 @@ What makes a map a city (any map can have them):
   building plans: roof kit, shopfronts, awnings, neon, the breaches.
 - **Urban grounds** (`paved`, `park`, `plaza`, `carpark`, `waste`): the
   island ground's `URBAN` variant draws them with the City's lot shaders
-  (`render/island/cityLotGlsl.ts`, shared with the grid ground) and the
+  (`render/island/cityLotGlsl.ts`) and the
   buildings' contact shadows; the field keeps the zone per cell, with the
   area's paving and district, so the sidewalks take their district's
   paving; cells the paving covers whole (`pavedCells`) aren't drawn at
@@ -167,7 +164,7 @@ What makes a map a city (any map can have them):
   crossings 8.8–11.3 m and stop lines 11.9 m off a 16 m junction's middle
   (the box's edge plus 0.8 m; `crosswalks.ts`, so walkers and drivers
   agree), no edge lines, the City's asphalt and paint
-  (`render/roadMarksGlsl.ts`, shared with the grid ground: patches,
+  (`render/roadMarksGlsl.ts`: patches,
   manholes, oil, trenches, tar snakes; a quarter of crossings in the
   district's colours), lane arrows for the ways the lane can go
   (`laneLegend`: about 72% of arriving lanes, a word on every other one,
@@ -183,7 +180,7 @@ What makes a map a city (any map can have them):
   shelters first (`islandStops.ts`; on city streets the equal lanes in a
   shuffled order, and a stop's bay never in road works), the content's landmarks
   (`landmarkProps.ts` `placeMapLandmarks`: export bay, safehouse door,
-  payphones, race gantries), and the features the grid had alone: smoke's
+  payphones, race gantries), smoke's
   wrong turns (`RoadGraph.stepAway`), delivery and job-car routing on the
   lanes, stingers across the road, fleeing suspects along it, the TEST
   teleports (`testSpots.ts`: the nearest point of the sidewalks; between
@@ -228,8 +225,7 @@ any map with a road anyone drives, and count toward its 100%.
   it in its frame, for anything in a job and for places (the City's yard
   follows the export bay; Vex stands by it). Graph maps snap at load
   (world/contentSnap.ts `graphSnap`, off causeways and decks, clear of the
-  junction discs); the grid City has no snapper: its points are written
-  where they go.
+  junction discs).
 - **Races and routes** are point lists: race checkpoints go on the nearest
   drivable road's centreline, the start in the lane `RACE_GRID_BACK` short
   of the first, facing on; legs are measured by road (`distancesTo`), and

@@ -61,8 +61,8 @@ in-view harness and a 5-star soak ([HISTORY.md](../HISTORY.md), *V2 in-view numb
   6.9 m from the centreline: 1 m clear of the lane, so traffic and
   pull-overs pass; 14–50 m before a junction, a car length apart), or,
   45% of picks with a car park in range, nose-in in a car park's painted
-  bays (`carParkBays`: half the plazas, the same blocks and bays
-  `world/ground.ts` paints, via the shared `lotRolls`). Clear of landmarks,
+  bays (`carParkBays`: the map's car park grounds, the bays its ground
+  paints). Clear of landmarks,
   spray bays, ramps, the bus shelters' bays, the hospital and the spawn corner. A
   `parked` car counts apart from abandoned cars and wrecks (its own cap,
   on top of the idle cap) and is recycled like any other once far off;

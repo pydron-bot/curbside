@@ -43,8 +43,7 @@ bystander pointing you out resets it too; a misdirection adds to it.
 on the road; from 3★ half the cars are police SUVs; SWAT trucks from 4★,
 220 HP), arriving one at a time. Every unit pulls out of the police
 station (`stationSpawnPoint`: on the road at its door, the near lane,
-rolling at 8 m/s; `spawnAiAt` in traffic.ts works on the grid and the
-graph), so the response is slower the further you are from it; it waits
+rolling at 8 m/s; `spawnAiAt` in traffic.ts), so the response is slower the further you are from it; it waits
 while another car stands in the way (`occupied`), and a unit only
 recycles once it is both 210 m from the last sighting and further from it
 than the station is (+60 m), so one driving out isn't swapped straight

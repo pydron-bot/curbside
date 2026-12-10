@@ -5,31 +5,17 @@ own, as on Low Key, rather than a door on the pavement with the cruisers at
 the kerb and a red cross painted by the hospital's. The fire station (a
 firehouse on an open block, `placeFireStation`) was already one.
 
-## Placement (`world/civic.ts`)
+## Placement (the map file)
 
-`buildCity(seed, edits)` is `generateCity` then `carveCivic`; the grid
-world uses it. Tests
-and anything that only reads the grid may still call `generateCity`.
-
-- `placeStation` and `placeHospital` pick the doors as before (map edits
-  move them). `carve` takes the biggest building fronting that door's
-  pavement (front 0.3–5 m behind the door, its middle within 18 m along,
-  front ≥ 9 m, depth ≥ 16 m), sets its front back by `CIVIC_RECESS` (8 m)
-  for a forecourt, drops a `roofBox` that no longer fits, and marks it
-  (`Building.civic`: `'police' | 'hospital'`, `Building.front`: the side
-  index, 0 −z, 1 +x, 2 +z, 3 −x).
-- The door moves to the middle of that front, on the pavement. Bays go
-  nose-in across the forecourt either side of a 2.4 m walkway at a 3.2 m
-  pitch: four cruisers, two ambulances. `city.station` and `city.hospital`
-  carry the door and bays; `placeStation` and `placeHospital` return those
-  from then on, and `stationBays` / `CityLife.maintainBays` fill them like
-  Low Key's.
-- No building fits (a heavily edited map): the door and the kerb bays stay
-  as before. Low Key (no blocks) places its own (`world/lowKey.ts`
-  `takeStations`); `carveCivic` leaves it alone.
-- Pure and deterministic, no draws from the seed's streams: everything else
-  generates as before. The buildings changing changes the City roster's
-  signature (`game/citizens.ts`), so City memory resets once on 0.49.0.
+The City's station and hospital are civic lots in its map file (kinds
+`police` and `hospital`, written from the grid generator's carving: the
+biggest building fronting the door's pavement, its front set back 8 m for
+a forecourt), with the doors and bays as places; `buildIslandWorld` puts
+them in `city.station` and `city.hospital` (`Building.civic`,
+`Building.front`), which `placeStation` and `placeHospital` return, and
+`stationBays` / `CityLife.maintainBays` fill the bays (four cruisers, two
+ambulances, nose-in either side of a walkway). Low Key's are its own
+(`world/lowKey.ts` `takeStations`).
 
 ## Look (`world/cityMesh.ts`, `world/buildingPlans.ts`)
 

@@ -41,120 +41,39 @@ and every new program is compiled behind the current frame.
   (every frame for the moving ones), and lights from those at night
   instead of `ubStreetLight`'s walk of eight lamps per fragment. Every lamp
   left out is out of reach, so it's the same light at a quarter of the
-  terms (`tests/lampList.test.ts` checks it against the lattice); lamps
-  stand 16 m apart and never at a corner, so every street prop qualifies,
-  and anything bigger that more lamps reach walks the lattice as before.
+  terms; anything bigger that more lamps reach walks the lamp table as
+  before.
   Same program per family (a per-instance branch, no switch mid-play);
   rubble uses a `lampList` variant of the city's prop material, one more
   program compiled at start-up. The fx debris boxes were already on plain
   Lambert with no lamp light.
-- **City size** (`world/city.ts`, W3-A groundwork; `docs/W3A_CITY.md`):
-  the shipped city is 16 × 16 blocks, the *core*. `?city=24` or
-  `?city=32` in the URL (`CURBSIDE_CITY` under Node) builds a ring of
-  blocks round it, and the core comes out block for block the same: it's
-  generated first from the seed's stream, the ring from its own, and
-  hand-placed spots are written in core blocks (`core()`,
-  `pavement`). A trial size saves under `curbside.save.city24`.
-- **Map edits** (`world/mapEdits.ts`, W3-D
-  groundwork; `docs/W3D_MAP.md`): the owner's edits to the generated city
-  live in `src/world/maps/city.json` (bundled; empty today), read by
-  `parseMapEdits` (never throws, reports what it drops) and applied by
-  `generateCity(seed, edits)`: a block's kind (buildings, park, plaza, car
-  park, empty lot: waste ground with junk, a broken line of bollards and
-  no carts or buskers), a district repaint (same footprints, the new
-  district for `districtOf`/`districtAt` everywhere), a building style
-  (another district's look for its buildings and pavement, `Block.style`,
-  the district kept for the game) and a variant reroll, in core blocks. An edited block is rebuilt from its own stream, so other blocks
-  don't move. The dressing is placed block by block from
-  streams keyed by core block (`keyedStream`), and the building plans and
-  shopfront furniture by where each building stands (`buildingStream`), so
-  an edit moves nothing outside its own block (`tests/mapLocality.test.ts`)
-  and the core's furniture is the same at any city size.
-  The rest of version 2 is live too. **Roads**: `generateCity` installs
-  the closures and one-ways (`world/roadRules.ts`, like `paintDistricts`)
-  and `roads.ts` `canLeave` reads them, so every router keeps them
-  (traffic's turns and spawns, `turnToward`/`routeToward` for pursuits,
-  jobs and buses, street races, kerb and scene spots; a car knocked onto a
-  closed road drives off it); no road works, bus stops or roadblocks on a
-  closed road or a one-way's empty lane; road-works barriers and barrels
-  across both ends of a closed road (knockable: the player isn't bound);
-  the radar hatches closed roads and arrows one-ways. **Spots**:
-  `placeSafehouse`, `placePayphones`, `placeFrenzyTokens`, `placeHangouts`,
-  `placeCityRamps` (ids `ramp-<n>`) and `placePackages` (`pkg-<n>`) apply
-  moves, turns and removals (`world/spotEdits.ts`), defaulting to
-  `ACTIVE_MAP`; the dressing reads `city.edits`. A spot entry with `add`
-  adds a new ramp, kicker, gang hangout or package (`addedSpots`). **Props**:
-  `placeStreetProps` removes a generated prop of the edit's kind within
-  `PROP_MATCH` (its room stays claimed) and adds props last
-  (`propEditable`: not lamps or traffic lights) (`tests/mapEditsApply.test.ts`).
-- **The grid City's editor** (W3-D, rounds 1–3: blocks, roads, spots,
-  props, story spots, landmarks, streets; VIEW IN 3D's live rebuild) went
-  with stage 5: The City plays from its map file and edits in the graph
-  editor ([map-editor.md](map-editor.md)). Its design notes are in
-  `docs/W3D_MAP.md`; the grid generator still reads `city.json`'s edits
-  until the grid code goes.
-- **Streets** (map edits round 3; `docs/W3D_MAP.md` *Round 3: streets*): a
-  road entry `{ "a", "b", "pedestrian": true }` paves it over (no traffic:
-  `RoadRules` shuts both lanes, so every router keeps off; bollards across
-  both ends, planters, benches, bins and café tables down the middle from
-  a stream of its own; people stroll down it, `crowd.ts strollCorner`; the
-  ground draws the district's paving with a drainage channel; the end
-  junctions lose that arm's signal poles, and their lights if fewer than
-  three roads are left). `"removed": true` makes it land: the blocks either
-  side merge (`world/blockMerge.ts planMerges`: whole rectangles only, never
-  the outer ring; the rest play as closed and the checks say why), taking
-  the north-west block's kind, district and look (`Block.merge`,
-  `mergedAway`, `blockSpan`), filled from a stream of their own so the rest
-  of the city is unchanged. The ground reads a per-block road map
-  (`uRoadMap`, skipped by a uniform with no street edits); the lamps along
-  a removed road go, posts and light (`uDarkLamps`, 8 merges)
-  (`removeRoad`, `restoreRoad`; `tests/mapStreets.test.ts`).
-- **Placement** (`world/streetProps.ts`, `world/landmarkProps.ts`,
-  `world/dressing.ts`; pure, tested, from the city seed): street lamps
-  with the arm over the road (the analytic night lighting follows the new
-  head); traffic lights on 70% of the inner junctions; furniture per block
-  side by district, in ten slots 3 m apart (hydrants, benches, bins,
-  bollards, newspaper boxes, mailboxes, parking meters, planters, bike
-  racks, recycling bins, now and then an abandoned shopping cart or a
-  stray traffic barrel; about 3.8 a side downtown, 3.0 in the arts
-  quarter, 2.7 in the old town, 2.1 in the suburbs, 1.6 in the
-  industrial quarter, up from 2.6–1.1), payphones, dumpsters at alley mouths,
-  bollards round plazas, park trees by district (round, tall, palms);
-  rooftop kit fitted to the building plans (AC units, vents, water tanks,
-  dishes, stair huts, antennas with a blinking tip; the huts' tar-grey and
-  the tanks' weathered-board tops read from above); spray booths with
-  their mouth to the street (the roof opens while you're inside), the
-  export bay, the police sign and the safehouse door on their walls (both
-  lamps glow at night), the fire station (`placeFireStation`: the open
-  block nearest [9, 5] that isn't built up, merged, a fountain plaza or
-  within 12 m of a spray bay or the station, its 13 × 11 m firehouse and
-  9 m apron clear of obstacles; the door on the pavement, `fire_station`
-  model, bollards kept off the apron; on the shipped map the car park
-  south-west of the spawn), the station's cruiser bays (in its forecourt
-  since 0.49.0, [city-stations.md](city-stations.md); at the kerb either
-  side of its door where no building fits; furniture kept out of them), race-start gantries with barriers and cones, ramp
-  and kicker models. Against the shopfronts (`world/frontages.ts`, from
-  the building plans): café tables with umbrellas outside shops with no
-  awning (an awning would hide them; most in the old town and the arts
-  quarter), vending machines (four colours, the instance tint) and ATMs at
-  the ends of shop windows. Nothing lands on a pickup, a payphone, a race
-  start, the station or the safehouse door, in a bay's mouth, or on
-  anything placed before it (a bucketed room check, `world/kerbs.ts`
-  `Placer`); kerb things stay a metre off the line people walk down,
-  wall things a person's width.
-- **Lived-in clutter** (`world/clutter.ts`, `world/islandClutter.ts`,
-  tested in `tests/clutter.test.ts`; 0.54.0): sixteen small props.glb
-  models in the `street` family (no draw added; `CLUTTER_KINDS`), placed
-  after all the other furniture from streams of their own (per block, per
-  building, per dumpster), so nothing that was there moves and a map edit
-  stays in its block. City: shrubs and flowering bushes in clumps on the
-  parks' grass (`onParkGrass` mirrors ground.ts's park shader: off the
-  gravel ring, the diagonals, the flower bed and a court; out from under
-  the canopies), clipped hedges on some park edges with a gap mid-side,
-  big pots on the corners of 60% of open plazas, pairs of pots beside
-  some shopfronts (none industrial), bin bags and boxes beside the alley
-  dumpsters, pallets, boxes and bags on the waste lots (about 1,100 props
-  in all). Low Key (`clutterIsland`, after the bus stops, clear of every
+- **The City** is a map file (`src/world/maps/city.json`: world id `city`,
+  saves under `curbside.save`) played on the map engine like Low Key. It
+  was written once from the old grid generator (stage 5, 0.65), so its
+  buildings, props, lamps and lights are where the generator put them;
+  the generator, its map edits and its editor were removed after 0.66
+  (`docs/HISTORY.md`). A few looks and lookups still read its 64 m
+  lattice (`world/city.ts` `BLOCK_SIZE`, `BLOCKS_PER_SIDE`): steam vents
+  (`world/steamVents.ts`), neon on wet roads (`render/neonReflect.ts`),
+  building interiors (`world/buildingPlans.ts` `interiorAt`) and
+  `districtOf` for a map with no areas.
+- **Placement** (`world/islandWorld.ts`, `world/islandDressing.ts`,
+  `world/landmarkProps.ts` `placeMapLandmarks`; pure, tested): a map's
+  street props are its file's (lamps with the arm over the road, traffic
+  lights, furniture, payphones, dumpsters, trees) plus what's derived at
+  load: Low Key's dressing, the landmarks (spray booths with their mouth to
+  the street, the export bay, the police sign and the safehouse door, the
+  firehouse, race-start gantries with barriers and cones, ramp and kicker
+  models), road works and bus stops. Nothing derived lands on a pickup, a
+  payphone, a race start, the station or the safehouse door, in a bay's
+  mouth, or on anything placed before it (a bucketed room check,
+  `world/kerbs.ts` `Placer`).
+- **Lived-in clutter** (`world/islandClutter.ts`, tested in
+  `tests/clutter.test.ts`; 0.54.0): sixteen small props.glb models in the
+  `street` family (no draw added; `CLUTTER_KINDS`), placed after all the
+  other furniture from streams of their own. The City's (shrubs on the
+  parks' grass, hedges, pots, bin bags and boxes by the dumpsters, junk
+  on the waste lots) are props in its map file. Low Key (`clutterIsland`, after the bus stops, clear of every
   prop, pickup, parked car, cart and building box, the rotated `obb`
   where there is one, and of the roads' sidewalks segment by segment):
   front planting and palmettos in the yards, pots at doors, bikes,
@@ -170,12 +89,9 @@ and every new program is compiled behind the current frame.
   never draws; the clutter test checks.
   Signs and ornaments (seven more kinds, also `CLUTTER_KINDS`): a
   `stop_sign` on the right kerb of each road into a junction without
-  lights where three or more roads meet, facing the cars (City:
-  `world/streetSigns.ts`, `SIGNAL_BACK` back from the middle, through the
-  placer after the furniture; Low Key: 1 m before each lane's end, off the
-  carriageways), and one `street_sign` name post per junction with
-  lights (a hashed corner in the City; the far kerb of the first lane in
-  on Low Key). The stop sign's plate and the yard sign lean back so the
+  lights where three or more roads meet, facing the cars (Low Key: 1 m
+  before each lane's end, off the carriageways; the City's are in its
+  map file), and one `street_sign` name post per junction with lights. The stop sign's plate and the yard sign lean back so the
   overhead camera sees their faces. Low Key's yards add a `mailbox_post`
   (in a tint from `MAILBOXES`) beside the driveway's mouth at 90% of
   houses and 70% of trailers (by the path if there's no driveway), and
@@ -184,18 +100,16 @@ and every new program is compiled behind the current frame.
   Litter and junk (0.57.0, six more kinds, `JUNK` in `check_assets.py`):
   `tyres`, `mattress`, `milk_crates` (tinted, `CRATES`), `old_sofa`
   (tinted, `SOFAS`), `old_fridge` and `loose_litter` (cans, a cup, a
-  bottle, a packet, paper; drawn only, not knockable). City: on the waste
-  lots (`JUNK`), past a dumpster's bags 55% of the time (`PAST_BAGS`;
-  past the bags, past the boxes, or in front or behind, whichever is
-  clear), and litter by 18% of bins and 35% of bus shelters (`litter`,
-  a stream per bin). Low Key (`junk`, its own stream after everything
+  bottle, a packet, paper; drawn only, not knockable). Low Key (`junk`, its own stream after everything
   else): tyres, sofas and fridges in trailer yards (30 / 16 / 8%; a few
   houses), a mattress or fridge out at the kerb, crates and litter behind
   shops and motels, crates round the boathouses, litter by 15% of the
   beach umbrellas.
-- **Road works** (`world/roadworks.ts`): 18 sites round the city, each
+- **Road works** (`world/roadworks.ts` `placeGraphRoadworks`,
+  `tests/graphRoadworks.test.ts`): sites on two-way streets with a lane
+  each way and room at the kerb (16 m, the City's), 0.75 a km, each
   closing the strip of road between the kerb and a traffic lane for 20–26
-  m of a block: a ROAD WORK A-frame facing the traffic, a taper of four
+  m: a ROAD WORK A-frame facing the traffic, a taper of four
   cones out from the kerb, traffic barrels every 3 m (their lamps blink in
   a run along the line) with plastic barriers between them, two cones
   closing the far end, and behind them a mix of a trench and its spoil,
@@ -203,28 +117,19 @@ and every new program is compiled behind the current frame.
   stand `WORKS_EDGE` (5.95 m) from the centreline and a lane's traffic
   keeps to 4 ± 1.33 m (a bus), so traffic drives past without changing
   lanes; a driver pulling over for a siren stays in its lane along a
-  closed kerb (`SignalView.kerbWorks`, set from `TrafficSignals.setRoadworks`
-  in `main.ts`). Sites stay 18–46 m into a block (clear of the junctions
-  and of a right-turning bus's swing), off race legs, the spawn corner, the
-  ramps' run-ups and every car a mission parks at the kerb, and off the
-  outer ring. `tests/roadworks.test.ts` drives a car and a bus past every
-  site, straight on, turning in from either side and pulling over for a
-  siren: nothing knocked, nothing hit. `dressing.street.roadworks`:
-  `{ ix, iz, dir, from, to, area }` (the lane, as `roads.ts` names it, how
-  far along it the site runs, the closed strip as a world rect). On a
-  map's roads (`placeGraphRoadworks`, `tests/graphRoadworks.test.ts`) the
-  same sites (`planSite`, `laySite`) go on two-way streets with a lane
-  each way and room at the kerb (16 m: the City's), 0.75 a km, `lane`
-  set and `ix`/`iz` NaN; `GraphSignals.kerbWorks` keeps a driver pulling
-  over for a siren in its lane there.
-- **Food carts and bus stops** (`world/streetStops.ts`): hot dog carts,
-  coffee carts and fruit stands on the kerb line serving the pavement
-  (about a third of downtown's block sides; a few in the arts quarter and
-  the old town) and just inside the parks and open plazas (not the car
-  parks); 86 bus shelters on the building side of the pavement, open to
-  the road, beside lanes with no works (most downtown and in the suburbs;
-  one where Deacon Pike waits in Maple Flats). For people code (queues, a
-  bus that stops), pure and the same every game:
+  closed kerb (`GraphSignals.kerbWorks`, set from `setRoadworks` at
+  boot). Sites keep clear of the junctions. `tests/roadworks.test.ts`
+  drives a car and a bus past every site, straight on, turning in from
+  either side and pulling over for a siren: nothing knocked, nothing hit.
+  `dressing.street.roadworks`: `{ lane, from, to, area }` (the lane, how
+  far along it the site runs, the closed strip as a world rect).
+- **Food carts and bus stops** (types in `world/streetStops.ts`; a map's
+  from its file, `world/islandStops.ts` and `world/islandSpots.ts`): hot
+  dog carts, coffee carts and fruit stands on the kerb line serving the
+  pavement and just inside the parks and plazas; bus shelters on the
+  building side of the pavement, open to the road, beside lanes with no
+  works (one where Deacon Pike waits in Maple Flats). For people code
+  (queues, a bus that stops), pure and the same every game:
   - `dressing.street.vendors: VendorSpot[]` — `{ kind ('food_cart_hotdog'
     | 'food_cart_coffee' | 'fruit_stand'), x, z, heading` (the serving
     side's facing, vehicle convention)`, serveX, serveZ` (where the first
@@ -237,8 +142,8 @@ and every new program is compiled behind the current frame.
   - `dressing.street.busStops: BusStop[]` — `{ x, z, heading` (the shelter,
     facing the road)`, waitX, waitZ` (in front of it under the roof's edge,
     clear of the walking line)`, stopX, stopZ, stopHeading` (where a bus
-    pulls in, by the kerb beside it)`, dir, ix, iz }` (its lane, travelling
-    `dir` toward junction (ix, iz)).
+    pulls in, by the kerb beside it)`, lane, laneS }` (its lane and how far
+    along it).
 - **Stand-ins** (`render/propStandIns.ts`): props.glb has had models for all
   twenty round-2 kinds since 0.13.0 (10–120 tris each), so these now only
   draw for a kind the GLB lacks; each is a few boxes (five faces each, no bottom)
@@ -281,9 +186,7 @@ and every new program is compiled behind the current frame.
   its head is put out of the street light in every shader by a uniform
   (`setLampsOut`, `uOutLamps`: 8 heads, the lying lamps nearest the view
   past that; nothing compiles, and the check only runs for lamps in reach
-  while any is out), on both the city's lattice and Low Key's table, and in
-  the city its halo is squashed in its chunk's glow mesh
-  (`CityMesh.setLampHalo`). A traffic light's lens glows go out
+  while any is out). A traffic light's lens glows go out
   (`WorldProps.setSignalDown`); its junction's cycle runs on for traffic.
   Back up like the knockables: 60 s on, once the view is clear of it lying
   (15 m margin), or on a fresh run (`Poles.reset`); the map editor's live
@@ -402,12 +305,12 @@ and every new program is compiled behind the current frame.
   24–46); programs 22 → 23 (the rubble variant), none compiled after
   start-up. Screenshots at the same spots, day and night, match to a few
   stray shadow-edge pixels; rubble and car parts drawn from their lamp
-  lists and forced onto the lattice in the same frame match exactly.
+  lists and forced onto the lamp table in the same frame match exactly.
 
-`dressCity(city, pickups, ramps)` → `{ street, landmarks, solids,
-knockables, poles }` is the one call `main.ts` makes before building the
+`world.dressing` (`buildIslandWorld`: `{ street, landmarks, solids,
+knockables, poles }`) is what `main.ts` reads before building the
 collision grid; `look.props` (`WorldProps`) is the renderer side:
 `setLandmarks`, `knock(id)` / `restore(id)`, `setSignalDown(id, down)`, `begin(view, …)` / `end()`,
 and the `things` / `debris` families other presenters add to per frame
-(`addMatrix`, `add`). `TrafficSignals` (`main.ts: signals`) is passed to
-`driveAi` and to the renderer.
+(`addMatrix`, `add`). `GraphSignals` (`main.ts: signals`, from
+`useGraphWorld`) drives the lights for traffic and the renderer.

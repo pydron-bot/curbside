@@ -173,11 +173,10 @@ are `src/game/modes/*Mode.ts`.
   60 s, SMASH ×12 in 50 s, a ×8 COMBO in 45 s. They count the same bus events
   as the score. $1,000 the first time (the gem turns gold), $150 a replay.
 - **Hidden packages** (`modes/packages.ts`, `packageMode.ts`): 40 green
-  parcels at fixed places (`PACKAGE_SPOTS`, worked out once by
-  `generatePackages` from the unedited core city): about half deep in
-  alleys (with a straight person-wide way out to the street), the rest in
-  park interiors and plaza corners, at least 20 m apart and in every
-  quarter. Fixed so a map edit never moves them and the save, which keeps
+  parcels at fixed places (`PACKAGE_SPOTS`, worked out once by the old
+  grid generator): about half deep in alleys, the rest in park interiors
+  and plaza corners, at least 20 m apart and in every quarter. Fixed so
+  the save, which keeps
   found ones by index, stays right; the map edits can move, remove or add
   them (`pkg-<index>`, `placePackages`). $100 each, "PACKAGES 12/40";
   every tenth is a perk: a pistol every life, banked chains +25%, an SMG

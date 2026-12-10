@@ -55,10 +55,10 @@ the first time it comes into view.
 - **Surfaces.** `shaderLib.ts` holds the shared uniforms (`uTime`,
   `uNight`, and `uWetness`, which the weather in `fxWeather.ts` drives)
   and GLSL (integer hash, noise, anti-aliased lines, and `ubStreetLight`,
-  which lights ground, walls, cars and people from the lamp layout in
-  `world/streetLamps.ts` analytically).
-  `world/ground.ts` draws the whole ground in one shader that follows the
-  city constants exactly; `world/cityMesh.ts` draws buildings, roofs,
+  which lights ground, walls, cars and people from the map's lamp table,
+  `world/lampField.ts`).
+  `render/island/islandGround.ts` and `islandPaving.ts` draw the ground
+  and roads from the map; `world/cityMesh.ts` draws buildings, roofs,
   rooftop props, awnings, neon, lamps and trees; `world/districts.ts` and
   `world/buildingPlans.ts` (pure, tested) decide districts, heights,
   palettes, roof types, props and shopfronts.
@@ -69,8 +69,8 @@ the first time it comes into view.
     pipe runs, skylights (faintly lit at night), drains, paver paths, a
     safety rail on tall downtown roofs and crates, clear of the props, the
     pool deck and the roof sign.
-  - *Road legends* (`render/roadMarksGlsl.ts` gWord / gArrow, shared by the
-    grid ground and a map's city streets: map-files.md *City streets*): lane arrows (straight,
+  - *Road legends* (`render/roadMarksGlsl.ts` gWord / gArrow, on a map's
+    city streets: map-files.md *City streets*): lane arrows (straight,
     turns, combos) and the odd STOP / SLOW / BUS / ONLY / XING on each
     junction approach, stretched along the lane and reading from the
     driver's seat (so southbound ones are upside down on screen), plus oil
@@ -101,7 +101,7 @@ the first time it comes into view.
     in the night `glows`. A negative `aGlow` makes a tube stutter now and
     then (propMaterial). Tube emission sits at the night bloom threshold,
     or desktop bloom washes whole buildings.
-  - *Wet-look roads* (`ground.ts`): at night the road darkens a little and
+  - *Wet-look roads* (`render/island/islandPaving.ts`): at night the road darkens a little and
     gets damp patches (`gSheen`, most along the gutters) that take a share
     of the lamp light and mirror each lamp head as a warm streak toward the
     viewer (`gLampGlints`: the head mirrored under the ground, seen from
@@ -128,10 +128,6 @@ the first time it comes into view.
     - *Siren wash* (`shaderLib` `ubSirenWash`): up to four light bars near
       the view (`uSirens`, fed by `CarBatch.flush`) light buildings and the
       road on the cars' strobe, over ~20 m.
-    - *String lights* (`world/stringLights.ts`, pure and tested): two
-      strings on about half the road segments between arts blocks, building
-      line to building line, sagging over the buses and clear of the lamps;
-      wire, bulbs and halos in the city mesh's existing batches.
     - *Animated neon*: `BuildingPlan.roofNeon.sign.anim` (`NEON_ANIM`:
       steady, cycle, chase, sweep) and `chase` on some arts edge tubes,
       packed into `aGlow` as 100 × mode + brightness (`neonGlow`), read back
@@ -173,8 +169,8 @@ the first time it comes into view.
     - *Sun glints* (`ubGlint`, `uSunDir`): car paint and glass, metal roof
       panels and skylights, pool ripples; walls get none (vertical glass
       can't send a high sun up to a camera above).
-    - *Street art by district*: crossings (`ground.ts` `gDistrict` from the
-      block texture), roof murals (arts), logos (downtown), seven-segment bay
+    - *Street art by district*: crossings (a quarter in the district's
+      colours, `roadMarksGlsl.ts`), roof murals (arts), logos (downtown), seven-segment bay
       numbers (docks), basketball courts. Toned down in 0.26.0: about one
       crossing in four (hashed per crossing), weathered toward white; murals
       on one flat arts roof in nine, faded; fewer, fainter logos and bay
@@ -190,9 +186,8 @@ the first time it comes into view.
       where clusters meet), single leaves over them catching the sun on
       the tops, each plant a touch yellower or bluer. The fine layers
       fade by the pixel's size. No draw or program added.
-    - *Lawns* (0.57.0, `cityLawn` in `render/island/grassGlsl.ts`, used by
-      `world/ground.ts`): the City's park grass, the suburban verges and
-      the shore beyond the walls: tufts, clover, dry and worn patches,
+    - *Lawns* (0.57.0, `cityLawn` in `render/island/grassGlsl.ts`): the
+      City's park grass and the suburban verges: tufts, clover, dry and worn patches,
       blades in mown stripes 5 m wide (each leaning the other way, so light
       and dark bands; combed loosely on verges), a gust's sheen, daisies
       and buttercups. As Low Key's grass, fine layers fade by pixel size.
@@ -211,12 +206,13 @@ the first time it comes into view.
       lit cyan at night), and a faint rainbow on the side away from the sun
       in the ground shader. Oscillating sprinklers on park grass (most in
       residential and old town parks), clear of trees and landmark solids,
-      by day while dry, 45 s on in every 75.
+      by day while dry, 45 s on in every 75. The grid City's placement went
+      with the grid (`planParkWater` places none); 0.66.1 places them on a
+      map's plazas and parks.
     - *Morning mist* (`timeOfDay.morningMist`, tested; `shaderLib`
-      `uMist`/`ubMist`): 05:00-08:15, drifting low haze on the ground
-      (`ground.ts` `gMistWeight` blends the four nearest blocks' districts)
-      and the bottom 5 m of walls; full in the old town and residential
-      streets, a fifth elsewhere. The 06:24 fog key is hazier.
+      `uMist`/`ubMist`): 05:00-08:15, drifting low haze on the bottom 5 m
+      of the City's walls (the grid ground's share went with it); full in
+      the old town and residential streets, a fifth elsewhere. The 06:24 fog key is hazier.
     - *Painted billboards* (`BuildingPlan.roofNeon.sign.painted`, drawn last
       on the neon stream; tested): most downtown signs. `aGlow` + 1000
       flags them; `propMaterial` paints one of four adverts by day

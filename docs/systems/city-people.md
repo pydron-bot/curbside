@@ -2,7 +2,7 @@
 
 Low Key's people ([low-key.md](low-key.md) *Islanders*, *Barks*, *Talk-to*,
 *Memory*; design in [../LOW_KEY.md](../LOW_KEY.md) *The people of Low Key*)
-on the grid city: a fixed roster of named people the crowd is made of, who
+on the City: a fixed roster of named people the crowd is made of, who
 bark, can be talked to and remember the player. Everything past the roster
 is Low Key's code, unchanged: the roster (`IslanderRoster`), `Barks` and
 `IslandBarks`, `Conversation` and `IslandTalk`, `IslanderMemory` and its
@@ -41,7 +41,7 @@ map.
     shuffled round-robin. 62% of locals work; jobs left over are commuters'
     from out of town (not in the roster). Others are retired, students,
     between jobs, at home (`IDLE`).
-- **The crowd:** the grid's walkers (`Population.trySpawnCluster`) come from
+- **The crowd:** the walkers (`Population.trySpawnCluster`) come from
   `pickOut` like the island's (out at this hour, likelier near home or
   work, 120 m), else anonymous. Scenes' people (`life.addPed`: drivers,
   officers, buskers) stay anonymous. At 15:00 about 1,000 are out across

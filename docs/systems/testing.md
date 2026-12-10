@@ -191,9 +191,3 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   s5 in 28–44 s of ramming; s6's coach took the whole tour in order and
   round again, its race, fire and turf flare-up started, 3,100–5,700
   real points over runs.
-
-- **`citySize.mjs [--sizes 16,24,32] [--runs 2] [--only desktop|iphone] [--no-build]`**:
-  the W3-A spike. Builds and serves the game like the smoke test, boots it
-  at each `?city=` size, and reports boot time (to `window.__ub`), JS heap
-  after a GC, and draw calls at the spawn, in the ring and in observe at
-  the widest zoom. Numbers in `docs/W3A_CITY.md`.

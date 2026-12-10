@@ -2,8 +2,7 @@
 
 The editor for map files ([map-files.md](map-files.md)): Low Key, the test
 lake, The City, a player's map, or a NEW MAP. Stage 4 of the overhaul
-([MAP_FORMAT.md](../MAP_FORMAT.md)); since stage 5 the only editor (the
-grid City's went with it).
+([MAP_FORMAT.md](../MAP_FORMAT.md)); since stage 5 the only editor.
 
 ## Opening it
 
@@ -71,7 +70,7 @@ props; click the map to put it there.
 tools, the panels, undo and redo, IMPORT / EXPORT and refused edits make
 no sound (the status line says what happened). Only leaving makes one,
 as every sheet does: closing the editor (`back`) and PLAY ON / VIEW IN 3D
-(`confirm`). The grid City's editor (`ui/mapEditor.ts`) is the same.
+(`confirm`).
 
 ## CHECKS and CHANGES
 

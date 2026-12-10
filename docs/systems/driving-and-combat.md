@@ -388,7 +388,7 @@ combat.projectiles.addFire(x, z, byPlayer)  // a fire patch
 combat.lock / combat.marker                 // the lock-on target, the throw marker (.blocked: a wall cut it short)
 nitro.charge / nitro.add(amount)            // 0..1 tank
 hurtPed(agent, damage, fromX, fromZ, knock?) // systems/crowd.ts: 'none' | 'hit' | 'down' | 'ko'
-ramps (world/ramps.ts: placeRamps, rampAt, rideRamps) · StuntTracker (systems/stunts.ts)
+ramps (world/ramps.ts: rideRamps; a map's from its file) · StuntTracker (systems/stunts.ts)
 // Bus: { type: 'jump', x, z, speed, airtime, involvesPlayer } · { type: 'land', x, z, impact, involvesPlayer }
 //      { type: 'stunt', x, z, airtime, distance, spin, points, label } · { type: 'boost', on, x, z }
 //      { type: 'throw', x, z, toX, toZ, weapon, byPlayer } · { type: 'ignite', x, z, radius, byPlayer }

@@ -524,7 +524,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   sea as the player does (`PeoplePose`'s `groundY`, `standHeight` in
   systems/water.ts: deeper the further out, to `SWIM_DEPTH`).
 - **Pigeons** land on the sidewalks (`walkSpot` in sidewalks.ts through
-  `usePigeonSpots` in pigeons.ts), not the grid city's blocks, or perch
+  `usePigeonSpots` in pigeons.ts), or perch
   on the car parks' open ground (spread round, as in a plaza) and the
   decks of piers 3 m wide or more (strung out, standing at DECK_TOP:
   `Pigeon.floor`), whichever is nearer (`perchNear` in islandSpots.ts).
@@ -573,8 +573,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
     gathering.ts, on a road graph only), so a ring on a 3 m sidewalk lines
     the kerb; at a corner, in toward the middle until it's off the road.
 - **Kerbside scenes** (`world/kerbside.ts` through `useKerbs`, tested in
-  `tests/kerbside.test.ts`; null on the grid, so the city's paths are
-  untouched): `kerbPose`/`inLane` put a car at the kerb or in a lane,
+  `tests/kerbside.test.ts`; installed at boot for every map): `kerbPose`/`inLane` put a car at the kerb or in a lane,
   `kerbAhead` finds a mid-block kerb ahead of a lane driver (not turning,
   clear of both junctions, never on a causeway), `pickKerb` the best kerb
   within a ring of a point, `nearestDoor` the nearest lot door (`lotDoors`:
@@ -601,7 +600,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   35–150 m ring as the player goes round (`cityLife.maintainSpots`), so
   tows and thefts don't empty the car parks. Cars in them are flagged
   `parked` (alarms, reactions and tows treat them as parked; the player's
-  winch, like the grid's, won't take them). `Population` keeps which car
+  winch won't take them). `Population` keeps which car
   holds which spot, so a spot is taken only while its own car is still
   parked on it (a car shoved off frees it, and a refill never stacks a
   copy on a spot); spots inside a lot's building box are dropped in

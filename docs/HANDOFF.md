@@ -205,16 +205,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   `curbside.mapfile.<id>`). Low Key's file is the source now. Open: jobs,
   gangs and arcs edit as file text; no adding a station; VIEW IN 3D
   reloads. **0.65.0**, stage 5 (the City on the graph):
-  The City plays from `maps/city-graph.json` (written by
-  `tools/maps/cityExport.mjs`) on the map engine, drawn with the City's
+  The City plays from its map file (then `maps/city-graph.json`, now
+  `maps/city.json`) on the map engine, drawn with the City's
   buildings and lot shaders ([map-files.md](systems/map-files.md) *The
   City's file*); the grid-only features run on any map's roads; same save
   key. The grid editor and VIEW IN 3D's live rebuild are gone (the graph
-  editor edits the City). Left: remove the grid (generator,
-  `world/roads.ts` paths, the grid ground and lamp lattice,
-  `UB_HALF`/`UB_BLOCK`, the dual branches, the map edits and their tests:
-  about 77 test files build the grid city), then rename the file
-  `maps/city.json`. The City looks as on main (side by side at the same
+  editor edits the City). The grid's removal is on the branch
+  `claude/grid-cleanup` (unreleased; see *Open work*). The City looks as on main (side by side at the same
   spots, day and night): junctions, crossings, stop lines, asphalt detail,
   lane arrows and words, night glints (map-files.md *City streets*); the
   buildings' plans, signs, roof boxes, umbrellas, food carts and their
@@ -328,6 +325,16 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
      phone warms; SHARE at the end. Then the owner decides. Full procedure
      and the first run's numbers: [destruction-test.md](systems/destruction-test.md).
 2. **1.0.0** after the device pass (the owner's call).
+3. **Grid cleanup** (branch `claude/grid-cleanup`, unreleased, no version
+   yet): the grid generator, its roads, ground, lamp lattice, shader
+   defines, map edits, trial city sizes and `cityContent.json` are gone;
+   every world is a map file, The City's `maps/city.json` (save key
+   unchanged); about 77 test files run on the City's map. Players should
+   see no change (side by side with 0.66.0, day and night). To merge:
+   0.66.1 (park water and buskers on the graph City) touches files this
+   deletes (`ground.ts`, `cityExport.mjs`, `city-graph.json`) and
+   `parkWater.ts`, whose grid placement this removes. Then a release
+   entry and the move of this item to HISTORY.
 3. **Tuning from real play:** medals and the 5-star escape, from the play
    logs the device pass sends back ([testing.md](systems/testing.md) has the
    harnesses and baselines).

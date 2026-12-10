@@ -54,10 +54,10 @@ Each stage is its own branch and release, smoke-tested.
    fields; Low Key's starter set; `placedContent` (0.57.1's stopgap) goes.
    Places become positions with a snap hint (`kerb`, `lane`, `pavement`) or
    a named place; routes become point lists snapped to the graph. Done as
-   planned, with 25 jobs (the City's 12 + 13): the City's content is
+   planned, with 25 jobs (the City's 12 + 13): the City's content was
    `maps/cityContent.json` (written once from the old tables, the script
-   in git history at `tools/content/cityContent.mjs`), Low Key's is in its
-   file. Taxi fares and the Chaos Run stay the grid's until stage 5.
+   in git history at `tools/content/cityContent.mjs`) and is in its map
+   file since stage 5; Low Key's is in its file.
 4. **The editor for map files.** *(0.63.0, [map-editor.md](systems/map-editor.md))* Reuses today's view, undo, picks, CHANGES,
    IMPORT/EXPORT and PLAY ON; new tools: NEW MAP, roads (junctions, curve
    handles, edge and junction panels), shapes (land, water, sand, parks,
@@ -76,8 +76,10 @@ Each stage is its own branch and release, smoke-tested.
    ([map-files.md](systems/map-files.md) *The City's file*), and the City
    looks as the grid's did (*City streets*: its junctions, crossings,
    asphalt, arrows; its buildings' plans and people, umbrellas, carts and
-   car parks from the file), so a grid save carries over whole; removing
-   the grid code is left.)*
+   car parks from the file), so a grid save carries over whole. After
+   0.66 the grid code went: the generator, its roads, ground, lamp
+   lattice and map edits, the trial city sizes and `cityContent.json`;
+   the City's file is `maps/city.json`.)*
 6. **Player maps on the title screen.** MY MAPS, IMPORT, delete, rename.
    *(0.66.0: MY MAPS on the title lists the maps kept
    on this device with PLAY, RENAME, EXPORT and DELETE (its progress kept
@@ -108,8 +110,7 @@ What depends on the map, found before stage 1:
   stops, ramps, routing. Grid only: wrong-way smoke, delivery routing,
   RACE CRASHER and the modes' races, stinger placement, road works,
   breaches, `fleeAxis`, test teleports, the editor. *(Stage 5: all run on
-  the graph now; the grid editor went; the grid's paths stay until the
-  grid goes.)* Island only: water,
+  the graph now; the grid's paths and editor are gone.)* Island only: water,
   sinking and swimming, the shark, boats, the seaside. Traffic, police and
   route-ahead spawns sample a 64 m lattice even on the island.
 - **Rendering.** The island path (ground, paving, buildings, sky, lamp
@@ -124,8 +125,9 @@ What depends on the map, found before stage 1:
   data-shaped (12 step kinds, 5 fails, ~13 actions, no per-job code); what
   isn't data is how jobs name places and the story wiring. Rosters, ambient
   scenes, lifts and deliveries are derived and work on any map.
-- **Saves** are per world (`curbside.save`, `curbside.save.lowkey`,
-  `curbside.save.city<N>`); people memory checks a roster signature.
+- **Saves** are per world (`curbside.save`, `curbside.save.lowkey`; the
+  trial sizes' `curbside.save.city<N>` went with them); people memory
+  checks a roster signature.
 - **Graph gaps for a city.** No roundabouts or levels. One-way, closed and
   pedestrian roads, stop and signal junctions, main roads, dead ends,
   widths, medians and lanes each way are there.
