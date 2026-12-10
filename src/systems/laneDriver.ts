@@ -628,11 +628,12 @@ export function driveLanes(
   } else ai.blockedByPlayer = 0;
 
   // Impatience (ordinary traffic): close behind someone sat still near the
-  // junction at a green (a dawdler), or held well under its pace behind a
-  // slower car on the move. Not in a queue at a light, nor out passing.
+  // junction at a green (a dawdler: not one waiting its turn at a stop sign or
+  // a give-way), or held well under its pace behind a slower car on the move.
+  // Not in a queue at a light, nor out passing.
   if (own && blocker !== null && !queued && r.pass === 0 && !r.turning && Math.cos(blocker.heading - car.heading) > 0.9) {
     const aheadSpeed = len2(blocker.vx, blocker.vz);
-    if (aheadSpeed < 0.5 && gap < safe + 3 && g.laneEnd(r.lane) - r.s < DAWDLE_NEAR) ai.dawdle += dt;
+    if (aheadSpeed < 0.5 && light === 'green' && gap < safe + 3 && g.laneEnd(r.lane) - r.s < DAWDLE_NEAR) ai.dawdle += dt;
     else ai.dawdle = 0;
     if (aheadSpeed > 1 && gap >= safe && want < lightHeld * SLOWED_SHARE) ai.slowed += dt;
     else ai.slowed = 0;

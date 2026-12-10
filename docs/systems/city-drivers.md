@@ -54,7 +54,8 @@ labels, `debugLabels.ts` `TRAIT_LABELS`) show on ordinary traffic.
   past something slow early in a block). Then back in as any pass.
 - **Honking** (`ai.honk`, sounded as a `horn` event by whoever drives
   the car): at the player in its way; at a car sat still near the
-  junction (22 m) at a green or no light (the dawdler); at a car ahead,
+  junction (22 m) at a green (the dawdler; not at a stop sign or a
+  give-way, where the one in front is waiting its turn); at a car ahead,
   going its way, holding it under 75% of its pace. Not in a queue at a
   light (70 m), giving way, passing, nor (the dawdler) in the junction.
   Every driver also honks once at the end of an air-horn startle (honk
@@ -153,5 +154,8 @@ the usual batches, hazards and phone glows go in the shared glow batch,
 steam in Effects' soft pool. Traits add no allocation to the lane
 driver: a table lookup and a few comparisons per driver per step (a
 `Math.sin` for someone on the phone, a `Math.cos` behind a car).
+Measured in Node (40 drivers on the City's lanes and lights, traits on):
+3.2–3.5 µs per driver step, as before them (3.2–3.4, noise ±0.4); in
+the browser the `drive` section stays about 0.1 ms a step on both maps.
 Measured headless (desktop, SwiftShader): 70–71 calls before, 73–79 at
 most while a row or a breakdown ran, 70 after.
