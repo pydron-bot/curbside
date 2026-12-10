@@ -57,6 +57,13 @@ the first time it comes into view.
   and GLSL (integer hash, noise, anti-aliased lines, and `ubStreetLight`,
   which lights ground, walls, cars and people from the map's lamp table,
   `world/lampField.ts`).
+  **Direct3D:** on Windows, Chrome and Edge run WebGL through ANGLE on
+  Direct3D 11, which inlines every GLSL function call in full. A map's
+  looks go behind a define (`COUNTRY_ROADS`, `RURAL`, `CITY_STREETS`) so
+  the other maps never compile them, and each big look (`islandGrass`,
+  `asphaltAt`, `countryRoad`, `forestFloor`) is called from one place.
+  0.69.0 put Northridge's roads, twice over, into every map's road shader,
+  and an RTX laptop lost its GL context on load (fixed in 0.70.1).
   `render/island/islandGround.ts` and `islandPaving.ts` draw the ground
   and roads from the map; `world/cityMesh.ts` draws buildings, roofs,
   rooftop props, awnings, neon, lamps and trees; `world/districts.ts` and

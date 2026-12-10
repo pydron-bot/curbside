@@ -192,9 +192,10 @@
 }
 
 /* Modes added under PLAY (addMode) pair up two to a row, so CHAOS RUN and
-   friends fit a short phone screen; an odd one out takes the full width. */
+   friends fit a short phone screen; an odd one out (the last shown, marked
+   by TitleScreen) takes the full width. */
 .title-play,
-.title-mode:last-child:nth-child(even) {
+.title-mode.title-wide {
   grid-column: 1 / -1;
 }
 

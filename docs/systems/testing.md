@@ -12,15 +12,17 @@ no page or console errors, under 150 draw calls, and a named-mayhem stamp
 activity card and score feed (on the phones in a Chaos Run too), and the
 police scanner's subtitle (`__ub.scanner.say()`) clear of all that, the
 stamp, the radio's card and the thumbs, on foot and in a car; a fresh
-save's title is PLAY and SETTINGS (OBSERVE too with Test tools on) and
-gains OBSERVE, CHARACTER and HOW TO PLAY after the cold open; the
+save's title is PLAY, LOW KEY, NORTHRIDGE, MY MAPS and SETTINGS (OBSERVE
+too with Test tools on), all on screen, and gains OBSERVE, CHARACTER and
+HOW TO PLAY after the cold open; the
 best-moment picture on WASTED (a forced stamp, then death: the photo and
 caption inside the view, clear of WASTED's title, numbers and timer, the
 pause button, corners and thumbs; SHARE gives the mocked share sheet a
 JPEG, a refused share saves it, the respawn frees it); at 852×393 (Test
 tools on) Northridge too: `?world=northridge`, a drive down a gravel road
 in the forest under the budget with no tree dropped for want of room; on
-desktop and offline, NORTHRIDGE from the title and over the pass to Low
+desktop and offline, NORTHRIDGE from the title (straight into a run,
+OBSERVE watching the valley) and over the pass to Low
 Key and back, by car and on foot (`ridgeCrossingCheck`); then
 installability and an offline boot from the service worker. About 6 min
 locally: the canvas is drawn at 0.35× its pixel ratio (`--scale`, the

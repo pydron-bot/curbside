@@ -39,7 +39,8 @@ const HUB_URL = 'https://deeek.org/';
  * systems add with addMode(), SETTINGS and HOW TO PLAY, the best score and
  * a small link back to the deeek.org hub (here only, never on the pause
  * menu, where a mis-tap would throw away a run). Buttons can be gated
- * (gateExtras, addEntry's `shown`): a fresh save sees PLAY and SETTINGS only.
+ * (gateExtras, addEntry's `shown`): a fresh save sees PLAY, the other maps,
+ * MY MAPS and SETTINGS.
  * The first tap, click or key also unlocks audio (iOS needs a gesture) and
  * starts the menu music. On iPhone Safari (not installed) a one-time tip
  * explains Add to Home Screen, the only way to get true full screen there.
@@ -190,6 +191,7 @@ export class TitleScreen implements Panel {
     this.modes.append(el);
     const item = this.nav.add({ el, activate: () => this.select(() => this.opts.onMode(mode)) });
     this.modeItems.set(mode.id, { el, item });
+    this.pairModes();
   }
 
   /**
@@ -204,6 +206,7 @@ export class TitleScreen implements Panel {
       this.gates.push({ el: b, shown });
       b.hidden = !shown();
     }
+    this.pairModes();
     return b;
   }
 
@@ -216,6 +219,20 @@ export class TitleScreen implements Panel {
   /** Show or hide the gated buttons for the save and settings as they are now. */
   refresh(): void {
     for (const g of this.gates) g.el.hidden = !g.shown();
+    this.pairModes();
+  }
+
+  /** The buttons under PLAY pair up; an odd one out, the last shown, takes the whole row (a hidden one leaves no gap). */
+  private pairModes(): void {
+    let last: Element | null = null;
+    let n = 0;
+    for (const el of this.modes.children) {
+      if (el === this.playBtn || (el as HTMLElement).hidden) continue;
+      el.classList.remove('title-wide');
+      last = el;
+      n++;
+    }
+    if (last && n % 2 === 1) last.classList.add('title-wide');
   }
 
   /** A line of another system's under the best score (e.g. cash); the hub link stays last. */
@@ -229,6 +246,7 @@ export class TitleScreen implements Panel {
     this.nav.remove(m.el);
     m.el.remove();
     this.modeItems.delete(id);
+    this.pairModes();
   }
 
   open(best: number, device: InputDevice): void {

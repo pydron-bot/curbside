@@ -15,6 +15,24 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.71.0',
+    date: '2026-12-10',
+    title: 'Straight In',
+    notes: [
+      'Picking LOW KEY, NORTHRIDGE or THE CITY on the title, or PLAY on one of MY MAPS, now drops you straight into a run there instead of that map\'s title.',
+      'MY MAPS is on the title from the very first play.',
+      'OBSERVE says what you\'ll watch: the city, the island or the valley.',
+    ],
+  },
+  {
+    version: '0.70.1',
+    date: '2026-12-10',
+    title: 'Back on the Road',
+    notes: [
+      'Fixed the game failing to load on some Windows PCs ("Reloading graphics…" for good): the road and ground drawing is back to a size every graphics card takes.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-10',
     title: 'The Road to the Mountains',

@@ -4,8 +4,9 @@
  * iPhone 15 Pro landscape profile at 852×393 and 852×340 (Safari's toolbar
  * showing): it must boot, start a run and simulate 30 s with no page or
  * console errors, and draw under the 150-call budget. A fresh save's title
- * is PLAY and SETTINGS (OBSERVE too with Test tools on) and has OBSERVE,
- * CHARACTER, HOW TO PLAY and MY MAPS (empty, and it closes) once the cold open has run; PLAY is the cold open: the player must be in
+ * is PLAY, the other maps, MY MAPS and SETTINGS (OBSERVE too with Test tools
+ * on), all on screen, and has OBSERVE, CHARACTER and HOW TO PLAY too once the
+ * cold open has run (MY MAPS empty, and it closes); PLAY is the cold open: the player must be in
  * the getaway within 20 s, then again with chases forced off (the fallback),
  * and a second PLAY must not replay it. Then the PWA: the
  * manifest is installable, and once the service worker has the game cached,
@@ -18,8 +19,8 @@
  * menu and from the title: no HUD, under the budget at the widest zoom, and
  * back out to the paused run or the title. On desktop, the map editor:
  * open on the City's file, EXPORT, close, and the crossing: over the bridge
- * to Low Key in a car and back on foot, then NORTHRIDGE from the title and
- * its pass to Low Key and back (offline too, in the PWA check). The best-moment picture: a
+ * to Low Key in a car and back on foot, then NORTHRIDGE from the title
+ * (straight into a run there) and its pass to Low Key and back (offline too, in the PWA check). The best-moment picture: a
  * stamp, then WASTED shows its photo and caption clear of WASTED and the
  * controls, and SHARE hands the (mocked) share sheet a JPEG. Catches the wiring crashes
  * `npm test` can't.
@@ -168,9 +169,21 @@ const titleButtons = (page) =>
       .filter((t) => t !== 'INSTALL'),
   );
 
+/** The title's buttons that aren't wholly on screen (none, on every profile). */
+const titleOffScreen = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('#title .mbtn')]
+      .filter((el) => el.getClientRects().length > 0)
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth;
+      })
+      .map((el) => el.querySelector('b').textContent),
+  );
+
 /** Boot, start a run (the cold open on a fresh save), simulate, draw: the checks every profile gets. `full`: the fallback and a second PLAY too. */
 async function play(page, label, full = true, testTools = false) {
-  await page.goto(URL);
+  await page.goto(URL, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
   await page.waitForTimeout(2000);
   const fresh = await page.evaluate(() => ({
@@ -178,11 +191,12 @@ async function play(page, label, full = true, testTools = false) {
     due: !window.__ub.progress.progress.data.opening,
   }));
   check(fresh.titleModes.length === 0 && fresh.due, `${label}: a fresh save: no side modes on the title (${fresh.titleModes.join(', ') || 'none'}), the cold open due`);
-  // PLAY and SETTINGS only (OBSERVE too with Test tools on, as a testing mode).
+  // PLAY, the maps and SETTINGS only (OBSERVE too with Test tools on, as a testing mode).
   const freshButtons = (await titleButtons(page)).join(', ');
-  // LOW KEY, NORTHRIDGE: the other maps (mapChoice.ts titleWorlds).
-  const want = testTools ? 'PLAY, LOW KEY, NORTHRIDGE, OBSERVE, SETTINGS' : 'PLAY, LOW KEY, NORTHRIDGE, SETTINGS';
-  check(freshButtons === want, `${label}: a fresh save's title: ${freshButtons}${freshButtons === want ? '' : ` (want ${want})`}`);
+  // LOW KEY, NORTHRIDGE: the other maps (mapChoice.ts titleWorlds); MY MAPS from the start.
+  const want = testTools ? 'PLAY, LOW KEY, NORTHRIDGE, MY MAPS, OBSERVE, SETTINGS' : 'PLAY, LOW KEY, NORTHRIDGE, MY MAPS, SETTINGS';
+  const freshOff = await titleOffScreen(page);
+  check(freshButtons === want && freshOff.length === 0, `${label}: a fresh save's title: ${freshButtons}${freshButtons === want ? '' : ` (want ${want})`}${freshOff.length ? `, off screen: ${freshOff.join(', ')}` : ''}`);
   await coldOpen(page, label, false);
   const r = await page.evaluate(async () => {
     const u = window.__ub;
@@ -203,7 +217,8 @@ async function play(page, label, full = true, testTools = false) {
   await page.evaluate(() => window.__ub.enterTitle());
   const after = (await titleButtons(page)).join(', ');
   const wantAfter = 'PLAY, LOW KEY, NORTHRIDGE, MY MAPS, OBSERVE, CHARACTER, SETTINGS, HOW TO PLAY';
-  check(after === wantAfter, `${label}: after the cold open, the title: ${after}${after === wantAfter ? '' : ` (want ${wantAfter})`}`);
+  const afterOff = await titleOffScreen(page);
+  check(after === wantAfter && afterOff.length === 0, `${label}: after the cold open, the title: ${after}${after === wantAfter ? '' : ` (want ${wantAfter})`}${afterOff.length ? `, off screen: ${afterOff.join(', ')}` : ''}`);
   // MY MAPS: none kept on a fresh device; it says how to get one, fits the screen, and Back closes it.
   await page.locator('#title .mbtn', { hasText: 'MY MAPS' }).click({ timeout: 30000 });
   const maps = await page.evaluate(() => {
@@ -626,19 +641,28 @@ async function crossingCheck(page, label) {
 
 /**
  * Northridge from the title, and the road between it and Low Key: NORTHRIDGE
- * on the City's title reloads into it; a car out through the south pass
+ * on the City's title reloads straight into a run there (OBSERVE watches the
+ * valley); a car out through the south pass
  * (wanted at 3 stars) comes out on Low Key's east causeway with 2; back on
  * foot into Northridge. Reloads the page: the last check of a profile.
  */
 async function ridgeCrossingCheck(page, label) {
-  await page.goto(URL);
+  await page.goto(URL, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub?.frontDoor?.inTitle, null, { timeout: 120000 });
   let nav = page.waitForNavigation({ timeout: 120000 });
   await page.locator('.title-world', { hasText: 'NORTHRIDGE' }).click();
   await nav;
   await page.waitForFunction(() => window.__ub?.startGame && window.__ub.look.props.loaded && window.__ub.crossing?.d.world === 'northridge', null, { timeout: 180000 });
-  const titled = await page.evaluate(() => ({ title: window.__ub.frontDoor.inTitle, roads: window.__ub.crossing.d.roads.map((r) => r.to) }));
-  check(titled.title && titled.roads.join() === 'lowkey', `${label}: NORTHRIDGE on the title loads it, at its title, its pass linked to Low Key (${JSON.stringify(titled)})`);
+  const picked = await page.evaluate(() => ({
+    title: window.__ub.frontDoor.inTitle,
+    playing: !window.__ub.attract.active,
+    roads: window.__ub.crossing.d.roads.map((r) => r.to),
+    observe: document.querySelector('#title .title-observe small')?.textContent,
+  }));
+  check(
+    !picked.title && picked.playing && picked.roads.join() === 'lowkey' && picked.observe === 'Watch the valley',
+    `${label}: NORTHRIDGE on the title loads it straight into a run, its pass linked to Low Key, OBSERVE watching the valley (${JSON.stringify(picked)})`,
+  );
   nav = page.waitForNavigation({ timeout: 120000 });
   let to = await setOff(page, true, 'lowkey');
   await nav;
@@ -660,7 +684,7 @@ async function ridgeCrossingCheck(page, label) {
  * Reloads the page: the last check of a profile.
  */
 async function northridgeCheck(page, label) {
-  await page.goto(`${URL}${URL.includes('?') ? '&' : '?'}world=northridge`);
+  await page.goto(`${URL}${URL.includes('?') ? '&' : '?'}world=northridge`, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub?.startGame && window.__ub.look.props.loaded, null, { timeout: 120000 });
   const r = await page.evaluate(async () => {
     const u = window.__ub;
@@ -911,7 +935,7 @@ async function pwaCheck() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   const errors = watch(page, 'pwa');
-  await page.goto(URL);
+  await page.goto(URL, { timeout: 120000 });
   await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
   const cdp = await ctx.newCDPSession(page);
   const inst = await cdp.send('Page.getInstallabilityErrors');
