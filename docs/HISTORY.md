@@ -1023,3 +1023,22 @@ most this.
   8,800 lines of src and 2,900 of tests removed; the bundle is ~157 kB
   smaller. Side by side with 0.66.0, day and night, the City and Low Key
   look the same. Merged over 0.66.1 (park water from the map file).
+- **0.68.0 / 0.68.1, the crossing** (2026-12-10), from the owner's
+  "connect Low Key to the City via that bridge on the west"
+  ([crossing.md](systems/crossing.md)): Low Key's west causeway and a new
+  causeway off the City's east ring road (`j16_9`) are one bridge with a
+  cut; through a sea mist at either end the page reloads into the other
+  map with the player handed across (car, paint, damage, speed, health,
+  armour, weapons, score, hour, weather; a star down, one stays one,
+  units coming in off the bridge). Open from the start, both ways, on foot
+  too; not mid-job. One wallet: cash, the shop's upgrades and CRED moved
+  to `curbside.player`, made once from every map's save (cash added up;
+  [progression.md](systems/progression.md) *One wallet*). 0.68.1, from the
+  owner's "there shouldn't be roadblocks on the bridge... it should just
+  keep going": no barrier at a linked end, both causeways run on 250 m
+  past the crossing (the camera sees 132 m at most), mid-job the mist
+  turns you round, no police roadblocks on the bridge. The owner's calls:
+  the reload feels perfect, the 140 m mist is right, 1★ stays 1★, CRED and
+  perks are kept across maps, the first unit off the bridge is fine, the
+  welcome sign over the mist is fine, two tabs (last save wins the wallet)
+  noted.

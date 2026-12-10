@@ -123,9 +123,10 @@ CRED aren't in it: they're the shared save ([progression.md](progression.md)
 
 - By boat, or swimming out past the cut, the run-on's end can be seen
   (the mist is only on the road).
-
 - The hand-off is per tab: a second tab on another map keeps its own
-  cash in memory and the last to save wins the shared wallet.
-- The reload is as long as a boot (about 2–4 s on the phone, under the
-  mist). **Ask the owner** how long it feels on the iPhone, and whether
-  the mist bank is the right length (from 140 m).
+  cash in memory and the last to save wins the shared wallet (the owner:
+  noted).
+
+The owner's calls (2026-12-10): the reload feels right, the 140 m mist is
+the right length, 1★ stays 1★, CRED and perks are kept across maps, the
+first unit off the bridge is fine.
