@@ -225,7 +225,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   after GC ~60 MB against main's 47 (the map engine's baked fields and
   textures, the paving, the City's file in the bundle); SwiftShader frame
   ~16% slower at 1280×720 (the paving is a second pass over the roads).
-  **Stage 6** (branch `claude/my-maps`, on 0.65.0, not released): MY MAPS
+  **0.66.0**, stage 6: MY MAPS
   on the title ([ui.md](systems/ui.md) *MY MAPS*): the maps kept on this
   device with PLAY, RENAME, EXPORT (a phone shares the file), DELETE (its
   progress kept or deleted too) and IMPORT (a file picked, or dropped on

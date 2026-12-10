@@ -79,7 +79,7 @@ Each stage is its own branch and release, smoke-tested.
    car parks from the file), so a grid save carries over whole; removing
    the grid code is left.)*
 6. **Player maps on the title screen.** MY MAPS, IMPORT, delete, rename.
-   *(Done on `claude/my-maps`: MY MAPS on the title lists the maps kept
+   *(0.66.0: MY MAPS on the title lists the maps kept
    on this device with PLAY, RENAME, EXPORT and DELETE (its progress kept
    or deleted too) and IMPORT (picked, or dropped on a desktop: the
    reader's reasons shown, a taken id replaced or kept both), on the phone
