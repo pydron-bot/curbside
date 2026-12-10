@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapContent, placeJobs, resolveContent } from '../src/game/content';
+import { mapContent, placeJobs } from '../src/game/content';
 import { SHOP_ITEMS } from '../src/game/modes/shop';
 import { SCENE_KINDS } from '../src/game/sceneStarter';
 import { MISSION_SCENES, type MissionDef } from '../src/systems/missions';
@@ -77,8 +77,8 @@ describe('map content: the City', () => {
     expect([...MISSION_SCENES].sort()).toEqual(Object.keys(SCENE_KINDS).sort());
   });
 
-  it("resolves as written (no snap), with each job's places filled in", () => {
-    const c = resolveContent(CITY_CONTENT, null);
+  it("resolves on its roads, with each job's places filled in", () => {
+    const c = mapContent(cityMap());
     expect(c.safehouse).toMatchObject({ x: 26, z: 9.5 });
     expect(c.docks).toMatchObject({ id: 'docks', halfWidth: 3.6, halfLength: 4.6 });
     // The yard follows the export bay.

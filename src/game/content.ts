@@ -16,7 +16,6 @@ import type { DialogueLine, MissionDef, Snap } from '../systems/missions';
 import { type ContentArc, type MapContent, type PackageWhere, type PlaceRole, type Pt } from '../world/mapContent';
 import type { ContentSnap } from '../world/contentSnap';
 import { graphSnap } from '../world/contentSnap';
-import { LANE_OFFSET } from '../world/city';
 import { worldMap } from '../world/worldMap';
 import { graphFromMap } from '../world/mapIsland';
 import type { MapFile } from '../world/mapFile';
@@ -25,7 +24,6 @@ import { NEEDS_CAR_GOALS, frenzyTitle } from './modes/frenzyLimits';
 import type { FrenzyDef } from './modes/frenzies';
 import type { RaceDef } from './modes/races';
 import type { GangDef } from './gangs';
-import { len2 } from '../core/len';
 
 /** A place as played: where, which way it faces, and what it's for. */
 export interface PlayPlace {
@@ -92,9 +90,9 @@ export function offFrom(p: { x: number; z: number; heading: number }, off: reado
   return { x: p.x - c * off[0] + s * off[1], z: p.z + s * off[0] + c * off[1] };
 }
 
-/** The content resolved for play: snapped by `snap` (a graph map's roads), or as written (null: the grid). */
-export function resolveContent(c: MapContent, snap: ContentSnap | null): PlayContent {
-  const point = (hint: Snap | undefined, x: number, z: number, heading = 0) => (snap && hint ? snap.point(hint, x, z) : { x, z, heading });
+/** The content resolved for play: its hinted points snapped by `snap` to the map's roads. */
+export function resolveContent(c: MapContent, snap: ContentSnap): PlayContent {
+  const point = (hint: Snap | undefined, x: number, z: number, heading = 0) => (hint ? snap.point(hint, x, z) : { x, z, heading });
   const places: PlayPlace[] = [];
   for (const p of c.places) {
     const base = p.at ? places.find((q) => q.id === p.at) : undefined;
@@ -135,15 +133,15 @@ export function resolveContent(c: MapContent, snap: ContentSnap | null): PlayCon
     })),
     packages: c.packages.map((p) => ({ x: p.x, z: p.z, where: p.where ?? 'plaza' })),
     races: c.races.map((r) => {
-      const on = r.points.map(([x, z]) => (snap ? snap.road(x, z) : { x, z, tx: 0, tz: 0 }));
+      const on = r.points.map(([x, z]) => snap.road(x, z));
       const pts = on.map((q): [number, number] => [q.x, q.z]);
-      const start = snap ? snap.start(pts[0], pts[1], RACE_GRID_BACK) : gridStart(pts[0], pts[1]);
+      const start = snap.start(pts[0], pts[1], RACE_GRID_BACK);
       return {
         id: r.id,
         name: r.name,
         points: pts,
         start,
-        // Which way each line faces: the road's way there (the grid's: the leg's), turned to the way the race goes.
+        // Which way each line faces: the road's way there (off the road, the leg's), turned to the way the race goes.
         headings: on.map((q, i) => {
           if (i === 0) return start.heading;
           const chord = Math.atan2(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -151,7 +149,7 @@ export function resolveContent(c: MapContent, snap: ContentSnap | null): PlayCon
           const road = Math.atan2(q.tx, q.tz);
           return Math.cos(road - chord) >= 0 ? road : road + Math.PI;
         }),
-        legs: pts.slice(1).map((p, i) => (snap ? snap.distance(pts[i], p) : len2(p[0] - pts[i][0], p[1] - pts[i][1]))),
+        legs: pts.slice(1).map((p, i) => snap.distance(pts[i], p)),
         ...(r.par !== undefined ? { par: r.par } : {}),
       };
     }),
@@ -173,16 +171,8 @@ export function resolveContent(c: MapContent, snap: ContentSnap | null): PlayCon
     })),
     arcs: c.arcs,
     contracts: c.contracts ? c.contracts.calls : null,
-    jobs: snap ? c.jobs.map((j) => snapJob(j, snap)) : c.jobs,
+    jobs: c.jobs.map((j) => snapJob(j, snap)),
   };
-}
-
-/** The grid's start: the right-hand lane RACE_GRID_BACK short of the first crossing, facing the first leg. */
-function gridStart(p: readonly [number, number], q: readonly [number, number]): { x: number; z: number; heading: number } {
-  const l = len2(q[0] - p[0], q[1] - p[1]) || 1;
-  const fx = (q[0] - p[0]) / l;
-  const fz = (q[1] - p[1]) / l;
-  return { x: p[0] - fx * RACE_GRID_BACK - fz * LANE_OFFSET, z: p[1] - fz * RACE_GRID_BACK + fx * LANE_OFFSET, heading: Math.atan2(fx, fz) };
 }
 
 /** A job with its snapped points put on the roads (a parked car facing the traffic), its races' checkpoints and routes on the roads' centrelines. */
