@@ -16,6 +16,7 @@ import {
   RGBAIntegerFormat,
   UnsignedIntType,
   Vector3,
+  Vector4,
   type IUniform,
   Vector2,
 } from 'three';
@@ -49,11 +50,12 @@ export const propUniforms = {
   uFocus: { value: new Vector3(0, 0, 0) },
   /**
    * The player (x, z) and a radius: a swaying family's trees whose trunks
-   * stand inside it draw their leaves in to the trunk in the lit pass (the
+   * stand inside it have their leaves dithered away in the lit pass (the
    * forest's crowns open over the player; the shadow stays). 0: no cut
-   * (every map without a forest).
+   * (every map without a forest). w: the lowest the camera sits on foot, m,
+   * which no tree reaches past half way up to.
    */
-  uCanopy: { value: new Vector3(0, 0, 0) },
+  uCanopy: { value: new Vector4(0, 0, 0, 20) },
 } satisfies Record<string, IUniform>;
 
 /**
@@ -600,19 +602,34 @@ const ROOF_CUT = /* glsl */ `
 const FLOATING: ReadonlySet<string> = new Set(['buoy']);
 
 /**
- * The forest's crowns open over the player (lit pass only, so they keep
- * their shade): a tree whose trunk stands inside uCanopy's circle has its
- * leaves drawn in to the trunk, shrinking away over the last 4 m (no
- * stretched faces, no discard). A stand shrinks about its middle. And no
- * tree reaches past half way up to the lens: one whose nominal top (9.5 m
- * at its scale) would is drawn smaller about its foot (the phone's camera
- * on foot is 20 m up; a tree on the mountains' foot stands higher).
+ * No tree reaches past half way up to the lens: one whose nominal top (9.5 m
+ * at its scale) would is drawn smaller about its foot. Against the lowest
+ * the camera sits on foot (uCanopy.w: the phone's is 20 m up), not where it
+ * is now, so a tree keeps its size as the view zooms with speed (a tree on
+ * the mountains' foot stands higher). The crowns over the player open in
+ * the fragment (CANOPY_OPEN).
  */
 const CANOPY_CUT = /* glsl */ `
   if (uCanopy.z > 0.0 && uSway > 0.5) {
     vec4 foot = modelMatrix * instanceMatrix[3];
-    if (pLeaf > 0.5) transformed.xz *= smoothstep(uCanopy.z, uCanopy.z + 4.0, distance(foot.xz, uCanopy.xy));
-    transformed *= clamp(0.5 * (cameraPosition.y - foot.y) / (9.5 * length(instanceMatrix[1].xyz)), 0.5, 1.0);
+    transformed *= clamp(0.5 * (uCanopy.w - foot.y) / (9.5 * length(instanceMatrix[1].xyz)), 0.5, 1.0);
+  }`;
+
+/**
+ * The forest's crowns open over the player (lit pass only, so they keep
+ * their shade): a tree whose trunk stands inside uCanopy's circle has its
+ * leaves dithered away (4×4 Bayer, like the see-through), fading over the
+ * last 4 m; a stand by its middle. Dithered, not shrunk: a crown doesn't
+ * change size as the circle grows with speed. vPropTree.w is how far gone.
+ */
+const CANOPY_K = /* glsl */ `
+      float canopyK = 0.0;
+      if (uCanopy.z > 0.0 && uSway > 0.5) canopyK = 1.0 - smoothstep(uCanopy.z, uCanopy.z + 4.0, distance((modelMatrix * instanceMatrix[3]).xz, uCanopy.xy));`;
+const CANOPY_OPEN = /* glsl */ `
+  if (vPropLeaf > 0.5 && vPropTree.w > 0.0) {
+    ivec2 cq = ivec2(gl_FragCoord.xy) & 3;
+    int cm[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    if (vPropTree.w * 16.0 > float(cm[cq.y * 4 + cq.x]) + 0.5) discard;
   }`;
 
 const SWAY_DECLS = /* glsl */ `
@@ -745,7 +762,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       ${shaderLookGlsl()}
       uniform float uSignalTime;
       uniform vec3 uFocus;
-      uniform vec3 uCanopy;
+      uniform vec4 uCanopy;
       varying vec3 vPropColor;
       varying vec3 vPropGlow;
       varying vec3 vPropWorld;
@@ -795,7 +812,8 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       bool treeTop = uSway > 0.5 && (pLeaf > 0.5 || pColor.r > pColor.g * 3.5);
       vPropLeaf = surf == 0 && (treeTop || (pLeaf > 0.5 && pColor.r >= pColor.b * 0.95 && pColor.g > pColor.r * 1.25)) ? 1.0 : 0.0;
       vec2 tp = instanceMatrix[3].xz;
-      vPropTree = vec4(fract(tp * vec2(0.1031, 0.0973)) * 17.0, fract(tp.x * 0.0619 + tp.y * 0.0371), 0.0);
+${CANOPY_K}
+      vPropTree = vec4(fract(tp * vec2(0.1031, 0.0973)) * 17.0, fract(tp.x * 0.0619 + tp.y * 0.0371), canopyK);
       vPropLamps = aLamps;
       mat4 propModel = modelMatrix * instanceMatrix;
       vPropWorld = (propModel * vec4(transformed, 1.0)).xyz;
@@ -820,7 +838,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       ${UB_SEE_THROUGH}`,
     );
     // Ramp decks stay: you drive on them.
-    shader.fragmentShader = replace(shader.fragmentShader, 'void main() {', `void main() {\n  if (abs(vPropSurf - 9.0) > 0.5) { ${seeThroughCut('vPropWorld')} }`);
+    shader.fragmentShader = replace(shader.fragmentShader, 'void main() {', `void main() {\n  if (abs(vPropSurf - 9.0) > 0.5) { ${seeThroughCut('vPropWorld')} }${CANOPY_OPEN}`);
     shader.fragmentShader = replace(
       shader.fragmentShader,
       '#include <color_fragment>',
