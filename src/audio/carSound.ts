@@ -28,11 +28,13 @@ export interface CarSound {
   /** Sideways slip, m/s (0 when tracking straight). */
   slip: number;
   handbrake: boolean;
+  /** Loose ground under the tyres, 0..1 (world/looseGround.ts crunchOf): gravel crunches. */
+  loose: number;
 }
 
 /** A CarSound to reuse with describeCar(). */
 export function createCarSound(): CarSound {
-  return { archetype: 'sedan', speed: 0, forwardSpeed: 0, throttle: 0, slip: 0, handbrake: false };
+  return { archetype: 'sedan', speed: 0, forwardSpeed: 0, throttle: 0, slip: 0, handbrake: false, loose: 0 };
 }
 
 /** Fill `out` from the car's sim state and the driver's controls (no allocation). */
@@ -41,8 +43,10 @@ export function describeCar(
   sim: VehicleState,
   controls: VehicleControls,
   archetype: VehicleArchetype,
+  loose = 0,
 ): CarSound {
   out.archetype = archetype;
+  out.loose = loose;
   out.speed = speed(sim);
   out.forwardSpeed = forwardSpeed(sim);
   out.throttle = controls.throttle;

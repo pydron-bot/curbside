@@ -219,6 +219,8 @@ import { DISTRICT_NAMES, districtAt } from './world/districts';
 import { crossingRoads } from './game/crossing';
 import { Crossing, waitingHandoff } from './game/crossingRuntime';
 import { CrossingMist } from './ui/crossingMist';
+import { crunchOf, gripOf, surfaceSampler } from './world/looseGround';
+import { useLooseGround } from './render/fxDriving';
 
 const app = document.getElementById('app')!;
 
@@ -290,6 +292,9 @@ expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
 // A forest's trunks are circles in their own grid (world/forest.ts), not 25,000 boxes.
 collision.circles = world.forest?.trunks ?? null;
+// The country's loose ground under the tyres (world/looseGround.ts): grip, dust and ruts, the crunch. Null on paved maps.
+const groundAt = surfaceSampler(world.island.graph, world.field);
+useLooseGround(groundAt);
 /** Bridges and overpasses (world/decks.ts): who's on which floor, the parapets up on a deck, the ramps the crowd keeps off. */
 const decks = new Decks(world.island.graph, world.island.decks);
 expose('decks', decks);
@@ -1208,7 +1213,8 @@ function simulate(dt: number) {
       prof.end(P_DRIVE);
     }
     prof.begin(P_PHYSICS);
-    const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage);
+    const ground = groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness) : undefined;
+    const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);
     if (rideRamps(v.sim, ramps) === 'launch') carJumped(v, v === driving);
@@ -1794,7 +1800,7 @@ function frame(now: number) {
   }
   audioFrame.x = focus.x;
   audioFrame.z = focus.z;
-  audioFrame.car = player.driving && controls ? describeCar(audioCar, player.driving.sim, controls, player.driving.archetype) : null;
+  audioFrame.car = player.driving && controls ? describeCar(audioCar, player.driving.sim, controls, player.driving.archetype, groundAt ? crunchOf(groundAt(player.driving.sim.x, player.driving.sim.z, player.driving.sim.floor)) : 0) : null;
   audioFrame.footSpeed = player.driving || attract.active ? 0 : len2(ped.vx, ped.vz);
   audioFrame.swimming = playerSwimming();
   // Low Key's surf: loudest at the water's edge (or in it), gone SURF_REACH m inland.
