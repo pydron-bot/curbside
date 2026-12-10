@@ -89,6 +89,7 @@ def mats():
         "tin_rust": material("tin_rust", (128, 80, 52), 0.7),
         "carved_wood": material("carved_wood", (172, 122, 78), 0.9),
         "fire_glow": material("fire_glow", (255, 140, 40), 0.5),
+        "scree": material("scree", (140, 136, 128), 0.95),
     }
 
 
@@ -576,7 +577,8 @@ def add_hull(mb, pts, mat):
     for p in pts:
         tmp.verts.new(p)
     res = bmesh.ops.convex_hull(tmp, input=tmp.verts)
-    bmesh.ops.delete(tmp, geom=res["geom_interior"] + res["geom_unused"], context="VERTS")
+    drop = {e for e in res["geom_interior"] + res["geom_unused"] if isinstance(e, bmesh.types.BMVert)}
+    bmesh.ops.delete(tmp, geom=list(drop), context="VERTS")
     bmesh.ops.triangulate(tmp, faces=list(tmp.faces))
     tmp.normal_update()
     for f in tmp.faces:
@@ -1197,6 +1199,122 @@ def chainsaw_bear(m):
     return [mb.done()]
 
 
+# ---------------------------------------------------------------- 17.4 the mountains' foot
+
+def rock_shade(m, rnd, moss=0.0, lichen=0.04, moss_band=None):
+    """
+    Material by facing: tops lit granite (or moss), sides granite, a few lichen faces. With
+    moss_band (z0, z1), faces looking up inside it are all moss (a ledge) and `moss` applies above.
+    """
+    def pick(c, n):
+        if n.z > 0.55:
+            if moss_band and moss_band[0] <= c.z <= moss_band[1]:
+                return m["moss"]
+            if moss_band and c.z < moss_band[0]:
+                return m["granite_light"]
+            return m["moss"] if rnd.random() < moss else m["granite_light"]
+        return m["lichen"] if rnd.random() < lichen else m["granite"]
+    return pick
+
+
+def wall(mb, rnd, shade, xs, rows, top_back, jitter=0.35):
+    """
+    A rock wall along X facing -Y (the valley): `rows` [(z, y)] from the foot up the face, each
+    vertex jittered; then the top running back `top_back` [(dz, y)] from the broken top edge.
+    Back, bottom and ends left open. Quads split along alternating diagonals.
+    """
+    from mathutils import Vector
+
+    top_dz = [rnd.uniform(-1.0, 0.4) for _ in xs]  # the broken skyline
+    grid = []
+    last = len(rows) - 1
+    for r, (z, y) in enumerate(rows):
+        row = []
+        for i, x in enumerate(xs):
+            dz = top_dz[i] if r == last else (rnd.uniform(-0.3, 0.3) if r else 0.0)
+            row.append(Vector((x + rnd.uniform(-0.3, 0.3), y + rnd.uniform(-jitter, jitter), z + dz)))
+        grid.append(row)
+    for dz, y in top_back:
+        grid.append([Vector((p.x, y + rnd.uniform(-0.3, 0.3), p.z + dz + rnd.uniform(-0.2, 0.2))) for p in grid[last]])
+    for r in range(len(grid) - 1):
+        for i in range(len(xs) - 1):
+            a, b, c, d = grid[r][i], grid[r][i + 1], grid[r + 1][i + 1], grid[r + 1][i]
+            tris = ((a, b, c), (a, c, d)) if (i + r) % 2 == 0 else ((a, b, d), (b, c, d))
+            for t in tris:
+                n = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
+                centre = (t[0] + t[1] + t[2]) / 3
+                mb.face([mb.v(p) for p in t], shade(centre, n))
+
+
+def cliff_face(m):
+    # 20 m along X, face to the valley (game +Z), 7 m: a mossy ledge a third of the way up.
+    rnd = random.Random(1741)
+    mb = Mesh("cliff_face_mesh")
+    xs = [-11.0 + 22.0 * i / 13 for i in range(14)]
+    rows = [(-0.3, -3.0), (1.6, -2.6), (2.3, -2.1), (2.55, -1.1), (4.6, -0.6), (7.0, 0.3)]
+    wall(mb, rnd, rock_shade(m, rnd, moss=0.25, moss_band=(1.9, 3.0)), xs, rows, [(-0.4, 1.6), (-1.2, 3.0)])
+    return [mb.done()]
+
+
+def cliff_face_b(m):
+    # The same, 5 m and more broken: two narrower steps, a rougher top.
+    rnd = random.Random(1742)
+    mb = Mesh("cliff_face_b_mesh")
+    xs = [-11.0 + 22.0 * i / 12 for i in range(13)]
+    rows = [(-0.3, -3.0), (1.2, -2.3), (1.5, -1.5), (3.0, -0.9), (3.3, -0.2), (5.0, 0.6)]
+    wall(mb, rnd, rock_shade(m, rnd, moss=0.2, moss_band=(1.1, 1.9)), xs, rows, [(-0.5, 1.8), (-1.0, 3.0)],
+         jitter=0.5)
+    return [mb.done()]
+
+
+def talus(m):
+    # A fan of boulders spilling from a cliff's foot (game -Z, Blender +Y) toward the valley, on a
+    # low scree apron: big ones at the back, smaller as they run out.
+    rnd = random.Random(1743)
+    mb = Mesh("talus_scree")
+    apron = []
+    for i in range(11):  # a ragged fan: wide at the cliff (+Y), narrowing to the valley
+        a = 2 * math.pi * i / 11
+        x, y = math.cos(a), math.sin(a)
+        w = 4.8 if y > 0 else 4.8 - 2.6 * -y
+        apron.append((w * x * rnd.uniform(0.85, 1.0), 0.2 + 3.8 * y * rnd.uniform(0.85, 1.0), -0.05))
+    apron += [(-2.5, 3.3, 0.35), (2.5, 3.4, 0.3), (0.0, 2.0, 0.25), (0.3, -1.0, 0.1)]
+    add_hull(mb, apron, m["scree"])
+    bmesh.ops.delete(mb.bm, geom=[f for f in mb.bm.faces if f.normal.z < 0.0], context="FACES")
+    parts = [mb.done()]
+    stones = [(-2.6, 2.8, 2.8, 1.5), (2.0, 3.0, 2.6, 1.4), (0.0, 1.8, 2.2, 1.2), (-1.5, 0.2, 1.7, 0.95),
+              (1.8, -0.2, 1.6, 0.85), (-0.2, -1.6, 1.3, 0.7), (1.0, -2.9, 1.0, 0.55), (-1.2, -3.0, 0.9, 0.5)]
+    for i, (x, y, s, h) in enumerate(stones):
+        parts.append(rock(f"talus_rock{i}", rnd, x, y, s, s * 0.85, h, 9, m, moss=0.2))
+    return parts
+
+
+def crag(m):
+    # A rock spire 12 m tall for the spurs and the pass: jittered octagonal drums narrowing upward,
+    # a broken top; ledges lit where they face up.
+    rnd = random.Random(1744)
+    mb = Mesh("crag_mesh")
+    shade = rock_shade(m, rnd, moss=0.35)
+    rings = [(-0.3, 3.0), (2.5, 2.6), (3.0, 2.1), (6.0, 1.8), (6.4, 1.3), (9.5, 1.1), (11.0, 0.7)]
+    loops = []
+    for z, r in rings:
+        loops.append([mb.v((r * rnd.uniform(0.8, 1.1) * math.cos(2 * math.pi * i / 8 + 0.2),
+                            r * rnd.uniform(0.8, 1.1) * math.sin(2 * math.pi * i / 8 + 0.2),
+                            z + rnd.uniform(-0.25, 0.25))) for i in range(8)])
+    for lo, hi in zip(loops, loops[1:]):
+        for i in range(8):
+            j = (i + 1) % 8
+            for t in ((lo[i], lo[j], hi[j]), (lo[i], hi[j], hi[i])):
+                a, b, c = (v.co for v in t)
+                n = (b - a).cross(c - a).normalized()
+                mb.face(list(t), shade((a + b + c) / 3, n))
+    top = mb.v((0.2, -0.1, 12.0))
+    for i in range(8):
+        a, b = loops[-1][i], loops[-1][(i + 1) % 8]
+        mb.face((a, b, top), m["granite_light"])
+    return [mb.done()]
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
@@ -1213,6 +1331,7 @@ MODELS = {
     "mailbox_rural": mailbox_rural, "mailbox_row": mailbox_row, "deer_sign": deer_sign, "wood_sign": wood_sign,
     "log_pile": log_pile, "bear_bin": bear_bin, "picnic_table": picnic_table, "tent": tent, "campfire": campfire,
     "outhouse": outhouse, "chainsaw_bear": chainsaw_bear,
+    "cliff_face": cliff_face, "cliff_face_b": cliff_face_b, "talus": talus, "crag": crag,
 }
 
 

@@ -1566,3 +1566,28 @@ All in forest.glb.
   (the budget doesn't allow real lettering).
 - `log_pile`'s road face (+Z) is a wall of pale log ends; `outhouse` has its
   door and a crescent moon at +Z under a rusty tin roof.
+
+**Priority 6, the mountains' foot (2026-12-10): done.** In forest.glb, all
+`landmarks`.
+
+| root | tris | budget | size W × D × H (m) |
+|---|---|---|---|
+| `cliff_face` | 182 | 300 | 22 × 6 × 6–7.4 |
+| `cliff_face_b` | 168 | 300 | 22 × 6 × 4–5.4 |
+| `talus` | 124 | 160 | 9.6 × 7.6 × 1.5 |
+| `crag` | 104 | 160 | 6 × 6 × 12 |
+
+- **Cliffs** run along X with the face toward the valley (game +Z) and the
+  foot at game Z +3 (0.3 m sunk). The face leans back as it rises. A
+  `moss` ledge runs along a third of the way up (both cliffs), and the top
+  runs back 3 m to game Z −3 over a broken skyline. Back, bottom and ends
+  are open. X runs −11…+11, so cliffs placed 18 m apart overlap by about
+  4 m, as asked. The solid wall is the code's (along the ring's foot).
+- **`talus`**: the fan's wide end is at game −Z (the cliff's foot), with
+  the big boulders there, smaller toward +Z; a low `scree` apron under them
+  (at most 0.35 m), open below. Eight boulders, separate meshes under the
+  root.
+- **`crag`**: an octagonal spire narrowing in steps (lit ledges at 2.5 m,
+  6 m and 9.5 m), its top at 12 m.
+- Up-facing rock is `granite_light` (or `moss`), the rest `granite`, with a
+  few `lichen` faces.

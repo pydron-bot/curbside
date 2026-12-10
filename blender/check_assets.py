@@ -92,6 +92,8 @@ NORTHRIDGE = {
     "delineator": 12, "split_rail_fence": 30, "guard_rail": 40, "mailbox_rural": 40, "mailbox_row": 100,
     "deer_sign": 40, "wood_sign": 40, "log_pile": 50, "bear_bin": 40, "picnic_table": 40, "tent": 40,
     "campfire": 40, "outhouse": 40, "chainsaw_bear": 80,
+    # 17.4 the mountains' foot
+    "cliff_face": 300, "cliff_face_b": 300, "talus": 160, "crag": 160,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)
