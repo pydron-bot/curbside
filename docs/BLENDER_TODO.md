@@ -1480,3 +1480,22 @@ All in forest.glb.
   `wood_end` (pale) with a `wood_ring` band.
 - `wildflowers` are `lupine` (purple) spikes and `paintbrush` (red) heads
   over a `grass_tuft`; `tall_grass` is `grass_straw` blades over the tuft.
+
+**Priority 3, deer (2026-12-10): done.** `deer`, `deer_stride`,
+`deer_graze` (126 tris each, budget 150) and `buck`, `buck_stride`,
+`buck_graze` (162 each, budget 170), in forest.glb.
+
+- **Contract as the dog's.** One rigid mesh per root, life size: ~1.55 m
+  nose to tail, 1.6 m to the ear tips (the buck's rack to ~1.85 m), origin
+  on the ground between the four feet, nose to game +Z. The stride swings
+  FL + RR forward and FR + RL back, 15° each (30° apart); the feet stay on
+  the ground. `_graze` has the neck down and the muzzle ~0.1 m off the
+  ground, the rack turned with the skull.
+- **Materials.** Coat `paint` (tint it tan, ~(150, 110, 70)); `deer_white`
+  on the rump, belly, throat and the raised tail (fixed); `animal_dark` for
+  the nose and hooves; `antler` (198, 178, 140). **`eye_glow`** is one small
+  face either side of the head, facing out and forward, dark until lit.
+  `check_assets.py` requires `paint` and `eye_glow` on each pose.
+- The ears splay out ~57° so they show from straight above.
+- The generator's `quadruped()` takes a spec (torso rings, legs, neck,
+  head, ears, tail, antlers), so elk, moose and the bear will reuse it.

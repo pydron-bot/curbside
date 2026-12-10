@@ -83,6 +83,8 @@ NORTHRIDGE = {
     "fern": 40, "salal": 50, "tall_grass": 24, "wildflowers": 40, "log_fallen": 80, "log_short": 50,
     "stump": 40, "stump_cut": 30, "boulder_s": 24, "boulder_m": 40, "boulder_l": 80, "rock_cluster": 100,
     "rock_slab": 60,
+    # 17.8 wildlife (the dog's contract: rigid poses, `paint` coat, `eye_glow` eyes)
+    "deer": 150, "deer_stride": 150, "deer_graze": 150, "buck": 170, "buck_stride": 170, "buck_graze": 170,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)
@@ -100,6 +102,9 @@ REQUIRED_MATERIALS = {
     "buoy": {"lamp_glow"},
     "pier_lamp": {"lamp_glow"},
 }
+# Northridge's animals: a tinted coat and eyes that shine in headlights.
+for _a in ("deer", "deer_stride", "deer_graze", "buck", "buck_stride", "buck_graze"):
+    REQUIRED_MATERIALS[_a] = {"paint", "eye_glow"}
 
 problems = []
 

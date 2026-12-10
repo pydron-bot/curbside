@@ -57,6 +57,12 @@ def mats():
         "granite": material("granite", (122, 122, 118), 0.9),
         "granite_light": material("granite_light", (168, 168, 160), 0.9),
         "lichen": material("lichen", (192, 198, 150), 0.95),
+        # Wildlife: the coat takes the instance's tint; the rest is fixed.
+        "paint": material("paint", (255, 255, 255), 0.85),
+        "animal_dark": material("animal_dark", (24, 21, 19), 0.6),
+        "eye_glow": material("eye_glow", (30, 34, 26), 0.2),
+        "deer_white": material("deer_white", (236, 230, 216), 0.85),
+        "antler": material("antler", (198, 178, 140), 0.8),
     }
 
 
@@ -532,6 +538,180 @@ def rock_slab(m):
     return [mb.done()]
 
 
+# ---------------------------------------------------------------- 17.8 wildlife (the dog's contract)
+# Rigid, no rig: a standing root and a mid-stride root (diagonal leg pairs swung ~30 deg apart),
+# extra poses as named. Life size, origin on the ground between the feet, nose to game +Z
+# (Blender -Y). Coat in `paint` (tinted per animal); nose, eyes and hooves fixed dark; two small
+# `eye_glow` faces that shine in headlights.
+
+def add_hull(mb, pts, mat):
+    """Add the convex hull of pts to mb; `mat` is a material or fn(centre, normal) -> material."""
+    tmp = bmesh.new()
+    for p in pts:
+        tmp.verts.new(p)
+    res = bmesh.ops.convex_hull(tmp, input=tmp.verts)
+    bmesh.ops.delete(tmp, geom=res["geom_interior"] + res["geom_unused"], context="VERTS")
+    bmesh.ops.triangulate(tmp, faces=list(tmp.faces))
+    tmp.normal_update()
+    for f in tmp.faces:
+        vs = [mb.v(v.co.copy()) for v in f.verts]
+        mb.face(vs, mat(f.calc_center_median(), f.normal) if callable(mat) else mat)
+    tmp.free()
+
+
+def ring_pts(c, w, h, n=6, axis="y", spin=0.0):
+    """n points on an ellipse round centre c, across the axis (w along X, h along Z)."""
+    from mathutils import Vector
+
+    out = []
+    for i in range(n):
+        a = spin + 2 * math.pi * i / n
+        out.append(Vector(c) + Vector((w * math.cos(a), 0, h * math.sin(a))))
+    return out
+
+
+def tube_pts(a, b, r0, r1, n=4):
+    """Points round the ends of a segment a -> b (radii r0, r1): hull them for a limb."""
+    from mathutils import Vector
+
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    side = d.cross(Vector((0, 0, 1)))
+    if side.length < 1e-4:
+        side = Vector((1, 0, 0))
+    side.normalize()
+    up = side.cross(d)
+    pts = []
+    for k in range(n):
+        ang = 2 * math.pi * (k + 0.5) / n
+        off = side * math.cos(ang) + up * math.sin(ang)
+        pts += [a + off * r0, b + off * r1]
+    return pts
+
+
+def quadruped(name, m, spec, pose="stand"):
+    """
+    One animal from a spec (all Blender coords, metres):
+      torso: [(y, half_w, half_h, z)] rings nose to tail; legs: [(x, y, hip_z, r_top, r_foot)];
+      neck: (base, top) and head: (length, r_back, r_nose) for the standing pose, `graze_head` the
+      head base when grazing; ears: (length, width, splay); tail: (base, tip, width);
+      coat_fn(centre, normal) -> material key or None for paint.
+    """
+    from mathutils import Matrix, Vector
+
+    mb = Mesh(f"{name}_mesh")
+    coat = m["paint"]
+
+    def coat_mat(c, nrm):
+        k = spec.get("coat_fn", lambda c, n: None)(c, nrm)
+        return m[k] if k else coat
+
+    # Torso: hull of its rings.
+    pts = []
+    for y, w, h, z in spec["torso"]:
+        pts += ring_pts((0, y, z), w, h, n=6, spin=math.pi / 6)
+    add_hull(mb, pts, coat_mat)
+
+    # Legs: front pair first. Stride swings FL + RR forward, FR + RL back (diagonals together).
+    swing = math.radians(spec.get("swing", 15))
+    for i, (x, y, hip_z, r0, r1) in enumerate(spec["legs"]):
+        front = i < 2
+        if pose == "stride":
+            fwd = (x < 0) == front  # FL (x<0) and RR (x>0) go forward
+            th = -swing if fwd else swing
+        elif pose == "up" and front:
+            th = None
+        else:
+            th = 0.0
+        hip = Vector((x, y, hip_z))
+        if th is None:  # up on the hind legs: forelegs hang down and forward from the raised chest
+            continue
+        L = hip_z / math.cos(th)
+        foot = hip + Matrix.Rotation(th, 3, "X") @ Vector((0, 0, -L))
+        add_hull(mb, tube_pts(hip, foot + Vector((0, 0, 0.06)), r0, r1, n=3), coat)
+        add_hull(mb, [foot + Vector((dx, dy, dz)) for dx, dy, dz in
+                      ((-r1 * 1.2, -r1 * 1.6, 0), (r1 * 1.2, -r1 * 1.6, 0), (0, r1 * 1.2, 0),
+                       (0, -r1 * 0.2, 0.08))], m["animal_dark"])
+
+    # Neck and head.
+    nb, nt = (Vector(v) for v in spec["neck"])
+    hl, hr0, hr1 = spec["head"]
+    if pose == "graze":
+        nt = Vector(spec["graze_head"])
+        hdir = Vector((0, -0.25, -1)).normalized()
+    else:
+        hdir = Vector(spec.get("head_dir", (0, -1, -0.45))).normalized()
+    nr0, nr1 = spec.get("neck_r", (0.09, 0.07))
+    add_hull(mb, tube_pts(nb, nt, nr0, nr1, n=4),
+             (lambda c, n: m["deer_white"] if n.z < -0.5 else coat) if spec.get("white_throat") else coat)
+    nose = nt + hdir * hl
+    add_hull(mb, tube_pts(nt, nose, hr0, hr1, n=4), coat)
+    side = Vector((1, 0, 0))
+    up = hdir.cross(side).normalized()
+    add_hull(mb, [nose + side * s * hr1 * 0.9 for s in (-1, 1)] + [nose + up * hr1, nose + hdir * 0.05],
+             m["animal_dark"])
+    # Eyes: small glow wedges either side, a third of the way down the head.
+    for s in (-1, 1):
+        e = nt + hdir * (hl * 0.3) + side * s * (hr0 * 0.95) + up * (hr0 * 0.35)
+        a, b, c = (mb.v(p) for p in (e, e + hdir * 0.06, e + up * 0.045 + hdir * 0.02))
+        mb.face((a, b, c) if s > 0 else (a, c, b), m["eye_glow"])
+    # Ears.
+    el, ew, splay = spec["ears"]
+    for s in (-1, 1):
+        base = nt + side * s * hr0 * 0.7 + up * hr0 * 0.6 - hdir * 0.02
+        tip = base + (up * math.cos(splay) + side * s * math.sin(splay)) * el - hdir * 0.05
+        add_hull(mb, [base + hdir * ew / 2, base - hdir * ew / 2, tip, base + side * s * 0.02 + up * el * 0.4],
+                 coat if not spec.get("ear_mat") else m[spec["ear_mat"]])
+    # Tail.
+    tb, tt, tw = spec["tail"]
+    add_hull(mb, tube_pts(tb, tt, tw, tw * 0.5, n=3), m[spec.get("tail_mat")] if spec.get("tail_mat") else coat)
+    # Antlers: (beam points from the skull outward, tine (from, to) pairs), mirrored.
+    if spec.get("antlers"):
+        beam, tines, r = spec["antlers"]
+        for s in (-1, 1):
+            def at(p, s=s):
+                # relative to the head base, in the head's frame: x out, y back along the head, z up
+                return nt + side * s * p[0] - hdir * p[1] + up * p[2]
+
+            for a, b in zip(beam, beam[1:]):
+                limb(mb, *at(a), *at(b), r, m["antler"])
+            for a, b in tines:
+                limb(mb, *at(a), *at(b), r * 0.8, m["antler"])
+    return [mb.done()]
+
+
+DEER = {
+    "torso": [(-0.5, 0.13, 0.16, 0.98), (-0.05, 0.19, 0.21, 0.96), (0.5, 0.15, 0.17, 1.0)],
+    "legs": [(-0.1, -0.36, 0.88, 0.055, 0.025), (0.1, -0.36, 0.88, 0.055, 0.025),
+             (-0.11, 0.38, 0.92, 0.065, 0.025), (0.11, 0.38, 0.92, 0.065, 0.025)],
+    "neck": ((0, -0.42, 1.06), (0, -0.62, 1.38)),
+    "neck_r": (0.09, 0.065),
+    "graze_head": (0, -0.82, 0.42),
+    "head": (0.27, 0.075, 0.04),
+    "ears": (0.2, 0.11, 1.0),
+    "white_throat": True,
+    "tail": ((0, 0.6, 1.08), (0, 0.66, 1.2), 0.06),
+    "tail_mat": "deer_white",
+    # The white rump patch, throat and belly.
+    "coat_fn": lambda c, n: "deer_white" if n.y > 0.55 or n.z < -0.6 else None,
+}
+
+BUCK_ANTLERS = (
+    # main beam: up and out from the skull, sweeping forward; tines up from it
+    [(0.05, 0.0, 0.08), (0.2, 0.06, 0.3), (0.13, -0.14, 0.42)],
+    [((0.19, 0.04, 0.3), (0.18, 0.06, 0.52))],
+    0.018,
+)
+
+
+def deer_pose(pose, antlers=False):
+    def make(m):
+        spec = dict(DEER, antlers=BUCK_ANTLERS if antlers else None)
+        return quadruped(("buck" if antlers else "deer") + {"stand": "", "stride": "_stride",
+                                                             "graze": "_graze"}[pose], m, spec, pose)
+    return make
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
@@ -539,6 +719,9 @@ MODELS = {
     "log_fallen": log_fallen, "log_short": log_short, "stump": stump, "stump_cut": stump_cut,
     "boulder_s": boulder_s, "boulder_m": boulder_m, "boulder_l": boulder_l, "rock_cluster": rock_cluster,
     "rock_slab": rock_slab,
+    "deer": deer_pose("stand"), "deer_stride": deer_pose("stride"), "deer_graze": deer_pose("graze"),
+    "buck": deer_pose("stand", True), "buck_stride": deer_pose("stride", True),
+    "buck_graze": deer_pose("graze", True),
 }
 
 
