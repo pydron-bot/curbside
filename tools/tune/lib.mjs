@@ -81,12 +81,13 @@ export function pct(xs, p) {
   return s[Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))];
 }
 
-/** Positional args and --flags. */
+/** Positional args and --flags (--no-x turns a default x off: smoke.mjs --no-build). */
 export function args(defaults) {
   const out = { ...defaults, _: [] };
   const a = process.argv.slice(2);
   for (let i = 0; i < a.length; i++) {
-    if (a[i].startsWith('--')) {
+    if (a[i].startsWith('--no-') && a[i].slice(5) in defaults) out[a[i].slice(5)] = false;
+    else if (a[i].startsWith('--')) {
       const k = a[i].slice(2);
       const v = a[i + 1];
       out[k] = v === undefined || v.startsWith('--') ? true : (i++, isNaN(+v) ? v : +v);
