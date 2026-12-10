@@ -85,9 +85,9 @@ are `src/game/modes/*Mode.ts`.
   payphones are there from the start.
 - **Prune for newcomers** (V2-17; `titleOffer`, `pastOpening`,
   `stillToCome` in `game/opening.ts`, tested in `tests/newcomer.test.ts`):
-  a fresh save's title is PLAY and SETTINGS (plus INSTALL where the
-  browser offers it, the version, the hub link and the iPhone install
-  tip). Past the cold open (`save.opening`, or a passed job or the side
+  a fresh save's title is PLAY, the other maps, MY MAPS and SETTINGS
+  (plus INSTALL where the browser offers it, the version, the hub link
+  and the iPhone install tip). Past the cold open (`save.opening`, or a passed job or the side
   modes, so REPLAY OPENING doesn't take a played save's title back): OBSERVE,
   CHARACTER and HOW TO PLAY (in the pause menu from the start). Past
   `s2-noise`: CHAOS RUN. OBSERVE, on the title and in the pause menu, also
@@ -99,7 +99,7 @@ are `src/game/modes/*Mode.ts`.
   with STILL TO COME (OBSERVE after the getaway; Chaos Run, races,
   frenzies, exports and taxi fares after MAKE SOME NOISE) and leaves the
   locked modes' rows and bests out until then; "OBSERVE OPEN · WATCH THE
-  CITY FROM THE TITLE" comes in the feed once, when the getaway's heat is
+  CITY FROM THE TITLE" (the map's place: `watchLine`) comes in the feed once, when the getaway's heat is
   lost and nothing's running; How to Play's *Activities* names the gate.
   A veteran's save sees everything as before.
 - **Bank your chaos** (`game/progressBank.ts`): when a combo chain ends (the

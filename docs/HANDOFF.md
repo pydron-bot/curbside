@@ -241,10 +241,14 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   answered: taxi fares and the Chaos Run count toward each map's own 100%
   wherever they run (Low Key, the test lake, player maps), and PROGRESS
   lists what counts on this map ([progression.md](systems/progression.md)
-  *Completion per map*). **Ask the owner** whether MY MAPS should show
-  before the cold open on the City (now: after it, or once a map is kept),
-  and whether PLAY should go straight into a run after the reload (now: the
-  map's title, so the first tap unlocks sound on iOS).
+  *Completion per map*). Then they answered: MY MAPS before the cold open
+  on the City, yes; PLAY straight into a run after the reload, yes (branch
+  `claude/title-tweaks`, unreleased: MY MAPS on every title from the
+  start, a map picked on the title or in MY MAPS reloads straight into a
+  run with sound starting on the first touch in play, and OBSERVE's line
+  names the map's place; [ui.md](systems/ui.md) *The title's map picks*);
+  the honking volume seems OK. RENAME and EXPORT's share sheet on a real
+  phone: not tried yet, still to check.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro
@@ -360,8 +364,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    stages 1–4 shipped in 0.69.0 and 0.70.0 (see HISTORY). Next: wildlife
    (stage 5; the animals and crow.glb are in, not drawn), snow, the
    owner's picks, §17 priorities 9–10, a MILE 12 marker (lines only now);
-   the north link's id waits on the next map. OBSERVE's subtitle still
-   says "Watch the city" on every map.
+   the north link's id waits on the next map.
 6. **Known gaps, low priority:** NO KERB, NO CURBSIDE's diggers are
    works-yellow pickups until there's a digger to drive (a GLB per
    [BLENDER_TODO.md](BLENDER_TODO.md) and a `VehicleArchetype`; swap

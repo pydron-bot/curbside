@@ -24,6 +24,24 @@ before `fn` (so Enter can't click a mouse-focused button as well).
 `MenuNav.add` uses it for every item; a new one-off button should too, never
 a bare `click` listener.
 
+**The title's map picks.** The other shipped maps sit under PLAY
+(`titleWorlds` in `world/mapChoice.ts`: name, "To the island", icon);
+picking one, or PLAY on a map in MY MAPS, reloads into it with
+`switchWorld(id, { play: true })`, which leaves a mark in sessionStorage
+(`curbside.playOnLoad`: the world and the time, read once by
+`takePlayOnLoad`, good for 60 s), so that page goes straight into a run,
+no title (a fresh City save into the cold open). The crossing's hand-off
+(`curbside.crossing`) wins over it. With no tap on a title there, sound
+starts on the first touch, click or key in play: `GameAudio` already
+unlocks on any gesture (capture listeners on window, so no control can
+swallow it; on iOS a touch counts as it lifts), and main.ts adds a one-off
+`audio.unlock()` on the first `pointerdown` / `touchend` / `keydown`, as
+for a crossing. The buttons under PLAY pair up two to a row; the last one
+shown, if it's an odd one out, takes the whole row (`TitleScreen`'s
+`title-wide`, set whenever a button comes or goes, so a hidden OBSERVE
+leaves MY MAPS full width rather than beside a gap). Checked at 852×340
+and 852×393 on each map, fresh and past the cold open.
+
 Safe areas come from `env(safe-area-inset-*)` through `--safe-t/r/b/l` on
 `:root`; a test can override those to emulate a notched phone
 (`safeArea.ts` reads them back for JS layout). The touch layout is checked
@@ -66,9 +84,8 @@ The title's MY MAPS (`ui/myMaps.ts`, styles `myMaps.css`; the pure parts
 in `ui/myMapsModel.ts`, tested in `tests/myMaps.test.ts`; wired by
 `mountMyMaps` from main.ts) lists the player's maps kept on this device
 (`world/customMaps.ts`, [map-editor.md](map-editor.md) *Keeping, playing
-and the files*). The entry (beside the other map, `title-my-maps`) shows
-once the cold open has run (with CHARACTER) or whenever a map is kept;
-Low Key's title has it from the start. A sheet on FrontDoor's stack;
+and the files*). The entry (under the other maps, `title-my-maps`) is on
+every map's title from the start, a fresh save's too. A sheet on FrontDoor's stack;
 its sounds are the menus' (click, confirm, back; success or fail on an
 import).
 
@@ -78,8 +95,8 @@ import).
   RENAME, EXPORT, DELETE. None kept: how to get one (the editor on a
   desktop, or IMPORT a shared file).
 - **PLAY** reloads into `custom:<id>` (`switchWorld`, the save written
-  first) and lands on that map's title; on the map already in play (and
-  unchanged since load) it starts the run.
+  first) straight into a run there (*The title's map picks*); on the map
+  already in play (and unchanged since load) it starts the run.
 - **RENAME:** a text field (16 px: iOS doesn't zoom), Enter saves, Esc
   cancels; the id and so the save stay. Typing doesn't reach the game's
   keys.
@@ -235,7 +252,12 @@ no player: no HUD, radar, score, stars or touch controls
 (`TitleScreen.addEntry`: laid out like a mode, starts no run) and in the
 pause menu (`PauseOverlay.addButton`), both once the cold open has run or
 whenever Test tools are on (`ObserveDeps.offered`, from
-`ProgressDirector.offer`).
+`ProgressDirector.offer`). Its line on the title names the map's place
+(`watchLine(WORLD_ENTRY)`, from `WorldEntry.place` in
+`world/mapChoice.ts`): "Watch the city", "Watch the island" (Low Key),
+"Watch the valley" (Northridge), "Watch your map" (a player's own; their
+copy of a shipped map keeps that map's); the unlock notice and PROGRESS's
+STILL TO COME say the same.
 
 | | Keyboard & mouse | Touch | Gamepad |
 |---|---|---|---|
