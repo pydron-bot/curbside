@@ -285,6 +285,40 @@ Boot to the models in (`look.props.loaded`): Northridge 7.4–8.5 s (main
 while it falls; no per-frame allocation from either (`--heap`'s top sites
 match main's).
 
+With the picks, the other trees and the country vehicles (branch
+`claude/northridge-picks`, a build against main 0.73.0's, the same
+profile, `framecost --frames 30 --heap`; heap after GC as
+`performance.memory` rounds it, then CDP's exact `getHeapUsage`):
+
+| | calls (max) | tris | JS ms | heap MB | main 0.73.0 |
+|---|---|---|---|---|---|
+| Northridge, spawn | 38 (42) | 84k | 6.4 | 64 (24.0) | 48 (48), 6.1 ms, 64 (31.8) |
+| the town (`--at 0,60`) | 44 (46) | 97k | 7.0 | 64 | 49 (49), 6.7 ms |
+| the forest (`--at -486,757`) | 19 | 131k | 4.5 | 64 | 29 (33), 5.6 ms |
+| a herd (`--at -110,368 --herd`) | 27 | 81k | 6.3 | 64 | — |
+| the town in snow | 45 (47) | 98k | 6.4 | 64 | — |
+| the tunnel (`--at 900,-115`) | 20 | 87k | 4.6 | 64 | — |
+| the mine (`-930,-150`) | 25 | 86k | 4.8 | 64 | — |
+| the lookout (`-467,-600`) | 21 | 107k | 5.2 | 64 | — |
+| the overlook (`34,-731`) | 23 | 74k | 4.7 | 64 | — |
+| the drive-in (`-150,545`), day / night | 20 (22) / 21 (23) | 58k | 5.1 / 4.8 | 64 | — |
+| the lodge (`-925,140`), dry / snow | 26 / 27 | 94k | 5.0 / 4.6 | 64 | — |
+| the covered bridge (`-846,154`) | 24 | 92k | 5.3 | 64 | — |
+| the quarry (`760,-570`) | 19 | 62k | 3.7 | 64 | — |
+| the carving shop (`10,385`) | 23 | 66k | 5.5 | 64 | — |
+| Low Key | 42 (45) | 89k | 6.9 | 42.1 (20.0) | 40 (44), 6.5 ms, 42.1 (19.2) |
+| City | 49 (51) | 218k | 8.1 | 68 (32.6) | 49 (51), 7.4 ms, 64 (31.8) |
+
+Boot to the models in: Northridge 8.5–9.7 s (main 9.1–9.9), City
+8.9–10.0 (9.1–11.2), Low Key 6.5–7.7 (6.2–7.6). The City and Low Key carry
+~0.9 MB more exact heap (the six archetypes' tables and code);
+Northridge's exact heap came out 8 MB under main's in both runs (not looked
+into). Screenshots at the picks:
+19–61 calls (desktop, a bomber's shadow over the town in snow the most).
+The picks add no program; the film, the beacons, Bigfoot's eyes and the
+projector are glows, Bigfoot is two `things` roots, the fog is in the
+ground's and paving's own shaders.
+
 ## Tests
 
 `tests/ruralFormat.test.ts` (format, relief extent, closed links, field

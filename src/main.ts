@@ -780,18 +780,12 @@ const northridge = ridgeWays
       look.addGlowSource((g, view) => nrLook.draw(g, view, look.props));
       const edge = { x: 0, z: 0, heading: 0 };
       let view: Rect | null = null;
+      // Made once: Bigfoot looks for an edge every frame of its window.
+      const open = (x: number, z: number) => woods(x, z) && !trees!.touches(x, z, 2);
+      const treesAt = (x: number, z: number) => trees!.touches(x, z, 3);
+      const inView = (x: number, z: number) => x > view!.minX + 3 && x < view!.maxX - 3 && z > view!.minZ + 3 && z < view!.maxZ - 3;
       const finder = (px: number, pz: number, out: typeof edge) =>
-        trees !== null &&
-        view !== null &&
-        forestEdge(
-          px,
-          pz,
-          cityLife.d.rand,
-          (x, z) => woods(x, z) && !trees.touches(x, z, 2),
-          (x, z) => trees.touches(x, z, 3),
-          (x, z) => x > view!.minX + 3 && x < view!.maxX - 3 && z > view!.minZ + 3 && z < view!.maxZ - 3,
-          out,
-        );
+        trees !== null && view !== null && forestEdge(px, pz, cityLife.d.rand, open, treesAt, inView, out);
       frameSystems.add('northridge', 'sim', (dt, f) => {
         nrLook.update(dt);
         view = f.view;
