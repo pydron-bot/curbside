@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.73.0',
+    date: '2026-12-10',
+    title: 'Wild Country',
+    notes: [
+      'Northridge has wildlife: deer and elk grazing the meadows, the odd moose and bear, raccoons by the bins at night, rabbits on the verges, crows on the fields and an owl after dark. Herds cross the roads, and traffic stops for them.',
+      'At night a deer can freeze in your headlights, eyes shining, before it bolts. Hit one and it\'s knocked down, then gets up and runs off; no police take an interest.',
+      'Snow showers now and then in Northridge: flakes, a white cover over the ground, roofs and trees that builds and melts, slush on the roads, and less grip until it goes.',
+    ],
+  },
+  {
     version: '0.72.0',
     date: '2026-12-10',
     title: 'Busy Streets',

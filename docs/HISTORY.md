@@ -1077,3 +1077,14 @@ most this.
   ([city-scenes.md](systems/city-scenes.md) *Street scenes*; models asked
   for in [BLENDER_TODO.md](BLENDER_TODO.md) §18). 47–51 calls downtown
   with a scene, 0.2–0.4 ms of JS.
+- **0.73.0, Northridge wildlife and snow** (2026-12-10; stage 5,
+  [wildlife.md](systems/wildlife.md)): deer, elk, moose, bear, raccoon,
+  rabbit, crows and an owl, out of view 68–112 m off, at most 22; they
+  graze, cross roads single file, freeze in headlights, flee, and a hit
+  knocks one down to get up and run (the `animal` event is never a
+  crime). Drawn in an existing prop batch: no new call. Snow showers about
+  a third of Northridge's showers: flakes in the rain's draw, a cover that
+  builds in ~30 s and melts in ~2 min (ground, roads as slush, props'
+  up faces, crowns, roofs, the mountains' snow line down to ~6 m), grip
+  0.82–0.66 for every car. Paving snow sits behind `COUNTRY_ROADS` (the
+  0.70.1 Direct3D lesson). Northridge 35 calls at spawn, heap 60 MB.
