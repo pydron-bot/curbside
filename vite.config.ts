@@ -151,5 +151,7 @@ export default defineConfig({
   ],
   test: {
     include: ['tests/**/*.test.ts'],
+    // The sims on the City's map take 2-3 s here and twice that on a busy CI runner.
+    testTimeout: 15_000,
   },
 });
