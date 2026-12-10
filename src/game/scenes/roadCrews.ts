@@ -49,7 +49,7 @@ import { len2 } from '../../core/len';
 
 /** The site is this far from the player (out of view), m. */
 const PICK = [50, 130] as const;
-const TRUCK_PAINT = '#f2a900';
+const TRUCK_PAINT = '#e8e6df';
 /** Hi-vis: a dark shirt under the vest's stripes, a cap for a hard hat. */
 const CREW = { shirt: '#2a3340', pants: '#2a3340', accent: '#ffd21a', look: { hair: 0, hat: 2, back: 3, pattern: 4 } };
 /** Closed-side cars within this far before the works are sent round on its green, m. */

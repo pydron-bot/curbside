@@ -362,6 +362,133 @@ riders are traffic scooters, the dogs the pack's, the box, goods and
 leads the props' `things` family, the rings the glow batch, the spill
 the soft pool. Draw calls 54–74 through the run (64 before the first).
 
+## Street scenes (W3-C: the march, roadworks, bin day, parcel vans)
+
+Four scenes for the City's streets (rules pure and tested in
+`systems/streetScenes.ts`, `tests/streetScenes.test.ts`; drawn by
+`render/streetScenesLook.ts`). Each is on the TEST menu's scenes tab, a
+title highlight (by its hours), a scanner topic and a job's `scene`. They
+step on every map but start only where `cityStreets(life)` (the City, or
+a map built from its lots: not Low Key) and never on Northridge
+(`mountain = false`); `force()` ignores the hour and district. Lines are
+the barks' existing `tut` and `cheer` cues, said by named passers-by
+nearby (scene-made people are strangers).
+
+**QUIET PLEASE march** (`scenes/quietMarch.ts`, `life.march`; clock
+`march`: every 220–380 s, one, BUSY at WANTED_PACE; 10–17 h in Glass
+Heights and Cobble Row, `marchTime`). A pro-Mayor rally, 9–12 in navy and
+white, three abreast in rows 1.5 m apart, walks 1.15 m/s down the lane of
+a plain two-way street (`laneRun`: three blocks straight on through the
+junctions, two at least; a `RoadPath` sampled every metre), starting
+45–120 m off out of view. Placards (the `placard` stand-in, bobbing to
+the chant) and a QUIET PLEASE banner across the front row. A police car
+9 m ahead, lights and no siren, drives at their pace as a rolling
+roadblock (a scene driver: no lights stop it) and pulls away 13 m from
+the end; the traffic behind is held by the marchers themselves (people
+are obstacles) and honks. They chant every 3.6 s (`march`: the chant,
+the scanner). The traders' counter-protest (3–5, red placards) is put on
+the far corner once it's out of view; at the end the two face off 14 s
+(chant, cheers), then everyone's handed back. A car of the player's
+bearing down (5 m/s, within 11 m ahead and 2.6 m of its line) scatters
+everyone within 16 m (`scatter`, ~3.5 s; they fall back in unless fewer
+than 4 are standing). The player's air horn within its reach + 6 m: they
+stop and shake their fists (`jeer`, BOOs), the traders and a passer-by
+cheer. Two marchers knocked down by the player: DISPERSED (400, stamp
+QUIET PLEASE WENT HOME EARLY), once a march. Over after 260 s at most.
+
+**Roadworks** (`scenes/roadCrews.ts`, `life.roadworks`; clock
+`roadworks`: every 200–320 s, one, held by the title and activities;
+7–20 h). One lane of a plain street closed 12–26 m into it, 50–130 m off
+out of view (not on a lane with fixed works, near a bus stop, a landmark
+or a car): a taper of cones, barrels every 2.6 m on the lane's inner
+edge, a barrier across each end, the trench and its steel plate, a sign
+before each side, the crew's white pickup inside (hazards), and two
+temporary lights (`traffic_light` at 0.6, a red or green lens in the glow
+batch). `ShuttleLights`: the closed side 9 s green, an all-red until the
+stretch is clear (2.5–14 s), the other side 7 s, all-red, and round.
+Each side's red is a stop-line obstacle (`CityLife.obstacles`: the
+closed side's 3 m before the works, the other's 16 m past them, so a car
+coming round never meets anyone inside `PASS_ABORT`); on the closed
+side's green, cars within 16 m of the works are sent round through the
+other lane (laneDriver's `passWant`, held on till past), and queued cars
+on both sides don't overtake by themselves. As the other side's turn
+comes, the front of the closed queue jumps the red 30% of the time and
+the other side waits and honks till it's through. Three in hi-vis: one
+digs at the trench, one fetches from the pickup, one by the lights
+waving the traffic on. The player's car knocks cones and barrels flying
+(`ConeField`: up, spinning, settling on their sides; `cones`); four in
+3 s is DIVERSION (200, stamp STRAIGHT THROUGH THE ROADWORKS), once a
+site; the crew scatter and a passer-by tuts. Packed up 150–240 s in,
+once out of view.
+
+**Bin day** (`scenes/binDay.ts`, `life.binDay`; clock `binDay`: every
+160–280 s, one, held by the title and activities; 6–11 h in Maple Flats
+and Cobble Row, `binTime`). Bins (`trash_bin`, a third `recycling_bin`)
+out on one kerb every 7–10 m for two blocks, clear of the junctions
+(`binSpots`); the green lorry (`garbage_truck`, a scene driver) creeps
+4 m/s from stop to stop (`lorryStops`: one for two bins within 11 m, one
+for a bin on its own), waiting at a red before each junction. At a stop
+the lane's blocked (LaneBlock: the queue honks, the odd driver goes
+round), hazards on, and its two in hi-vis wheel each bin to the back,
+tip it (1.5 s, `binTip`: the lift's hiss and a clatter) and wheel it
+back, already walking to the next pair's bins as it moves up; on after
+both are back (at least 5 s, at most 28). After the last stop the crew
+climb in and it goes as traffic; the bins stay out until the street's
+out of view (60 s at most). Take the lorry and the round's off: the crew
+shout and wave after it, a passer-by tuts.
+
+**The tipper** (Borrowed Blues' fourth tool: `toolFor('garbage_truck')`
+is `tip`; `scenes/serviceTools.ts`, card BIN LORRY · TIP RUBBISH). A
+press drops a pile of rubbish across the road 2.2 m behind the lorry's
+tail (`Slicks`: one every 3 s, 4 at once, each lying 70 s; `tool` `tip`,
+the same hiss and a heavier clatter; `noTip` while it reloads). The pile
+(bags, boxes and litter strewn by its seed, a puff of dust as it lands)
+is 3.4 m across: any car on it gets `RUBBISH` grip (0.32, top 0.75) in
+place of the ground's (main.ts), and one hitting it at 6 m/s or more
+slews round (a 2.2–3.2 rad/s twist, a sideways shove; once a pile per
+car); the first of the city's drivers to slew on each is FLY-TIPPING (250,
+stamp THEY SKIDDED ON YOUR RUBBISH; `tool` `skid`).
+
+**Parcel vans** (the delivery rush's vans; `scenes/parcelVans.ts`,
+`life.parcelVans`; clock `parcels`: every 35–75 s, two at once, held by
+the title and activities; `parcelRush`: none before 8 or after 20, most
+round 11:30 and 17). A van in traffic 30–130 m off (or one brought in)
+double-parks mid-block in its lane, hazards on (LaneBlock as above). Its
+courier in red dashes (sprints) out: the parcels stacked on the pavement
+by the back doors, one per door (1–3 doors found along the kerb), then
+one at a time to each doorstep and back (`parcel`); then back in, and
+the van drives on as traffic 7–14 s to stop again (2–3 stops a round).
+On foot, walk over a parcel (1.2 m; on a doorstep or the stack) and it's
+yours: $10–35 through `deps.reward` (PORCH PIRATE, `parcelNicked`, the
+scanner); the courier, if within 26 m, shouts and shakes a fist, and a
+passer-by tuts. Parcels on doorsteps lie 90 s, with a faint amber ring
+while the player's on foot within 25 m.
+
+```ts
+life.march.list · .force() · .counts { started, scattered, jeered, dispersed, facedOff }
+life.roadworks.sites (lights, cones, poles, truck, crew, jumper) · .obstacles(add) · .force() · .counts
+life.binDay.rounds (bins, stops, crew, lorry) · .force() · .counts { rounds, tipped, stops, taken }
+life.parcelVans.runs · .parcels · .force() · .counts { vans, stops, delivered, nicked }
+life.tools.slicks (Slicks) · .gripAt(x, z)
+```
+
+A headless check (2026-12-10, dev server, SwiftShader, fixed seed): the
+march walks 172 m and faces off; scattered by a car, jeers at the horn;
+the roadworks' lights cycle with cars sent round and a red-light jumper,
+DIVERSION through the cones; the lorry works 6 stops (9 bins tipped) and
+leaves; taken, the crew shout and its tipper's piles slew a car
+(FLY-TIPPING); a van's courier delivers to 2 doors over 2 stops, and a
+parcel's nicked ($13–32). **Budget:** no mesh, program or batch: the
+people are the crowd's, the cars traffic models, the placards,
+packages, cones, barrels, bins, barriers, signs, temporary lights and
+rubbish the props' `street` and `things` families, the lenses, hazards
+and rings the glow batch, the dust the soft pool. iPhone profile
+(`framecost.mjs --scenario scene`, 0.35×, 30 frames, the player on foot
+at the scene): standing downtown with none 47 calls, JS 6.6 ms; the
+march 51 (JS 7.9), roadworks 47–49 (8.3); in Maple Flats with none 33–37
+(6.5), bin day 40–42 (8.3), a parcel van 35 (6.1); 35 programs
+throughout. The scenes' own JS: 0.17 → 0.22–0.36 ms a frame.
+
 ## Station bays
 
 The police station's cruisers (2 on the kerb in the city, 3 nose-in in

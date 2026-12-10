@@ -1676,3 +1676,23 @@ In forest.glb (`things`), and the new crow.glb (new generator
   `wing.R` with one wing each, folded at rest, and a `Flap` clip of 0.25 s.
   Glossy blue-black, a heavy beak, 0.57 m beak to tail. `check_assets.py`
   checks both birds for `Flap` (0.25 s) and the two wing bones now.
+
+## 18. Street scenes (W3-C, requested 2026-12-10)
+
+The four street scenes ([city-scenes.md](systems/city-scenes.md) *Street
+scenes*) are in the game, drawn from props that exist plus one code
+stand-in. These would make them read better; each swaps in by name (one
+line in `src/render/worldProps.ts` or `critterModels.ts`), so build in any
+order. Same contracts as §3 and §10: one root per model, origin on the
+ground at the middle of the footprint, game +Z the front, flat colours.
+
+| Root | Size, m | Front (+Z) | What | Tris |
+| --- | --- | --- | --- | --- |
+| `placard` (`things` family, replaces the stand-in in `critterModels.ts`) | board 0.66 × 0.03 × 0.44 at ~2.1 m, a stick down to ~0.95 m | either face | protest board on a stick: board `paint` (tinted per marcher; the banner is the same root stretched 3.4× in X, so keep the stick at X 0), QUIET PLEASE in two dark lines on both faces (or two dark bars, as today). Origin on the ground under the stick | ≤ 40 |
+| `temp_lights` (`street`) | 0.5 × 0.5 × 2.6 | the lenses | portable roadworks signal: a weighted base, a yellow-backed red/amber/green head on a pole. Lenses `lamp_glow` (the code lays its own lit glows over them). Today a `traffic_light` at 0.6× | ≤ 80 |
+| `stop_go_board` (`things`) | 0.45 disc, pole to 1.9 | the STOP face | lollipop sign held by a road crew: red STOP one side, green GO the other, a 1.4 m pole; origin at the pole's foot (the code puts it in the hand) | ≤ 40 |
+| `work_van` (vehicle archetype, as §5) | 2.0 × 5.2 × 2.3 | the cab | white panel van with a roof rack and an amber beacon (`blink_amber`), for the road crews and the parcel couriers (both use pickups and the stock van today) | ≤ 600 |
+| `rubbish_spill` (`street`) | ~3 × 3 × 0.3 | any | a tipped-out load lying flat: split bags, cardboard, cans; the bin lorry's tipper drops one per pile (today a scatter of `trash_bags`, `loose_litter` and `cardboard_boxes`) | ≤ 120 |
+
+The §10 extras (scaffolding, a `water_barrier`, a work van) are still
+unmade; the roadworks would use the water barrier at the trench ends.

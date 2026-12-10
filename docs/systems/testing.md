@@ -179,7 +179,7 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   `--shots` saves the frames at those seconds (with `--fx auto`, each
   also from the same frame with smoke at full and at low resolution).
   JS ms is the median frame. Numbers under [*Effects and camera*](effects-and-camera.md).
-- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z]`**:
+- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe|scene] [--scene id|none] [--hour 13] [--settle 20] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z]`**:
   what a busy moment's frame costs on the iPhone profile (852×393, dpr 3,
   touch, the tier `auto` gives a phone: medium at 1.5×; `--at x,z` drives
   from the road nearest there, following the roads: Northridge's worst
@@ -196,6 +196,11 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   relative: compare on one machine. 2026-12-10 numbers (0.64.0 → 0.66.2 →
   the stencil-ordered paving) under [*Ground and paving*](look.md) in
   look.md; the street now 1.0 fragments a pixel (0.66.2: 1.7).
+  `--scenario scene` measures a City scene: it teleports to `--at`, sets
+  the hour, forces `--scene` (a TEST tools scene id; `none` for the
+  baseline), waits for it to start, settles `--settle` seconds and stands
+  the player at it (numbers for the street scenes in
+  [city-scenes.md](city-scenes.md)).
 - **`story.mjs [--job s4|s5|s6|all] [--shot dir]`**: KEEP IT LOUD's jobs
   4–6 from the ringing payphone (the TEST tools' jump, then the call and
   LET'S GO) to the debrief, with a bot driving and the police kept off (a

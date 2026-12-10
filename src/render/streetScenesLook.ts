@@ -12,8 +12,9 @@
  *    family's `traffic_light`, small) with their red or green lens;
  *  - bin day's bins on the kerb and in the crew's hands, the lorry's
  *    hazards at a stop;
- *  - the parcels on doorsteps and stacked by a van, one in the courier's
- *    arms, the van's hazards;
+ *  - the parcels on doorsteps and stacked by a van (a faint amber ring
+ *    round each when the player's on foot near: there for the taking), one
+ *    in the courier's arms, the van's hazards;
  *  - the tipper's rubbish: bags, boxes and litter strewn by each pile's
  *    seed, a puff of dust as it lands.
  *
@@ -49,6 +50,8 @@ const TEMP_LENS = [3.85 * TEMP_SCALE, 3.25 * TEMP_SCALE] as const;
 /** Carried things: this far ahead of the bearer, this high, m. */
 const CARRY_AHEAD = 0.4;
 const PARCEL_Y = 0.95;
+/** Parcels within this of the player on foot get their ring, m. */
+const PIRATE_HINT = 25;
 /** Rubbish pieces per pile, by kind. */
 const RUBBISH = ['trash_bags', 'loose_litter', 'cardboard_boxes', 'loose_litter', 'trash_bags', 'loose_litter', 'cardboard_boxes', 'trash_bags', 'loose_litter'] as const;
 
@@ -183,7 +186,15 @@ export function streetScenesLook(life: CityLife): CityLookPart {
       }
 
       // --- Parcel vans ---
-      for (const p of vans.parcels.list) if (p.live && near(view, p.x, p.z, 2)) things.add('package', p.x, 0, p.z, p.heading, 0.75, 0.6, 0.75);
+      // On foot near them, the parcels lying about get a faint amber ring: there for the taking.
+      const me = life.d.player;
+      const onFoot = me.driving === null && me.alive;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+      for (const p of vans.parcels.list) {
+        if (!p.live || !near(view, p.x, p.z, 2)) continue;
+        things.add('package', p.x, 0, p.z, p.heading, 1, 0.75, 1);
+        if (onFoot && Math.abs(p.x - me.ped.x) < PIRATE_HINT && Math.abs(p.z - me.ped.z) < PIRATE_HINT) glows.addFlat(p.x, 0.05, p.z, time, 0.8, 0.8, 0.7 + 0.3 * pulse, 0.5, 0.12, GLOW.ring);
+      }
       for (const r of vans.runs) {
         if (r.phase === 'work' || r.phase === 'back') hazards(glows, view, r.van);
         const c = r.courier;

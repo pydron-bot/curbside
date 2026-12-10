@@ -134,6 +134,12 @@ crowd step asks `cityLife.targetFor(c)` for a ped's target (another ped,
 else the player as before), routing their punches and shots through
 `cityLife.punch(c)` / `shoot(c, dx, dz)`. Scenes register with
 `life.add(scene)` (a `Scene`: `step(dt)`, `running`, `reset()`).
+main.ts steps only the scenes flagged `island` on every map (all of them
+now), less those with `mountain = false` on Northridge; one for the
+City's streets alone checks `cityStreets(life)` (`scenes/people.ts`)
+before it starts (the W3-C street scenes). `cityLife.obstacles(add)` is
+what scenes put in the traffic's way each step (a runaway dog, the
+roadworks' cones and red lights).
 
 ```ts
 // Scheduling (systems/cityScenes.ts, pure): each scene defines its kind once
@@ -269,7 +275,7 @@ describe(out: LabelSink): void {   // a Scene's, ~5 Hz while the labels are on
 the usual batches, the drops go in the props' `things` family, light in
 the shared glow batch. The umbrellas and dogs too go in `things`, as
 stand-in models built in code (`render/critterModels.ts`: `dog`,
-`dog_stride`, `umbrella`, `dog_lead`, replaced by props.glb roots of those names;
+`dog_stride`, `umbrella`, `dog_lead`, `placard`, replaced by props.glb roots of those names;
 contract in `docs/BLENDER_TODO.md` §8): that family's call and its shadow
 pass (+2) when nothing else of it is in view, else nothing; the turf crews
 wear the crowd's own bodies. Measured on the iPhone profile, the fixed

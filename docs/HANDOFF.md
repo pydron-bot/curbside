@@ -351,9 +351,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    - Any backend for an online leaderboard (`online-leaderboard` in BACKLOG).
    - The Old Town race's leg 1 lands a ramp jump at a corner checkpoint: keep
      it as a feature?
-5. **Next features (chosen, not started):** W3-C, four street scenes (QUIET
-   PLEASE march, roadworks, bin day with a tipper for Borrowed Blues, delivery
-   rush; [V2_PLAN.md](V2_PLAN.md)).
+5. **Next features:** W3-C, four street scenes, is built on branch
+   `claude/street-scenes` (not released): a QUIET PLEASE march, roadworks
+   with shuttle lights and cones, bin day with the bin lorry's tipper as
+   Borrowed Blues' fourth tool, and parcel vans to rob
+   ([city-scenes.md](systems/city-scenes.md) *Street scenes*; models asked
+   for in [BLENDER_TODO.md](BLENDER_TODO.md) §18). City only. Move this to
+   HISTORY when it ships.
    **Northridge**, the owner's third map (a forest valley in a mountain
    ring, 2 × 2 km, a bridge north to a future map;
    [NORTHRIDGE.md](NORTHRIDGE.md), [systems/northridge.md](systems/northridge.md)):
