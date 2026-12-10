@@ -204,7 +204,7 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   PLACE, races, CHECKS, PLAY ON (`?world=custom:<id>`, kept in
   `curbside.mapfile.<id>`). Low Key's file is the source now. Open: jobs,
   gangs and arcs edit as file text; no adding a station; VIEW IN 3D
-  reloads. **Stage 5** (the City on the graph), on `claude/city-graph`:
+  reloads. **0.65.0**, stage 5 (the City on the graph):
   The City plays from `maps/city-graph.json` (written by
   `tools/maps/cityExport.mjs`) on the map engine, drawn with the City's
   buildings and lot shaders ([map-files.md](systems/map-files.md) *The

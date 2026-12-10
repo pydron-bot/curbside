@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.65.0',
+    date: '2026-12-10',
+    title: 'One City',
+    notes: [
+      'The City now runs on the same map engine as Low Key and the map editor. It should look and play as before, and your progress carries over.',
+      'Taxi fares, the Chaos Run, road works, police stingers and fleeing suspects now work on Low Key and on maps you make, not just the City.',
+      'The map editor now opens the City too, so you can edit it like any other map.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-12-09',
     title: 'Full Map',

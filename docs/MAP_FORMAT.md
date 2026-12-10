@@ -70,7 +70,7 @@ Each stage is its own branch and release, smoke-tested.
    buildings and ground on the graph renderer; the grid-only features
    ported (wrong-way smoke, delivery routing, RACE CRASHER, stinger
    placement, road works, breaches, fleeing suspects); the grid code and
-   the grid editor removed. *(On `claude/city-graph`: the exporter, the
+   the grid editor removed. *(0.65.0: the exporter, the
    City's file and the urban renderer, the features ported, The City
    playing from its file and the grid editor removed are done
    ([map-files.md](systems/map-files.md) *The City's file*), and the City
