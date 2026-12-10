@@ -66,6 +66,7 @@ export interface Busker {
 export class Buskers implements Scene {
   /** Runs on Low Key too: on the open ground behind the sidewalks (useBuskSpots). */
   readonly island = true;
+  readonly mountain = false;
   readonly kind = 'buskers';
   readonly spots: BuskSpot[] = [];
   readonly buskers: Busker[] = [];

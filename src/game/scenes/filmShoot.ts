@@ -98,6 +98,7 @@ export interface Shoot {
 export class FilmShoots implements Scene {
   /** Runs on Low Key too (world/kerbside.ts finds its places there). */
   readonly island = true;
+  readonly mountain = false;
   readonly kind = 'filmShoot';
   readonly shoots: Shoot[] = [];
   private scan = 0;

@@ -19,6 +19,8 @@ const LANE = 'rgba(255, 46, 136, 0.3)';
 const LOT = '#2d2a3c';
 const SHOP = '#3b2f4f';
 const WOOD = '#5b4636';
+/** Loose roads on the radar, lighter than the ground round them. */
+const LOOSE: Readonly<Record<'gravel' | 'dirt', string>> = { gravel: '#7a7264', dirt: '#6e5a42' };
 /** Each ground's fill (the city's as the grid radar's: cityMap.ts). */
 const GROUND: Readonly<Record<SurfaceKind, string>> = { land: LAND, sand: SAND, water: SHALLOW, paved: LOT, park: '#2c5a37', plaza: '#6a6153', carpark: '#6a6153', waste: '#4a4236', woods: '#22402a', meadow: '#3c5a32', gravel: '#4e4a44', dirt: '#4c3d2e', mountain: '#3a3848', gorge: '#0d0c12' };
 /** A city's trees (its map's tree props), as the grid radar drew its parks' trees. */
@@ -65,12 +67,15 @@ export function islandMapPainter(island: LowKeyIsland, buildings: readonly Build
       }
     };
     ctx.lineCap = 'round';
+    // Gravel and dirt roads (Northridge's) have verges, not pavements, and no lane line: their own browns.
+    const loose = (e: number) => LOOSE[g.edges[e].kind as 'gravel' | 'dirt'] as string | undefined;
     for (const [width, colour] of [
-      [(e: number) => g.edges[e].width + (g.edges[e].kind === 'causeway' || g.edges[e].deck ? 0 : SIDEWALK_W * 2), WALK],
-      [(e: number) => g.edges[e].width, ASPHALT],
+      [(e: number) => (loose(e) ? 0 : g.edges[e].width + (g.edges[e].kind === 'causeway' || g.edges[e].deck ? 0 : SIDEWALK_W * 2)), () => WALK],
+      [(e: number) => g.edges[e].width, (e: number) => loose(e) ?? ASPHALT],
     ] as const) {
-      ctx.strokeStyle = colour;
       for (let e = 0; e < g.edges.length; e++) {
+        if (width(e) <= 0) continue;
+        ctx.strokeStyle = colour(e);
         ctx.lineWidth = width(e);
         trace(e);
         ctx.stroke();
@@ -79,6 +84,7 @@ export function islandMapPainter(island: LowKeyIsland, buildings: readonly Build
     ctx.strokeStyle = LANE;
     ctx.lineWidth = 0.8;
     for (let e = 0; e < g.edges.length; e++) {
+      if (loose(e)) continue;
       trace(e);
       ctx.stroke();
     }

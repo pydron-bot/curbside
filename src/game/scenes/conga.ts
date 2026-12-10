@@ -61,6 +61,7 @@ export interface Conga {
 export class Congas implements Scene {
   /** Runs on Low Key too: along the sidewalks where the nightlife is. */
   readonly island = true;
+  readonly mountain = false;
   readonly kind = 'conga';
   readonly list: Conga[] = [];
   private scan = 0;

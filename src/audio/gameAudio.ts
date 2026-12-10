@@ -475,6 +475,11 @@ export class GameAudio {
     this.oneShot('ambient', { x, z }, FALLOFF.horn, 0.35, 0.3, sfx.gullCry);
   }
 
+  /** The forest at (x, z): a songbird by day, an owl at night (Northridge's woods). */
+  forestCall(x: number, z: number, night: boolean): void {
+    this.oneShot('ambient', { x, z }, FALLOFF.horn, night ? 0.4 : 0.3, 0.3, night ? sfx.owlHoot : sfx.birdSong);
+  }
+
   /** The ice cream van's jingle at (x, z). */
   chime(x: number, z: number): void {
     const v = this.voice({ x, z }, FALLOFF.horn, 0.5, 0.25);

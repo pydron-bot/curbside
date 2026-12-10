@@ -257,6 +257,8 @@ export interface Scene {
   step(dt: number): void;
   /** Runs on Low Key too (main.ts steps only these there): it finds its places on the island's roads and sidewalks. */
   readonly island?: boolean;
+  /** False: not on a mountain map (Northridge), though on the island: a busker, a conga or a film crew on a dirt road. */
+  readonly mountain?: boolean;
   /** How many are running (the clock's cap). */
   readonly running: number;
   /** Stop everything now (a fresh run, the title): hand back what it holds. */

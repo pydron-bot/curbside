@@ -164,6 +164,26 @@ export const TRAFFIC_MIX: Array<[VehicleArchetype, number]> = [
   ['ambulance', 0.015],
   ['firetruck', 0.01],
 ];
+/**
+ * A mountain valley's traffic (Northridge): pickups and vans first, a few
+ * old muscle cars, tow trucks for the gravel's casualties, hardly a taxi.
+ */
+export const COUNTRY_TRAFFIC_MIX: Array<[VehicleArchetype, number]> = [
+  ['pickup', 0.33],
+  ['sedan', 0.18],
+  ['van', 0.14],
+  ['compact', 0.1],
+  ['muscle', 0.07],
+  ['tow_truck', 0.04],
+  ['sports', 0.03],
+  ['taxi', 0.02],
+  ['garbage_truck', 0.02],
+  ['bus', 0.02],
+  ['scooter', 0.01],
+  ['ice_cream_van', 0.01],
+  ['ambulance', 0.015],
+  ['firetruck', 0.015],
+];
 /** Share of ambulances and fire trucks in traffic that are on a call. */
 export const EMERGENCY_SHARE = 0.5;
 /** How fast one on a call cruises, m/s. */
@@ -194,7 +214,7 @@ const PAINTS = ['#c8342b', '#2f6fc0', '#d9d6cc', '#e8b923', '#3d7a4a', '#1f2328'
 
 const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.floor(rand() * list.length)];
 
-function pickWeighted<T>(list: Array<[T, number]>, rand: () => number): T {
+function pickWeighted<T>(list: ReadonlyArray<readonly [T, number]>, rand: () => number): T {
   let r = rand();
   for (const [v, w] of list) if ((r -= w) <= 0) return v;
   return list[list.length - 1][0];
@@ -274,6 +294,9 @@ export class Population {
   private readonly spotCar = new Map<ParkingSpot, Vehicle>();
   private readonly carSpot = new Map<Vehicle, ParkingSpot>();
   private created = 0;
+
+  /** What traffic is made of on this map (TRAFFIC_MIX, or COUNTRY_TRAFFIC_MIX on a mountain map). */
+  trafficMix: ReadonlyArray<[VehicleArchetype, number]> = TRAFFIC_MIX;
 
   constructor(
     private readonly vehicles: Vehicle[],
@@ -532,7 +555,7 @@ export class Population {
   }
 
   private newVehicle(
-    archetype: VehicleArchetype = pickWeighted(TRAFFIC_MIX, this.rand),
+    archetype: VehicleArchetype = pickWeighted(this.trafficMix, this.rand),
     paint: ColorRepresentation = trafficPaint(archetype, this.rand),
   ): Vehicle {
     const v = this.hooks.createVehicle(archetype, paint);
@@ -605,9 +628,9 @@ export class Population {
 
   /** A retired car rejoining traffic: wrecks and odd ones (police) come back as a different car. */
   private refresh(v: Vehicle): void {
-    const restyle = v.charred || !TRAFFIC_MIX.some(([a]) => a === v.archetype);
+    const restyle = v.charred || !this.trafficMix.some(([a]) => a === v.archetype);
     if (restyle) {
-      v.archetype = pickWeighted(TRAFFIC_MIX, this.rand);
+      v.archetype = pickWeighted(this.trafficMix, this.rand);
       v.paint = trafficPaint(v.archetype, this.rand);
     }
     this.hooks.resetVehicle(v, restyle);

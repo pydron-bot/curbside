@@ -45,7 +45,7 @@ import { NITRO_DRIFT, NITRO_MIN, NITRO_NEAR_MISS, NITRO_STUNT, Nitro } from './g
 import { HeatPresenter } from './game/heatPresenter';
 import { Player } from './game/player';
 import { ProgressDirector } from './game/progressDirector';
-import { CROWD_DESPAWN, Population, type CrowdPed, type ParkingSpot, type Vehicle } from './game/population';
+import { COUNTRY_TRAFFIC_MIX, CROWD_DESPAWN, Population, type CrowdPed, type ParkingSpot, type Vehicle } from './game/population';
 import { Effects } from './render/effects';
 import { FxDirector } from './render/fxDirector';
 import { IslanderRoster, buildIslanders, islandPlaces } from './game/islanders';
@@ -405,6 +405,7 @@ const population = new Population(
   },
   rand,
 );
+if (ridgeWays) population.trafficMix = COUNTRY_TRAFFIC_MIX;
 expose('population', population);
 /** The townsfolk: Low Key's islanders (game/islanders.ts) or the city's people (game/citizens.ts); the crowd is them. */
 const islanders = !cityWays ? new IslanderRoster(buildIslanders(world.island), islandPlaces(world.island), world.island.hospital) : cityRoster();
@@ -747,9 +748,9 @@ let hullKnockIn = 0;
   look.addGlowSource((g, view) => seasideLook.glows(g, view));
   expose('boats', boats_);
 }
-/** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
+/** Low Key runs the city's scenes that find their places on the island (Scene.island), Northridge those that suit a mountain town too; `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
-  !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
+  !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island && (!ridgeWays || s.mountain !== false))) : null;
 // An islander or citizen the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
 expose('memoryHooks', memoryHooks);
@@ -813,6 +814,19 @@ frameSystems.add('gullCries', 'real', (dt) => {
   const at = attract.active ? attract : player.position;
   if (gulls.nearest(at.x, at.z, GULL_CRY_REACH, gullAt)) audio.gullCry(gullAt.x, gullAt.z);
 });
+// Northridge's woods: a songbird now and then by day, an owl at night, off in the trees (out of town).
+let forestCallIn = 3;
+if (ridgeWays && walkersAt)
+  frameSystems.add('forestCalls', 'real', (dt) => {
+    if ((forestCallIn -= dt) > 0) return;
+    const night = look.time.hour < 5.5 || look.time.hour > 20.5;
+    forestCallIn = night ? 9 + Math.random() * 14 : 3 + Math.random() * 6;
+    const at = attract.active ? attract : player.position;
+    if (walkersAt(at.x, at.z) >= 0.5 || fx.weather.wetness > 0.5) return;
+    const a = Math.random() * Math.PI * 2;
+    const r = 18 + Math.random() * 30;
+    audio.forestCall(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, night);
+  });
 mountRadioToast(document.body, audio);
 const streetLife = new StreetLife({
   vehicles,

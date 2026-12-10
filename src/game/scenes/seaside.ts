@@ -87,6 +87,7 @@ interface Group {
 export class Seaside implements Scene {
   /** Runs on Low Key (only there: it's made only there). */
   readonly island = true;
+  readonly mountain = false;
   readonly kind = 'seaside';
   readonly anglers: Angler[];
   private readonly groups: Group[];

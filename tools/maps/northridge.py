@@ -1053,6 +1053,26 @@ for a in (-4.5, -1.5, 1.5, 4.5):
 lodge, lr = station_lot("ridge-w1", 60, 1, 22, 10, "shop")
 lodge.update(sign="MOTOR LODGE", wall=4, roof=3, h=3.6)
 
+# Trailheads: a routed board where a dirt road leaves a gravel road or the highway.
+style_at = {}
+for e in edges:
+    for k in ("a", "b"):
+        style_at.setdefault(e[k], set()).add(edge_line[e["id"]][2])
+heads = []
+for e in edges:
+    line, hw, kind = edge_line[e["id"]]
+    if kind != "dirt" or style_at[e["a"]] == {"dirt"} or len(heads) >= 8:
+        continue
+    (ax, az), (bx, bz) = line[0], line[min(3, len(line) - 1)]
+    l = math.hypot(bx - ax, bz - az) or 1
+    tx, tz = (bx - ax) / l, (bz - az) / l
+    x, z = ax + tx * 14 + tz * (hw + 2.2), az + tz * 14 - tx * (hw + 2.2)
+    if not free(x, z, 1.5) or any(math.hypot(x - hx, z - hz) < 150 for hx, hz in heads):
+        continue
+    put("wood_sign", x, z, heading_of(-tz, tx))
+    take(x, z, 1.5)
+    heads.append((x, z))
+
 # --- Areas ---
 areas = [
     {"id": "town", "name": "NORTHRIDGE", "style": "oldtown", "poly": [[-300, -130], [300, -130], [300, 260], [-300, 260]]},

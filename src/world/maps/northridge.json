@@ -1923,7 +1923,15 @@
     {"kind":"chainsaw_bear","x":19.5,"z":368.19,"heading":-1.9113},
     {"kind":"chainsaw_bear","x":18.49,"z":371.02,"heading":-1.7894},
     {"kind":"chainsaw_bear","x":17.49,"z":373.85,"heading":-1.8699},
-    {"kind":"chainsaw_bear","x":16.48,"z":376.67,"heading":-1.8034}
+    {"kind":"chainsaw_bear","x":16.48,"z":376.67,"heading":-1.8034},
+    {"kind":"wood_sign","x":711.76,"z":-202.56,"heading":1.7805},
+    {"kind":"wood_sign","x":341.38,"z":703.9,"heading":2.1713},
+    {"kind":"wood_sign","x":514.08,"z":704.46,"heading":2.0849},
+    {"kind":"wood_sign","x":675.47,"z":695.65,"heading":-0.7289},
+    {"kind":"wood_sign","x":-296.09,"z":677.55,"heading":1.9939},
+    {"kind":"wood_sign","x":-469.85,"z":683.81,"heading":-2.1789},
+    {"kind":"wood_sign","x":-600.83,"z":602.53,"heading":1.4809},
+    {"kind":"wood_sign","x":375.76,"z":417.51,"heading":-1.378}
   ],
   "content": {
     "places": [

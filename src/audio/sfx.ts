@@ -1023,6 +1023,43 @@ export function gullCry(v: Voice): void {
   }
 }
 
+/** A songbird in the firs: three to six quick chirps, each a falling whistle. */
+export function birdSong(v: Voice): void {
+  const n = 3 + Math.floor(rnd(0, 4));
+  const f0 = rnd(3200, 4600);
+  let t = v.t;
+  for (let i = 0; i < n; i++) {
+    const len = rnd(0.05, 0.11);
+    const f = f0 * rnd(0.9, 1.1);
+    const o = v.osc('sine', f, t, t + len + 0.01);
+    o.frequency.setValueAtTime(f * 1.25, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.8, t + len);
+    const g = v.gain();
+    v.chain(o, g, v.input);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.01);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    t += len + rnd(0.04, 0.12);
+  }
+}
+
+/** An owl in the dark: a soft low "hoo, hoo-hoo". */
+export function owlHoot(v: Voice): void {
+  let t = v.t;
+  for (const len of [0.42, 0.22, 0.5]) {
+    const f = rnd(360, 400);
+    const o = v.osc('sine', f, t, t + len + 0.02);
+    o.frequency.setValueAtTime(f * 1.04, t);
+    o.frequency.linearRampToValueAtTime(f * 0.94, t + len);
+    const g = v.gain();
+    v.chain(o, g, v.input);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.3, t + len * 0.3);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    t += len + 0.16;
+  }
+}
+
 /** WASTED: a slam, the theme's hook over a minor chord sagging like a dying tape machine (stings.ts), and a bell. */
 export function wasted(v: Voice, key: number): void {
   const t = v.t;

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ColorRepresentation } from 'three';
 import { VEHICLE_HEALTH, createVehicleState, type VehicleArchetype } from '../src/entities/vehicle';
 import {
+  COUNTRY_TRAFFIC_MIX,
   CROWD_COUNT,
   CROWD_DESPAWN,
   MAX_IDLE_VEHICLES,
@@ -10,6 +11,7 @@ import {
   Population,
   TRAFFIC_COUNT,
   TRAFFIC_DESPAWN,
+  TRAFFIC_MIX,
   VIEW_MARGIN,
   inRect,
   type MaintainContext,
@@ -416,5 +418,14 @@ describe('population: kerbside parking and city scenes', () => {
     pop.maintain(ctx(0, 0, { seed: true }));
     expect(pop.crowd.length).toBeGreaterThan(0);
     for (const c of pop.crowd) expect(c.agent.street).toBe(true);
+  });
+});
+
+describe('traffic mixes', () => {
+  it('each sum to 1; the valley drives pickups first and hardly takes a taxi', () => {
+    for (const mix of [TRAFFIC_MIX, COUNTRY_TRAFFIC_MIX]) expect(mix.reduce((t, [, w]) => t + w, 0)).toBeCloseTo(1, 6);
+    const w = new Map(COUNTRY_TRAFFIC_MIX);
+    expect(Math.max(...w.values())).toBe(w.get('pickup'));
+    expect(w.get('taxi')!).toBeLessThan(0.05);
   });
 });

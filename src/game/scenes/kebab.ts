@@ -113,6 +113,7 @@ export interface Kebab {
 export class Kebabs implements Scene {
   /** Runs on Low Key too: at the late bars on the boulevard (ShopSpot.late). */
   readonly island = true;
+  readonly mountain = false;
   readonly kind = 'kebab';
   readonly list: Kebab[] = [];
   private scan = 0;
