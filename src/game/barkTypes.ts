@@ -61,6 +61,8 @@ export interface BarkLine {
   hours?: readonly [number, number];
   /** Only someone with a job says it (it uses {place}, or talks about work). */
   worker?: boolean;
+  /** Only said out in the country (`Barks.country`): Northridge's hikers and verge walkers. */
+  country?: boolean;
 }
 
 export type BarkBank = Record<BarkCue, readonly BarkLine[]>;

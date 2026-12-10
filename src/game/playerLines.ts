@@ -21,6 +21,9 @@ import type { TalkCue } from './talkTypes';
  * - visit: a hospital bed.
  * - news: there's a story going round they haven't told (picking it gets them telling it).
  */
+/** Whose words: Low Key's, the City's or Northridge's. */
+export type MapVoice = 'key' | 'city' | 'ridge';
+
 export type PromptTag = 'new' | 'again' | 'fond' | 'grudge' | 'robbed' | 'visit' | 'news';
 
 export interface PromptLine {
@@ -33,8 +36,8 @@ export interface PromptLine {
   when?: PromptTag;
   /** A follow-up: only once the choice has been picked this conversation, and then preferred. */
   after?: boolean;
-  /** One map's only: Low Key or the City. */
-  map?: 'key' | 'city';
+  /** One map's only: Low Key, the City or Northridge. */
+  map?: MapVoice;
   /** Answered from this cue instead of the choice's own (a grudge doesn't answer "are we good?" with the weather). */
   cue?: TalkCue;
 }
@@ -104,6 +107,9 @@ export const PLAYER_LINES: PromptBank = {
     { text: 'What\'s this city like?', map: 'city' },
     { text: 'Tell me about the city.', map: 'city' },
     { text: 'What\'s the city got going on?', map: 'city' },
+    { text: 'What\'s mountain life like?', map: 'ridge' },
+    { text: 'Tell me about the valley.', map: 'ridge' },
+    { text: 'What\'s on in Northridge?', map: 'ridge' },
     { text: 'Found anywhere good yet?', role: 'tourist' },
     { text: 'Seen the sights yet?', role: 'tourist' },
     { text: 'You know this place well?', role: 'local' },
@@ -205,11 +211,12 @@ export const PLAYER_LINES: PromptBank = {
     { text: 'Feel better', when: 'visit' },
     { text: 'Cheers, see you', map: 'city' },
     { text: 'Stay cool', map: 'key' },
+    { text: 'Keep warm', map: 'ridge' },
   ],
 };
 
 /** The bank for one map: its own lines and the shared ones. */
-export function promptsFor(map: 'key' | 'city'): PromptBank {
+export function promptsFor(map: MapVoice): PromptBank {
   const out = {} as Record<TalkChoice, readonly PromptLine[]>;
   for (const [choice, lines] of Object.entries(PLAYER_LINES) as Array<[TalkChoice, readonly PromptLine[]]>) out[choice] = lines.filter((l) => !l.map || l.map === map);
   return out;
@@ -217,3 +224,4 @@ export function promptsFor(map: 'key' | 'city'): PromptBank {
 
 export const KEY_PROMPTS = promptsFor('key');
 export const CITY_PROMPTS = promptsFor('city');
+export const RIDGE_PROMPTS = promptsFor('ridge');

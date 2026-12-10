@@ -89,8 +89,8 @@ export class Barks {
   news: TownNews | null = null;
   /** Is (x, z) out in the country (no town talk there)? Null: everywhere's town. */
   country: ((x: number, z: number) => boolean) | null = null;
-  /** Per cue, which lines are town talk. */
-  private readonly townTalk: Record<string, Uint8Array> = {};
+  /** Per cue, where each line is said: 0 anywhere, 1 in town only, 2 in the country only. */
+  private readonly where: Record<string, Uint8Array> = {};
 
   constructor(
     private readonly bank: BarkBank,
@@ -101,7 +101,7 @@ export class Barks {
   ) {
     this.lastAt = new Float64Array(people.length).fill(-Infinity);
     this.lastLine = new Int32Array(people.length).fill(-1);
-    for (const cue of Object.keys(bank) as BarkCue[]) this.townTalk[cue] = Uint8Array.from(bank[cue], (l) => (TOWN_TALK.test(l.text) ? 1 : 0));
+    for (const cue of Object.keys(bank) as BarkCue[]) this.where[cue] = Uint8Array.from(bank[cue], (l) => (l.country ? 2 : TOWN_TALK.test(l.text) ? 1 : 0));
   }
 
   step(dt: number): void {
@@ -134,9 +134,10 @@ export class Barks {
   say(id: number, cue: BarkCue, hour: number, urgent = false, x = NaN, z = NaN): Bubble | null {
     if (!this.canSpeak(id, urgent)) return null;
     const p = this.people[id];
-    // Out in the country (x, z given): no town talk, and no town news.
+    // Out in the country (x, z given): no town talk, and no town news; in town, no country lines.
     const country = this.country !== null && !Number.isNaN(x) && this.country(x, z);
-    const town = country ? this.townTalk[cue] : null;
+    const where = this.where[cue];
+    const off = country ? 1 : 2;
     if (cue === 'smalltalk' && this.news && !country && this.rand() < GOSSIP) {
       const told = this.news.tell(p, hour, this.rand, undefined, NEWS_BUBBLE);
       if (told) return this.speak(id, cue, told.text, -1);
@@ -146,12 +147,12 @@ export class Barks {
     // (out of what fits them); never the line they said last.
     const c = BARK_INDEX[cue];
     let pool = 0;
-    for (let i = 0; i < lines.length; i++) if (fits(lines[i], p, hour) && !town?.[i] && this.lastLine[id] !== key(cue, i)) pool++;
+    for (let i = 0; i < lines.length; i++) if (fits(lines[i], p, hour) && where[i] !== off && this.lastLine[id] !== key(cue, i)) pool++;
     let pick = -1;
     let total = 0;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!fits(line, p, hour) || town?.[i] || this.lastLine[id] === key(cue, i)) continue;
+      if (!fits(line, p, hour) || where[i] === off || this.lastLine[id] === key(cue, i)) continue;
       const w = (line.temper ? OWN_TEMPER : 1) * this.heard.freshness(c, i, pool);
       total += w;
       if (this.rand() * total < w) pick = i;

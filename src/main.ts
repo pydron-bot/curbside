@@ -61,7 +61,8 @@ import { TalkPanel } from './ui/talkPanel';
 import { IslandTalk } from './game/islandTalk';
 import { TALK_LINES } from './game/talkLines';
 import { CITY_TALK_LINES } from './game/cityTalkLines';
-import { CITY_PROMPTS, KEY_PROMPTS } from './game/playerLines';
+import { CITY_PROMPTS, KEY_PROMPTS, RIDGE_PROMPTS } from './game/playerLines';
+import { RIDGE_BARK_LINES, RIDGE_TALK_LINES } from './game/ridgeLines';
 import { buildCitizens } from './game/citizens';
 import { TownsfolkView } from './game/townsfolk';
 import { IslanderMemory } from './game/islanderMemory';
@@ -284,6 +285,8 @@ const scene = new Scene();
 const city = world.city;
 /** A map with the City's buildings (world/cityLots.ts) lives as the City does: its people, their lines, its density and kerbside parking. */
 const cityWays = city.buildings.length > 0;
+/** A mountain map (Northridge: a forest or rural grounds) speaks and looks like a mountain town. */
+const ridgeWays = !cityWays && (world.forest !== null || world.field.rural !== null);
 expose('city', city);
 expose('world', world);
 const pickups = world.extras.pickups;
@@ -2007,7 +2010,7 @@ expose('labels', {
 });
 labels.bindKey(window);
 // The townsfolk's barks (game/islandBarks.ts; the city's or the island's lines) and their speech bubbles (ui/speechOverlay.ts).
-const barks = islanders ? new Barks(cityWays ? CITY_BARK_LINES : BARK_LINES, islanders.people, rand) : null;
+const barks = islanders ? new Barks(cityWays ? CITY_BARK_LINES : ridgeWays ? RIDGE_BARK_LINES : BARK_LINES, islanders.people, rand) : null;
 // What the town's talking about (game/townNews.ts): passed on in small talk and conversation.
 const townNews = barks ? new TownNews(NEWS_LINES, (x, z) => DISTRICT_NAMES[districtAt(x, z)]) : null;
 // Northridge: no town talk out on the country roads.
@@ -2052,7 +2055,7 @@ const islandTalk =
         crowd: population.crowd,
         people: islanders.people,
         places: islanders.places,
-        bank: cityWays ? CITY_TALK_LINES : TALK_LINES,
+        bank: cityWays ? CITY_TALK_LINES : ridgeWays ? RIDGE_TALK_LINES : TALK_LINES,
         barks,
         memory: townMemory!,
         bus: events,
@@ -2068,7 +2071,7 @@ const islandTalk =
         afraid: (id) => memoryHooks?.afraid(id) ?? false,
         scare: (id) => memoryHooks?.scare(id, FEAR),
         news: townNews,
-        prompts: cityWays ? CITY_PROMPTS : KEY_PROMPTS,
+        prompts: cityWays ? CITY_PROMPTS : ridgeWays ? RIDGE_PROMPTS : KEY_PROMPTS,
         rand,
       })
     : null;

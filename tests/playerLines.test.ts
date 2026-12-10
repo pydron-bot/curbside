@@ -7,7 +7,7 @@ import { F_ROBBED, F_TALKED } from '../src/game/islanderMemory';
 import { buildIslanders, islandPlaces, type Islander } from '../src/game/islanders';
 import { LineMemory } from '../src/game/lineMemory';
 import { NEWS_LINES } from '../src/game/newsLines';
-import { CITY_PROMPTS, KEY_PROMPTS, PLAYER_LINES, type PromptBank } from '../src/game/playerLines';
+import { CITY_PROMPTS, KEY_PROMPTS, PLAYER_LINES, RIDGE_PROMPTS, type PromptBank } from '../src/game/playerLines';
 import { Conversation, TALK_CHOICES, promptFits, promptTags, type Remembered, type TalkChoice } from '../src/game/talk';
 import { TALK_LINES } from '../src/game/talkLines';
 import { TownNews } from '../src/game/townNews';
@@ -23,6 +23,7 @@ const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const MAPS: Array<[string, PromptBank, readonly Islander[]]> = [
   ['Low Key', KEY_PROMPTS, keyPeople],
   ['the City', CITY_PROMPTS, town.people],
+  ['Northridge', RIDGE_PROMPTS, keyPeople],
 ];
 
 /** A button holds about this many characters before it wraps to a third line. */
@@ -72,6 +73,7 @@ describe('the player’s words', () => {
     // Each map's own words stay on it.
     expect(KEY_PROMPTS.island.some((l) => l.map === 'city')).toBe(false);
     expect(CITY_PROMPTS.island.some((l) => l.map === 'key')).toBe(false);
+    expect(RIDGE_PROMPTS.island.some((l) => l.map && l.map !== 'ridge')).toBe(false);
   });
 
   it('read how they greeted the player', () => {
