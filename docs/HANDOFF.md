@@ -221,9 +221,10 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   vendors, parked cars in the car parks; a main save carries over whole
   (City memory too). Different from main: which lanes get which arrow or
   word, where the 16 road works stand, bus stops (on the graph's lanes),
-  the NEON MILE teleport's spot (the area's middle). Heap after GC on the
-  build: ~60 MB against main's 47 (the map engine's baked fields and
-  textures, the paving, the City's file in the bundle). **Ask the owner**
+  the NEON MILE teleport's spot (the area's middle). On the build, heap
+  after GC ~60 MB against main's 47 (the map engine's baked fields and
+  textures, the paving, the City's file in the bundle); SwiftShader frame
+  ~16% slower at 1280×720 (the paving is a second pass over the roads). **Ask the owner**
   whether taxi fares and the Chaos Run should count toward Low Key's 100%
   (they run there now; they count on the City only).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
