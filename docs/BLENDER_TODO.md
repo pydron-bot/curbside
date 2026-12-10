@@ -61,7 +61,7 @@ contracts:
     materials (every car's and truck's tyre, `chrome` rim and `trim` hub are one object).
   - **Decals** (every car and truck; not the bikes): a root with the custom
     property `decals` = 1 keeps its `paint` faces' UVs, which sample
-    `public/assets/vehicle_decals.png`, one 2048×1024 atlas shared by every
+    `public/assets/vehicle_decals.png`, one 2048×1536 atlas shared by every
     vehicle (RGB = marking colour, alpha = how much it covers the paint).
     `blender/lib/decals.py` gives each vehicle five regions (both sides,
     top, front, rear; 64 px/m for cars, 40 for trucks, shrunk together if
@@ -1801,7 +1801,8 @@ ridden contract).
   so it steers like a front wheel. `snowmobile_wheel_RL` is the track
   (`tyre`); nothing turns it. `snowmobile_seat` is at game Z −0.35, 0.72 m
   up.
-- **Decal atlas**: 21 vehicles now. The big three use a coarser 24 px/m
-  (`COUNTRY_PPM`), but the shared density still dropped from ×0.95 to
-  ×0.90 for every vehicle (5% fewer pixels per metre on the city's cars).
-  If that shows, the next step is 2048 × 2048.
+- **Decal atlas**: 21 vehicles now, so it grew to 2048 × 1536 (was
+  2048 × 1024; the UVs are normalised, so the code needs no change). Every
+  vehicle is at full density (×1.00, up from ×0.95), the new trucks at the
+  trucks' 40 px/m and the wagon at the cars' 64. The cost is a third more
+  texture memory for the atlas (~12 MB plus mips on the GPU, was ~8).

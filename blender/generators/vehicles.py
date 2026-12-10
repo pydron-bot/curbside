@@ -26,8 +26,6 @@ THUMBS = Path(__file__).resolve().parents[1] / "thumbs"
 
 # Decal densities, pixels per metre (pack() shrinks them together if the atlas overflows).
 CAR_PPM, TRUCK_PPM = 64, 40
-# Northridge's big trucks: plain liveries, so coarser, leaving the atlas's room to the city's.
-COUNTRY_PPM = 24
 
 # Cabin side cells: paint (pillars) or glass, cut along the greenhouse from windscreen to rear window.
 P, G = "paint", "glass"
@@ -1263,9 +1261,9 @@ def build(out_dir: Path, thumbs: bool = False):
     for arch, spec in CARS.items():
         built.append((*build_car(arch, spec, mats), CAR_PPM))
     for arch, params in TRUCKS.items():
-        built.append((*build_truck(arch, params, mats), COUNTRY_PPM if arch == "snowplough" else TRUCK_PPM))
-    built.append((*build_logging_truck(mats), COUNTRY_PPM))
-    built.append((*build_rv(mats), COUNTRY_PPM))
+        built.append((*build_truck(arch, params, mats), TRUCK_PPM))
+    built.append((*build_logging_truck(mats), TRUCK_PPM))
+    built.append((*build_rv(mats), TRUCK_PPM))
     bikes = [build_bike(arch, params, mats) for arch, params in BIKES.items()]
     bikes += [build_atv(mats), build_snowmobile(mats)]
 
