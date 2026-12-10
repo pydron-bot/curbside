@@ -9,7 +9,8 @@
 import type { City } from './city';
 import type { Dressing } from './dressing';
 import { buildLampField, type LampField } from './lampField';
-import { bakeIslandField, type IslandField } from './islandField';
+import { bakeIslandField, RURAL_CELL, type IslandField } from './islandField';
+import { isRuralKind } from './mapFile';
 import type { LowKeyIsland } from './lowKey';
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
@@ -110,7 +111,8 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   island.lots.forEach((l, i) => {
     if (isCityLot(l)) island.obstacles[i] = buildings[k0++];
   });
-  const field = bakeIslandField(island.shapes, island.bounds);
+  // The country's 2 km at the coast's 2 m would be nine times Low Key's field: its grounds are coarse enough at 4.
+  const field = bakeIslandField(island.shapes, island.bounds, island.shapes.some((s) => isRuralKind(s.kind)) ? RURAL_CELL : 2);
   /** On a city ground (the yards, parks, plazas): no power lines or verge planting there. */
   const urbanAt = (x: number, z: number): boolean => {
     const u = field.urban;

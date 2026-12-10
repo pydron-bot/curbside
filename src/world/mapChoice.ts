@@ -27,6 +27,8 @@ export const WORLDS: readonly WorldEntry[] = [
   { id: 'city', name: 'THE CITY' },
   { id: 'lowkey', name: 'LOW KEY' },
   { id: 'testlake', name: 'TEST LAKE', hidden: true },
+  // The forest valley (docs/NORTHRIDGE.md): hidden while it's built.
+  { id: 'northridge', name: 'NORTHRIDGE', hidden: true },
 ];
 
 /** Where the title screen's choice is kept. */
