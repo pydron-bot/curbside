@@ -48,9 +48,10 @@ export const propUniforms = {
    */
   uFocus: { value: new Vector3(0, 0, 0) },
   /**
-   * The player (x, z) and a radius: a swaying family's leaves inside it are
-   * pushed out to its edge in the lit pass (the forest's crowns open over
-   * the player; the shadow stays). 0: no cut (every map without a forest).
+   * The player (x, z) and a radius: a swaying family's trees whose trunks
+   * stand inside it draw their leaves in to the trunk in the lit pass (the
+   * forest's crowns open over the player; the shadow stays). 0: no cut
+   * (every map without a forest).
    */
   uCanopy: { value: new Vector3(0, 0, 0) },
 } satisfies Record<string, IUniform>;
@@ -588,18 +589,14 @@ const FLOATING: ReadonlySet<string> = new Set(['buoy']);
 
 /**
  * The forest's crowns open over the player (lit pass only, so they keep
- * their shade): a leaf vertex inside uCanopy's circle moves out to its edge.
+ * their shade): a tree whose trunk stands inside uCanopy's circle has its
+ * leaves drawn in to the trunk, shrinking away over the last 4 m (no
+ * stretched faces, no discard). A stand shrinks about its middle.
  */
 const CANOPY_CUT = /* glsl */ `
   if (uCanopy.z > 0.0 && uSway > 0.5 && pLeaf > 0.5) {
-    mat4 cm = modelMatrix * instanceMatrix;
-    vec4 cw = cm * vec4(transformed, 1.0);
-    vec2 cd = cw.xz - uCanopy.xy;
-    float cl = length(cd);
-    if (cl < uCanopy.z) {
-      cw.xz = uCanopy.xy + (cl > 0.01 ? cd / cl : vec2(1.0, 0.0)) * uCanopy.z;
-      transformed = (inverse(cm) * cw).xyz;
-    }
+    float ck = smoothstep(uCanopy.z, uCanopy.z + 4.0, distance((modelMatrix * instanceMatrix[3]).xz, uCanopy.xy));
+    transformed.xz *= ck;
   }`;
 
 const SWAY_DECLS = /* glsl */ `

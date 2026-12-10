@@ -225,7 +225,7 @@ export function useLooseGround(at: ((x: number, z: number) => Surface) | null): 
 const DUST_PER_CAR = 16;
 /** ...and all the cars together, per frame (a convoy on a gravel road stays a plume, not a fog). */
 const DUST_PER_FRAME = 4;
-/** Dry enough to raise dust below this wetness. */
+/** Dry enough to raise dust below this wetness (and not raining harder than this). */
 const DUST_DRY = 0.3;
 
 /** A map's park lawns (world/cityLots.ts groundKindAt) in place of the grid's park blocks, for the dust under the wheels. */
@@ -362,7 +362,7 @@ export class DrivingFx {
           this.fx.tyreSmoke(side ? lx : qx, side ? lz : qz, s.vx, s.vz, Math.min(1, amount + heat * 0.5), this.tint.r, this.tint.g, this.tint.b);
         }
       }
-      if (loose && sp > 4 && dustLeft > 0 && worldUniforms.uWetness.value < DUST_DRY) {
+      if (loose && sp > 4 && dustLeft > 0 && worldUniforms.uWetness.value < DUST_DRY && worldUniforms.uRain.value < DUST_DRY) {
         rec.dustDebt += dt * Math.min(DUST_PER_CAR, sp * 0.8) * scale;
         while (rec.dustDebt >= 1 && dustLeft > 0) {
           rec.dustDebt -= 1;

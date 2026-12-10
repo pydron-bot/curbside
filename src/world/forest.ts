@@ -44,9 +44,13 @@ const STAND_R = 6.5;
 const STAND_CORE = 2;
 /** A single tree's trunk, m (radius). */
 const TRUNK_R = 0.4;
-/** On the mountains: trees from this far in to this far, thinning out. */
-const SLOPE_FROM = 5;
-const SLOPE_TO = 110;
+/**
+ * On the mountains: trees from this far in to this far, thinning out; only
+ * the foot (≤ ~7 m up), or the camera (20–27 m up on foot) would be in the
+ * crowns. Further up the skirt paints its forest.
+ */
+const SLOPE_FROM = 4;
+const SLOPE_TO = 28;
 
 export interface Scatter {
   count: number;
@@ -167,7 +171,7 @@ export function scatterForest(island: LowKeyIsland, field: IslandField, relief: 
             if (!relief || inMountain < SLOPE_FROM || inMountain > SLOPE_TO) continue;
             const y = reliefHeight(relief, x, z);
             if (y < 0.5 || roll > 0.75 * (1 - inMountain / SLOPE_TO)) continue;
-            add(trees, x, z, y - 0.3, turn, pick < 0.35 ? tk('fir_stand') : pick < 0.75 ? tk('spruce') : tk('fir'), size);
+            add(trees, x, z, y - 0.3, turn, pick < 0.55 ? tk('spruce') : pick < 0.8 ? tk('fir_young') : tk('fir'), size * 0.6);
             continue;
           }
           const ground = ruralAt(field, x, z);
