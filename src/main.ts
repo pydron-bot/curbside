@@ -480,6 +480,7 @@ function fitToScreen(): boolean {
 }
 fitToScreen();
 rig.setHeights(...CAMERA_FOOT);
+look.props.setTreeEye(CAMERA_FOOT[0]);
 rig.snapTo(player.ped.x, player.ped.z);
 
 const viewRect: Rect = { minX: 0, minZ: 0, maxX: 0, maxZ: 0 };

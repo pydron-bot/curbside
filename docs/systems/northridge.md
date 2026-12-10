@@ -95,12 +95,18 @@ is untouched. Regenerate with
   code-built cones for the `_far` trees, `palmetto`/`shrub`/`shrub_flower`
   for the undergrowth, boxes for logs, stumps and boulders. A real root of
   the same name replaces each.
-- **Canopy cut** (`propBatch.ts CANOPY_CUT`, `propUniforms.uCanopy`): in
-  the lit pass, a swaying tree whose trunk is within 7 m of the player on
-  foot (10–14 m driving, with speed: `look.ts canopyRadius`) draws its
-  leaves in to its trunk over the last 4 m. No discard; the shadow stays.
-  Every tree is also scaled down to reach at most halfway up to the lens
-  (the phone's camera on foot is 20 m up; a 26 m stand would pass it).
+- **Canopy cut** (`propBatch.ts CANOPY_K`/`CANOPY_OPEN`,
+  `propUniforms.uCanopy`): in the lit pass, a swaying tree whose trunk is
+  within 7 m of the player on foot (10–14 m driving, with speed:
+  `look.ts canopyRadius`) has its leaves dithered away (4×4 Bayer, as the
+  see-through), fading over the last 4 m; the shadow stays. Until 0.74.0
+  the leaves were drawn in to the trunk, which read as trees shrinking and
+  growing as you came near (thin spikes at the circle's edge).
+- **Height cap** (`CANOPY_CUT`): every tree is scaled down to reach at
+  most halfway up to the lowest the camera sits on foot (`uCanopy.w`,
+  `WorldProps.setTreeEye(CAMERA_FOOT[0])`: 20 m on the phone, 27 on
+  desktop), not the live camera, so a tree keeps its size as the view
+  zooms with speed.
 - **Far swap**: above 42 m of camera height (back below 36 m) the
   family draws `fir_far`, `pine_far`, `stand_far` (`FOREST_FAR`,
   `PropBatch.setFar`, a refill on the change).

@@ -298,9 +298,15 @@ export class WorldProps {
     propUniforms.uSignalTime.value = this.signals?.time ?? 0;
     propUniforms.uFocus.value.set(focusX, focusZ, focusActive ? ROOF_CUT_RADIUS : 0);
     // The forest: its crowns open `canopy` m round the player; the far trees while the camera is high.
-    propUniforms.uCanopy.value.set(focusX, focusZ, focusActive && this.forest ? canopy : 0);
+    const c = propUniforms.uCanopy.value;
+    c.set(focusX, focusZ, focusActive && this.forest ? canopy : 0, c.w);
     this.forest?.setFar(far);
     for (const f of this.families) f.begin(view);
+  }
+
+  /** The lowest the camera sits on foot (m): no tree reaches past half way up to it. */
+  setTreeEye(height: number): void {
+    propUniforms.uCanopy.value.w = height;
   }
 
   /** The low tier draws half the forest. */
