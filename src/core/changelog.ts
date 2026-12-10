@@ -15,6 +15,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.66.2',
+    date: '2026-12-10',
+    title: 'Spring Clean',
+    notes: [
+      'Behind the scenes: the City\'s old street-grid code is gone, so every world, the City included, now runs on the same map engine. The game is a little smaller to download; nothing should look or play differently.',
+      'Delivery riders now check the traffic light on their own street before deciding to hurry.',
+    ],
+  },
+  {
     version: '0.66.1',
     date: '2026-12-10',
     title: 'Fountains',
