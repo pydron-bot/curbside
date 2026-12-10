@@ -880,7 +880,8 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
     minZ = Math.min(minZ, z);
     maxZ = Math.max(maxZ, z);
   };
-  for (const s of shapes) if (landKind(s.kind)) for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
+  // (Not the mountains round a valley: off the map, out of reach, as the sea is.)
+  for (const s of shapes) if (landKind(s.kind) && s.kind !== 'mountain') for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
   graph.nodes.forEach((n, i) => {
     if (!n.linked || n.edges.length !== 1) return add(n.x, n.z);
     // A linked road's run-on past its crossing stays off the map (the radar's scale): the bounds stop at the cut.

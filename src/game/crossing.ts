@@ -37,7 +37,8 @@ export const HANDOFF_VERSION = 1;
 
 /** The bit of a road graph the crossing reads (world/roadGraph.ts). */
 export interface CrossingGraph {
-  nodes: ReadonlyArray<{ x: number; z: number; edges: readonly number[] }>;
+  /** `linked`: the world it goes to is in this build (mapIsland.ts graphFromMap); left out, taken as linked. */
+  nodes: ReadonlyArray<{ x: number; z: number; edges: readonly number[]; linked?: boolean }>;
   edges: ReadonlyArray<{ a: number; b: number; width: number; xs: ArrayLike<number>; zs: ArrayLike<number>; cum: ArrayLike<number>; length: number }>;
 }
 
@@ -69,7 +70,8 @@ export function crossingRoads(map: Pick<MapFile, 'id' | 'roads'>, graph: Crossin
   map.roads.nodes.forEach((n, i) => {
     if (!n.link || n.link === map.id) return;
     const node = graph.nodes[i];
-    if (!node || node.edges.length !== 1) return;
+    // A link to a world this build doesn't have is a closed road's end (mapIsland.ts).
+    if (!node || node.edges.length !== 1 || node.linked === false) return;
     const edge = node.edges[0];
     const E = graph.edges[edge];
     const atA = E.a === i;

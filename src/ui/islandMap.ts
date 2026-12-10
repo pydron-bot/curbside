@@ -20,7 +20,7 @@ const LOT = '#2d2a3c';
 const SHOP = '#3b2f4f';
 const WOOD = '#5b4636';
 /** Each ground's fill (the city's as the grid radar's: cityMap.ts). */
-const GROUND: Readonly<Record<SurfaceKind, string>> = { land: LAND, sand: SAND, water: SHALLOW, paved: LOT, park: '#2c5a37', plaza: '#6a6153', carpark: '#6a6153', waste: '#4a4236' };
+const GROUND: Readonly<Record<SurfaceKind, string>> = { land: LAND, sand: SAND, water: SHALLOW, paved: LOT, park: '#2c5a37', plaza: '#6a6153', carpark: '#6a6153', waste: '#4a4236', woods: '#22402a', meadow: '#3c5a32', gravel: '#4e4a44', dirt: '#4c3d2e', mountain: '#3a3848', gorge: '#0d0c12' };
 /** A city's trees (its map's tree props), as the grid radar drew its parks' trees. */
 const TREE = '#20442a';
 const TREE_KINDS = new Set(['tree_round', 'tree_tall', 'palm']);

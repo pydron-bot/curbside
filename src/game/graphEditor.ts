@@ -216,8 +216,12 @@ export const ROAD_PRESETS: Readonly<Record<RoadKind, Omit<MapEdge, 'id' | 'a' | 
   street: { style: 'street', width: 12, lanes: [1, 1], speed: 12 },
   lane: { style: 'lane', width: 9, lanes: [1, 1], speed: 12 },
   causeway: { style: 'causeway', width: 18, lanes: [1, 1], speed: 17 },
+  // The country's (Northridge): a highway with gravel shoulders, gravel and dirt roads.
+  highway: { style: 'highway', width: 14, lanes: [1, 1], major: true, speed: 22 },
+  gravel: { style: 'gravel', width: 8.5, lanes: [1, 1], speed: 13 },
+  dirt: { style: 'dirt', width: 6.5, lanes: [1, 1], speed: 10 },
 };
-export const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
+export const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway', 'highway', 'gravel', 'dirt'];
 /** Kerb to kerb, m: room for a lane each way at the least, a 4-lane boulevard at the most. */
 export const ROAD_WIDTH_MIN = 5;
 export const ROAD_WIDTH_MAX = 40;

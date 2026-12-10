@@ -6,6 +6,23 @@
  * `landAt`/`coastDistance` to know who's in the water. Pure data.
  */
 import { landKind, type GroundShape } from './lowKey';
+import { isRuralKind, isUrbanKind, RELIEFS, RURAL_GROUNDS, type SurfaceKind } from './mapFile';
+
+/**
+ * The country's ground per cell (`IslandField.rural`): forest floor (the
+ * base land), then RURAL_GROUNDS in order, lawn (round the homes, stamped
+ * at load: world/islandWorld.ts), and the reliefs under the skirt.
+ */
+export const RURAL = { forest: 0, woods: 1, meadow: 2, gravel: 3, dirt: 4, lawn: 5, mountain: 6, gorge: 7 } as const;
+/** A rural ground's (or relief's) number in the field. */
+export function ruralCode(k: SurfaceKind): number {
+  const g = (RURAL_GROUNDS as readonly string[]).indexOf(k);
+  if (g >= 0) return g + 1;
+  const r = (RELIEFS as readonly string[]).indexOf(k);
+  return r >= 0 ? RURAL.mountain + r : RURAL.forest;
+}
+/** A map with country grounds bakes its field at this cell size (2 km across), m. */
+export const RURAL_CELL = 4;
 
 export interface IslandField {
   minX: number;
@@ -19,6 +36,8 @@ export interface IslandField {
   sand: Float32Array;
   /** Per cell, the city ground on top there (index into the shapes + 1; 0 for grass, sand or water), or null with none. */
   urban: Uint8Array | null;
+  /** Per cell, the country's ground (RURAL), or null on a map with none. */
+  rural: Uint8Array | null;
 }
 
 const INF = 1e20;
@@ -30,16 +49,19 @@ export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: 
   const rows = Math.ceil((bounds.maxZ - bounds.minZ) / cell);
   const land = new Uint8Array(cols * rows);
   const sandMask = new Uint8Array(cols * rows);
-  const urban = shapes.some((s) => landKind(s.kind) && s.kind !== 'land') ? new Uint8Array(cols * rows) : null;
+  const urban = shapes.some((s) => isUrbanKind(s.kind)) ? new Uint8Array(cols * rows) : null;
+  const rural = shapes.some((s) => isRuralKind(s.kind)) ? new Uint8Array(cols * rows) : null;
   // Painted in order: land raises ground (grass over any sand; a city ground over grass), sand covers the land under it, water clears all.
   shapes.forEach((s, k) => {
     const m = fill(s.poly, bounds.minX, bounds.minZ, cell, cols, rows);
+    const code = ruralCode(s.kind);
     for (let i = 0; i < m.length; i++) {
       if (!m[i]) continue;
       if (landKind(s.kind)) {
         land[i] = 1;
         sandMask[i] = 0;
-        if (urban) urban[i] = s.kind === 'land' ? 0 : Math.min(255, k + 1);
+        if (urban) urban[i] = isUrbanKind(s.kind) ? Math.min(255, k + 1) : 0;
+        if (rural) rural[i] = code;
       } else if (s.kind === 'sand') {
         sandMask[i] = land[i];
         if (urban && land[i]) urban[i] = 0;
@@ -52,7 +74,7 @@ export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: 
   if (urban) claimRectEdges(shapes, urban, bounds.minX, bounds.minZ, cell, cols, rows);
   // No sand anywhere (a city): one value for every cell, not a field of them.
   const sand = sandMask.includes(1) ? signedDistance(sandMask, cols, rows, cell) : new Float32Array([NO_SAND]);
-  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand, urban };
+  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand, urban, rural };
 }
 
 /** Bilinear sample of a field at world (x, z); far outside the grid reads `outside`. */
@@ -67,6 +89,15 @@ function sample(f: IslandField, data: Float32Array, x: number, z: number, outsid
   const a = data[i] + (data[i + 1] - data[i]) * tx;
   const b = data[i + f.cols] + (data[i + f.cols + 1] - data[i + f.cols]) * tx;
   return a + (b - a) * tz;
+}
+
+/** The country's ground at (x, z) (RURAL), or −1 off the field or on a map with none. */
+export function ruralAt(f: IslandField, x: number, z: number): number {
+  const u = f.rural;
+  if (!u) return -1;
+  const c = Math.floor((x - f.minX) / f.cell);
+  const r = Math.floor((z - f.minZ) / f.cell);
+  return c >= 0 && r >= 0 && c < f.cols && r < f.rows ? u[r * f.cols + c] : -1;
 }
 
 /** Signed distance to the coast at (x, z), m: + on land, − in the sea (open sea far out). */
@@ -92,7 +123,7 @@ export function sandDistance(f: IslandField, x: number, z: number): number {
  */
 function claimRectEdges(shapes: readonly GroundShape[], urban: Uint8Array, minX: number, minZ: number, cell: number, cols: number, rows: number): void {
   shapes.forEach((s, k) => {
-    if (s.kind === 'paved' || !landKind(s.kind) || s.kind === 'land' || s.poly.length !== 8) return;
+    if (s.kind === 'paved' || !isUrbanKind(s.kind) || s.poly.length !== 8) return;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let i = 0; i < 8; i += 2) {
       x0 = Math.min(x0, s.poly[i]);
