@@ -591,12 +591,16 @@ const FLOATING: ReadonlySet<string> = new Set(['buoy']);
  * The forest's crowns open over the player (lit pass only, so they keep
  * their shade): a tree whose trunk stands inside uCanopy's circle has its
  * leaves drawn in to the trunk, shrinking away over the last 4 m (no
- * stretched faces, no discard). A stand shrinks about its middle.
+ * stretched faces, no discard). A stand shrinks about its middle. And no
+ * tree reaches past half way up to the lens: one whose nominal top (9.5 m
+ * at its scale) would is drawn smaller about its foot (the phone's camera
+ * on foot is 20 m up; a tree on the mountains' foot stands higher).
  */
 const CANOPY_CUT = /* glsl */ `
-  if (uCanopy.z > 0.0 && uSway > 0.5 && pLeaf > 0.5) {
-    float ck = smoothstep(uCanopy.z, uCanopy.z + 4.0, distance((modelMatrix * instanceMatrix[3]).xz, uCanopy.xy));
-    transformed.xz *= ck;
+  if (uCanopy.z > 0.0 && uSway > 0.5) {
+    vec4 foot = modelMatrix * instanceMatrix[3];
+    if (pLeaf > 0.5) transformed.xz *= smoothstep(uCanopy.z, uCanopy.z + 4.0, distance(foot.xz, uCanopy.xy));
+    transformed *= clamp(0.5 * (cameraPosition.y - foot.y) / (9.5 * length(instanceMatrix[1].xyz)), 0.5, 1.0);
   }`;
 
 const SWAY_DECLS = /* glsl */ `

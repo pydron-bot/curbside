@@ -219,7 +219,7 @@ def valley_room(x, z):
 
 
 # --- Route 9: the spine, south to north ---
-node("pass-end", -40, 999, barrier=True)
+node("pass-end", -40, 978, barrier=True)
 node("pass-mouth", 70, 790)
 node("r9-a", 38, 672)
 node("r9-b", -18, 540)
@@ -235,7 +235,7 @@ node("r9-h", -18, -640)
 node("gorge-s", 0, -728)
 node("gorge-n", 4, -800)
 # The run-on's end: a barrier, and a link to the map north (a placeholder id: no world of that name ships yet, so it's closed).
-node("north-end", NORTH_X, -999, barrier=True, link="northpass")
+node("north-end", NORTH_X, -978, barrier=True, link="northpass")
 
 edge("r9-pass", "pass-mouth", "pass-end", "highway", via=[(108, 858), (48, 918), (-48, 952)], major=True)
 edge("r9-0", "r9-a", "pass-mouth", "highway", via=[(62, 735)], major=True)
@@ -741,11 +741,11 @@ def ring():
     sline = edge_line["r9-pass"][0]
     ni = mouth(nl, nr, nline)
     si = mouth(sl, sr, sline)
-    # The corridor walls from a little inside the valley out to their ends (pocket ends just past the map's edge).
-    nL = nl[max(0, ni - 3):] + [(nl[-1][0], -1006)]
-    nR = nr[max(0, ni - 3):] + [(nr[-1][0], -1006)]
-    sL = sl[max(0, si - 3):] + [(sl[-1][0], 1006)]
-    sR = sr[max(0, si - 3):] + [(sr[-1][0], 1006)]
+    # The corridor walls from a little inside the valley out to their ends; the pocket ends 10 m past the barriers, inside the land (no beach at the map's edge shows). The link runs move the ends out again.
+    nL = nl[max(0, ni - 3):] + [(nl[-1][0], -988)]
+    nR = nr[max(0, ni - 3):] + [(nr[-1][0], -988)]
+    sL = sl[max(0, si - 3):] + [(sl[-1][0], 988)]
+    sR = sr[max(0, si - 3):] + [(sr[-1][0], 988)]
     # North corridor runs -z: its left (x + tz*half with tz<0) is west... work out which wall is east by x.
     if nL[0][0] > nR[0][0]:
         nL, nR = nR, nL  # nL west, nR east

@@ -172,7 +172,7 @@ export class Look {
     root.add(buildings.root);
     root.add(createPowerLines(islandWorld.power));
     // A valley's mountains and gorges (world/relief.ts).
-    if (islandWorld.relief) root.add(createReliefMesh(islandWorld.relief));
+    if (islandWorld.relief) root.add(createReliefMesh(islandWorld.relief, islandWorld.island.bounds));
     this.addGlowSource((g, view) => buildings.drawGlows(g, view));
     scene.add(root);
     this.island = root;
