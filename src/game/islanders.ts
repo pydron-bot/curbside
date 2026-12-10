@@ -61,7 +61,7 @@ export interface Islander {
   outfit: Outfit;
   /** The shirt they wear on shift (their workplace's), or null. */
   uniform: string | null;
-  /** Works here but lives on the mainland: stuck at the motel since the bridges went out. */
+  /** Works here but lives in the city: bunks at the motel through the week rather than drive the bridge. */
   stranded: boolean;
   /** Scale: height on y, build on x and z. */
   height: number;
@@ -336,8 +336,8 @@ export function buildIslanders(island: LowKeyIsland, seed = island.seed): Island
       return { i: p.i, w: p.w, name: placeName(p.lot), uniform, want, hired: 0 };
     });
   town.staff(workers, places);
-  // The jobs left were the mainland commuters'. With the bridges out they're
-  // stuck here, bunking at the motel (the trailers are full).
+  // The jobs left are the city commuters'. The bridge is a long drive (and
+  // the fog), so they bunk at the motel through the week (the trailers are full).
   const motel = island.lots.findIndex((l) => l.kind === 'motel');
   if (motel >= 0) {
     for (const place of places) {

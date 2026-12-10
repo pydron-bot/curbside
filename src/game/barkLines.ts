@@ -41,7 +41,7 @@ export const BARK_LINES: BarkBank = {
     { text: 'Oh! Hi. Hi. You startled me.', temper: 'nervous' },
     { text: 'Hello? Sorry, I\'m a bit jumpy lately.', temper: 'nervous' },
     { text: 'Hey, friend. Take it slow.', temper: 'laidback' },
-    { text: 'Hi! Haven\'t seen you around. Visiting, or stuck?', temper: 'chatty' },
+    { text: 'Hi! Haven\'t seen you around. Visiting, or over from the city?', temper: 'chatty' },
     { text: 'Hello! Excuse me, are you from the mainland too?', role: 'tourist' },
     { text: 'Another tourist. Don\'t feed the gulls.', role: 'local', temper: 'grumpy' },
     { text: 'Hi! Name\'s {first}. I\'ve been lost for an hour.', role: 'tourist', temper: 'chatty' },
@@ -68,13 +68,13 @@ export const BARK_LINES: BarkBank = {
   ],
 
   smalltalk: [
-    // Bridges
-    { text: 'Both bridges out. Never thought I\'d say "good riddance" to cars.', role: 'local' },
-    { text: 'My flight left yesterday. Without me. Because bridges.', role: 'tourist' },
-    { text: 'Do you know when the bridges reopen? Anyone? Anyone?', role: 'tourist', temper: 'nervous' },
-    { text: 'Bridge repairs? Give it a month. Or a hurricane.', role: 'local', temper: 'grumpy' },
+    // Bridges (the city's is open again; the east one's still out)
+    { text: 'East bridge still out. Never thought I\'d say "good riddance" to cars.', role: 'local' },
+    { text: 'Missed my flight. Have you SEEN the fog on that bridge?', role: 'tourist' },
+    { text: 'Do you know when the east bridge reopens? Anyone? Anyone?', role: 'tourist', temper: 'nervous' },
+    { text: 'East bridge repairs? Give it a month. Or a hurricane.', role: 'local', temper: 'grumpy' },
     { text: 'Stuck on an island. Could be worse. Could be Ohio.', temper: 'laidback' },
-    { text: 'Everybody\'s stuck here. Makes for slow service and fast gossip.' },
+    { text: 'The city drives over since the bridge reopened. Fast gossip.' },
     // Weather
     { text: 'Hurricane season again. We nail the plywood up and drink.', role: 'local' },
     { text: 'Is it supposed to feel like breathing soup?', role: 'tourist' },
@@ -103,8 +103,8 @@ export const BARK_LINES: BarkBank = {
     { text: 'Life of a {job}, huh. Somebody has to.', worker: true },
     { text: 'Taking five from {place}. Don\'t tell my boss.', worker: true, temper: 'laidback' },
     { text: 'Ten years as a {job}. Still not rich. Still here.', worker: true, role: 'local' },
-    { text: '{place} has been a zoo since the bridges went down.', worker: true, temper: 'grumpy' },
-    { text: 'I\'m the {job}. Ask me anything. Except about the bridges.', worker: true, temper: 'chatty' },
+    { text: '{place} has been a zoo since the city bridge reopened.', worker: true, temper: 'grumpy' },
+    { text: 'I\'m the {job}. Ask me anything. Except about the fog on the bridge.', worker: true, temper: 'chatty' },
     { text: 'Customers at {place} are so entitled today.', worker: true, temper: 'grumpy' },
     { text: '{place} is hiring, if you want to suffer too.', worker: true, temper: 'friendly' },
     // More (0.55.0), so the same few don't come round.
@@ -199,7 +199,7 @@ export const BARK_LINES: BarkBank = {
     { text: 'Please don\'t involve me!', temper: 'nervous' },
     { text: 'Oh no, oh no, oh no.', temper: 'nervous' },
     { text: 'Where do you think you\'re gonna go? It\'s an island.', role: 'local' },
-    { text: 'Nowhere to run, friend. Bridges are out.', role: 'local', temper: 'laidback' },
+    { text: 'Nowhere to run, friend. Unless you fancy the bridge in that fog.', role: 'local', temper: 'laidback' },
     { text: 'This is the most exciting vacation ever!', role: 'tourist' },
     { text: 'Good luck out there!', temper: 'friendly' },
     { text: 'I\'ll tell them you went that way.', temper: 'laidback' },
@@ -227,7 +227,7 @@ export const BARK_LINES: BarkBank = {
     { text: 'Eek! Eek! Eek!', temper: 'nervous' },
     { text: 'Okay, that\'s not fireworks.', temper: 'laidback' },
     { text: 'Somebody call someone!', temper: 'chatty' },
-    { text: 'I want to go home! The bridges!', role: 'tourist' },
+    { text: 'I want to go home! Which way\'s the bridge?!', role: 'tourist' },
     { text: 'This isn\'t in the brochure!', role: 'tourist' },
     { text: 'Quiet little island, my foot!', role: 'local', temper: 'grumpy' },
     { text: 'Inside, inside, inside!', temper: 'nervous' },

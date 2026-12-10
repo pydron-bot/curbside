@@ -7,7 +7,7 @@ import type { IslanderRole, Temper } from './islanders';
 /**
  * What prompted a bark.
  * - hello: the player, on foot, stops near them (a greeting, by time of day).
- * - smalltalk: the same, when they've already said hello (island life, their job, the bridges being out).
+ * - smalltalk: the same, when they've already said hello (island life, their job, the bridges).
  * - speeding: the player's car tears past close by.
  * - nearMiss: they had to leap clear of the player's car.
  * - bumped: the player walked into them.
