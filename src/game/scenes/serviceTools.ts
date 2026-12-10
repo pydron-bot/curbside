@@ -355,7 +355,7 @@ export class ServiceTools implements Scene {
       this.kicked.set(v, pile);
       const way = life.d.rand() < 0.5 ? -1 : 1;
       vs.yawRate += way * (SKID_KICK + life.d.rand());
-      // Right of heading h is (cos h, -sin h).
+      // Across the heading h, one way or the other: ±(cos h, −sin h).
       vs.vx += Math.cos(vs.heading) * way * SKID_SHOVE;
       vs.vz -= Math.sin(vs.heading) * way * SKID_SHOVE;
       if (!pile.paid && (v.ai || v.pursuit)) {
