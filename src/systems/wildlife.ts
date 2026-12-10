@@ -829,7 +829,8 @@ export class Wildlife {
         if (sp < CAR_MOVING) continue;
         const coming = dx * t.vx + dz * t.vz > 0;
         const lit = w.night > 0.4 && coming && inHeadlights(t.x, t.z, t.vx, t.vz, a.x, a.z);
-        if (lit) a.shine = 1;
+        // Brightest near; dimmer toward the beams' reach.
+        if (lit) a.shine = Math.max(a.shine, Math.min(1, 1.5 - (1.2 * d) / LIGHTS_REACH));
         if (fleeing) continue;
         // Night: caught in the beams near the road, it freezes a beat, then bolts.
         if (lit && !a.froze && a.kind !== 'owl' && a.kind !== 'bear' && d < FREEZE_NEAR && (a.onRoad || d < 14)) {

@@ -122,7 +122,8 @@ export class WildlifeLook {
       this.m.compose(this.p, this.q, this.s);
       const c = tints[k];
       const sh = a.shade;
-      props.things.addMatrix(pose, this.m, 0, 0, c.r * sh, c.g * sh, c.b * sh);
+      // Caught in the beams at night: lit up by them (the props' glow share; there are no real lights).
+      props.things.addMatrix(pose, this.m, 0, a.shine * night * BEAM_LIT, c.r * sh, c.g * sh, c.b * sh);
       // Eyes in the headlights at night (not while it's lying down or grazing head down).
       if (a.shine > 0.05 && night > 0.2 && t < 0.3 && a.mode !== 'graze') this.eyes(glows, a, size, a.shine * night);
     }
@@ -147,3 +148,5 @@ export class WildlifeLook {
 }
 
 const SIDES = [-1, 1] as const;
+/** How bright an animal in the headlights is lit (a share of its colour, as glow). */
+const BEAM_LIT = 0.8;
