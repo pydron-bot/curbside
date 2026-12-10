@@ -1676,3 +1676,34 @@ In forest.glb (`things`), and the new crow.glb (new generator
   `wing.R` with one wing each, folded at rest, and a `Flap` clip of 0.25 s.
   Glossy blue-black, a heavy beak, 0.57 m beak to tail. `check_assets.py`
   checks both birds for `Flap` (0.25 s) and the two wing bones now.
+
+**Priority 9, the other trees (2026-12-10): done.** In forest.glb, the
+`forest` family.
+
+| root | tris | budget |
+|---|---|---|
+| `cedar` | 174 | 180 |
+| `fir_tall` | 166 | 200 |
+| `aspen` | 90 | 120 |
+| `snag` | 39 | 60 |
+| `pine_stand` | 320 | 400 |
+| `spruce_stand` | 300 | 320 |
+
+- **Leaf colours** (green-dominant, as the sway needs): `cedar_crown`
+  (92, 128, 52), `cedar_crown_light` (128, 160, 68), `cedar_crown_dark`
+  (62, 96, 44), `aspen_crown` (118, 158, 66), `aspen_crown_light`
+  (150, 184, 82). **Not leaves:** `bark_cedar`, `aspen_bark` (white),
+  `aspen_mark` (black), `snag_grey` (silver-grey). The snag is all
+  `snag_grey`, so nothing on it sways, if the code goes by colour. Put it
+  in `forest` for the trunk solid, or in `street` if it shouldn't sway at all.
+- **`cedar`**: a flared trunk (0.55 m at the foot) and five strongly drooping
+  tiers, 5 × 9 m. **`fir_tall`**: 5.5 m wide, the crown stops at 10.6 m and
+  a bare grey spike carries it to 12 m (the broken top).
+- **`aspen`**: white trunk to 4.4 m with three black marks, a round crown of
+  three clumps, 3.5 × 7 m.
+- **Stands**, origin in the middle: `pine_stand` is four pines (10, 9, 8.4,
+  7.4 m) at (0, 0), (4.2, −1.6), (−4, −1.2), (−1, 3.6) and three fir
+  saplings at (3, 3.2), (−5.6, 2), (1.6, −4) in game X/Z; `spruce_stand` is
+  five spires (8, 7.6, 7.2, 6.6, 6 m) at (0, 0), (−2, 2.6), (−2.7, −1.4),
+  (2.8, −1.6), (1.4, 2.8). Neither has a `_far` version (none was asked
+  for); say if you want them.

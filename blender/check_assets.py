@@ -102,6 +102,8 @@ NORTHRIDGE = {
     "elk": 180, "elk_stride": 180, "elk_graze": 180, "moose": 200, "moose_stride": 200, "bear": 180,
     "bear_stride": 180, "bear_up": 180, "raccoon": 80, "raccoon_stride": 80, "rabbit": 50, "rabbit_hop": 50,
     "owl": 60, "owl_fly": 60,
+    # 17.1 the other trees
+    "cedar": 180, "fir_tall": 200, "aspen": 120, "snag": 60, "pine_stand": 400, "spruce_stand": 320,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)

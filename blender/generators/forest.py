@@ -40,6 +40,16 @@ def mats():
         "pine_light": material("pine_crown_light", (92, 134, 64), 0.9),
         "bark": material("bark", (82, 58, 44), 0.95),
         "bark_pine": material("bark_pine", (158, 92, 54), 0.95),
+        # Cedar and aspen: yellower greens (still G > R x 1.1); bark and the snag are not green.
+        "cedar": material("cedar_crown", (92, 128, 52), 0.9),
+        "cedar_light": material("cedar_crown_light", (128, 160, 68), 0.9),
+        "cedar_dark": material("cedar_crown_dark", (62, 96, 44), 0.9),
+        "bark_cedar": material("bark_cedar", (132, 70, 48), 0.95),
+        "aspen": material("aspen_crown", (118, 158, 66), 0.85),
+        "aspen_light": material("aspen_crown_light", (150, 184, 82), 0.85),
+        "aspen_bark": material("aspen_bark", (226, 224, 214), 0.8),
+        "aspen_mark": material("aspen_mark", (34, 32, 30), 0.9),
+        "snag_grey": material("snag_grey", (170, 166, 158), 0.95),
         # Undergrowth (the street family: no sway, so colour is free).
         "fern": material("fern", (78, 156, 62), 0.8),
         "fern_light": material("fern_light", (118, 184, 76), 0.8),
@@ -351,6 +361,126 @@ def stand_far(m):
     for x, y, h, w in STAND:
         cone(mb, rnd, x, y, 1.2, w / 2, (h - 1.2) * 0.55, 8, m["fir"], ragged=0.35)
         cone(mb, rnd, x, y, 1.2 + (h - 1.2) * 0.45, w / 2 * 0.6, (h - 1.2) * 0.55, 8, m["fir_light"])
+    return [mb.done()]
+
+
+# ---------------------------------------------------------------- 17.1 the other trees
+
+def conifer(mb, rnd, cx, cy, height, width, mats3, tiers, n, trunk_to, trunk_mat, trunk_sides=4,
+            droop=0.4, ragged=0.42, top=None):
+    """
+    A tiered conifer at (cx, cy): mats3 = (top cap, cap, skirt). `top` cuts the crown short of
+    `height` (a broken top): the last tier ends there.
+    """
+    light, mid, dark = mats3
+    trunk(mb, cx, cy, 0.0, trunk_to + 0.6, 0.06 * width, 0.045 * width, trunk_mat, sides=trunk_sides)
+    crown_top = top or height
+    step = (height - trunk_to) / (tiers + 0.6)
+    for t in range(tiers):
+        z = trunk_to + t * step
+        last = t == tiers - 1
+        h = (crown_top - z) if last else step * 1.75
+        r = width / 2 * (1.0 - 0.78 * t / tiers)
+        tier(mb, rnd, cx, cy, z, r, h, n, light if t >= tiers - 2 else mid, mid if t >= tiers - 2 else dark,
+             droop=droop if not last else 0.3, ragged=ragged)
+
+
+def cedar(m):
+    # Western red cedar: a flared red-brown trunk, drooping yellow-green sprays in five tiers.
+    rnd = random.Random(1711)
+    mb = Mesh("cedar_mesh")
+    loops = [ring(mb, 0, 0, 0.0, [0.55 if i % 2 == 0 else 0.42 for i in range(6)], 0.2),
+             ring(mb, 0, 0, 0.6, [0.3] * 6, 0.2), ring(mb, 0, 0, 1.8, [0.24] * 6, 0.2)]
+    band(mb, loops[0], loops[1], m["bark_cedar"])
+    band(mb, loops[1], loops[2], m["bark_cedar"])
+    step = (9.0 - 1.2) / 5.6
+    for t in range(5):
+        z = 1.2 + t * step
+        last = t == 4
+        h = (9.0 - z) if last else step * 1.7
+        r = 2.5 * (1.0 - 0.75 * t / 5)
+        tier(mb, rnd, 0, 0, z, r, h, 10, m["cedar_light"] if t >= 3 else m["cedar"],
+             m["cedar"] if t >= 3 else m["cedar_dark"], droop=0.22 if not last else 0.3, ragged=0.35)
+    return [mb.done()]
+
+
+def fir_tall(m):
+    # Old growth, 12 m, its top broken off: the crown stops at ~10.6 m under a bare grey spike.
+    rnd = random.Random(1712)
+    mb = Mesh("fir_tall_mesh")
+    conifer(mb, rnd, 0, 0, 12.0, 5.5, (m["fir_light"], m["fir"], m["fir_dark"]), 5, 10, 2.4, m["bark"],
+            trunk_sides=5, top=10.6)
+    limb(mb, 0, 0, 9.8, 0.15, -0.1, 12.0, 0.12, m["snag_grey"])
+    return [mb.done()]
+
+
+def aspen(m):
+    # White trunk with black marks, a round yellow-green crown in three clumps.
+    rnd = random.Random(1713)
+    mb = Mesh("aspen_mesh")
+    lo = ring(mb, 0, 0, 0.0, [0.16] * 6, 0.0)
+    hi = ring(mb, 0, 0, 4.4, [0.09] * 6, 0.0)
+    band(mb, lo, hi, m["aspen_bark"])
+    for z, a in ((1.0, 0.0), (1.9, 2.1), (2.8, 4.2)):  # the black marks, on alternating sides
+        r = 0.15 - 0.014 * z
+        x0, y0 = (r + 0.01) * math.cos(a), (r + 0.01) * math.sin(a)
+        tx, ty = -math.sin(a) * 0.07, math.cos(a) * 0.07
+        quad(mb, (x0 - tx, y0 - ty, z), (x0 + tx, y0 + ty, z), (x0 + tx, y0 + ty, z + 0.12),
+             (x0 - tx, y0 - ty, z + 0.12), m["aspen_mark"])
+    for x, y, z, rx, rz, k in ((0.0, 0.0, 5.0, 1.7, 1.6, "aspen"), (0.7, -0.4, 6.0, 1.1, 1.0, "aspen_light"),
+                               (-0.6, 0.5, 5.8, 1.1, 1.0, "aspen_light")):
+        tuft(mb, rnd, x, y, z, rx, rz, m[k], n=8)
+    return [mb.done()]
+
+
+def snag(m):
+    # A dead standing tree, silver-grey: no crown, a jagged broken top, a few broken stubs.
+    rnd = random.Random(1714)
+    mb = Mesh("snag_mesh")
+    lo = ring(mb, 0, 0, 0.0, [0.3] * 5, 0.3)
+    hi = ring(mb, 0, 0, 7.2, [0.12] * 5, 0.3, [7.2 + (0.7 if i == 0 else rnd.uniform(-0.2, 0.3)) for i in range(5)])
+    band(mb, lo, hi, m["snag_grey"])
+    cap(mb, hi, (0.03, 0.0, 7.5), m["snag_grey"])
+    for z, a, L in ((2.6, 0.4, 0.6), (3.8, 2.6, 0.5), (5.0, 4.6, 0.45), (6.1, 1.4, 0.35)):
+        r = 0.3 - 0.025 * z
+        limb(mb, r * 0.5 * math.cos(a), r * 0.5 * math.sin(a), z, (r + L) * math.cos(a), (r + L) * math.sin(a),
+             z - 0.15, 0.05, m["snag_grey"])
+    return [mb.done()]
+
+
+def pine_lite(mb, rnd, cx, cy, h, m):
+    """A cheaper ponderosa for the stands: a bare trunk and three tufts round its top."""
+    trunk(mb, cx, cy, 0.0, h - 1.4, 0.22 * h / 10, 0.1, m["bark_pine"], sides=4)
+    for dx, dy, dz, rx, k in ((0.7, 0.3, -1.6, 1.1, "pine"), (-0.6, -0.5, -1.1, 1.0, "pine"),
+                              (0.0, 0.0, -0.3, 1.2, "pine_light")):
+        tuft(mb, rnd, cx + dx * h / 10 * 1.5, cy + dy * h / 10 * 1.5, h + dz * h / 10 - 0.6, rx * h / 10 * 1.5,
+             0.9 * h / 10, m[k], n=6)
+
+
+def pine_stand(m):
+    # Four pines of mixed heights and three saplings, 14 m across, crowns touching.
+    rnd = random.Random(1715)
+    mb = Mesh("pine_stand_mesh")
+    for x, y, h in ((0.0, 0.0, 10.0), (4.2, 1.6, 8.4), (-4.0, 1.2, 7.4), (-1.0, -3.6, 9.0)):
+        pine_lite(mb, rnd, x, y, h, m)
+    for x, y in ((3.0, -3.2), (-5.6, -2.0), (1.6, 4.0)):
+        trunk(mb, x, y, 0.0, 0.5, 0.06, 0.04, m["bark"], sides=3)
+        tier(mb, rnd, x, y, 0.3, 0.9, 2.2, 6, m["fir_light"], m["fir"], droop=0.4)
+    return [mb.done()]
+
+
+def spruce_stand(m):
+    # Five spires of 6-8 m on a 10 m footprint.
+    rnd = random.Random(1716)
+    mb = Mesh("spruce_stand_mesh")
+    for x, y, h in ((0.0, 0.0, 8.0), (2.8, 1.6, 6.6), (-2.7, 1.4, 7.2), (1.4, -2.8, 6.0), (-2.0, -2.6, 7.6)):
+        trunk(mb, x, y, 0.0, 1.0, 0.11, 0.08, m["bark"], sides=3)
+        step = (h - 0.8) / 3.5
+        for t in range(3):
+            z = 0.8 + t * step
+            last = t == 2
+            tier(mb, rnd, x, y, z, 1.45 * (1.0 - 0.3 * t), (h - z) if last else step * 1.7, 6,
+                 m["spruce_light"] if t == 2 else m["spruce"], m["spruce"], droop=0.35, ragged=0.25)
     return [mb.done()]
 
 
@@ -1786,6 +1916,8 @@ MODELS = {
     "raccoon": animal("raccoon", RACCOON, "stand"), "raccoon_stride": animal("raccoon_stride", RACCOON, "stride"),
     "rabbit": animal("rabbit", RABBIT, "stand"), "rabbit_hop": animal("rabbit_hop", RABBIT, "hop"),
     "owl": owl(False), "owl_fly": owl(True),
+    "cedar": cedar, "fir_tall": fir_tall, "aspen": aspen, "snag": snag, "pine_stand": pine_stand,
+    "spruce_stand": spruce_stand,
 }
 
 
