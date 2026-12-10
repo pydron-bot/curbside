@@ -5,13 +5,15 @@
  * against two servers, e.g. a build of main and one of the branch).
  *
  *   npx -y -p playwright@1.63.0 node tools/tune/framecost.mjs [--world city|lowkey] [--scenario day|night|chase|crash|observe]
- *       [--frames 60] [--seed 7] [--scale 1] [--gpu] [--overdraw] [--heap] [--shot file.jpg] [--json] [--at x,z]
+ *       [--frames 60] [--seed 7] [--scale 1] [--gpu] [--overdraw] [--heap] [--shot file.jpg] [--json] [--at x,z] [--snow] [--herd]
  *
  * Scenarios: `day` drives a car through downtown at 13:00 (the City; Low
  * Key: from the spawn; --at x,z: from the road nearest there, following it,
  * e.g. Northridge's dense forest by the ring: --world northridge --at -486,757); `night` the same at 23:00 in the rain; `chase` at 3
  * stars after 14 s of it; `crash` blows up the four nearest cars round the
- * player on foot at night; `observe` is Observe mode's widest zoom. Frames
+ * player on foot at night; `observe` is Observe mode's widest zoom. --snow:
+ * a snow shower with full cover instead (Northridge). --herd: Northridge's
+ * wildlife, a herd of deer, one of elk and rabbits put round the start. Frames
  * are stepped (`__ub.stepFrame`) and each is waited for (a 1-pixel
  * readPixels), so per frame: JS (median ms), the GPU's wait after it, draw
  * calls and triangles, JS by section (`__ub.simProfile`). SwiftShader's
@@ -30,7 +32,7 @@ import { writeFileSync } from 'node:fs';
 import { VETERAN_SAVE, args, launch, playwright } from './lib.mjs';
 
 const URL = process.env.URL ?? 'http://localhost:5173/curbside/';
-const opt = args({ world: 'city', scenario: 'day', frames: 60, seed: 7, scale: 1, gpu: false, overdraw: false, heap: false, shot: '', json: false, at: '' });
+const opt = args({ world: 'city', scenario: 'day', frames: 60, seed: 7, scale: 1, gpu: false, overdraw: false, heap: false, shot: '', json: false, at: '', snow: false, herd: false });
 
 const browser = await launch();
 const { devices } = await playwright();
@@ -62,7 +64,7 @@ await page.waitForFunction(() => window.__ub?.startGame, null, { timeout: 180000
 await page.waitForTimeout(1500);
 
 await page.evaluate(
-  ({ scenario, world, at }) => {
+  ({ scenario, world, at, snow, herd }) => {
     const u = window.__ub;
     u.startGame();
     if (!u.player.invulnerable) u.testTools.god();
@@ -80,7 +82,7 @@ await page.evaluate(
     }
     u.testTools.setHour(scenario === 'day' || scenario === 'observe' ? 13 : 23, '');
     u.testTools.freeze();
-    u.testTools.setRain(scenario === 'night' ? 'on' : 'off');
+    u.testTools.setRain(snow ? 'snow' : scenario === 'night' ? 'on' : 'off');
     u.fastForward(6);
     if (at && (scenario === 'day' || scenario === 'night')) {
       // A car on the road nearest `at`, driven along the roads: aim at the road point nearest 14 m ahead.
@@ -161,8 +163,18 @@ await page.evaluate(
       }
     }
     if (scenario === 'observe') u.observe.enterFromRun();
+    const wild = u.wildlife?.wild;
+    if (herd && wild) {
+      const p = u.player.driving?.sim ?? u.player.position;
+      const h = p.heading ?? 0;
+      const fx = Math.sin(h), fz = Math.cos(h);
+      // Either side of the way ahead.
+      wild.put('deer', p.x + fx * 16 + fz * 12, p.z + fz * 16 - fx * 12, 5);
+      wild.put('elk', p.x + fx * 24 - fz * 16, p.z + fz * 24 + fx * 16, 5);
+      wild.put('rabbit', p.x + fx * 8 - fz * 9, p.z + fz * 8 + fx * 9, 3);
+    }
   },
-  { scenario: opt.scenario, world: opt.world, at: String(opt.at || '') },
+  { scenario: opt.scenario, world: opt.world, at: String(opt.at || ''), snow: !!opt.snow, herd: !!opt.herd },
 );
 // Warm: programs, uploads, particles under way.
 await page.evaluate((observe) => {

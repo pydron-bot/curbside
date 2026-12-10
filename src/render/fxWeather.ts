@@ -242,7 +242,8 @@ export class Rain {
             float x = uBox.x + mod(wx - uBox.x, uBox.z);
             float z = uBox.y + mod(wz - uBox.y, uBox.w);
             vec4 c = projectionMatrix * viewMatrix * vec4(x, uTop * (1.0 - phase), z, 1.0);
-            float r = (1.6 + 2.2 * iSeed.y) * uRes.y / 720.0;
+            // (Not under ~2 px however small the buffer: dynamic resolution, a small window.)
+            float r = (1.6 + 2.2 * iSeed.y) * max(uRes.y, 620.0) / 720.0;
             c.xy += position.xy * 2.0 * r / (uRes * 0.5) * c.w;
             vSplash = 2.0;
             vFade = smoothstep(0.0, 0.06, phase) * (1.0 - smoothstep(0.94, 1.0, phase)) * (0.6 + 0.4 * iSeed.x);
@@ -350,7 +351,7 @@ export class Rain {
     u.uTop.value = Math.max(6, Math.min(26, cameraHeight - 4));
     (u.uRes.value as Vector2).set(width, height);
     u.uFlake.value = flakes ? 1 : 0;
-    const k = flakes ? 0.95 - 0.5 * night : 0.62 - 0.3 * night;
+    const k = flakes ? 0.95 - 0.35 * night : 0.62 - 0.3 * night;
     if (flakes) (u.uRainColor.value as Color).setRGB(k, k * 1.02, k * 1.06);
     else (u.uRainColor.value as Color).setRGB(k, k * 1.06, k * 1.18);
     // Fewer instances when light: the shader drops the rest anyway.

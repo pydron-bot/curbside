@@ -831,7 +831,8 @@ if (ridgeWays && walkersAt)
     const night = look.time.hour < 5.5 || look.time.hour > 20.5;
     forestCallIn = night ? 9 + Math.random() * 14 : 3 + Math.random() * 6;
     const at = attract.active ? attract : player.position;
-    if (walkersAt(at.x, at.z) >= 0.5 || fx.weather.wetness > 0.5) return;
+    // Quiet in the wet and while it snows.
+    if (walkersAt(at.x, at.z) >= 0.5 || fx.weather.wetness > 0.5 || fx.weather.snow > 0.2) return;
     const a = Math.random() * Math.PI * 2;
     const r = 18 + Math.random() * 30;
     audio.forestCall(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, night);
