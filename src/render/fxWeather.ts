@@ -19,14 +19,26 @@ import type { Rect } from '../world/city';
  * shower of a minute or two) that eases the rain in and out and lets the
  * roads get wet behind it and dry off slowly after. The game reads `rain`
  * (0..1, how hard it's falling) and `wetness` (0..1, for worldUniforms.uWetness).
+ *
+ * Where `snowShare` > 0 (Northridge) that share of the showers fall as snow
+ * instead: `snow` eases in and out like `rain` (which stays 0 meanwhile), and
+ * `cover` (worldUniforms.uSnow) builds on the ground while it falls and melts
+ * slowly after, leaving the roads damp.
  */
 export class WeatherCycle {
   /** How hard it's raining right now, 0..1 (eased). */
   rain = 0;
   /** How wet the streets are, 0..1: lags the rain, dries slowly. */
   wetness = 0;
+  /** How hard it's snowing right now, 0..1 (eased). */
+  snow = 0;
+  /** Snow lying on the ground, 0..1: lags the snow, melts slowly. */
+  cover = 0;
+  /** Share of the showers that fall as snow (0: never; the map sets it). */
+  snowShare = 0;
   private target = 0;
   private raining = false;
+  private snowing = false;
   private timer: number;
 
   constructor(
@@ -42,14 +54,22 @@ export class WeatherCycle {
       /** Wetting time constant (s) and drying rate (per s). */
       wetTime: 9,
       dryRate: 1 / 70,
+      /** Settling time constant (s) and melting rate (per s) of the snow on the ground. */
+      coverTime: 30,
+      meltRate: 1 / 110,
     },
   ) {
     this.timer = this.between(opts.firstDry);
   }
 
-  /** True during a shower (including its ramp in). */
+  /** True during a rain shower (including its ramp in). */
   get isRaining(): boolean {
-    return this.raining;
+    return this.raining && !this.snowing;
+  }
+
+  /** True during a snow shower (including its ramp in). */
+  get isSnowing(): boolean {
+    return this.raining && this.snowing;
   }
 
   step(dt: number): void {
@@ -57,35 +77,64 @@ export class WeatherCycle {
     this.timer -= dt;
     if (this.timer <= 0) this.set(!this.raining);
     const o = this.opts;
-    const d = this.target - this.rain;
-    this.rain += d > 0 ? Math.min(d, dt / o.rampIn) : Math.max(d, -dt / o.rampOut);
+    this.rain = ease(this.rain, this.snowing ? 0 : this.target, dt, o.rampIn, o.rampOut);
+    this.snow = ease(this.snow, this.snowing ? this.target : 0, dt, o.rampIn, o.rampOut);
     if (this.rain > 0.05) {
       const want = Math.min(1, this.rain * 1.25);
       if (want > this.wetness) this.wetness += (want - this.wetness) * (1 - Math.exp(-dt / o.wetTime));
     } else {
       this.wetness = Math.max(0, this.wetness - dt * o.dryRate);
     }
+    if (this.snow > 0.05 && this.snowShare > 0) {
+      const want = Math.min(1, this.snow * 1.2);
+      if (want > this.cover) this.cover += (want - this.cover) * (1 - Math.exp(-dt / o.coverTime));
+    } else if (this.cover > 0) {
+      this.cover = Math.max(0, this.cover - dt * o.meltRate);
+      // Melting snow leaves the road damp.
+      this.wetness = Math.max(this.wetness, Math.min(0.6, this.cover));
+    }
   }
 
-  /** Start (or stop) a shower now; `seconds` overrides how long it lasts. */
-  set(raining: boolean, seconds?: number): void {
+  /**
+   * Start (or stop) a shower now; `seconds` overrides how long it lasts and
+   * `snow` whether it falls as snow (else snowShare picks).
+   */
+  set(raining: boolean, seconds?: number, snow?: boolean): void {
     this.raining = raining;
+    if (raining) this.snowing = snow ?? (this.snowShare > 0 && this.rand() < this.snowShare);
     this.target = raining ? 0.55 + this.rand() * 0.45 : 0;
     this.timer = seconds ?? this.between(raining ? this.opts.wet : this.opts.dry);
   }
 
   /** The state as it is (a crossing carries it to the other map: game/crossing.ts). */
-  save(): { raining: boolean; rain: number; wetness: number; target: number; timer: number } {
-    return { raining: this.raining, rain: this.rain, wetness: this.wetness, target: this.target, timer: this.timer };
+  save(): WeatherState {
+    return {
+      raining: this.raining,
+      rain: this.rain,
+      wetness: this.wetness,
+      target: this.target,
+      timer: this.timer,
+      snowing: this.snowing,
+      snow: this.snow,
+      cover: this.cover,
+    };
   }
 
-  /** Pick up where `save()` left off. */
-  restore(w: { raining: boolean; rain: number; wetness: number; target: number; timer: number }): void {
+  /** Pick up where `save()` left off (snow turns to rain, and melts, where it never snows). */
+  restore(w: WeatherState): void {
     this.raining = w.raining;
     this.rain = w.rain;
     this.wetness = w.wetness;
     this.target = w.target;
     this.timer = w.timer;
+    const snowy = this.snowShare > 0;
+    this.snowing = snowy && (w.snowing ?? false);
+    this.snow = snowy ? (w.snow ?? 0) : 0;
+    this.cover = snowy ? (w.cover ?? 0) : 0;
+    if (!snowy) {
+      this.rain = Math.max(this.rain, w.snow ?? 0);
+      this.wetness = Math.max(this.wetness, Math.min(0.6, w.cover ?? 0));
+    }
   }
 
   private between([lo, hi]: readonly [number, number]): number {
@@ -93,11 +142,33 @@ export class WeatherCycle {
   }
 }
 
+/** Northridge's share of showers that fall as snow ("sometimes"). */
+export const SNOW_SHARE = 0.35;
+
+/** WeatherCycle.save()'s record (the snow fields are missing from older ones). */
+export interface WeatherState {
+  raining: boolean;
+  rain: number;
+  wetness: number;
+  target: number;
+  timer: number;
+  snowing?: boolean;
+  snow?: number;
+  cover?: number;
+}
+
+function ease(v: number, to: number, dt: number, rampIn: number, rampOut: number): number {
+  const d = to - v;
+  return v + (d > 0 ? Math.min(d, dt / rampIn) : Math.max(d, -dt / rampOut));
+}
+
 /** Most drops (streaks and splashes) drawn at full rain. */
 const DROPS = 900;
 /** Share of the instances that are splash rings on the ground. */
 const SPLASH_SHARE = 0.1;
 const FALL_SPEED = 26;
+/** Snowflakes' fall, m/s. */
+const FLAKE_SPEED = 1.8;
 
 /**
  * Rain as one instanced draw call, animated entirely in the vertex shader
@@ -139,6 +210,7 @@ export class Rain {
         uWind: { value: new Vector2(3.5, 2) },
         uRes: { value: new Vector2(1280, 720) },
         uRainColor: { value: new Color(0.7, 0.76, 0.86) },
+        uFlake: { value: 0 },
       },
       vertexShader: /* glsl */ `
         attribute vec4 iSeed;
@@ -148,6 +220,7 @@ export class Rain {
         uniform float uIntensity;
         uniform vec2 uWind;
         uniform vec2 uRes;
+        uniform float uFlake;
         varying vec2 vUv;
         varying float vSplash;
         varying float vFade;
@@ -158,6 +231,24 @@ export class Rain {
           vFade = 1.0;
           // Drops beyond the current intensity aren't drawn.
           if (iSeed.w > uIntensity) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          if (uFlake > 0.5) {
+            // Snow: every instance a flake drifting down slowly, swaying, a soft round dot.
+            float fall = uTop / ${FLAKE_SPEED.toFixed(1)} * (0.8 + iSeed.z * 0.4);
+            float phase = fract(uRainTime / fall + iSeed.z * 9.7);
+            float air = phase * fall;
+            float sway = sin(uRainTime * (0.9 + iSeed.y) + iSeed.x * 40.0) * 0.7;
+            float wx = iSeed.x * uBox.z + uWind.x * 0.35 * air + sway;
+            float wz = iSeed.y * uBox.w + uWind.y * 0.35 * air + sway * 0.5;
+            float x = uBox.x + mod(wx - uBox.x, uBox.z);
+            float z = uBox.y + mod(wz - uBox.y, uBox.w);
+            vec4 c = projectionMatrix * viewMatrix * vec4(x, uTop * (1.0 - phase), z, 1.0);
+            float r = (1.6 + 2.2 * iSeed.y) * uRes.y / 720.0;
+            c.xy += position.xy * 2.0 * r / (uRes * 0.5) * c.w;
+            vSplash = 2.0;
+            vFade = smoothstep(0.0, 0.06, phase) * (1.0 - smoothstep(0.94, 1.0, phase)) * (0.6 + 0.4 * iSeed.x);
+            gl_Position = c;
+            return;
+          }
           bool splash = fract(iSeed.w * 7.31) < ${SPLASH_SHARE.toFixed(2)};
           if (splash) {
             // A ring that pops somewhere new every cycle.
@@ -210,7 +301,10 @@ export class Rain {
         varying float vFade;
         void main() {
           float a;
-          if (vSplash > 0.5) {
+          if (vSplash > 1.5) {
+            float r = length(vUv * 2.0 - 1.0);
+            a = (1.0 - smoothstep(0.35, 1.0, r)) * vFade * 0.85;
+          } else if (vSplash > 0.5) {
             float r = length(vUv * 2.0 - 1.0);
             // t*t, not pow(t, 2.0): pow of a negative base is undefined in GLSL (NaN on some GPUs).
             float t = (r - 0.75) * 9.0;
@@ -241,9 +335,10 @@ export class Rain {
   /**
    * Per frame: `intensity` 0..1 (times the tier's particle scale), the visible
    * ground, the camera height (drops start below it), drawing-buffer size and
-   * how dark it is (rain catches the lamps at night).
+   * how dark it is (rain catches the lamps at night); `flakes` draws snow
+   * instead (the same program: a uniform picks).
    */
-  update(dt: number, intensity: number, view: Rect, cameraHeight: number, width: number, height: number, night: number): void {
+  update(dt: number, intensity: number, view: Rect, cameraHeight: number, width: number, height: number, night: number, flakes = false): void {
     const u = this.material.uniforms;
     this.time += dt;
     u.uRainTime.value = this.time;
@@ -254,8 +349,10 @@ export class Rain {
     (u.uBox.value as Vector4).set(view.minX - margin, view.minZ - margin, view.maxX - view.minX + margin * 2, view.maxZ - view.minZ + margin * 2);
     u.uTop.value = Math.max(6, Math.min(26, cameraHeight - 4));
     (u.uRes.value as Vector2).set(width, height);
-    const k = 0.62 - 0.3 * night;
-    (u.uRainColor.value as Color).setRGB(k, k * 1.06, k * 1.18);
+    u.uFlake.value = flakes ? 1 : 0;
+    const k = flakes ? 0.95 - 0.5 * night : 0.62 - 0.3 * night;
+    if (flakes) (u.uRainColor.value as Color).setRGB(k, k * 1.02, k * 1.06);
+    else (u.uRainColor.value as Color).setRGB(k, k * 1.06, k * 1.18);
     // Fewer instances when light: the shader drops the rest anyway.
     this.geo.instanceCount = Math.min(DROPS, Math.ceil(intensity * DROPS));
   }

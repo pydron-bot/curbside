@@ -529,7 +529,7 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
         }`,
       );
     }
-    shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = paving() * ubCloudShade(vPaveW.xz);`);
+    shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = pSnow(paving()) * ubCloudShade(vPaveW.xz);`);
     shader.fragmentShader = after(
       shader.fragmentShader,
       '#include <emissivemap_fragment>',
@@ -932,6 +932,37 @@ vec3 paving() {
   vec3 c = srgbP(0.7, 0.69, 0.65) * (0.9 + 0.12 * ubNoise(w * 1.1));
   float crack = ubLine(fract(v / 3.0) - 0.5, 0.48, 0.02);
   return c * (0.9 + 0.1 * crack);
+}
+
+/**
+ * Snow lying on the paving (Northridge's showers, uSnow): in drifts as it
+ * starts, over most of it as it builds. On a road the wheels keep two dark
+ * tracks a lane open and churn the rest to grey slush (a paved one, salted,
+ * more than gravel or dirt); its edges and the walks keep it all; the walls
+ * of a deck catch little.
+ */
+vec3 pSnow(vec3 c) {
+#ifdef CITY_STREETS
+  return c;
+#else
+  if (uSnow <= 0.0) return c;
+  vec2 w = vPaveW.xz;
+  float kind = vSurf.x;
+  float s = clamp(uSnow * 1.4 * (0.55 + 0.9 * ubFbm(w * 0.11 + 9.0)) - 0.25, 0.0, 0.95);
+  vec3 snow = srgbP(0.8, 0.82, 0.86) * (0.94 + 0.08 * ubNoise(w * 2.3));
+  if (kind < 0.5) {
+    float style = floor(floor(vRoad.w + 0.5) / 8.0);
+    float paved = step(style, 1.5);
+    float au = abs(vSurf.y);
+    float hw = vRoad.x;
+    float lane = hw * 0.5;
+    float track = (1.0 - smoothstep(0.3, 0.85, min(abs(au - (lane - 0.8)), abs(au - (lane + 0.8))))) * (0.8 + 0.2 * ubNoise(w * 0.6));
+    float onRoad = 1.0 - smoothstep(hw - 1.4, hw - 0.5, au);
+    s *= mix(1.0, mix(mix(1.0, 0.35, track), mix(0.6, 0.06, track), paved), onRoad);
+    snow = mix(snow, srgbP(0.58, 0.59, 0.61), onRoad * mix(0.25, 0.5, paved));
+  } else if (kind > 4.5) s *= 0.3;
+  return mix(c, snow, s);
+#endif
 }
 `;
 

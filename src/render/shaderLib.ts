@@ -31,6 +31,8 @@ export const worldUniforms = {
   uWetness: { value: 0 },
   /** How hard it's raining now, 0..1 (ripples in the puddles; wetness lags it). */
   uRain: { value: 0 },
+  /** Snow lying on the ground, 0..1 (Northridge's snow showers, WeatherCycle.cover): white on the ground, roofs and crowns. */
+  uSnow: { value: 0 },
   /** Street lamp colour (linear). */
   uLampColor: { value: new Color('#ffb866') },
   /** Sky colour (linear), for faked reflections in glass and puddles. */
@@ -163,6 +165,7 @@ uniform float uNight;
 uniform float uLate;
 uniform float uWetness;
 uniform float uRain;
+uniform float uSnow;
 uniform vec3 uLampColor;
 uniform vec3 uSkyTint;
 uniform vec4 uSirens[4];

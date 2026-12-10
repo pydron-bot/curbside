@@ -148,7 +148,14 @@ export class PropBatch {
     kinds: readonly string[],
     /** Props in view at most (the instance buffers hold this many props' worth of chunks). */
     readonly capacity: number,
-    opts: { shadows?: boolean; receiveShadows?: boolean; sway?: boolean; far?: Readonly<Partial<Record<string, string>>> } = {},
+    opts: {
+      shadows?: boolean;
+      receiveShadows?: boolean;
+      sway?: boolean;
+      far?: Readonly<Partial<Record<string, string>>>;
+      /** Snow settles on its up faces in a snow shower (uSnow; default true): not on what moves (animals, debris). */
+      snow?: boolean;
+    } = {},
   ) {
     this.kinds = kinds;
     kinds.forEach((k, i) => this.index.set(k, i));
@@ -161,7 +168,7 @@ export class PropBatch {
     this.kRadius = new Float32Array(n);
     this.kReach = new Float32Array(n);
     const sway: IUniform<number> = { value: opts.sway ? 1 : 0 };
-    const material = propMaterial(this.verts, sway, this.bob);
+    const material = propMaterial(this.verts, sway, this.bob, { value: opts.snow === false ? 0 : 1 });
     // The models leave out the faces nobody sees (box bottoms, the underside of a canopy), and
     // the shadow pass draws back faces: both sides, or an umbrella casts only its pole.
     material.shadowSide = DoubleSide;
@@ -711,11 +718,12 @@ function patchDepth(
  * strobes flashing, a ramp deck painted with chevrons. One program for
  * every family (each its own vertex texture).
  */
-function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob: IUniform<Vector2>): MeshLambertMaterial {
+function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob: IUniform<Vector2>, snowTake: IUniform<number>): MeshLambertMaterial {
   const mat = new MeshLambertMaterial();
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     shader.uniforms.uSway = sway;
+    shader.uniforms.uSnowTake = snowTake;
     shader.uniforms.uBob = bob;
     shader.uniforms.uSignalTime = propUniforms.uSignalTime;
     shader.uniforms.uFocus = propUniforms.uFocus;
@@ -805,6 +813,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       flat varying vec4 vPropLamps;
       varying float vPropLeaf;
       flat varying vec4 vPropTree;
+      uniform float uSnowTake;
       ${UB_COMMON}
       ${UB_STREET_LIGHT}
       ${UB_LAMP_LIST}
@@ -849,6 +858,13 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
         float chev = step(0.5, fract(vPropLocal.z * 0.55 + abs(vPropLocal.x) * 0.5));
         diffuseColor.rgb = mix(vec3(0.07, 0.07, 0.08), vec3(1.0, 0.72, 0.06), chev);
         propGlow = diffuseColor.rgb * chev * (0.1 + 0.35 * uNight);
+      } else if (uSnow * uSnowTake > 0.0) {
+        // Snow on the up faces (a shower's uSnow): roofs, rails, rocks, the crowns' tops in clumps.
+        // (A conifer's crown is steep: it holds snow on faces barely turned up.)
+        float upN = normalize(vPropNormal).y;
+        float sUp = (vPropLeaf > 0.5 ? smoothstep(0.05, 0.5, upN) * (0.4 + 0.6 * smoothstep(0.3, 0.6, ubNoise(vPropLocal.xz * 2.2 + vPropLocal.y * 1.3 + vPropTree.xy))) : smoothstep(0.35, 0.8, upN))
+          * clamp(uSnow * 1.5 - 0.1, 0.0, 1.0) * uSnowTake;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.62, 0.66), sUp);
       }`,
     );
     shader.fragmentShader = after(

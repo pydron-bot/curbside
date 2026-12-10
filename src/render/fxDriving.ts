@@ -362,7 +362,7 @@ export class DrivingFx {
           this.fx.tyreSmoke(side ? lx : qx, side ? lz : qz, s.vx, s.vz, Math.min(1, amount + heat * 0.5), this.tint.r, this.tint.g, this.tint.b);
         }
       }
-      if (loose && sp > 4 && dustLeft > 0 && worldUniforms.uWetness.value < DUST_DRY && worldUniforms.uRain.value < DUST_DRY) {
+      if (loose && sp > 4 && dustLeft > 0 && worldUniforms.uWetness.value < DUST_DRY && worldUniforms.uRain.value < DUST_DRY && worldUniforms.uSnow.value < DUST_DRY) {
         rec.dustDebt += dt * Math.min(DUST_PER_CAR, sp * 0.8) * scale;
         while (rec.dustDebt >= 1 && dustLeft > 0) {
           rec.dustDebt -= 1;

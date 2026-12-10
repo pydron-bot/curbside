@@ -35,6 +35,19 @@ describe('loose ground', () => {
     expect(surfaceSampler(lk.island.graph, lk.field)).toBeNull();
   });
 
+  it('grips less under snow, less again packed, the same object every call (no allocation)', () => {
+    const bare = gripOf(SURFACE.paved, 0);
+    const dust = gripOf(SURFACE.paved, 0, 0.4);
+    const deep = gripOf(SURFACE.paved, 0, 0.9);
+    expect(dust.grip).toBeLessThan(bare.grip);
+    expect(deep.grip).toBeLessThan(dust.grip);
+    expect(deep.top).toBeLessThan(bare.top);
+    expect(gripOf(SURFACE.paved, 0, 0.9)).toBe(deep);
+    expect(gripOf(SURFACE.gravel, 0, 0.9).grip).toBeLessThan(deep.grip);
+    // A trace of snow changes nothing.
+    expect(gripOf(SURFACE.paved, 0, 0.1)).toBe(bare);
+  });
+
   it('turns dirt and forest floor to mud in the wet, and only gravel and dirt are loose', () => {
     expect(gripOf(SURFACE.dirt, 0.8)).toBe(MUD);
     expect(gripOf(SURFACE.forest, 0.8)).toBe(MUD);

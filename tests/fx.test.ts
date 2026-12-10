@@ -379,6 +379,76 @@ describe('weather cycle', () => {
     for (let k = 0; k < 400; k++) w.step(0.5);
     expect(w.wetness).toBe(0);
   });
+
+  it('never snows where snowShare is 0 (the city, Low Key)', () => {
+    const w = new WeatherCycle(mulberry32(3));
+    for (let t = 0; t < 3600; t += 1) {
+      w.step(1);
+      expect(w.isSnowing).toBe(false);
+      expect(w.snow + w.cover).toBe(0);
+    }
+  });
+
+  it('snows some showers where it may: rain stays 0, the snow settles, melts slowly and leaves the road damp', () => {
+    const w = new WeatherCycle(mulberry32(11));
+    w.snowShare = 0.35;
+    let showers = 0;
+    let snowy = 0;
+    let was = false;
+    for (let t = 0; t < 40000; t += 1) {
+      w.step(1);
+      const on = w.isRaining || w.isSnowing;
+      if (on && !was) {
+        showers++;
+        if (w.isSnowing) snowy++;
+      }
+      was = on;
+      if (w.isSnowing) expect(w.isRaining).toBe(false);
+    }
+    expect(snowy / showers).toBeGreaterThan(0.2);
+    expect(snowy / showers).toBeLessThan(0.5);
+
+    w.set(true, 90, true);
+    let maxCover = 0;
+    for (let k = 0; k < 90; k++) {
+      w.step(1);
+      expect(w.rain).toBeLessThan(0.05);
+      maxCover = Math.max(maxCover, w.cover);
+    }
+    expect(w.snow).toBeGreaterThan(0.5);
+    expect(maxCover).toBeGreaterThan(0.6);
+    w.set(false, 1000);
+    for (let k = 0; k < 30; k++) w.step(1);
+    expect(w.snow).toBe(0);
+    // Still lying a while after it stops, the road wet under it.
+    expect(w.cover).toBeGreaterThan(0.3);
+    expect(w.wetness).toBeGreaterThan(0.3);
+    for (let k = 0; k < 200; k++) w.step(1);
+    expect(w.cover).toBe(0);
+  });
+
+  it('carries the snow over a crossing, or turns it to rain on a map where it never snows', () => {
+    const north = new WeatherCycle(mulberry32(5));
+    north.snowShare = 1;
+    north.set(true, 100);
+    for (let k = 0; k < 40; k++) north.step(1);
+    const saved = north.save();
+    expect(saved.snowing).toBe(true);
+    const again = new WeatherCycle(mulberry32(6));
+    again.snowShare = 0.35;
+    again.restore(saved);
+    expect(again.isSnowing).toBe(true);
+    expect(again.cover).toBeCloseTo(north.cover);
+    const city = new WeatherCycle(mulberry32(6));
+    city.restore(saved);
+    expect(city.isSnowing).toBe(false);
+    expect(city.isRaining).toBe(true);
+    expect(city.cover).toBe(0);
+    expect(city.rain).toBeGreaterThan(0.5);
+    // An old record (no snow fields) still restores.
+    city.restore({ raining: false, rain: 0, wetness: 0.2, target: 0, timer: 50 });
+    expect(city.wetness).toBe(0.2);
+  });
 });
 
 describe('camera feel', () => {

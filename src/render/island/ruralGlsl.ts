@@ -5,7 +5,8 @@
  * the 4 m grid. Forest floor (dark: needle litter, moss, ferns and roots, so
  * the gaps between the trunks read as forest), open woods, meadow (long
  * grass, lupine and paintbrush), gravel, packed dirt (mud and puddles in the
- * rain) and the lawns round the homes (Low Key's grass). Needs UB_COMMON
+ * rain) and the lawns round the homes (Low Key's grass); snow over it all
+ * in a snow shower (uSnow). Needs UB_COMMON
  * and ISLAND_GRASS_GLSL.
  */
 export const RURAL_GROUND_GLSL = /* glsl */ `
@@ -79,6 +80,12 @@ vec3 ruralGround(vec2 w, float px) {
   else if (kind < 4.5) c = dirt(w, px);
   else c = islandGrass(w, -100.0);
   // Everything darker in the wet.
-  return c * (1.0 - uWetness * 0.2);
+  c *= 1.0 - uWetness * 0.2;
+  if (uSnow <= 0.0) return c;
+  // Snow (Northridge's showers): drifts first, then all over; the crowns keep some off the forest floor.
+  float under = kind < 0.5 || kind > 5.5 ? 0.8 : kind < 1.5 ? 0.9 : 1.0;
+  // Tufts and stones poke through in places.
+  float s = clamp(uSnow * 1.4 * (0.55 + 0.9 * ubFbm(w * 0.09 + 9.0)) - 0.25, 0.0, 0.95) * under * (0.8 + 0.2 * ubNoise(w * 2.9));
+  return mix(c, rRgb(0.8, 0.82, 0.86) * (0.94 + 0.08 * ubNoise(w * 1.7)), s);
 }
 `;

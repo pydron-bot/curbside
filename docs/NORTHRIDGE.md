@@ -198,6 +198,11 @@ All as on the other maps, from the map file's places and lots:
 
 ## Wildlife
 
+Built in stage 5 ([wildlife.md](systems/wildlife.md)) as below, except:
+no bluff charge (the bear rears up and makes off), no hawk, a moose slows
+the car that hits it but doesn't dent it, traffic brakes behind a moose
+but doesn't honk, and the town doesn't talk about it yet.
+
 Out of view within ~110 m of the player and gone past ~140 m unseen, like
 the seaside's people (`systems/wildlife.ts`, pure; drawn in the `things`
 family, no draw added). At most about a dozen in view.
@@ -235,9 +240,11 @@ family, no draw added). At most about a dozen in view.
 - **Night** is properly dark outside town: moonlight, cabin windows, the
   gas station's canopy, the burner's glow, headlights. Stars in the Angled
   view.
-- **Snow** if the owner wants it (a question below): snow showers (rain's
-  streaks as flakes), the ground, roofs and crowns whitening
-  (`uSnow` like `uWetness`), lower grip, tracks in it.
+- **Snow** (built; [effects-and-camera.md](systems/effects-and-camera.md)
+  *Weather*): about a third of the showers fall as snow (rain's streaks as
+  flakes), the ground, roads, roofs, crowns and the slopes whitening
+  (`uSnow` like `uWetness`), the wheels' tracks dark on the roads, lower
+  grip, and wet roads as it melts.
 
 ## The north bridge (a link to a map that doesn't exist yet)
 
@@ -297,10 +304,12 @@ Key (branch `claude/northridge-town`; how they work:
 4. ✓ **The town**: signs and building looks (log siding, chimneys, porches,
    false fronts), the line bank, welcome sign, traffic mix, scenes,
    ambience, the starter content. Then on the title screen.
-5. **Wildlife**: deer first, then the rest.
-6. **Models** swapped in as §17 lands, in its priority order (1–8 in;
-   the animals and crow.glb wait for stage 5).
-7. **Weather**: valley fog; snow if wanted.
+5. ✓ **Wildlife**: deer, buck, elk, moose, bear, raccoons, rabbits, the
+   owl and crows ([wildlife.md](systems/wildlife.md); branch
+   `claude/northridge-wildlife`).
+6. **Models** swapped in as §17 lands, in its priority order (1–8 in and
+   drawn).
+7. **Weather**: ✓ snow showers (owner's answer 3); valley fog to do.
 8. **The owner's picks** from the ideas.
 
 ## Performance risks

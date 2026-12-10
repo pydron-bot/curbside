@@ -92,6 +92,22 @@ focusZ, playing)` once per frame after placing cars and people.
   shader (world-anchored streaks that fan out from the view centre, plus
   small faint splash rings); exposure dips a little; `audio.setRain` adds
   a hiss-and-patter loop.
+- **Snow** (Northridge only: main.ts sets `weather.snowShare` to
+  `SNOW_SHARE` 0.35 there): that share of the showers fall as snow. `snow`
+  eases in and out like `rain` (which stays 0, so no hiss and no puddles),
+  and `cover` (`worldUniforms.uSnow`) settles behind it (time constant
+  30 s) and melts at 1/110 a second after, wetting the roads as it goes.
+  The rain's draw turns to flakes (`uFlake`: slow, swaying soft dots, no
+  splashes; the same program). The cover whitens the rural ground in
+  drifts (less under the forest), the paving (`pSnow`: slush on the roads
+  with the wheels' tracks dark, all of it on the verges and walks), the
+  props' up faces (per family `snow`, off for `things` and `debris`; a
+  crown's in clumps), the country roofs and flat tops (face normal from
+  derivatives), the relief's crowns, and brings its snow line from 64 m
+  down to ~6 m. Grip and dust: [northridge.md](northridge.md) *Loose
+  ground*. A crossing carries the snow; to a map where it never snows it
+  arrives as rain and the cover is gone. TEST menu: WEATHER · SNOW (full
+  cover at once).
 - **Overlay** (`src/ui/fxOverlay.ts`, `fx.css`): screen-edge flashes at the
   ×5 and ×10 combo, animated with the Web Animations API.
 - **Stamps**: on a `stamp` event the director holds the sim for 0.12 s
@@ -209,6 +225,7 @@ effects.decals.stamp(x, z, r, angle, opacity, life, DECAL.scorch)
 rig.addTrauma(0..1); rig.kick(dirX, dirZ, metres); rig.punchFov(degrees)
 fx.hitStop.hit(seconds, slow?)             // slow the sim for a moment
 fx.setRain(true | false, seconds?)         // start or stop a shower (missions, debug)
+fx.setSnow(true | false, seconds?)         // a snow shower (settles only where snowShare > 0)
 fx.overlay.edgeFlash(cssColour, strength)
 ```
 

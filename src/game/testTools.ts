@@ -48,7 +48,7 @@ export const TIME_PRESETS: ReadonlyArray<readonly [string, number]> = [
   ['MIDNIGHT', 0],
 ];
 export const SLOW_MO = [0.25, 0.5, 1] as const;
-export type RainMode = 'on' | 'off' | 'auto';
+export type RainMode = 'on' | 'snow' | 'off' | 'auto';
 
 export interface Landmark {
   id: string;
@@ -74,7 +74,15 @@ export interface TestToolsDeps {
   /** The game clock (look.time). */
   time: { hour: number; speed: number; set(hour: number): void };
   /** The rain (fx.weather). */
-  weather: { rain: number; readonly isRaining: boolean; set(raining: boolean, seconds?: number): void };
+  weather: {
+    rain: number;
+    snow: number;
+    cover: number;
+    readonly snowShare: number;
+    readonly isRaining: boolean;
+    readonly isSnowing: boolean;
+    set(raining: boolean, seconds?: number, snow?: boolean): void;
+  };
   /** Walls, props and ramps: where nothing can be put. */
   grids: readonly StaticGrid[];
   rand: () => number;
@@ -258,14 +266,22 @@ export class TestTools {
     this.cheat();
     const w = this.d.weather;
     this.rain = mode;
-    if (mode === 'auto') w.set(w.isRaining);
+    if (mode === 'auto') w.set(w.isRaining || w.isSnowing);
     else {
       // At once, not over the usual ramp: there's something to look at now.
-      w.set(mode === 'on', HOLD);
+      const snow = mode === 'snow';
+      w.set(mode !== 'off', HOLD, snow);
       w.rain = mode === 'on' ? 1 : 0;
+      w.snow = snow ? 1 : 0;
+      if (snow && w.snowShare > 0) w.cover = 1;
     }
     this.onChange();
-    return mode === 'auto' ? 'RAIN · AUTO' : mode === 'on' ? 'RAIN ON' : 'RAIN OFF';
+    return mode === 'auto' ? 'RAIN · AUTO' : mode === 'on' ? 'RAIN ON' : mode === 'snow' ? 'SNOW ON' : 'RAIN OFF';
+  }
+
+  /** Whether this map's weather can snow (Northridge): the menu shows SNOW. */
+  get snowy(): boolean {
+    return this.d.weather.snowShare > 0;
   }
 
   slowMo(scale: number): string {

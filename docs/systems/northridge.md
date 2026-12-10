@@ -118,8 +118,9 @@ is untouched. Regenerate with
 
 ## Models
 
-forest.glb (§17 priorities 1–7, 77 roots) is in; the animals and
-`crow.glb` (priority 8) are precached but not drawn until stage 5.
+forest.glb (§17 priorities 1–8) is in; its animals are drawn by the
+wildlife ([wildlife.md](wildlife.md)) and `crow.glb` replaces the pigeons
+here.
 `world/countryProps.ts` (pure) says which family draws each placed piece
 (street: fences, rails, mailboxes, signs, campsite, hay, pumps; landmarks:
 junkyard, gas canopy, church, water tower, mill, barn, silo, big rocks),
@@ -164,7 +165,11 @@ surface under a point (the road's style on a road, else the ground; null
 on maps without rural ground, which drive exactly as before) and
 `gripOf(surface, wetness)` its grip and top speed: gravel 0.8 / 0.92,
 dirt 0.75 / 0.85, forest floor 0.7 / 0.55, meadow 0.85 / 0.8, mud
-(dirt or forest floor past wetness 0.45) 0.6 / 0.6. `stepVehicle`'s
+(dirt or forest floor past wetness 0.45) 0.6 / 0.6. Under snow
+(`gripOf`'s third argument, the weather's `cover`) every surface keeps
+0.82 / 0.95 of that past a dusting (0.25) and 0.66 / 0.86 packed (0.6),
+tables made once (`SNOW_GRIP`); every car, the player's and traffic, goes
+through it. No dust while snow lies. `stepVehicle`'s
 `ground` scales lateral grip, cornering, a share of traction and braking,
 and the top speed. In `fxDriving.ts`: dust behind cars on dry gravel and
 dirt (≤ 16 a second a car, ≤ 4 a frame in all), brown ruts

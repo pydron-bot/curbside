@@ -177,7 +177,7 @@ describe('the hand-off', () => {
     nitro: 0.5,
     hour: 21.5,
     night: 0.8,
-    weather: { raining: true, rain: 0.7, wetness: 0.6, target: 0.8, timer: 40 },
+    weather: { raining: true, rain: 0.7, wetness: 0.6, target: 0.8, timer: 40, snowing: false, snow: 0, cover: 0 },
   };
 
   it('reads back what was written, for its world only, while fresh', () => {

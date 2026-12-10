@@ -2,7 +2,8 @@
  * What a car's tyres are on (Northridge: docs/systems/northridge.md *Loose
  * ground*): the road's style (paved, gravel or dirt) where it's on a road,
  * else the country's ground under it (forest floor, meadow, a gravel yard,
- * a dirt track), and the grip and top speed each gives (mud in the wet).
+ * a dirt track), and the grip and top speed each gives (mud in the wet,
+ * less again under snow).
  * A map with no country ground has no sampler and drives as it always has.
  * Pure: no three.js.
  */
@@ -31,8 +32,19 @@ export const MUD: GroundGrip = { grip: 0.6, top: 0.6 };
 /** Wetness (fxWeather, 0..1) past which dirt and forest floor are mud. */
 export const MUD_WETNESS = 0.45;
 
-/** The grip a surface gives at this wetness. */
-export function gripOf(surface: Surface, wetness: number): GroundGrip {
+/** Snow lying (fxWeather cover, 0..1) past which it's a dusting / packed snow. */
+export const SNOW_DUST = 0.25;
+export const SNOW_DEEP = 0.6;
+/** Grip and top speed under a dusting and under packed snow, as shares of the bare surface's. */
+const DUST_TAKE: GroundGrip = { grip: 0.82, top: 0.95 };
+const DEEP_TAKE: GroundGrip = { grip: 0.66, top: 0.86 };
+const under = (take: GroundGrip) => GROUND_GRIP.map((g) => ({ grip: g.grip * take.grip, top: g.top * take.top }));
+/** Per surface, under a dusting and under packed snow (made once: no allocation per car per step). */
+export const SNOW_GRIP: readonly (readonly GroundGrip[])[] = [under(DUST_TAKE), under(DEEP_TAKE)];
+
+/** The grip a surface gives at this wetness and snow cover (0: none, the city's always). */
+export function gripOf(surface: Surface, wetness: number, snow = 0): GroundGrip {
+  if (snow > SNOW_DUST) return SNOW_GRIP[snow > SNOW_DEEP ? 1 : 0][surface];
   if (wetness > MUD_WETNESS && (surface === SURFACE.dirt || surface === SURFACE.forest)) return MUD;
   return GROUND_GRIP[surface];
 }

@@ -309,9 +309,10 @@ export class TestMenu implements Panel {
     const g = this.section(pane, 'TIME OF DAY', 'test-row6');
     for (const [label, hour] of TIME_PRESETS) this.button(g, label, () => t.setHour(hour, label), { className: 'small' });
     this.button(g, 'FREEZE', () => t.freeze(), { className: 'small', state: () => ({ on: t.frozen, sub: t.frozen ? 'ON' : 'OFF' }) });
-    const r = this.section(pane, 'RAIN', 'test-grid3');
+    const r = this.section(pane, t.snowy ? 'WEATHER' : 'RAIN', t.snowy ? 'test-grid4' : 'test-grid3');
     const modes: ReadonlyArray<readonly [RainMode, string]> = [
-      ['on', 'ON'],
+      ['on', t.snowy ? 'RAIN' : 'ON'],
+      ...(t.snowy ? [['snow', 'SNOW'] as const] : []),
       ['off', 'OFF'],
       ['auto', 'AUTO'],
     ];

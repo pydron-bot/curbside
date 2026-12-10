@@ -368,6 +368,14 @@ ${UB_STREET_LIGHT}
 ${UB_SEE_THROUGH}
 `;
 
+/**
+ * A mountain town's roofs (and flat tops) under a snow shower's snow (uSnow), by how far they face up:
+ * the face's own normal from the position's derivatives (vNormI is skewed by the boxes' unequal scale).
+ */
+const SNOWED = `#ifdef UB_COUNTRY
+      if (uSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.62, 0.66) * (0.92 + 0.1 * ubNoise(vWorldI.xz * 0.7)), smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(vWorldI), dFdy(vWorldI))).y)) * clamp(uSnow * 1.5 - 0.1, 0.0, 1.0));
+      #endif`;
+
 const LIT = `totalEmissiveRadiance += diffuseColor.rgb * (ubStreetLight(vWorldI, vNormI) + ubSirenWash(vWorldI, vNormI) + ubBlastFlash(vWorldI, vNormI));`;
 
 function wallMaterial(country: boolean): MeshLambertMaterial {
@@ -383,7 +391,8 @@ function wallMaterial(country: boolean): MeshLambertMaterial {
       '#include <color_fragment>',
       `#include <color_fragment>
       vec3 facadeGlow = vec3(0.0);
-      diffuseColor.rgb = facade(diffuseColor.rgb, facadeGlow) * ubCloudShade(vWorldI.xz);`,
+      diffuseColor.rgb = facade(diffuseColor.rgb, facadeGlow) * ubCloudShade(vWorldI.xz);
+      ${SNOWED}`,
     );
     shader.fragmentShader = after(shader.fragmentShader, '#include <emissivemap_fragment>', `totalEmissiveRadiance += facadeGlow;\n${LIT}`);
   };
@@ -406,7 +415,8 @@ function roofMaterial(country: boolean): MeshLambertMaterial {
       shader.fragmentShader,
       '#include <color_fragment>',
       `#include <color_fragment>
-      diffuseColor.rgb = roof(diffuseColor.rgb) * ubCloudShade(vWorldI.xz);`,
+      diffuseColor.rgb = roof(diffuseColor.rgb) * ubCloudShade(vWorldI.xz);
+      ${SNOWED}`,
     );
     shader.fragmentShader = after(shader.fragmentShader, '#include <emissivemap_fragment>', LIT);
   };

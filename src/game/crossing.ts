@@ -241,6 +241,10 @@ export interface WeatherSave {
   wetness: number;
   target: number;
   timer: number;
+  /** Northridge's snow (missing from older records). */
+  snowing?: boolean;
+  snow?: number;
+  cover?: number;
 }
 
 type Obj = Record<string, unknown>;
@@ -320,6 +324,9 @@ export function readHandoff(
       wetness: clamp(w.wetness, 0, 1, 0),
       target: clamp(w.target, 0, 1, 0),
       timer: clamp(w.timer, 0, 3600, 120),
+      snowing: w.snowing === true,
+      snow: clamp(w.snow, 0, 1, 0),
+      cover: clamp(w.cover, 0, 1, 0),
     },
   };
 }

@@ -79,9 +79,13 @@ vec3 reliefSurface(vec3 w, float d, float up) {
   rock *= 0.7 + 0.5 * ubNoise(p * 1.9 + 13.0) * ubNoise(p * 0.6);
   // A bank of scree along the foot.
   rock = mix(rock, relRgb(0.27, 0.24, 0.2) * (0.75 + 0.5 * ubNoise(p * 3.3)), 1.0 - smoothstep(0.8, 2.2, d));
+  // A snow shower (uSnow) whitens the crowns' lit sides and brings the snow line down the slopes.
+  trees = mix(trees, relRgb(0.8, 0.84, 0.88), uSnow * crown * (0.25 + 0.5 * lit));
   vec3 c = mix(rock, trees, wood);
-  float snow = smoothstep(0.0, 8.0, w.y - 64.0 - n * 12.0) * (up > 0.7 ? 1.0 : 0.4);
-  return mix(c, relRgb(0.86, 0.89, 0.92), snow);
+  float snow = smoothstep(0.0, 8.0, w.y - 64.0 + uSnow * 58.0 - n * 12.0) * (up > 0.7 ? 1.0 : 0.4);
+  // And the valley's dusting (ruralGround's) on the foot, so the two meet.
+  snow = max(snow, clamp(uSnow * 1.4 * (0.55 + 0.9 * ubFbm(p * 0.09 + 9.0)) - 0.25, 0.0, 0.95) * (1.0 - 0.4 * wood) * (1.0 - 0.6 * steep));
+  return mix(c, mix(relRgb(0.86, 0.89, 0.92), relRgb(0.8, 0.82, 0.86), uSnow), snow);
 }
 `;
 

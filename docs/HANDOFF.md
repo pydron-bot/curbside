@@ -357,9 +357,11 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    **Northridge**, the owner's third map (a forest valley in a mountain
    ring, 2 × 2 km, a bridge north to a future map;
    [NORTHRIDGE.md](NORTHRIDGE.md), [systems/northridge.md](systems/northridge.md)):
-   stages 1–4 shipped in 0.69.0 and 0.70.0 (see HISTORY). Next: wildlife
-   (stage 5; the animals and crow.glb are in, not drawn), snow, the
-   owner's picks, §17 priorities 9–10, a MILE 12 marker (lines only now);
+   stages 1–4 shipped in 0.69.0 and 0.70.0 (see HISTORY); wildlife (stage
+   5, [systems/wildlife.md](systems/wildlife.md)) and snow showers are on
+   branch `claude/northridge-wildlife`, not released. Owner's calls open
+   there: a bear's bluff charge, a hawk, the news about a hit deer, a moose
+   that dents the car. Next: valley fog, the owner's picks, §17 priorities 9–10, a MILE 12 marker (lines only now);
    the north link's id waits on the next map. OBSERVE's subtitle still
    says "Watch the city" on every map.
 6. **Known gaps, low priority:** NO KERB, NO CURBSIDE's diggers are

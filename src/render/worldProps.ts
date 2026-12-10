@@ -193,9 +193,10 @@ export class WorldProps {
       ...WILDLIFE_ROOTS,
     ],
     192,
+    { snow: false },
   );
   /** Car parts thrown by explosions (fx debris writes them per frame), tinted with the car's paint; no shadows. */
-  readonly debris = new PropBatch('debris', ['door', 'hood', 'bumper', 'wheel', 'panel_a', 'panel_b', 'panel_c'], 96, { shadows: false });
+  readonly debris = new PropBatch('debris', ['door', 'hood', 'bumper', 'wheel', 'panel_a', 'panel_b', 'panel_c'], 96, { shadows: false, snow: false });
   /** A country map's trees (one more draw, and one in the shadow pass), or null. */
   readonly forest: PropBatch | null;
   /** The traffic lights' clock (set by main.ts); the lenses follow it. */

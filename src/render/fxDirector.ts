@@ -244,14 +244,18 @@ export class FxDirector {
     this.flash *= Math.exp(-realDt / 0.065);
     this.weather.step(realDt);
     const rain = this.weather.rain;
+    const snow = this.weather.snow;
     worldUniforms.uWetness.value = this.weather.wetness;
     worldUniforms.uRain.value = rain;
-    d.look.exposureBoost = (1 + this.flash) * (1 - 0.1 * rain);
+    worldUniforms.uSnow.value = this.weather.cover;
+    d.look.exposureBoost = (1 + this.flash) * (1 - 0.1 * rain - 0.06 * snow);
     d.audio?.setRain(playing ? rain : rain * 0.5);
     d.renderer.getDrawingBufferSize(this.size);
     const tier = getQuality();
-    const rainShown = rain * (tier.name === 'low' ? 0.45 : 1) * Math.max(0.6, tier.particleScale);
-    this.rain.update(realDt, rainShown, d.rig.visibleGround(this.view), d.rig.currentHeight, this.size.x, this.size.y, worldUniforms.uNight.value);
+    // Rain and snow share the one draw: whichever is falling harder (they only overlap in a ramp).
+    const flakes = snow > rain;
+    const rainShown = Math.max(rain, snow) * (tier.name === 'low' ? 0.45 : 1) * Math.max(0.6, tier.particleScale);
+    this.rain.update(realDt, rainShown, d.rig.visibleGround(this.view), d.rig.currentHeight, this.size.x, this.size.y, worldUniforms.uNight.value, flakes);
 
     this.driving.update(dt, d.vehicles, driving, controls, d.score.driftPoints, focusX, focusZ);
     if (this.boosting && driving) this.exhaust(driving, dt);
@@ -260,7 +264,12 @@ export class FxDirector {
 
   /** Start or stop a rain shower now (debug, missions). */
   setRain(on: boolean, seconds?: number): void {
-    this.weather.set(on, seconds);
+    this.weather.set(on, seconds, false);
+  }
+
+  /** Start or stop a snow shower now (debug; settles only where the map has snow, Northridge). */
+  setSnow(on: boolean, seconds?: number): void {
+    this.weather.set(on, seconds, true);
   }
 
   // --- Events -----------------------------------------------------------------

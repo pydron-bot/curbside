@@ -224,6 +224,7 @@ import { crunchOf, gripOf, surfaceSampler } from './world/looseGround';
 import { useLooseGround } from './render/fxDriving';
 import { walkerShare } from './systems/countryWalkers';
 import { activeWalks } from './systems/crowd';
+import { SNOW_SHARE } from './render/fxWeather';
 import { WildlifeLife } from './game/wildlifeLife';
 import { WildlifeLook } from './render/wildlifeLook';
 import { crowSpots, habitatSampler, wildSpots } from './world/wildHabitat';
@@ -927,6 +928,8 @@ const fx = new FxDirector({
   blastPaint: (e, out) => !attract.active && destruction.blastPaint(blastKindOf(e.source), e.x, e.z, out),
 });
 expose('fx', fx);
+// Northridge's showers fall as snow now and then (before a crossing restores the weather).
+if (ridgeWays) fx.weather.snowShare = SNOW_SHARE;
 // Named mayhem (game/stamps.ts): the player's big moments get a stamp, and passers-by in view film them.
 const stamps = new Stamps({
   bus: events,
@@ -1269,7 +1272,7 @@ function simulate(dt: number) {
       prof.end(P_DRIVE);
     }
     prof.begin(P_PHYSICS);
-    const ground = groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness) : undefined;
+    const ground = groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness, fx.weather.cover) : undefined;
     const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);
