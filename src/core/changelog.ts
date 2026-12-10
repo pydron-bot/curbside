@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.68.1',
+    date: '2026-12-10',
+    title: 'Open Road',
+    notes: [
+      'The bridge between Low Key and the City now just keeps going: no barrier at the end, and the road runs on well past the mist, so you never see it stop before the other side loads.',
+      'No police roadblocks on that bridge.',
+      'In the middle of a job, race or fare the mist turns you back towards land instead of a barrier stopping you.',
+    ],
+  },
+  {
     version: '0.68.0',
     date: '2026-12-10',
     title: 'Over the Water',
