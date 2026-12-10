@@ -61,7 +61,8 @@ The car (archetype, paint as 0xrrggbb, health and max health, burning,
 burst tyres, forward speed; heading kept against the road, capped at
 0.6 rad), or on foot their speed; health, armour, every weapon and its
 ammo and the one in hand; the run's score and the nitro; the hour, the
-weather (`WeatherCycle.save/restore`) and the night level (the mist's
+weather (`WeatherCycle.save/restore`; Northridge's snow too, arriving
+as rain and no cover on a map where it never snows) and the night level (the mist's
 colour before the game's up); the stars. Cash, the shop's upgrades and
 CRED aren't in it: they're the shared save ([progression.md](progression.md)
 *One wallet*), flushed before the reload.
