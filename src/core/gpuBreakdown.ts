@@ -41,8 +41,9 @@ export const GPU_LAYERS: ReadonlyArray<{ key: GpuLayerKey; label: string }> = [
 
 /** Which part a top-level scene object belongs to, by its name. */
 export function layerOf(name: string): GpuLayerKey {
-  if (name === 'city') return 'city';
-  if (name === 'ground' || name === 'groundDecals') return 'ground';
+  // A map's island group: Low Key's buildings, the decks, the power lines.
+  if (name === 'city' || name === 'island') return 'city';
+  if (name === 'island-ground' || name === 'island-paving' || name === 'groundDecals') return 'ground';
   if (name.startsWith('props_') || name === 'ramps' || name === 'pickups') return 'props';
   if (name.startsWith('characters-') || name === 'held-weapons' || name === 'pigeons' || name === 'gulls') return 'people';
   if (name === 'cars' || name === 'heli') return 'cars';

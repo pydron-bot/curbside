@@ -5,6 +5,9 @@ describe('GPU breakdown', () => {
   it('sorts the scene by object name into parts, unknowns into "everything else"', () => {
     expect(layerOf('city')).toBe('city');
     expect(layerOf('groundDecals')).toBe('ground');
+    expect(layerOf('island-ground')).toBe('ground');
+    expect(layerOf('island-paving')).toBe('ground');
+    expect(layerOf('island')).toBe('city');
     expect(layerOf('props_trees')).toBe('props');
     expect(layerOf('characters-cop')).toBe('people');
     expect(layerOf('gulls')).toBe('people');

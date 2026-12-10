@@ -123,6 +123,8 @@ export function createRenderer(): WebGLRenderer {
   const hdr = !getDevice().handheld && canRenderHalfFloat();
   const renderer = new WebGLRenderer({
     antialias: true,
+    // The paving marks where it drew, and the ground skips those pixels (render/island/islandPaving.ts).
+    stencil: true,
     powerPreference: 'high-performance',
     outputBufferType: hdr ? HalfFloatType : UnsignedByteType,
   });

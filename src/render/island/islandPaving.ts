@@ -15,7 +15,7 @@
  * junctions, crossings in their part of town's colours, and the damp road
  * catching the lamps at night.
  */
-import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Vector4, type DataTexture } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector4, type DataTexture, type Material } from 'three';
 import { CITY_LOT_GLSL } from './cityLotGlsl';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
@@ -115,7 +115,12 @@ export class Builder {
     else if (cross > 0) this.idx.push(a, c, b);
   }
 
-  build(): BufferGeometry {
+  /**
+   * The geometry. `topFirst`: the triangles in reverse (the top layer's
+   * last triangle first), for drawing with the stencil's first-wins (see
+   * createIslandPaving): the same picture as drawing them in order.
+   */
+  build(topFirst = false): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nrm), 3));
@@ -123,7 +128,17 @@ export class Builder {
     g.setAttribute('aRoad', new BufferAttribute(new Float32Array(this.a1), 4));
     g.setAttribute('aStops', new BufferAttribute(new Float32Array(this.a2), 4));
     g.setAttribute('aMarks', new BufferAttribute(new Float32Array(this.a3), 4));
-    g.setIndex(this.layers.flat());
+    const idx = this.layers.flat();
+    if (topFirst) {
+      const n = idx.length;
+      const rev = new Array<number>(n);
+      for (let t = 0; t < n; t += 3) {
+        rev[n - 3 - t] = idx[t];
+        rev[n - 2 - t] = idx[t + 1];
+        rev[n - 1 - t] = idx[t + 2];
+      }
+      g.setIndex(rev);
+    } else g.setIndex(idx);
     g.computeBoundingSphere();
     return g;
   }
@@ -335,15 +350,34 @@ export function createIslandPaving(island: LowKeyIsland, urban: UrbanPaving | nu
     b.idx.push(v0, v2, v1, v0, v3, v2);
   }
 
-  const geo = b.build();
-  // Drawn after the ground (renderOrder), its layers in index order; no depth
-  // written (nor by the ground, islandGround.ts), so marks on the road a
-  // centimetre up still draw over it.
-  const mesh = new Mesh(geo, pavingMaterial(false, urban, city));
+  // Its layers stack by draw order, not depth: none written (nor by the
+  // ground, islandGround.ts), so marks on the road a centimetre up still draw
+  // over it. Drawn top layer first, each pixel only by the first triangle to
+  // reach it (the stencil), and before the ground, which skips what it
+  // covered (islandGround.ts): every pixel of the street is shaded once, not
+  // by the ground and each layer in turn (on the iPhone the City's paving
+  // and ground drew ~1.7 fragments per pixel, the GPU's biggest cost).
+  const geo = b.build(true);
+  const mat = pavingMaterial(false, urban, city);
+  coverStencil(mat);
+  const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
-  mesh.renderOrder = 2;
+  mesh.renderOrder = PAVING_ORDER;
   mesh.name = 'island-paving';
   return mesh;
+}
+
+/** Draw order: the paving, then the ground (islandGround.ts GROUND_ORDER), after everything opaque that stands on them. */
+export const PAVING_ORDER = 1;
+/** The stencil value the paving leaves where it's drawn; the ground keeps off it. */
+export const PAVED = 1;
+
+/** Draw only where nothing paved yet, and mark it paved: the first triangle to reach a pixel is the one seen. */
+function coverStencil(mat: Material): void {
+  mat.stencilWrite = true;
+  mat.stencilRef = PAVED;
+  mat.stencilFunc = NotEqualStencilFunc;
+  mat.stencilZPass = ReplaceStencilOp;
 }
 
 /**
@@ -465,15 +499,19 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
       ${PAVING_GLSL}
       uniform vec4 uDeckHole;`,
     );
-    // Over the player (2 m or more above their feet), a round hole with a dithered rim.
-    shader.fragmentShader = after(
-      shader.fragmentShader,
-      '#include <clipping_planes_fragment>',
-      `if (uDeckHole.w > 0.0 && vPaveW.y > uDeckHole.y + 2.0) {
-        float d = length(vPaveW.xz - uDeckHole.xz) / uDeckHole.w;
-        if (d < 1.0 && (d < 0.75 || ubHash(floor(gl_FragCoord.xy)) > (d - 0.75) * 4.0)) discard;
-      }`,
-    );
+    // Over the player (2 m or more above their feet), a round hole with a dithered rim. Decks only:
+    // the paving on the ground is never over anyone, and a discard there would keep the GPU from
+    // testing its stencil before shading.
+    if (depthWrite) {
+      shader.fragmentShader = after(
+        shader.fragmentShader,
+        '#include <clipping_planes_fragment>',
+        `if (uDeckHole.w > 0.0 && vPaveW.y > uDeckHole.y + 2.0) {
+          float d = length(vPaveW.xz - uDeckHole.xz) / uDeckHole.w;
+          if (d < 1.0 && (d < 0.75 || ubHash(floor(gl_FragCoord.xy)) > (d - 0.75) * 4.0)) discard;
+        }`,
+      );
+    }
     shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = paving() * ubCloudShade(vPaveW.xz);`);
     shader.fragmentShader = after(
       shader.fragmentShader,
@@ -489,7 +527,8 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
       #endif`,
     );
   };
-  mat.customProgramCacheKey = () => (urban ? (city ? 'curbside-island-paving-city' : 'curbside-island-paving-urban') : 'curbside-island-paving');
+  const key = (urban ? (city ? 'curbside-island-paving-city' : 'curbside-island-paving-urban') : 'curbside-island-paving') + (depthWrite ? '-deck' : '');
+  mat.customProgramCacheKey = () => key;
   return mat;
 }
 

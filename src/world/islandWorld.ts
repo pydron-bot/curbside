@@ -26,7 +26,7 @@ import { placeIslandBusStops } from './islandStops';
 import { clutterIsland, type Taken } from './islandClutter';
 import { polesOf, type StreetProps } from './streetProps';
 import { mapParkWater, type ParkWater } from './parkWater';
-import { carParkRects, cityBuildings, isCityLot, pavedCells, urbanCells, urbanZones, type UrbanZone } from './cityLots';
+import { carParkRects, cityBuildings, isCityLot, urbanCells, urbanZones, type UrbanZone } from './cityLots';
 import { placeGraphRoadworks } from './roadworks';
 import { placeMapLandmarks } from './landmarkProps';
 import { LANDMARK_KNOCK_ID } from './dressing';
@@ -216,7 +216,7 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   const areaOf = areaLookup(island.areas, island.bounds);
   useAreas(island.areas, areaOf);
   const parkWater = mapParkWater(map);
-  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed, parkWater.fountains), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown', pavedCells(field, island.graph)) } : null;
+  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed, parkWater.fountains), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
   return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater };
 }
 

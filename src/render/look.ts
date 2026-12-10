@@ -150,7 +150,8 @@ export class Look {
     const paving = zones
       ? { zones, origin: [field.minX, field.minZ] as [number, number], cell: field.cell, size: [field.cols, field.rows] as [number, number], ao: this.ground.userData.urbanAo, aoInfo: this.ground.userData.urbanAoInfo }
       : null;
-    root.add(createIslandPaving(islandWorld.island, paving));
+    // On its own in the scene, so the GPU breakdown counts it with the ground.
+    scene.add(createIslandPaving(islandWorld.island, paving));
     // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
     const decks = createIslandDecks(islandWorld.island);
     if (decks) root.add(decks.deck, decks.shadow);

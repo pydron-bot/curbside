@@ -4,8 +4,7 @@ import { RoadGraph, type EdgeSpec } from '../src/world/roadGraph';
 import { armOf, junctionArms, roundPoint, walkFrom } from '../src/world/junctionShape';
 import { crosswalkS, stopLineBack } from '../src/world/crosswalks';
 import { laneLegend, ribbonStations } from '../src/render/island/islandPaving';
-import { carParkRects, pavedCells } from '../src/world/cityLots';
-import { bakeIslandField } from '../src/world/islandField';
+import { carParkRects } from '../src/world/cityLots';
 import { PARK_OFFSET, carParkBays, spotLane, type RoadSpot } from '../src/world/streetSpots';
 import type { City } from '../src/world/city';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
@@ -110,23 +109,6 @@ describe('The City’s map file', () => {
     const bays = carParkBays(city);
     expect(bays.length).toBeGreaterThan(400);
     expect(bays.some((b) => b.x > -61.5 && b.x < -38.5 && b.z > 17 && b.z < 43)).toBe(false);
-  });
-
-  it('the cells the paving covers whole are on its roads and pavements', () => {
-    const island = islandFromMap(map);
-    const field = bakeIslandField(island.shapes, island.bounds);
-    const paved = pavedCells(field, island.graph);
-    let n = 0;
-    for (let i = 0; i < paved.length; i++) {
-      if (!paved[i]) continue;
-      n++;
-      const x = field.minX + ((i % field.cols) + 0.5) * field.cell;
-      const z = field.minZ + (Math.floor(i / field.cols) + 0.5) * field.cell;
-      // Within a road's width and its pavements of a grid line (the City's roads are every 64 m).
-      const off = (v: number) => Math.abs(v - Math.round(v / 64) * 64);
-      expect(Math.min(off(x), off(z))).toBeLessThan(11);
-    }
-    expect(n).toBeGreaterThan(paved.length / 5);
   });
 });
 

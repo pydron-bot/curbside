@@ -196,10 +196,10 @@ export function urbanZones(shapes: readonly GroundShape[], seed: number, fountai
 /**
  * Per field cell (RGBA bytes): the zone on top (shape index + 1, 0 none), the
  * paving of the area there (districts.ts PAVINGS index, for the yards and
- * the sidewalks), its district (DISTRICTS index), and 1 where the paving
- * covers the whole cell (`paved`, pavedCells), so the ground needn't draw it.
+ * the sidewalks) and its district (DISTRICTS index). (The ground skips the
+ * paving's pixels by the stencil: render/island/islandGround.ts.)
  */
-export function urbanCells(field: IslandField, styleAt: (x: number, z: number) => District, paved: Uint8Array | null = null): Uint8Array {
+export function urbanCells(field: IslandField, styleAt: (x: number, z: number) => District): Uint8Array {
   const n = field.cols * field.rows;
   const out = new Uint8Array(n * 4);
   const urban = field.urban;
@@ -211,60 +211,8 @@ export function urbanCells(field: IslandField, styleAt: (x: number, z: number) =
       out[i * 4] = urban ? urban[i] : 0;
       out[i * 4 + 1] = PAVINGS.indexOf(DISTRICT_STYLES[styleAt(x, z)].paving);
       out[i * 4 + 2] = DISTRICTS.indexOf(styleAt(x, z));
-      out[i * 4 + 3] = paved ? paved[i] : 0;
     }
   }
-  return out;
-}
-
-/**
- * The field's cells the road paving (render/island/islandPaving.ts) covers
- * whole: inside a road's ribbon and its sidewalks (none on a causeway),
- * clear of its ends, or well inside a junction. Conservative: a cell it
- * misses is only drawn twice.
- */
-export function pavedCells(field: IslandField, g: RoadGraph): Uint8Array {
-  const out = new Uint8Array(field.cols * field.rows);
-  const cell = field.cell;
-  // A cell is covered when its middle is this far inside the paving's edge.
-  const slack = cell * Math.SQRT1_2 + 0.1;
-  const mark = (x0: number, z0: number, x1: number, z1: number, inside: (x: number, z: number) => boolean) => {
-    const c0 = Math.max(0, Math.floor((x0 - field.minX) / cell));
-    const c1 = Math.min(field.cols - 1, Math.floor((x1 - field.minX) / cell));
-    const r0 = Math.max(0, Math.floor((z0 - field.minZ) / cell));
-    const r1 = Math.min(field.rows - 1, Math.floor((z1 - field.minZ) / cell));
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        if (out[r * field.cols + c]) continue;
-        if (inside(field.minX + (c + 0.5) * cell, field.minZ + (r + 0.5) * cell)) out[r * field.cols + c] = 1;
-      }
-    }
-  };
-  g.edges.forEach((E) => {
-    if (E.deck) return;
-    const half = E.width / 2 + (E.kind === 'causeway' ? 0 : SIDEWALK_W) - slack;
-    const lo = g.nodes[E.a].radius + 4;
-    const hi = E.length - g.nodes[E.b].radius - 4;
-    if (half <= 0 || hi <= lo) return;
-    // Segment by segment along the centreline's samples.
-    for (let i = 0; i + 1 < E.xs.length; i++) {
-      if (E.cum[i + 1] < lo || E.cum[i] > hi) continue;
-      const ax = E.xs[i], az = E.zs[i], bx = E.xs[i + 1], bz = E.zs[i + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 1e-6) continue;
-      const tx = (bx - ax) / len, tz = (bz - az) / len;
-      const s0 = Math.max(0, lo - E.cum[i]), s1 = Math.min(len, hi - E.cum[i]);
-      mark(Math.min(ax, bx) - half, Math.min(az, bz) - half, Math.max(ax, bx) + half, Math.max(az, bz) + half, (x, z) => {
-        const along = (x - ax) * tx + (z - az) * tz;
-        return along >= s0 && along <= s1 && Math.abs((z - az) * tx - (x - ax) * tz) <= half;
-      });
-    }
-  });
-  g.nodes.forEach((N) => {
-    if (N.radius <= 0 || N.edges.some((e) => g.edges[e].deck)) return;
-    const r = Math.min(...N.edges.map((e) => g.edges[e].width / 2)) * 0.7 - slack;
-    if (r > 0) mark(N.x - r, N.z - r, N.x + r, N.z + r, (x, z) => Math.hypot(x - N.x, z - N.z) <= r);
-  });
   return out;
 }
 

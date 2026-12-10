@@ -7,13 +7,14 @@
  * (islandPaving.ts). A MeshLambertMaterial underneath, so sun, shadows, fog
  * and the street lamps work as on the city's ground.
  */
-import { ClampToEdgeWrapping, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RGFormat, RedFormat, UnsignedByteType } from 'three';
+import { ClampToEdgeWrapping, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, NotEqualStencilFunc, PlaneGeometry, RGBAFormat, RGFormat, RedFormat, UnsignedByteType } from 'three';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import type { IslandField } from '../../world/islandField';
 import type { UrbanZone } from '../../world/cityLots';
 import type { Rect } from '../../world/city';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import { CITY_LOT_GLSL } from './cityLotGlsl';
+import { PAVED, PAVING_ORDER } from './islandPaving';
 
 /** A map's city (world/islandWorld.ts `urban`): its grounds' zones and per-cell facts, and the buildings whose footprints darken the ground round them. */
 export interface UrbanGroundInput {
@@ -34,9 +35,15 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
   // No depth written: on the iPhone the depth across this one huge quad is
   // centimetres out, enough for the grass to poke through the paving (8 mm
   // up) and hide the marker ring. Drawn after everything opaque that stands
-  // on it (renderOrder), still depth-tested, so it hides what's under the
-  // water (swimmers, sinking cars) and nothing above it.
+  // on it and after the paving (renderOrder), still depth-tested, so it
+  // hides what's under the water (swimmers, sinking cars) and nothing above
+  // it, and only where the paving left no mark in the stencil: the GPU skips
+  // those pixels before shading them.
   const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite: false });
+  mat.stencilWrite = true;
+  mat.stencilWriteMask = 0;
+  mat.stencilRef = PAVED;
+  mat.stencilFunc = NotEqualStencilFunc;
   const origin = { value: [field.minX, field.minZ] };
   const size = { value: [field.cols * field.cell, field.rows * field.cell] };
   mat.onBeforeCompile = (shader) => {
@@ -66,17 +73,6 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
       ${city ? URBAN_GROUND_GLSL : 'vec3 srgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }'}
       ${ISLAND_GROUND_GLSL}`,
     );
-    // Where the paving covers the whole cell (world/cityLots.ts pavedCells), nothing to draw: not even its light.
-    if (city) {
-      shader.fragmentShader = after(
-        shader.fragmentShader,
-        '#include <clipping_planes_fragment>',
-        `{
-          vec2 pc = floor((vGroundXZ - uFieldOrigin) / FIELD_CELL);
-          if (pc.x >= 0.0 && pc.y >= 0.0 && pc.x < uFieldSize.x / FIELD_CELL && pc.y < uFieldSize.y / FIELD_CELL && texelFetch(uZones, ivec2(pc), 0).a > 0.5 / 255.0) discard;
-        }`,
-      );
-    }
     shader.fragmentShader = replace(
       shader.fragmentShader,
       '#include <color_fragment>',
@@ -99,7 +95,7 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
   const ground = new Mesh(new PlaneGeometry(SEA_SIZE, SEA_SIZE), mat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
-  ground.renderOrder = 1;
+  ground.renderOrder = PAVING_ORDER + 1;
   ground.name = 'island-ground';
   // The sidewalks (islandPaving.ts) read the same zones for their district paving.
   if (city) Object.assign(ground.userData, { urbanZones: city.zones, urbanAo: city.ao, urbanAoInfo: city.aoInfo.value });
