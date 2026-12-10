@@ -1,4 +1,5 @@
-import { lowKeyIsland } from '../src/world/shippedMaps';
+import { cityMap, lowKeyIsland, lowKeyMap } from '../src/world/shippedMaps';
+import { graphFromMap } from '../src/world/mapIsland';
 import { describe, expect, it } from 'vitest';
 import { graphRoadblockSpot } from '../src/systems/graphRoadblock';
 
@@ -35,5 +36,34 @@ describe('roadblocks on Low Key', () => {
     expect(graphRoadblockSpot(g, p.x, p.z, p.tz * 25, -p.tx * 25, nowhere)).toBeNull();
     const everywhere = { minX: -1e6, maxX: 1e6, minZ: -1e6, maxZ: 1e6 };
     expect(graphRoadblockSpot(g, p.x, p.z, p.tx * 25, p.tz * 25, everywhere)).toBeNull();
+  });
+
+  it('never on a bridge to the other map, driving out along it or toward it', () => {
+    const nowhere = { minX: 1e6, maxX: 1e6 + 1, minZ: 1e6, maxZ: 1e6 + 1 };
+    for (const map of [lowKeyMap(), cityMap()]) {
+      const g = graphFromMap(map);
+      const linked = (e: number) => g.nodes[g.edges[e].a].linked || g.nodes[g.edges[e].b].linked;
+      const bridges = g.edges.map((_, e) => e).filter(linked);
+      expect(bridges.length).toBe(1);
+      const p = { x: 0, z: 0, tx: 0, tz: 1 };
+      const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
+      let tried = 0;
+      // Every road near the bridge, every 10 m, both ways at speed.
+      for (let e = 0; e < g.edges.length; e++) {
+        for (let s = 5; s < g.edges[e].length - 5; s += 10) {
+          g.centre(e, s, p);
+          for (const sign of [1, -1]) {
+            const spot = graphRoadblockSpot(g, p.x, p.z, p.tx * 30 * sign, p.tz * 30 * sign, nowhere);
+            if (!spot) continue;
+            tried++;
+            for (const c of spot.cars) {
+              const h = g.nearest(c.x, c.z, 12, hit);
+              if (h && h.node < 0) expect(linked(h.edge)).toBe(false);
+            }
+          }
+        }
+      }
+      expect(tried).toBeGreaterThan(20);
+    }
   });
 });

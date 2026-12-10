@@ -1,8 +1,9 @@
 /**
  * Roadblocks on Low Key's curved roads: the road the player is speeding
  * along, followed straight on through the junctions, 120-170 m ahead and out
- * of view; cars across it. The grid's version is police.ts roadblockSpot.
- * Pure.
+ * of view; cars across it. Never on a road linked to another map (the
+ * bridge, game/crossing.ts): it stays clear. The grid's version is police.ts
+ * roadblockSpot. Pure.
  */
 import type { Rect } from '../world/city';
 import { laneBack, laneEdge, laneOf, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
@@ -54,9 +55,10 @@ export function graphRoadblockSpot(g: RoadGraph, px: number, pz: number, vx: num
   }
 }
 
-/** Cars across lane `l`'s road at `s` along it, staggered; null if it's in view. */
+/** Cars across lane `l`'s road at `s` along it, staggered; null if it's in view or the road's a bridge to another map. */
 function across(g: RoadGraph, l: number, s: number, view: Rect): RoadblockSpot | null {
   const e = laneEdge(l);
+  if (g.nodes[g.edges[e].a].linked || g.nodes[g.edges[e].b].linked) return null;
   const back = laneBack(l) === 1;
   g.centre(e, back ? g.edges[e].length - s : s, POSE);
   const dirX = back ? -POSE.tx : POSE.tx;
