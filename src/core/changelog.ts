@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.66.1',
+    date: '2026-12-10',
+    title: 'Fountains',
+    notes: [
+      'Fixed: the City\'s plaza fountains stopped spraying and the park sprinklers vanished in 0.65.0. They\'re back, day and night.',
+      'Fixed, also since 0.65.0: pigeons land in parks and plazas again, park lawns throw up dust, buskers play in the parks, ice cream vans stop by them, and basketball courts are back in the right parks.',
+      'The map editor\'s PLACE menu can put a fountain in a plaza and lawn sprinklers anywhere.',
+    ],
+  },
+  {
     version: '0.66.0',
     date: '2026-12-10',
     title: 'My Maps',
