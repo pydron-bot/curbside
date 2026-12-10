@@ -1360,7 +1360,7 @@ code side.
 | `wagon` | 5 | station wagon, wood-panel sides (fixed `wood`), roof rack | ≤ 900 | `sedan` |
 | `rv` | 8.5 | motorhome, cream with `stripe_*` bands, an overcab bunk | ≤ 1,000 | `van` |
 
-### 17.10 Extras (only if the owner picks the idea; NORTHRIDGE.md *Ideas*)
+### 17.10 For the owner's picks (wanted: the owner chose every idea, 2026-12-10)
 
 `lookout_tower` (fire lookout: braced timber legs, stairs, a 4 × 4 m cab at
 12 m with `window_glow` all round and a catwalk; ≤ 300), `tunnel_portal`
@@ -1368,4 +1368,36 @@ code side.
 `drive_in_screen` (20 × 2 × 12 m on a frame, its face `screen`; ≤ 120),
 `chairlift_tower` (a 10 m pylon with a cross-arm, for a ski lift up the
 mountains; ≤ 80).
+
+Added with the owner's picks (same contracts):
+
+- **`ski_lodge`** (`landmarks`): an A-frame lodge ~18 × 14 m, steep roof,
+  big gable window (`window_glow`), stone chimney, a deck. ≤ 500.
+- **`covered_bridge`** (`landmarks`): a red timber covered bridge, 24 m
+  long, 6 m wide inside, open ends, a low deck over a dry creek bed.
+  Origin at the deck's middle at road height. ≤ 300. The code side makes
+  it a bridge deck (stage 2b) and draws the road through it.
+- **`mine_entrance`** (`landmarks`): a timbered adit set into a cliff,
+  ~5 × 4 m, a dark mouth, ore-cart rails running out, a lantern
+  (`lamp_glow`). ≤ 200. A hidden package goes inside.
+- **`bigfoot`** (`things`; the dog's rigid two-pose contract, §8): a 2.4 m
+  shaggy dark-brown figure mid-stride, a second pose looking over its
+  shoulder (`bigfoot_look`). ≤ 300. Rare, seen at dusk at the forest edge.
+- **`snowplough`** (`vehicles.glb`): a municipal plough truck, orange cab,
+  an angled blade at the front (+Z), a salt hopper, an amber light bar
+  (`siren_amber_glow`). Same vehicle contract as the trucks. ≤ 900.
+- **`snowmobile`** (`vehicles.glb`): the bike contract (§9), a ski at the
+  front and a track at the back instead of wheels; a rider sits astride.
+  ≤ 400.
+- **`quarry_crusher`** (`landmarks`): a rusty rock crusher and conveyor on
+  steel legs over a gravel heap, ~12 m long. ≤ 300. The quarry bowl and
+  its ramps are code-drawn (ground and the existing `ramp`).
+- **`carving_shop_sign`** (`street`): a wooden sign on two posts with a
+  carved bear on top, CHAINSAW ART in strokes. ≤ 120.
+- **`snow` look**: no new roots. Snow is code-drawn (a snow layer in the
+  ground and crown shaders); keep tree crowns' top faces as their own
+  faces so the shader can whiten them by normal.
+
+The water-bomber is code (a shadow and a sound), and hunters are crowd
+looks (orange vests and caps in the people batch).
 

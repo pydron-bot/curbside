@@ -322,12 +322,12 @@ Stages 1–5 need no models (stand-ins: §17's list).
   read); 16 MB of canvas. Paint the forest as fills, not 33,000 dots.
 - **CI**: a third map in the smoke test adds a profile's worth of time.
 
-## Ideas for the owner
+## Ideas (the owner wants all of them, rangers excepted)
 
 - A logging truck that sheds its logs in a chase: they roll across the road behind it.
 - A sawmill side job: drive a logging truck from a landing in the woods to the mill (Borrowed Blues duty).
 - The wigwam burner glowing orange over Mill Flats at night.
-- A ranger station on the outskirts: rangers in green pickups patrol the forest roads.
+- ~~A ranger station on the outskirts: rangers in green pickups patrol the forest roads.~~ No (answer 6).
 - A fire lookout on a spur: walk up it and the camera pulls out over the valley.
 - Wildfire as an event: a stand catches, spreads tree to tree, fire trucks and a water-bomber's shadow overhead.
 - A campground: tents, campfires, campers who bark about bears.
@@ -344,28 +344,24 @@ Stages 1–5 need no models (stand-ins: §17's list).
 - A local radio station (folk and country) for the map.
 - A covered wooden bridge on a dirt road over a dry creek bed (a low deck).
 - An old mine entrance in the ring: a hidden package inside.
-- Hunting season (only if wanted): hunters in orange on the forest roads, shots far off, no animal ever hit.
+- Hunting season: hunters in orange on the forest roads, shots far off, no animal ever hit.
 
-## Questions for the owner
+## The owner's answers (2026-12-10)
 
-1. Is **Northridge** the name?
-2. How do you get there: the title screen only, or also by road from the
-   City or Low Key (say the south tunnel linked to a new road off the City,
-   or Low Key's east causeway whose bridge is out)?
-3. Snow: never, sometimes (snow showers like the rain), or always (a winter
-   map)?
-4. Hitting animals: the game's "knocked down, gets up and runs" for them
-   too? Should hurting them bring any heat (a ranger), or none?
-5. The north bridge until the next map exists: closed at the far end
-   (drive over the gorge, then ROAD CLOSED), or closed before the bridge?
-   And a name, or a placeholder id, for the map it leads to?
-6. Police: the town's police everywhere as on the other maps, or rangers
-   on the outskirts too (that needs a second station)?
-7. Hills: a flat valley inside an impassable mountain ring for this map;
-   is that all right, with drivable hills as a possible later engine
-   project?
-8. Signs and words: Pacific Northwest signage (DEER XING, MILE 12, a
-   general store) inside the game's British English (kerb, pavement)?
-9. Content: a starter set like Low Key's (who's the local fixer?), or a
-   story chapter of its own?
-10. Which of the ideas above?
+1. The name is **Northridge**.
+2. You get there **by road from Low Key's east causeway** (its bridge is
+   out today): the causeway's end links to Northridge, and it arrives on
+   a road through a pass in the ring (the mist reads as mountain fog on
+   this side). Also on the title like the other maps.
+3. **Snow sometimes**: snow showers in the weather cycle, like the rain.
+4. Animals hit are **knocked down, get up and run away**. **No heat**,
+   ever.
+5. The north bridge is **closed before it** (ROAD CLOSED on the near
+   side). The map it leads to has no name yet: a placeholder id.
+6. **Town police only**, no rangers. (The ranger station idea is a
+   building at most: no ranger patrols.)
+7. A **flat valley** inside the mountain ring is fine; drivable hills
+   maybe later.
+8. **Pacific Northwest signage** (DEER XING, MILE 12, general store).
+9. A **starter set** of content, like Low Key's.
+10. **All of the ideas** (the rangers excepted, per 6).
