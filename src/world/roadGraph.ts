@@ -33,6 +33,8 @@ export interface NodeSpec {
   stop?: boolean;
   /** A dead end with a barrier across the road just short of it (a causeway whose bridge is out). */
   barrier?: boolean;
+  /** A barrier dead end that goes on to another map (game/crossing.ts): no barrier; its road runs on past the crossing, out of sight. */
+  linked?: boolean;
 }
 
 /** Who may use a road: everyone, nobody (closed: barriers across both ends), or people on foot. */
@@ -81,6 +83,8 @@ export interface GraphNode {
   readonly signal: boolean;
   readonly stop: boolean;
   readonly barrier: boolean;
+  /** Goes on to another map (NodeSpec.linked). */
+  readonly linked: boolean;
   /** Edges meeting here. */
   readonly edges: number[];
   /** The junction disc: lanes start and stop this far from the node, m. */
@@ -163,7 +167,7 @@ export class RoadGraph {
 
   constructor(nodes: readonly NodeSpec[], edges: readonly EdgeSpec[]) {
     this.specs = edges;
-    for (const n of nodes) this.nodes.push({ x: n.x, z: n.z, signal: !!n.signal, stop: !!n.stop, barrier: !!n.barrier, edges: [], radius: 0 });
+    for (const n of nodes) this.nodes.push({ x: n.x, z: n.z, signal: !!n.signal, stop: !!n.stop, barrier: !!n.barrier, linked: !!n.linked, edges: [], radius: 0 });
     for (const e of edges) this.addEdge(e);
     for (const n of this.nodes) {
       let r = 0;

@@ -24,6 +24,7 @@ import { planDecks, type DeckPlan } from './decks';
 export type { Obb } from './city';
 import type { StreetProp, StreetPropKind } from './streetProps';
 import { LAMP_ARM } from './streetLamps';
+import { runOnFor } from '../game/crossing';
 
 /** `building`: a city building (its look from `style`: world/cityLots.ts). */
 export type LotKind = 'house' | 'trailer' | 'shop' | 'motel' | 'boathouse' | 'lighthouse' | 'police' | 'fire' | 'hospital' | 'building';
@@ -829,7 +830,8 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
     }
   });
   // Barriers: across the road just short of a dead end marked so (the causeways'
-  // far ends: the mainland's bridges are out), a little past either edge; and
+  // far ends: the mainland's bridges are out; not one linked to another map,
+  // whose road runs on out of sight), a little past either edge; and
   // across both ends of a closed or pedestrian road, kerb to kerb (the
   // sidewalks stay open), out past the stop line so the crossing stays clear.
   const roadEnds: LowKeyIsland['roadEnds'] = [];
@@ -845,7 +847,7 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
   };
   for (let n = 0; n < graph.nodes.length; n++) {
     const N = graph.nodes[n];
-    if (!N.barrier || N.edges.length !== 1) continue;
+    if (!N.barrier || N.linked || N.edges.length !== 1) continue;
     const e = N.edges[0];
     const E = graph.edges[e];
     if (E.a === E.b) continue;
@@ -879,7 +881,14 @@ export function finishIsland(parts: IslandParts): LowKeyIsland {
     maxZ = Math.max(maxZ, z);
   };
   for (const s of shapes) if (landKind(s.kind)) for (let i = 0; i < s.poly.length; i += 2) add(s.poly[i], s.poly[i + 1]);
-  for (const n of graph.nodes) add(n.x, n.z);
+  graph.nodes.forEach((n, i) => {
+    if (!n.linked || n.edges.length !== 1) return add(n.x, n.z);
+    // A linked road's run-on past its crossing stays off the map (the radar's scale): the bounds stop at the cut.
+    const E = graph.edges[n.edges[0]];
+    const runOn = runOnFor(E.length);
+    graph.centre(n.edges[0], E.b === i ? E.length - runOn : runOn, P);
+    add(P.x, P.z);
+  });
   const bounds = { minX: minX - 60, minZ: minZ - 60, maxX: maxX + 60, maxZ: maxZ + 60 };
   return { ...parts, coast, beach, lamps, obstacles, posts, roadEnds, bounds, decks };
 }

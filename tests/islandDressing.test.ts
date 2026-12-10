@@ -66,8 +66,8 @@ describe("Low Key's set dressing (the §16 models)", () => {
     expect(of('flag_string').length).toBeGreaterThan(0);
   });
 
-  it("closes each causeway's end with a row of barriers right across the road, solid", () => {
-    expect(island.roadEnds).toHaveLength(2);
+  it("closes the east causeway's end with a row of barriers right across the road, solid (the west one, to the City, runs on)", () => {
+    expect(island.roadEnds).toHaveLength(1);
     for (const end of island.roadEnds) {
       const row = d.landmarks.filter((p) => p.kind === 'road_barrier_long' && Math.hypot(p.x - end.x, p.z - end.z) < end.width);
       // Spanning the road and a little past either edge.

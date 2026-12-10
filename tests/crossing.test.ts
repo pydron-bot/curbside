@@ -5,12 +5,14 @@ import {
   HANDOFF_KEY,
   HANDOFF_MAX_AGE,
   HANDOFF_VERSION,
+  LINK_RUN_ON,
   MIST_FROM,
   crossingRoads,
   mistAt,
   onRoad,
   pointIn,
   readHandoff,
+  runOnFor,
   starsAfterCrossing,
   storeHandoff,
   takeHandoff,
@@ -18,9 +20,15 @@ import {
   type Handoff,
   type RoadSpot,
 } from '../src/game/crossing';
-import { graphFromMap } from '../src/world/mapIsland';
+import { graphFromMap, islandFromMap } from '../src/world/mapIsland';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { cityMap, lowKeyMap } from '../src/world/shippedMaps';
+
+/**
+ * The farthest the camera sees along a bridge, m: the angled view at 852×340
+ * at top speed (measured: overhead 103, 1280×720 at most 102).
+ */
+const WIDEST_VIEW = 132;
 
 const roadsOf = (map: ReturnType<typeof cityMap>) => crossingRoads(map, graphFromMap(map));
 const spot = (): RoadSpot => ({ d: 0, lateral: 0, ox: 0, oz: 0 });
@@ -32,15 +40,57 @@ describe('the crossing roads', () => {
   it('link Low Key\'s west causeway and the City\'s east bridge, both ways', () => {
     expect(lk.map((r) => r.to)).toEqual(['city']);
     expect(city.map((r) => r.to)).toEqual(['lowkey']);
-    // The far ends are the barrier dead ends, the same width (one road with a cut).
+    // The far ends are the dead ends, the same width (one road with a cut), each running on past its cut.
     expect(lk[0].width).toBe(city[0].width);
-    expect(lk[0].ds[0]).toBe(0);
-    expect(lk[0].ds[lk[0].ds.length - 1]).toBeGreaterThan(MIST_FROM);
-    expect(city[0].ds[city[0].ds.length - 1]).toBeGreaterThan(MIST_FROM);
+    for (const r of [lk[0], city[0]]) {
+      expect(r.runOn).toBe(LINK_RUN_ON);
+      expect(r.ds[0]).toBeCloseTo(-LINK_RUN_ON, 3);
+      expect(r.ds[r.ds.length - 1]).toBeGreaterThan(MIST_FROM);
+    }
+  });
+
+  it('run on well past anything in view when the crossing comes (and behind on arriving)', () => {
+    expect(LINK_RUN_ON - (WIDEST_VIEW - CROSS_AT)).toBeGreaterThan(100);
+    expect(LINK_RUN_ON + ARRIVE_AT).toBeGreaterThan(WIDEST_VIEW + 100);
+    // The cut is where the causeways ended before (0.68.0), so the mist's where it was.
+    const cutAt = (r: (typeof lk)[0]) => pointIn(r, 0, 0);
+    expect(Math.hypot(cutAt(lk[0]).x + 764.93, cutAt(lk[0]).z - 163.19)).toBeLessThan(1);
+    expect(Math.hypot(cutAt(city[0]).x - 825.4, cutAt(city[0]).z + 24.6)).toBeLessThan(1);
+    // A short road runs on less, keeping room for the mist.
+    expect(runOnFor(1000)).toBe(LINK_RUN_ON);
+    expect(runOnFor(MIST_FROM + 20)).toBe(0);
+    expect(runOnFor(MIST_FROM + 120)).toBe(100);
+  });
+
+  it('out on the run-on is through the mist', () => {
+    const r = city[0];
+    const p = pointIn(r, -120, 2);
+    const s = onRoad(r, p.x, p.z, spot())!;
+    expect(s.d).toBeCloseTo(-120, 0);
+    expect(mistAt(s.d)).toBe(1);
+    const end = onRoad(r, r.xs[0], r.zs[0], spot())!;
+    expect(end.d).toBeCloseTo(-LINK_RUN_ON, 0);
+  });
+
+  it('draw no barrier at a linked end (the island\'s east causeway keeps its own), and the bounds stop at the cut', () => {
+    const map = lowKeyMap();
+    const island = islandFromMap(map);
+    const node = (id: string) => map.roads.nodes.find((n) => n.id === id)!;
+    const near = (n: { x: number; z: number }) => island.roadEnds.some((e) => Math.hypot(e.x - n.x, e.z - n.z) < 5);
+    expect(near(node('n10'))).toBe(false);
+    expect(near(node('n11'))).toBe(true);
+    const cut = pointIn(lk[0], 0, 0);
+    expect(island.bounds.minX).toBeCloseTo(cut.x - 60, 0);
+    const cm = cityMap();
+    const c = islandFromMap(cm);
+    const end = cm.roads.nodes.find((n) => n.link)!;
+    expect(c.roadEnds.some((e) => Math.hypot(e.x - end.x, e.z - end.z) < 5)).toBe(false);
+    expect(c.bounds.maxX).toBeCloseTo(pointIn(city[0], 0, 0).x + 60, 0);
   });
 
   it('meet heading the same way: leaving one is arriving on the other', () => {
-    const out = onRoad(lk[0], lk[0].xs[10], lk[0].zs[10], spot())!;
+    const at = pointIn(lk[0], CROSS_AT, 0);
+    const out = onRoad(lk[0], at.x, at.z, spot())!;
     const into = pointIn(city[0], ARRIVE_AT, 0);
     const outHeading = Math.atan2(out.ox, out.oz);
     const diff = Math.atan2(Math.sin(into.heading - outHeading), Math.cos(into.heading - outHeading));

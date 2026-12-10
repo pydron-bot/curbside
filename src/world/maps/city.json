@@ -354,7 +354,7 @@
       {"id":"j14_16","x":384,"z":512,"control":"stop"},
       {"id":"j15_16","x":448,"z":512,"control":"stop"},
       {"id":"j16_16","x":512,"z":512},
-      {"id":"bridge-end","x":825.4,"z":-24.6,"barrier":true,"link":"lowkey"}
+      {"id":"bridge-end","x":1051.03,"z":-132.25,"barrier":true,"link":"lowkey"}
     ],
     "edges": [
       {"id":"r0","a":"j0_0","b":"j1_0","style":"street","width":16,"lanes":[1,1],"major":true},
@@ -901,7 +901,7 @@
       {"id":"r541","a":"j16_13","b":"j16_14","style":"street","width":16,"lanes":[1,1],"major":true},
       {"id":"r542","a":"j16_14","b":"j16_15","style":"street","width":16,"lanes":[1,1],"major":true},
       {"id":"r543","a":"j16_15","b":"j16_16","style":"street","width":16,"lanes":[1,1],"major":true},
-      {"id":"bridge","a":"j16_9","b":"bridge-end","style":"causeway","width":18,"lanes":[1,1],"speed":17,"via":[[590,64],[690,40]]}
+      {"id":"bridge","a":"j16_9","b":"bridge-end","style":"causeway","width":18,"lanes":[1,1],"speed":17,"via":[[590,64],[690,40],[825.4,-24.6]]}
     ]
   },
   "lots": [

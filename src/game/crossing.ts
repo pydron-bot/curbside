@@ -1,8 +1,10 @@
 /**
  * The crossing between maps (docs/systems/crossing.md): a road's barrier
- * dead end marked `link` in the map file goes on to another world. Near its
- * end a sea-mist bank thickens; through it the page reloads into the other
- * world with the player handed across (a small record in sessionStorage),
+ * dead end marked `link` in the map file goes on to another world. The road
+ * runs on out of sight past its crossing point (the cut, LINK_RUN_ON in from
+ * the end); toward the cut a sea-mist bank thickens; through it the page
+ * reloads into the other world with the player handed across (a small
+ * record in sessionStorage),
  * and they come out of the same mist on the far map's linked road, driving
  * in. Here: the roads, where someone is on one, the mist, the star rule and
  * the hand-off record. Pure (no three.js, no DOM), unit-tested.
@@ -10,11 +12,18 @@
 import type { MapFile } from '../world/mapFile';
 import type { WorldId } from '../world/mapChoice';
 
-/** The mist starts thickening this far from the road's end, m. */
+/**
+ * A linked road runs on this far past its crossing point (the cut) to its
+ * end, m, so the end is never in view before the crossing: the widest view
+ * (the angled camera at 852×340 at top speed) sees 132 m along the road,
+ * so 102 m past the cut from CROSS_AT. No barrier at a linked end.
+ */
+export const LINK_RUN_ON = 250;
+/** The mist starts thickening this far from the cut, m. */
 export const MIST_FROM = 140;
-/** Through the mist (the crossing happens) this far from the end, m: well short of the barrier. */
+/** Through the mist (the crossing happens) this far from the cut, m. */
 export const CROSS_AT = 30;
-/** Come out on the far map this far from its road's end, m (past CROSS_AT, heading in). */
+/** Come out on the far map this far in from its cut, m (past CROSS_AT, heading in). */
 export const ARRIVE_AT = 52;
 /** How far off the centreline still counts as on the road, past its kerb, m. */
 const ROAD_SLACK = 1.5;
@@ -32,7 +41,12 @@ export interface CrossingGraph {
   edges: ReadonlyArray<{ a: number; b: number; width: number; xs: ArrayLike<number>; zs: ArrayLike<number>; cum: ArrayLike<number>; length: number }>;
 }
 
-/** A linked road's last stretch, from its end inward. */
+/** How far a linked road of `length` m runs on past its cut: LINK_RUN_ON, less on a road too short for that and the mist. */
+export function runOnFor(length: number): number {
+  return Math.max(0, Math.min(LINK_RUN_ON, length - MIST_FROM - 20));
+}
+
+/** A linked road, from its end inward. */
 export interface CrossingRoad {
   /** The world it goes on to. */
   to: WorldId;
@@ -41,7 +55,9 @@ export interface CrossingRoad {
   edge: number;
   /** Kerb to kerb, m. */
   width: number;
-  /** Centreline points from the end inward, and each one's distance from the end, m. */
+  /** How far it runs on past the cut to its end, m. */
+  runOn: number;
+  /** Centreline points from the end inward, and each one's distance from the cut, m (negative past it, out on the run-on). */
   xs: Float32Array;
   zs: Float32Array;
   ds: Float32Array;
@@ -61,20 +77,21 @@ export function crossingRoads(map: Pick<MapFile, 'id' | 'roads'>, graph: Crossin
     const xs = new Float32Array(n0);
     const zs = new Float32Array(n0);
     const ds = new Float32Array(n0);
+    const runOn = runOnFor(E.length);
     for (let k = 0; k < n0; k++) {
       const j = atA ? k : n0 - 1 - k;
       xs[k] = E.xs[j];
       zs[k] = E.zs[j];
-      ds[k] = atA ? E.cum[j] : E.length - E.cum[j];
+      ds[k] = (atA ? E.cum[j] : E.length - E.cum[j]) - runOn;
     }
-    out.push({ to: n.link, node: i, edge, width: E.width, xs, zs, ds });
+    out.push({ to: n.link, node: i, edge, width: E.width, runOn, xs, zs, ds });
   });
   return out;
 }
 
 /** Where someone is on a crossing road. */
 export interface RoadSpot {
-  /** Distance from the road's end, m. */
+  /** Distance from the cut, m (negative past it). */
   d: number;
   /** Off the centreline, m, + to the right facing the end (outward). */
   lateral: number;
@@ -85,13 +102,15 @@ export interface RoadSpot {
 
 /**
  * Where (x, z) is on `road`, or null if it's not on it within `reach` m of
- * its end (off the side, or further in). Allocation-free with `out`.
+ * its cut (off the side, or further in); out on the run-on counts.
+ * Allocation-free with `out`.
  */
 export function onRoad(road: CrossingRoad, x: number, z: number, out: RoadSpot, reach = MIST_FROM + 10): RoadSpot | null {
   const { xs, zs, ds } = road;
   const ex = x - xs[0];
   const ez = z - zs[0];
-  if (ex * ex + ez * ez > (reach + road.width) * (reach + road.width)) return null;
+  const r = reach + road.runOn + road.width;
+  if (ex * ex + ez * ez > r * r) return null;
   let best = Infinity;
   let found = false;
   for (let k = 0; k + 1 < xs.length && ds[k] <= reach; k++) {
@@ -115,12 +134,10 @@ export function onRoad(road: CrossingRoad, x: number, z: number, out: RoadSpot, 
     out.oz = uz;
   }
   if (!found || Math.abs(out.lateral) > road.width / 2 + ROAD_SLACK) return null;
-  // Past the last sample (the barrier's side of the end) is the end.
-  out.d = Math.max(0, out.d);
   return out;
 }
 
-/** A point `d` m from the road's end, `lateral` m to the right of the way IN (heading inward), and that heading. */
+/** A point `d` m in from the cut, `lateral` m to the right of the way IN (heading inward), and that heading. */
 export function pointIn(road: CrossingRoad, d: number, lateral: number): { x: number; z: number; heading: number } {
   const { xs, zs, ds } = road;
   let k = 0;
@@ -139,7 +156,7 @@ export function pointIn(road: CrossingRoad, d: number, lateral: number): { x: nu
   return { x: xs[k] + (xs[k + 1] - xs[k]) * t + iz * l, z: zs[k] + (zs[k + 1] - zs[k]) * t - ix * l, heading: Math.atan2(ix, iz) };
 }
 
-/** The mist's thickness at `d` m from the end: 0 out of it, 1 at the crossing. */
+/** The mist's thickness at `d` m from the cut: 0 out of it, 1 at the crossing and past it. */
 export function mistAt(d: number): number {
   if (d >= MIST_FROM) return 0;
   if (d <= CROSS_AT) return 1;

@@ -33,7 +33,7 @@ const spot = (s: MapSpot) => ({ x: s.x, z: s.z, heading: s.heading });
 /** A map file's road graph (all islandFromMap builds of its roads; game/content.ts snaps the content to it). */
 export function graphFromMap(map: MapFile): RoadGraph {
   const nodeIndex = new Map(map.roads.nodes.map((n, i) => [n.id, i]));
-  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal', stop: n.control === 'stop', barrier: !!n.barrier }));
+  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal', stop: n.control === 'stop', barrier: !!n.barrier, linked: !!n.link }));
   const edges: EdgeSpec[] = map.roads.edges.map((e) => ({
     a: nodeIndex.get(e.a)!,
     b: nodeIndex.get(e.b)!,
