@@ -375,7 +375,7 @@ export function createIslandPaving(island: LowKeyIsland, urban: UrbanPaving | nu
   // by the ground and each layer in turn (on the iPhone the City's paving
   // and ground drew ~1.7 fragments per pixel, the GPU's biggest cost).
   const geo = b.build(true);
-  const mat = pavingMaterial(false, urban, city);
+  const mat = pavingMaterial(false, urban, city, g.edges.some((E) => ruralRoad(E.kind)));
   coverStencil(mat);
   const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -465,7 +465,7 @@ export const DECK_HOLE = { value: new Vector4() };
  * coordinates. The decks' (islandDecks.ts) is the same program writing
  * depth, so what's under a deck stays under it.
  */
-export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = null, city = false): MeshLambertMaterial {
+export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = null, city = false, country = false): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ color: '#ffffff', depthWrite });
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
@@ -481,6 +481,9 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
         shader.defines.CITY_STREETS = '';
       }
     }
+    // Country roads (Northridge's) only where the map has them: Direct3D (ANGLE on Windows) inlines
+    // every call, and a road shader carrying them everywhere lost the GL context on load there.
+    if (country) shader.defines = { ...shader.defines, COUNTRY_ROADS: '' };
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <common>',
@@ -544,7 +547,7 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
       #endif`,
     );
   };
-  const key = (urban ? (city ? 'curbside-island-paving-city' : 'curbside-island-paving-urban') : 'curbside-island-paving') + (depthWrite ? '-deck' : '');
+  const key = (urban ? (city ? 'curbside-island-paving-city' : 'curbside-island-paving-urban') : 'curbside-island-paving') + (country ? '-country' : '') + (depthWrite ? '-deck' : '');
   mat.customProgramCacheKey = () => key;
   return mat;
 }
@@ -741,6 +744,7 @@ vec3 asphaltAt(vec2 w) {
  * verge; dirt with a grass crown and ruts (puddles in them in the rain).
  * A junction passes a u far from the middle (no tracks, no edge).
  */
+#ifdef COUNTRY_ROADS
 vec3 countryRoad(vec2 w, float u, float v, float hw, float style, float wpx, float aa, float av) {
   float au = abs(u);
   float edgeWob = (ubNoise(w * 0.8) - 0.5) * 0.9 + (ubNoise(w * 3.1) - 0.5) * 0.3;
@@ -787,6 +791,7 @@ vec3 countryRoad(vec2 w, float u, float v, float hw, float style, float wpx, flo
   c = mix(c, verge * 0.85, crown * 0.8);
   return mix(c, verge, smoothstep(hw - 1.2, hw, au + edgeWob));
 }
+#endif
 
 vec3 paving() {
   float kind = vSurf.x;
@@ -795,6 +800,19 @@ vec3 paving() {
   vec2 w = vPaveW.xz;
   vec2 dw = fwidth(w);
   float wpx = max(dw.x, dw.y);
+#ifdef COUNTRY_ROADS
+  // One call for a country road or junction (each call is inlined in full on Direct3D).
+  {
+    float cs = floor(floor(vRoad.w + 0.5) / 8.0);
+    bool road = kind < 0.5;
+    if (!road && (kind > 1.5 || cs < 1.5)) cs = 0.0;
+    float caa = max(fwidth(u), 0.01);
+    float cav = max(fwidth(v), 0.01);
+    // A junction passes a u far from the middle (no tracks, no edge).
+    vec4 r = road ? vec4(u, v, vRoad.x, caa) : vec4(100.0, 0.0, 200.0, 0.01);
+    if (cs > 0.5) return countryRoad(w, r.x, r.y, r.z, cs, wpx, r.w, road ? cav : 0.01);
+  }
+#endif
   vec3 white = srgbP(0.9, 0.9, 0.86);
   vec3 yellow = srgbP(0.93, 0.72, 0.2);
   if (kind < 0.5) {
@@ -808,8 +826,6 @@ vec3 paving() {
     float au = abs(u);
     float aa = max(fwidth(u), 0.01);
     float av = max(fwidth(v), 0.01);
-    float style = floor(flags / 8.0);
-    if (style > 0.5) return countryRoad(w, u, v, hw, style, wpx, aa, av);
     if (mod(flags, 8.0) > 3.5) {
       // A pedestrian street: paving slabs kerb to kerb, no markings.
       vec3 c = srgbP(0.76, 0.75, 0.71) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
@@ -888,10 +904,7 @@ vec3 paving() {
 #ifdef CITY_STREETS
   if (kind < 1.5) return cityJunction(w, wpx);
 #else
-  if (kind < 1.5) {
-    float js = floor(floor(vRoad.w + 0.5) / 8.0);
-    return js > 1.5 ? countryRoad(w, 100.0, 0.0, 200.0, js, wpx, 0.01, 0.01) : asphaltAt(w);
-  }
+  if (kind < 1.5) return asphaltAt(w);
 #endif
   if (kind < 2.5) {
     // Sidewalk: pale concrete slabs, joints every 1.5 m, a kerb along the road.

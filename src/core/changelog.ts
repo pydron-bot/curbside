@@ -15,6 +15,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.70.1',
+    date: '2026-12-10',
+    title: 'Back on the Road',
+    notes: [
+      'Fixed the game failing to load on some Windows PCs ("Reloading graphics…" for good): the road and ground drawing is back to a size every graphics card takes.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-10',
     title: 'The Road to the Mountains',

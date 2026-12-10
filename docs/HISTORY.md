@@ -1055,3 +1055,13 @@ most this.
   8.3 s, heap 60 MB (Low Key 40, 6.1 s, 42 MB; City 49, 8.7 s,
   64–68 MB). The owner: the dark forest floor is fine, AI grip off the
   tarmac equals the player's (same code path), the heap is fine.
+- **0.70.1, the D3D load failure** (2026-12-10), from the owner's "a lot
+  of issues loading the game now" (Chrome on Windows, an RTX 5070 laptop,
+  ANGLE on Direct3D 11; first seen in 0.69.0): shaders failed to link with
+  empty logs and the GL context was lost at boot, every load, on Low Key.
+  0.69.0 had put Northridge's `countryRoad` (with `islandGrass` and
+  `asphaltAt` inside) into every map's paving shader, called from two
+  places, which Direct3D inlines in full. Now it's behind `COUNTRY_ROADS`
+  (maps with country roads only) with one call, and Northridge's ground
+  draws the forest floor and the grass from one place each. The City, Low
+  Key and the forest render pixel for pixel as before.
