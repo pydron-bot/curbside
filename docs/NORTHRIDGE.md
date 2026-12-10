@@ -340,23 +340,23 @@ Key (branch `claude/northridge-town`; how they work:
 - A sawmill side job: drive a logging truck from a landing in the woods to the mill (Borrowed Blues duty).
 - The wigwam burner glowing orange over Mill Flats at night.
 - ~~A ranger station on the outskirts: rangers in green pickups patrol the forest roads.~~ No (answer 6).
-- A fire lookout on a spur: walk up it and the camera pulls out over the valley.
+- A fire lookout on a spur: walk up it and the camera pulls out over the valley. *(Placed; the camera pull-out isn't done.)*
 - Wildfire as an event: a stand catches, spreads tree to tree, fire trucks and a water-bomber's shadow overhead.
 - A campground: tents, campfires, campers who bark about bears.
-- A drive-in: the screen plays at night, and the screen's a jump.
-- A quarry: a dirt bowl with ramps, a stunt playground.
+- A drive-in: the screen plays at night, and the screen's a jump. *(Plays at night; not a jump yet.)*
+- A quarry: a dirt bowl with ramps, a stunt playground. *(Done: crusher, two ramps, a kicker.)*
 - Gravel rally races: checkpoints on the dirt roads in a cloud of dust.
 - Deer in the headlights: at night they freeze in your beams for a beat.
 - A moose standoff on Route 9: traffic backs up behind it.
 - Lose the police in the woods: dense forest breaks line of sight, so stars fall faster.
-- Bigfoot: a rare shape at the forest edge at dusk, gone when you get near; a photo is a big CRED bonus.
-- A ski lodge at the foot of the north range, chairlift towers climbing the mountain.
-- Snow showers, a snowplough on Route 9, snowmobiles.
-- Chainsaw-carved bears outside a carving shop on Route 9.
+- Bigfoot: a rare shape at the forest edge at dusk, gone when you get near; a photo is a big CRED bonus. *(Done: SIGHTING, 1,500, for getting within 14 m.)*
+- A ski lodge at the foot of the north range, chairlift towers climbing the mountain. *(Done, in the west ring by Cedar Hollow; no cable or chairs.)*
+- Snow showers, a snowplough on Route 9, snowmobiles. *(Done: the plough runs any road near the player in and after snow.)*
+- Chainsaw-carved bears outside a carving shop on Route 9. *(Done, with its sign.)*
 - A local radio station (folk and country) for the map.
-- A covered wooden bridge on a dirt road over a dry creek bed (a low deck).
-- An old mine entrance in the ring: a hidden package inside.
-- Hunting season: hunters in orange on the forest roads, shots far off, no animal ever hit.
+- A covered wooden bridge on a dirt road over a dry creek bed (a low deck). *(Done, on the lodge road.)*
+- An old mine entrance in the ring: a hidden package inside. *(Done.)*
+- Hunting season: hunters in orange on the forest roads, shots far off, no animal ever hit. *(Done: in the woods, 3 days in 5; a shot scatters animals.)*
 
 ## The owner's answers (2026-12-10)
 
@@ -377,6 +377,14 @@ Key (branch `claude/northridge-town`; how they work:
 8. **Pacific Northwest signage** (DEER XING, MILE 12, general store).
 9. A **starter set** of content, like Low Key's.
 10. **All of the ideas** (the rangers excepted, per 6).
+
+Also added from the owner's list (2026-12-10): a **tunnel portal** where
+Ridge Road meets the ring (closed), a scenic **overlook**, a **water-bomber**
+flying over now and then, and **valley fog** at dawn. The calls made for
+the owner, open to change: hunting season is 3 game days in 5 (the run
+starts in it), by day only; Bigfoot shows on 35% of dusks; the
+water-bomber is 40% of Northridge's flyovers; the tunnel is closed; the
+fog is 0.9 of the mist's density, at most 55%.
 
 Later (2026-12-10): the dark forest floor is **fine**; AI drivers' grip
 off the tarmac **equals the player's** (checked: every vehicle's ground

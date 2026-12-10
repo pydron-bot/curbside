@@ -360,11 +360,17 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    ring, 2 × 2 km, a bridge north to a future map;
    [NORTHRIDGE.md](NORTHRIDGE.md), [systems/northridge.md](systems/northridge.md)):
    stages 1–5 shipped in 0.69.0, 0.70.0 and 0.73.0 (see HISTORY; wildlife
-   in [systems/wildlife.md](systems/wildlife.md)). Owner's calls open: a
-   bear's bluff charge, a hawk, the news about a hit deer, a moose that
-   dents the car, the snow share and grip. Next: valley fog, the owner's
-   picks, §17 priorities 9–10, a MILE 12 marker (lines only now); the north
-   link's id waits on the next map.
+   in [systems/wildlife.md](systems/wildlife.md)). On
+   `claude/northridge-picks` (not shipped): §17 priorities 9–10 wired (the
+   other trees, six country vehicles), the owner's picks placed and alive,
+   valley fog ([systems/northridge.md](systems/northridge.md) *The owner's
+   picks*). Owner's calls open: a bear's bluff charge, a hawk, the news
+   about a hit deer, a moose that dents the car, the snow share and grip;
+   the picks' tuning (hunting 3 days in 5, Bigfoot 35% of dusks, bombers
+   40% of flyovers, fog strength). Still to do: the lookout's camera
+   pull-out, the drive-in screen as a jump, a chairlift cable and chairs,
+   the plough clearing slush, a MILE 12 marker (lines only now), a
+   wildfire with the bomber; the north link's id waits on the next map.
 6. **Known gaps, low priority:** NO KERB, NO CURBSIDE's diggers are
    works-yellow pickups until there's a digger to drive (a GLB per
    [BLENDER_TODO.md](BLENDER_TODO.md) and a `VehicleArchetype`; swap

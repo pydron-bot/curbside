@@ -1807,6 +1807,23 @@ ridden contract).
   trucks' 40 px/m and the wagon at the cars' 64. The cost is a third more
   texture memory for the atlas (~12 MB plus mips on the GPU, was ~8).
 
+**Wired on the code side (2026-12-10, branch `claude/northridge-picks`):**
+every priority 9 and 10 root is in the game and on contract
+([systems/northridge.md](systems/northridge.md) *Models*, *The owner's
+picks*). Notes for the next round, none of them blocking:
+
+- `pine_stand` and `spruce_stand` swap to `stand_far` when the camera is
+  high (no `_far` of their own); fine unless the swap shows.
+- `lookout_tower` stands 15.4 m (the brief said a cab at 12 m): placed at
+  ×0.85 so it stays under the lens.
+- `covered_bridge`'s creek bed (−2.2 m) needs a hole in the ground: the map
+  gives the creek a gorge surface 3 m deep and the bridge sits on the ground
+  at a 1.2 m deck.
+- `bigfoot`'s eyes are drawn as glows at night, like the animals'
+  (`eye_glow` is a plain colour in the `things` family).
+- The water-bomber stays code (the plane's shadow), and hunters are crowd
+  looks, as asked.
+
 ## 18. Street scenes (W3-C, requested 2026-12-10)
 
 The four street scenes ([city-scenes.md](systems/city-scenes.md) *Street

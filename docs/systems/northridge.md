@@ -72,9 +72,13 @@ is untouched. Regenerate with
 ## The forest
 
 - **Scatter** (`world/forest.ts scatterForest`, pure, at load, last in
-  `buildIslandWorld`): about 20,000 trees (7,400 `fir_stand`, 5,300 `fir`,
-  3,800 `spruce`, 1,800 `pine`, 1,300 `fir_young`, 700 `aspen`) and
-  14,000 undergrowth, logs and rocks, from the map seed, each 64 m cell its
+  `buildIslandWorld`): about 17,300 trees (4,000 `fir_stand`, 3,400 `fir`,
+  2,500 `spruce`, 1,800 `pine`, 1,400 `spruce_stand`, 1,200 `fir_young`,
+  970 `cedar`, 920 `aspen`, 540 `pine_stand`, 340 `fir_tall`, 230 `snag`;
+  stands count once) and 14,500 undergrowth, logs and rocks. Cedars grow on
+  damp ground (`dampAt`), old growth deep in where no road comes near, a
+  snag now and then, aspens round the meadows, pine stands on dry ground,
+  spruce stands up the slopes. From the map seed, each 64 m cell its
   own keyed stream. A 2 m mask keeps them off lots (+6 m), pads, props and
   obstacles; a clearance grid keeps trees 6 m from a road's edge (8 m from
   a highway's; stands further). Trees on the mountains' foot only (≤ 28 m
@@ -118,7 +122,7 @@ is untouched. Regenerate with
 
 ## Models
 
-forest.glb (§17 priorities 1–8) is in; its animals are drawn by the
+forest.glb (all of §17) is in; its animals are drawn by the
 wildlife ([wildlife.md](wildlife.md)) and `crow.glb` replaces the pigeons
 here.
 `world/countryProps.ts` (pure) says which family draws each placed piece
@@ -130,7 +134,22 @@ station, church, water tower, welcome signs, campground, kerbside and 8
 trailhead boards (`wood_sign`) where a dirt road leaves gravel or the
 highway. `world/mountainFoot.ts` (pure) dresses the foot in code: a cliff
 face every ~15 m facing the valley, talus fans (solid) and crags. A
-stand's six trunks are solid. `fire_glow` lights like a lamp at night.
+stand's trunks are solid. `fire_glow` lights like a lamp at night.
+`pine_stand` and `spruce_stand` have no `_far` versions: they swap to
+`stand_far` (`FOREST_FAR`).
+
+**Vehicles** (§17.9–10, `entities/vehicle.ts COUNTRY_ARCHETYPES`):
+`logging_truck`, `wagon`, `rv`, `snowplough`, `atv` (a quad) and
+`snowmobile`, each with handling, a body, an engine voice, a scanner name
+and an export price. Traffic (`COUNTRY_TRAFFIC_MIX`) gets estates, logging
+trucks and motorhomes; driveways (`islandWorld.ts COUNTRY_PARKED`) the odd quad or
+motorhome. A parking spot may name an `archetype` (map format): always that
+vehicle there (the lodge's snowmobiles). `looseGround.ts rideGrip(ride,…)`:
+a quad keeps its pace off the tarmac and in mud, a snowmobile is at home on
+snow anywhere and slow on bare ground (tarmac grinds its skis). Their
+models are built only on a country map (`VehicleModels.load`'s filter);
+elsewhere the GLB is fetched again the first time one is asked for (a
+crossing from Northridge), so the City and Low Key keep their heap.
 
 ## The town
 
@@ -157,6 +176,39 @@ stand's six trunks are solid. `fire_glow` lights like a lamp at night.
   store, diner, gas station and lodge; three jobs (PIE IN THE SKY,
   PICK-UP, SAW POINT), three frenzies, 10 packages, the GRAVEL RALLY and
   ROUTE 9 RUN (`tests/mapContent.test.ts`).
+
+## The owner's picks
+
+Placed by the generator (`tools/maps/northridge.py`, its own random
+stream after the starter content, so nothing before moves;
+`tests/northridgePicks.test.ts`); behaviour in `systems/northridgePicks.ts`
+(pure, `tests/northridgePicksLogic.test.ts`), `game/northridgeScenes.ts`
+(CityLife scenes) and `render/northridgeLook.ts` (glows), wired by main.ts's
+`northridge` block (`ridgeWays` only; `__ub.northridge`).
+
+| Pick | Where | What it does |
+|---|---|---|
+| `lookout_tower` | over the campground (-467, -614), ×0.85 (the model's cab is at 15 m) | a landmark |
+| overlook | a pad off Ridge Road (34, -731): guard rails, a sign, a picnic table, a bear bin, three spots | parking with a view |
+| `tunnel_portal` | Ridge Road's east end at the ring (936, -120) | a closed edge (`ridge-e5`, a barrier) runs into it; the foot dressing (`mountainFoot.ts cut`) keeps 16 m clear |
+| `drive_in_screen` | a gravel lot (-150, 539), rows of spots | from sunset −0.3 h to 2:30 the screen shows a film (`filmFrame`: a shot's colours, cut every 2.5–7 s) as an upright glow, with a projector beam and a wash on the lot |
+| `ski_lodge`, 4 `chairlift_tower`s | west by Cedar Hollow (-939, 135); the towers climb the slope (`COUNTRY_RAISED`: their y from the relief) | two `archetype: snowmobile` spots by the door |
+| `covered_bridge` | the lodge road (-846, 154): a 1.2 m deck over the `creek`, a gorge surface 3 m deep | gorges take a per-surface `depth` (2–14, map format) |
+| `mine_entrance` | Ridge Road's west end at the ring (-950, -147), ×1.25 | a package just inside the mouth |
+| quarry | (772, -585): `quarry_crusher`, talus and rock, two `ramp`s and a `kicker` (map props now) | a stunt bowl |
+| `carving_shop_sign` | by the CHAINSAW ART lot on Route 9 | street prop |
+| Bigfoot | the forest edge 13–19 m off, in view (`forestEdge`) | 35% of dusks (sunset −0.8 to +0.9 h): watches 4 s (`bigfoot_look`), walks into the trees 9 s; within 14 m before it's gone: **SIGHTING** (1,500, `ScoreKind 'sighting'`); 9 m spooks it. Eyes glow at night (the model's `eye_glow` is drawn as glows) |
+| snowplough (`Ploughs`) | the roads | while snow falls (> 0.2) or lies (cover > 0.15), one plough within 220 m (every 25–50 s), an amber light bar (`NorthridgeLook`, off when parked) |
+| snowmobile | the lodge | drivable; best on snow and off the road |
+| hunters (`Hunters`) | the woods, 28–44 m off, out of sight | in season (3 of every 5 game days, the run starts in it; 6:30–17:30), a party of 2–3 in orange vests and caps (crowd looks) for 150 s; a `huntShot` every 14–40 s 70–120 m off (`GameAudio`: a distant gunshot) startles animals within 60 m. Nobody shoots the player |
+| water-bomber | overhead | 40% of Northridge's flyovers (`Flyovers.bombers`, `uFlyer.w` 3): the plane's shadow without a contrail, a prop drone (`PropVoice`) while it's over |
+
+**Valley fog** (`render/island/ruralGlsl.ts valleyFog`, `VALLEY_FOG`
+define): the ground (`RURAL`) and the country roads (`COUNTRY_ROADS`,
+`pFog`) mix toward the mist colour by `ubMist` at ground height,
+`VALLEY_FOG` 0.9 of the mist's density, at most 0.55. It follows the
+existing `uMist` (dawn, `morningMist(hour) × look.mist`), so no new pass or
+uniform; trees, buildings and cars stand out of it.
 
 ## Loose ground
 
@@ -239,7 +291,11 @@ match main's).
 codes), `tests/northridgeWorld.test.ts` (relief, ground, the scatter's
 counts, clearances and keyed streams, TrunkGrid), `tests/looseGround.test.ts`,
 `tests/countryWalkers.test.ts` (walker share, town talk kept in town),
-`tests/ridgeLines.test.ts`, `tests/mapContent.test.ts`; the smoke test's
+`tests/ridgeLines.test.ts`, `tests/mapContent.test.ts`,
+`tests/northridgeModels.test.ts` (the vehicles, the parked mix),
+`tests/northridgePicks.test.ts` (each pick placed, clear of roads and
+cliffs, gorge depth) and `tests/northridgePicksLogic.test.ts` (film,
+plough, season, Bigfoot, the forest edge); the smoke test's
 852×393 profile boots Northridge and drives a gravel road through the
 forest (`northridgeCheck`); desktop and the offline PWA pick NORTHRIDGE
 on the title and cross to Low Key and back (`ridgeCrossingCheck`).
