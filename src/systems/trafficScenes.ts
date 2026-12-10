@@ -151,8 +151,6 @@ export function crumple(r: number): number {
 
 /** A double-parked truck stands this far right of the centreline: in the lane, against the parked cars, m. */
 export const DOUBLE_PARK_OFFSET = LANE_OFFSET + 0.8;
-/** ...this far before the junction ahead (mid-block: clear of the crossings and the junctions' mouths), m. */
-export const DOUBLE_PARK_ALONG = [26, 44] as const;
 
 /** Somewhere to keep clear of, with a radius, m. */
 export interface Keep {

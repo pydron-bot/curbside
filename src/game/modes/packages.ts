@@ -40,9 +40,6 @@ export const PACKAGE_SPOTS: ReadonlyArray<readonly [number, number, HiddenPackag
 /** How many the map hides (the City 40): the perks and 100% count against it. */
 export const PACKAGE_COUNT = PACKAGE_SPOTS.length;
 
-/** A package's map id. */
-export const packageId = (index: number): string => `pkg-${index}`;
-
 /** The map's packages, by index. */
 export function placePackages(): HiddenPackage[] {
   return PACKAGE_SPOTS.map(([x, z, where], index) => ({ index, x, z, where }));

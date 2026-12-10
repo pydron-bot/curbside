@@ -28,7 +28,6 @@ import { NPC_SPEC, provoke, resumeWalking, stepCrowdPed } from '../src/systems/c
 import { createDamage } from '../src/systems/damage';
 import {
   CHAT_GAP,
-  JAYWALK_CORNER,
   JOG_PACE,
   NEAR_MISS_GAP,
   PHONE_PACE,
@@ -36,14 +35,12 @@ import {
   chatSpot,
   flashCar,
   hardStop,
-  jaywalkTarget,
   jogShare,
   meets,
   nearMiss,
   photoSpot,
   planArgument,
   threatIn,
-  walkOn,
 } from '../src/systems/passersBy';
 import { BUMP_SPEED, SHOVE_SPEED, barges } from '../src/systems/streetPeople';
 import { Score } from '../src/systems/score';
@@ -90,29 +87,6 @@ describe('passers-by: the rules', () => {
     expect(Math.sin(b.heading)).toBeCloseTo(-1);
     expect(Math.hypot(c.x - 5, c.z - 5)).toBeGreaterThan(0.5);
     expect(Math.atan2(5 - c.x, 5 - c.z)).toBeCloseTo(c.heading);
-  });
-
-  it('jaywalks straight over the road mid-block, not near a corner or off the walking line', () => {
-    const out = { x: 0, z: 0, nx: 0, nz: 0 };
-    // A block loop from (9.5, 9.5) to (54.5, 54.5), 9.5 m in from each road's centreline.
-    expect(jaywalkTarget(9.5, 32, 9.5, 9.5, 54.5, 54.5, 9.5, out)).toBe(true);
-    expect(out).toEqual({ x: -9.5, z: 32, nx: -1, nz: 0 });
-    expect(jaywalkTarget(30, 54.5, 9.5, 9.5, 54.5, 54.5, 9.5, out)).toBe(true);
-    expect([out.x, out.z, out.nz]).toEqual([30, 73.5, 1]);
-    expect(jaywalkTarget(9.5, 9.5 + JAYWALK_CORNER - 1, 9.5, 9.5, 54.5, 54.5, 9.5, out)).toBe(false);
-    // Out in a pedestrian street, not on the line.
-    expect(jaywalkTarget(4, 32, 9.5, 9.5, 54.5, 54.5, 9.5, out)).toBe(false);
-  });
-
-  it('back on the loop, carries on the way they were going', () => {
-    const out = { corner: 0, clockwise: true };
-    // On the west edge walking north (-z): to the NW corner, clockwise (W edge runs SW→NW clockwise).
-    expect(walkOn(9.5, 32, 0, -1, 9.5, 9.5, 54.5, 54.5, out)).toEqual({ corner: 0, clockwise: true });
-    // Walking south there: to the SW corner, the other way round.
-    expect(walkOn(9.5, 32, 0, 1, 9.5, 9.5, 54.5, 54.5, out)).toEqual({ corner: 3, clockwise: false });
-    // North edge, east: NE, clockwise; south edge, east: SE, anticlockwise.
-    expect(walkOn(30, 9.5, 1, 0, 9.5, 9.5, 54.5, 54.5, out)).toEqual({ corner: 1, clockwise: true });
-    expect(walkOn(30, 54.5, 1, 0, 9.5, 9.5, 54.5, 54.5, out)).toEqual({ corner: 2, clockwise: false });
   });
 
   it('sees a car coming at them, not one going away, crawling or in another lane', () => {

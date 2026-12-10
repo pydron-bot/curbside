@@ -13,7 +13,6 @@
  * queue behind each other and go on green; panicking or urgent drivers run
  * the lights. */
 import { CAR_BODY, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
-import { LANE_OFFSET } from '../world/city';
 import { LEVEL_GAP } from '../world/roadGraph';
 import { TRAITS, type DriverTrait } from './driverTraits';
 import type { LaneRoute } from './laneDriver';
@@ -170,10 +169,6 @@ export function vehicleObstacles(
 
 export const CRUISE_SPEED = 12;
 export const TURN_SPEED = 6;
-/** No progress for this long while trying to move = stuck. */
-export const STUCK_SECONDS = 1.5;
-/** Further than this from the lane line (shoved by a crash or blast): re-route. */
-export const REROUTE_DISTANCE = 20;
 /** Stuck this long, or backed out this often, without real progress: give up. */
 const HOPELESS_SECONDS = 10;
 const HOPELESS_ATTEMPTS = 6;
@@ -319,28 +314,6 @@ export function stripClear(car: VehicleState, obstacles: Obstacle[], shift: numb
     const along = rx * fx + rz * fz;
     if (along < -back || along > ahead) continue;
     if (Math.abs(rz * fx - rx * fz - shift) < 1.1 + o.halfWidth) return false;
-  }
-  return true;
-}
-
-/**
- * Is the oncoming lane beside `car` empty of vehicles for `range` m ahead
- * (and a few metres back)? Moving or not, anything there counts (a
- * speeder only pulls out onto an empty stretch).
- */
-export function oncomingClearOf(car: VehicleState, obstacles: Obstacle[], range: number): boolean {
-  const fx = Math.sin(car.heading);
-  const fz = Math.cos(car.heading);
-  for (const o of obstacles) {
-    if (o.owner === car || offLevel(o, car)) continue;
-    const rx = o.x - car.x;
-    const rz = o.z - car.z;
-    const along = rx * fx + rz * fz;
-    if (along < -6 || along > range) continue;
-    // Signed offset to our right: the oncoming lane is two lanes' offset to the left.
-    const right = rz * fx - rx * fz;
-    if (right < -2 * LANE_OFFSET - 3 || right > -1.6) continue;
-    return false;
   }
   return true;
 }

@@ -132,8 +132,6 @@ export interface Crossing {
 
 /** Mid-block: at least this far from either corner of the edge, m. */
 export const JAYWALK_CORNER = 12;
-/** On the walking line: no further from it than this, m. */
-const JAYWALK_LINE = 1.5;
 
 /** The map's jaywalks (world/islandSpots.ts graphCrossing: over a street mid-block). */
 let crossings: (x: number, z: number, out: Crossing) => boolean;
@@ -143,78 +141,6 @@ export function useCrossings(fn: (x: number, z: number, out: Crossing) => boolea
 /** The jaywalk from (x, z) into `out`; false when not mid-block on a street. */
 export function islandCrossing(x: number, z: number, out: Crossing): boolean {
   return crossings(x, z, out);
-}
-
-/**
- * Someone at (x, z) on the walking loop of a block whose loop runs from
- * corner (nwX, nwZ) to (seX, seZ), `inset` m in from the road's centreline:
- * the point straight across the road on the next block's loop, into `out`.
- * False (out untouched) within JAYWALK_CORNER of a corner (that's a
- * crossing), or off the walking line.
- */
-export function jaywalkTarget(x: number, z: number, nwX: number, nwZ: number, seX: number, seZ: number, inset: number, out: Crossing): boolean {
-  // Nearest edge: 0 north (z = nwZ), 1 east (x = seX), 2 south, 3 west.
-  const gN = Math.abs(z - nwZ);
-  const gE = Math.abs(seX - x);
-  const gS = Math.abs(seZ - z);
-  const gW = Math.abs(x - nwX);
-  let nx = 0;
-  let nz = -1;
-  let along = Math.min(x - nwX, seX - x);
-  let best = gN;
-  if (gE < best) {
-    best = gE;
-    nx = 1;
-    nz = 0;
-    along = Math.min(z - nwZ, seZ - z);
-  }
-  if (gS < best) {
-    best = gS;
-    nx = 0;
-    nz = 1;
-    along = Math.min(x - nwX, seX - x);
-  }
-  if (gW < best) {
-    best = gW;
-    nx = -1;
-    nz = 0;
-    along = Math.min(z - nwZ, seZ - z);
-  }
-  // Off the walking line (out in a pedestrian street), or near a corner.
-  if (best > JAYWALK_LINE || along < JAYWALK_CORNER) return false;
-  out.nx = nx;
-  out.nz = nz;
-  out.x = x + nx * 2 * inset;
-  out.z = z + nz * 2 * inset;
-  return true;
-}
-
-/** The corner to walk to and the way round, back on a block's loop. */
-export interface WalkOn {
-  corner: number;
-  clockwise: boolean;
-}
-
-/**
- * Back on the loop of a block (corners as crowd.ts walks them: 0 NW, 1 NE,
- * 2 SE, 3 SW) at (x, z), carrying on along (dirX, dirZ): the corner ahead on
- * the edge they're on, and whether that's clockwise.
- */
-export function walkOn(x: number, z: number, dirX: number, dirZ: number, nwX: number, nwZ: number, seX: number, seZ: number, out: WalkOn): WalkOn {
-  const gaps0 = Math.abs(z - nwZ);
-  const gaps1 = Math.abs(seX - x);
-  const gaps2 = Math.abs(seZ - z);
-  const gaps3 = Math.abs(x - nwX);
-  let edge = 0;
-  let best = gaps0;
-  if (gaps1 < best) (best = gaps1), (edge = 1);
-  if (gaps2 < best) (best = gaps2), (edge = 2);
-  if (gaps3 < best) edge = 3;
-  // Clockwise along each edge: N +x, E +z, S -x, W -z.
-  const cw = edge === 0 ? dirX : edge === 1 ? dirZ : edge === 2 ? -dirX : -dirZ;
-  out.clockwise = cw >= 0;
-  out.corner = out.clockwise ? (edge + 1) & 3 : edge;
-  return out;
 }
 
 /** A car this far ahead or nearer, coming at someone in the road, is a threat, m... */

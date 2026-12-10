@@ -194,26 +194,3 @@ export function planFight(rand: () => number, calm: boolean, out: FightPlan): Fi
 
 // --- Muggings ------------------------------------------------------------------
 
-/**
- * A block's sidewalk corner in the order crowd.ts walks them (0 NW, 1 NE,
- * 2 SE, 3 SW): the next one a runner heads for from `corner` (going round
- * `cw` or not), or across to the neighbouring block now and then. Writes
- * the new block and corner into `out`.
- */
-export function nextCorner(bx: number, bz: number, corner: number, cw: boolean, cross: boolean, blocks: number, out: { bx: number; bz: number; corner: number }): { bx: number; bz: number; corner: number } {
-  out.bx = bx;
-  out.bz = bz;
-  if (cross) {
-    // Across the road to the mirrored corner of the block next door (east/west for 1/2, else north/south).
-    const east = corner === 1 || corner === 2;
-    const nbx = bx + (east ? 1 : -1);
-    if (nbx >= 0 && nbx < blocks) {
-      out.bx = nbx;
-      out.corner = [1, 0, 3, 2][corner & 3];
-      return out;
-    }
-  }
-  out.corner = (corner + (cw ? 1 : 3)) & 3;
-  return out;
-}
-

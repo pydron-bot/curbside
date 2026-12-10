@@ -67,12 +67,6 @@ export function rollTrait(r: number): DriverTrait {
   return 'normal';
 }
 
-/** A beat before pulling off for `trait`, from a roll `r` in [0, 1), s (0 for most). */
-export function reactDelay(trait: DriverTrait, r: number): number {
-  const [lo, hi] = TRAITS[trait].react;
-  return lo + r * (hi - lo);
-}
-
 /** Who'd start a row on the road: a hothead first, then a speeder; anyone else only now and then (scenes/roadRage.ts). */
 export function rageWeight(trait: DriverTrait): number {
   return trait === 'hothead' ? 1 : trait === 'speeder' ? 0.6 : trait === 'normal' ? 0.12 : 0;

@@ -50,8 +50,6 @@ export const COP_CAR_GAIN = 3;
 export const COP_GAIN_CAP = 40;
 /** A grudge fades by one point every this many seconds of play. */
 export const FORGIVE_EVERY = 20;
-/** Members at each hangout. */
-export const CREW_SIZE = 3;
 
 export type Standing = 'hostile' | 'neutral' | 'friendly';
 

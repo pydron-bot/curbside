@@ -200,12 +200,6 @@ export function areaNameAt(x: number, z: number): string {
   return areaIndex ? areas[areaIndex(x, z)].name : DISTRICT_NAMES[districtAt(x, z)];
 }
 
-/** Building height for a district from two uniform random numbers. */
-export function buildingHeight(district: District, r1: number, r2: number): number {
-  const [base, s1, s2] = DISTRICT_STYLES[district].height;
-  return Math.min(MAX_HEIGHT, base + r1 * s1 + r2 * s2);
-}
-
 /** Pick from weighted options with u in [0, 1). */
 export function pickWeighted<T>(options: ReadonlyArray<readonly [T, number]>, u: number): T {
   let total = 0;

@@ -115,8 +115,6 @@ export const CROWD_SEED_SPAWN = [16, 60] as const;
 export const CROWD_DESPAWN = 80;
 /** Peds spawn in little groups... */
 export const CROWD_CLUSTER = [2, 4] as const;
-/** ...about half of them gathered at street corners... */
-export const CORNER_SHARE = 0.5;
 /** ...and most heading the player's way, so they walk into view. */
 export const TOWARD_PLAYER_SHARE = 0.75;
 /** Parked, abandoned and wrecked cars kept at most; older ones are recycled off-screen. */

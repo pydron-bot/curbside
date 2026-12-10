@@ -38,14 +38,6 @@ export const SECONDS_STEP = 5;
 /** The goals that only start from a car (as the shipped ones say needsCar). */
 export const NEEDS_CAR_GOALS: ReadonlySet<FrenzyGoal> = new Set<FrenzyGoal>(['nearMiss', 'drift', 'hitAndRun', 'smash']);
 
-/** A frenzy's definition as the map file holds it (the id and place are the spot's). */
-export interface FrenzySpec {
-  goal: FrenzyGoal;
-  target: number;
-  seconds: number;
-  gift?: WeaponKind;
-}
-
 /** A new frenzy's starting values for `goal`: the middle of the shipped ones' ground. */
 export const FRENZY_DEFAULTS: Readonly<Record<FrenzyGoal, { target: number; seconds: number }>> = {
   knockdown: { target: 15, seconds: 60 },
@@ -80,33 +72,4 @@ export function frenzyTitle(goal: FrenzyGoal, target: number): string {
     default:
       return `HIT A ×${target} COMBO`;
   }
-}
-
-/** `v` into the goal's range, on its step. */
-export function clampTarget(goal: FrenzyGoal, v: number): number {
-  const l = FRENZY_LIMITS[goal];
-  const s = Math.round(v / l.step) * l.step;
-  return Math.min(l.target[1], Math.max(l.target[0], s));
-}
-
-export function clampSeconds(goal: FrenzyGoal, v: number): number {
-  const l = FRENZY_LIMITS[goal];
-  const s = Math.round(v / SECONDS_STEP) * SECONDS_STEP;
-  return Math.min(l.seconds[1], Math.max(l.seconds[0], s));
-}
-
-/** What's off about a spec (empty: nothing): an unknown goal or gift, a target or time outside its goal's limits. */
-export function frenzySpecProblems(f: { goal?: unknown; target?: unknown; seconds?: unknown; gift?: unknown } | undefined): string[] {
-  if (!f) return ['has no frenzy (goal, target, seconds)'];
-  if (!FRENZY_GOALS.includes(f.goal as FrenzyGoal)) return [`has no goal the game knows (${JSON.stringify(f.goal)})`];
-  const l = FRENZY_LIMITS[f.goal as FrenzyGoal];
-  const out: string[] = [];
-  const t = f.target;
-  if (typeof t !== 'number' || !Number.isFinite(t) || t < l.target[0] || t > l.target[1] || t % l.step !== 0) {
-    out.push(`its target must be ${fmt(l.target[0])} to ${fmt(l.target[1])}${l.step > 1 ? ` in ${l.step}s` : ''} for ${f.goal}`);
-  }
-  const s = f.seconds;
-  if (typeof s !== 'number' || !Number.isFinite(s) || s < l.seconds[0] || s > l.seconds[1]) out.push(`its time must be ${l.seconds[0]} to ${l.seconds[1]} s for ${f.goal}`);
-  if (f.gift !== undefined && !FRENZY_GIFTS.includes(f.gift as WeaponKind)) out.push(`its gift ${JSON.stringify(f.gift)} isn't a weapon it can hand over`);
-  return out;
 }

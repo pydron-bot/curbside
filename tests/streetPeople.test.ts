@@ -6,14 +6,12 @@ import {
   busDoor,
   cartBusyness,
   cartSpot,
-  nextCorner,
   planFight,
   shelterSpot,
   sidestep,
   type FightPlan,
   type Stand,
 } from '../src/systems/streetPeople';
-import { WALK_LINE } from '../src/world/kerbs';
 import { random } from './helpers';
 
 const out = (): Stand => ({ x: 0, z: 0, heading: 0 });
@@ -56,7 +54,7 @@ describe('food carts', () => {
       // Facing the cart.
       const toCart = Math.atan2(v.x - first.x, v.z - first.z);
       expect(Math.cos(first.heading - toCart)).toBeGreaterThan(0.9);
-      // Distance from the walking line: |offset from the road centreline| - WALK_LINE, along the serving direction.
+      // Distance from the walking line (9.5 m off the road's centreline), along the serving direction.
       const offWalk = (s: Stand) => Math.abs((s.x - v.serveX) * Math.sin(v.heading) + (s.z - v.serveZ) * Math.cos(v.heading));
       for (const i of [2, 3]) {
         const s = cartSpot(v, i, true, out());
@@ -65,7 +63,7 @@ describe('food carts', () => {
         const toAhead = Math.atan2(ahead.x - s.x, ahead.z - s.z);
         expect(Math.cos(s.heading - toAhead)).toBeGreaterThan(0.99);
         // Still on the pavement: no further from the serving point across the walk than the pavement allows.
-        expect(offWalk(s)).toBeLessThan(11 - WALK_LINE + 0.5);
+        expect(offWalk(s)).toBeLessThan(11 - 9.5 + 0.5);
       }
     }
   });
@@ -148,17 +146,5 @@ describe('scuffles', () => {
     expect(n.calm).toBeGreaterThan(n.fighter * 2);
     expect(n.ko / 2000).toBeGreaterThan(0.2);
     expect(n.ko / 2000).toBeLessThan(0.4);
-  });
-});
-
-describe('a runner’s route', () => {
-  it('goes round the block either way, or across to the mirrored corner next door', () => {
-    const o = { bx: 0, bz: 0, corner: 0 };
-    expect(nextCorner(3, 3, 0, true, false, 16, o)).toEqual({ bx: 3, bz: 3, corner: 1 });
-    expect(nextCorner(3, 3, 0, false, false, 16, o)).toEqual({ bx: 3, bz: 3, corner: 3 });
-    expect(nextCorner(3, 3, 1, true, true, 16, o)).toEqual({ bx: 4, bz: 3, corner: 0 });
-    expect(nextCorner(3, 3, 3, true, true, 16, o)).toEqual({ bx: 2, bz: 3, corner: 2 });
-    // At the city's edge it carries on round instead.
-    expect(nextCorner(15, 3, 2, true, true, 16, o)).toEqual({ bx: 15, bz: 3, corner: 3 });
   });
 });

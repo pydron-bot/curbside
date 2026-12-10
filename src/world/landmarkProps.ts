@@ -9,11 +9,10 @@
  * the same placements the rules use (world/landmarks.ts, game/modes/places.ts,
  * game/modes/races.ts, world/ramps.ts), so model, glow and rule agree.
  */
-import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK, type City, type Rect } from './city';
+import { ROAD_WIDTH, type Rect } from './city';
 import { SIDEWALK_W } from './lowKey';
 import type { Pose, RoadGraph, RoadHit } from './roadGraph';
-import { firehouseRect, type FireStation, type SprayShop, type Station } from './landmarks';
-import type { Ramp } from './ramps';
+import { type SprayShop } from './landmarks';
 import type { Knockable } from './streetProps';
 
 export interface LandmarkProp {
@@ -37,20 +36,6 @@ export interface Landmarks {
   avoid: Array<{ x: number; z: number; r: number }>;
 }
 
-export interface LandmarkInput {
-  city: City;
-  shops: readonly SprayShop[];
-  docks: SprayShop | null;
-  station: Station;
-  /** The fire station (null: no lot had room). */
-  fireStation?: FireStation | null;
-  safehouse: { x: number; z: number } | null;
-  payphones: ReadonlyArray<{ x: number; z: number }>;
-  /** Each race's start crossing and the heading of its first leg. */
-  raceStarts: ReadonlyArray<{ x: number; z: number; heading: number }>;
-  ramps: readonly Ramp[];
-}
-
 /** The spray booth's walls in its own frame (mouth at -z), thickened so nothing fast slips through, m. */
 export const BOOTH_WALLS: readonly Rect[] = [
   { minX: -3.15, minZ: -4.5, maxX: -2.7, maxZ: 4.65 },
@@ -68,48 +53,6 @@ const GANTRY_HALF_SPAN = ROAD_WIDTH / 2 + 0.6;
 const GANTRY_MODEL_HALF = 8.6;
 /** Down the race's first leg from the start crossing, clear of the junction, its signals and lamps, m. */
 const GANTRY_ALONG = 21;
-
-export function placeLandmarkProps(input: LandmarkInput): Landmarks {
-  const kit = landmarkKit();
-  const { props, solids, knockables, avoid, put, solid } = kit;
-
-  for (const shop of input.shops) {
-    put('spray_booth', shop.x, shop.z, shop.heading);
-    for (const w of BOOTH_WALLS) solid(shop.x, shop.z, shop.heading, w);
-  }
-  const d = input.docks;
-  if (d) {
-    put('export_bay', d.x, d.z, d.heading);
-    for (const w of EXPORT_WALLS) solid(d.x, d.z, d.heading, w);
-  }
-
-  // The station's sign and the safehouse's door hang on the wall behind the pavement spot.
-  const st = input.station;
-  // The City's station is set back behind its forecourt (its map file): the sign goes on its own front.
-  const civic = input.city.buildings.find((b) => b.civic === 'police');
-  const signWall = civic ? { z: Math.cos(st.heading) > 0 ? civic.maxZ : civic.minZ } : wallBehind(input.city, st.x, st.z, st.heading);
-  put('police_sign', st.x, signWall.z, st.heading, 1, 1, 1, 0);
-  // The firehouse on its lot, its walls solid (the apron's open).
-  const fire = input.fireStation;
-  if (fire) {
-    put('fire_station', fire.frontX, fire.frontZ, fire.heading);
-    solids.push(firehouseRect(fire));
-    avoid.push({ x: fire.frontX, z: fire.frontZ, r: 13 });
-  }
-  // The door faces the road its pavement runs along (north, as generated; the map edits can move it).
-  const home = input.safehouse;
-  if (home) {
-    const door = inward(home.x, home.z);
-    if (door.inZ !== 0) put('safehouse_door', home.x, wallBehind(input.city, home.x, home.z, door.heading).z, door.heading);
-    else put('safehouse_door', wallBeside(input.city, home.x, home.z, door.inX), home.z, door.heading);
-  }
-
-  for (const p of input.payphones) payphone(kit, p.x, p.z, inward(p.x, p.z));
-  for (const r of input.raceStarts) gantry(kit, r, ROAD_WIDTH / 2, SIDEWALK);
-
-  for (const r of input.ramps) put(r.kind, r.x, r.z, r.heading);
-  return { props, solids, knockables, avoid };
-}
 
 type Kit = Landmarks & {
   put(kind: string, x: number, z: number, heading: number, sx?: number, sy?: number, sz?: number, y?: number): number;
@@ -263,49 +206,4 @@ function wallAhead(walls: readonly Rect[], x: number, z: number, dx: number, dz:
     if (t0 <= t1 && (best === null || t0 < best)) best = t0;
   }
   return best;
-}
-
-/**
- * The building wall behind a pavement spot facing `heading` (out to the
- * road): the face of the building whose side there is nearest the pavement,
- * or the lot's edge if no building stands flush. Only the z face is needed
- * (the station and the safehouse face north or south).
- */
-function wallBehind(city: City, x: number, z: number, heading: number): { z: number } {
-  const facingSouth = Math.cos(heading) > 0;
-  let best: number | null = null;
-  for (const b of city.buildings) {
-    if (x < b.minX + 0.5 || x > b.maxX - 0.5) continue;
-    const face = facingSouth ? b.maxZ : b.minZ;
-    const gap = facingSouth ? z - face : face - z;
-    if (gap < 0 || gap > SIDEWALK + 2) continue;
-    if (best === null || Math.abs(z - face) < Math.abs(z - best)) best = face;
-  }
-  // No building there: the edge of the lot behind the pavement.
-  return { z: best ?? z + (facingSouth ? -1 : 1) * (SIDEWALK / 2) };
-}
-
-/** As wallBehind for a pavement along a north-south road: the x of the wall on side `inX` (+1 east, -1 west). */
-function wallBeside(city: City, x: number, z: number, inX: number): number {
-  let best: number | null = null;
-  for (const b of city.buildings) {
-    if (z < b.minZ + 0.5 || z > b.maxZ - 0.5) continue;
-    const face = inX > 0 ? b.minX : b.maxX;
-    const gap = (face - x) * inX;
-    if (gap < 0 || gap > SIDEWALK + 2) continue;
-    if (best === null || Math.abs(x - face) < Math.abs(x - best)) best = face;
-  }
-  return best ?? x + inX * (SIDEWALK / 2);
-}
-
-/** From a pavement spot: the unit step toward the building side, and the heading that faces the road. */
-function inward(x: number, z: number): { inX: number; inZ: number; heading: number } {
-  const dx = x - Math.round(x / BLOCK_SIZE) * BLOCK_SIZE;
-  const dz = z - Math.round(z / BLOCK_SIZE) * BLOCK_SIZE;
-  if (Math.abs(dx) < Math.abs(dz)) {
-    const s = Math.sign(dx) || 1;
-    return { inX: s, inZ: 0, heading: Math.atan2(-s, 0) };
-  }
-  const s = Math.sign(dz) || 1;
-  return { inX: 0, inZ: s, heading: Math.atan2(0, -s) };
 }
