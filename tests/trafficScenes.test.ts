@@ -5,7 +5,6 @@ import {
   BOXED_GAP,
   BOXED_SECONDS,
   CUFF_SECONDS,
-  DOUBLE_PARK_OFFSET,
   canPassAround,
   clearOf,
   crumple,
@@ -21,6 +20,7 @@ import {
 } from '../src/systems/trafficScenes';
 import { SMOKE_AT, FIRE_AT } from '../src/systems/damage';
 import { cityHeading } from './helpers';
+import { LANE_OFFSET } from '../src/world/city';
 
 const DT = 1 / 60;
 const car = (archetype: VehicleArchetype, x: number, z: number, heading: number): VehicleState => ({
@@ -106,7 +106,7 @@ describe('double-parked trucks', () => {
   it('let a queued driver round only with the oncoming lane clear', () => {
     // Heading east (dir 1) along z = 0: our lane at z = +4, the oncoming one at z = -4.
     const h = cityHeading(1);
-    const truck = car('garbage_truck', 40, DOUBLE_PARK_OFFSET, h);
+    const truck = car('garbage_truck', 40, LANE_OFFSET + 0.8, h);
     const me = car('sedan', 30, 4, h);
     expect(canPassAround(me, truck, [truck, me], 2 * VEHICLE_BODIES.garbage_truck.reach)).toBe(true);
     // Someone coming the other way 40 m ahead, or parked on the far side.

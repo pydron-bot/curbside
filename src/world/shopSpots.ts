@@ -4,7 +4,6 @@
  * the map's (world/islandSpots.ts), and a lookup of the nearest that
  * suits. Pure, tested in tests/shopSpots.test.ts.
  */
-import { AWNING_DEPTH } from './buildingPlans';
 import type { District } from './districts';
 
 export interface ShopSpot {
@@ -27,9 +26,6 @@ export interface ShopSpot {
   apron?: number;
   district: District;
 }
-
-/** How far out from the wall people stand under an awning (at its drip line, so they still show from above), m. */
-export const SHELTER_OUT = AWNING_DEPTH * 0.85;
 
 /** The map's shop doors (world/islandSpots.ts, installed at boot); none until then. */
 let island: readonly ShopSpot[] | null = null;

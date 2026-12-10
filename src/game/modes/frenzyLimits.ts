@@ -33,7 +33,6 @@ export const FRENZY_LIMITS: Readonly<Record<FrenzyGoal, FrenzyLimit>> = {
   smash: { target: [3, 40], step: 1, seconds: [20, 120], label: 'SMASH THROUGH PROPS' },
   combo: { target: [3, 10], step: 1, seconds: [20, 120], label: 'COMBO LEVEL' },
 };
-export const SECONDS_STEP = 5;
 
 /** The goals that only start from a car (as the shipped ones say needsCar). */
 export const NEEDS_CAR_GOALS: ReadonlySet<FrenzyGoal> = new Set<FrenzyGoal>(['nearMiss', 'drift', 'hitAndRun', 'smash']);

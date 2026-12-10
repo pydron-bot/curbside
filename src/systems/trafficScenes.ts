@@ -149,9 +149,6 @@ export function crumple(r: number): number {
 
 // --- Double parking -----------------------------------------------------------
 
-/** A double-parked truck stands this far right of the centreline: in the lane, against the parked cars, m. */
-export const DOUBLE_PARK_OFFSET = LANE_OFFSET + 0.8;
-
 /** Somewhere to keep clear of, with a radius, m. */
 export interface Keep {
   x: number;
