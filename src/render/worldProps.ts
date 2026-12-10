@@ -189,6 +189,7 @@ export class WorldProps {
       'dog_stride',
       'umbrella',
       'dog_lead',
+      'placard',
       // Northridge's wildlife (forest.glb, §17.8; render/wildlifeLook.ts): no geometry on the other maps.
       ...WILDLIFE_ROOTS,
     ],

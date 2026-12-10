@@ -824,7 +824,12 @@ export class GameAudio {
       case 'unhook':
         return this.oneShot('door', e, FALLOFF.near, 0.55, 0.15, (v) => sfx.door(v, false));
       case 'noHook':
+      case 'noTip':
         return this.oneShot('door', e, FALLOFF.near, 0.35, 0.1, (v) => sfx.door(v, true));
+      case 'tip':
+        // The body's ram hissing up, then the load sliding out.
+        this.oneShot('door', e, FALLOFF.near, 0.55, 0.2, sfx.spray);
+        return this.oneShot('crash', e, FALLOFF.crash, 0.5, 0.2, (v) => sfx.crash(v, 2, true));
       default:
         // The rest is heard through what it causes (people knocked flat, the pay's sting).
         return;
@@ -910,6 +915,20 @@ export class GameAudio {
         return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.25, sfx.bark);
       case 'dinnerSpill':
         return this.oneShot('ambient', e, FALLOFF.punch, 0.5, 0.2, (v) => sfx.bodyFall(v, 0));
+      // Street scenes (W3-C): the march's chant, its jeers and screams; cones flying; the bin lift's hiss and the clatter; a parcel's knock.
+      case 'march':
+        return this.oneShot('ambient', e, FALLOFF.crash, 0.5, 0.2, sfx.chant);
+      case 'jeer':
+        return this.oneShot('ambient', e, FALLOFF.crash, 0.5, 0.2, sfx.jeer);
+      case 'scatter':
+        return this.oneShot('ambient', e, FALLOFF.punch, 0.55, 0.15, sfx.rant);
+      case 'cones':
+        return this.oneShot('impact', e, FALLOFF.near, 0.5, 0.15, sfx.clonk);
+      case 'binTip':
+        this.oneShot('door', e, FALLOFF.near, 0.45, 0.2, sfx.spray);
+        return this.oneShot('impact', e, FALLOFF.near, 0.4, 0.2, (v) => sfx.crash(v, 1.5, true));
+      case 'parcel':
+        return this.oneShot('door', e, FALLOFF.near, 0.35, 0.15, sfx.clonk);
       default:
         // Sirens are continuous (StreetLife); the rest is heard through what it causes (shots, crashes, horns).
         return;

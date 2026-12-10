@@ -147,7 +147,6 @@ import { storyScenes } from './game/sceneStarter';
 import { dominoAward } from './systems/mess';
 import { FrontDoor } from './ui/frontDoor';
 import { finePointer, mountMyMaps } from './ui/myMaps';
-import { listCustomMaps } from './world/customMaps';
 import { addDiagnosticsButton, Diagnostics } from './ui/diagnostics';
 import { blockBrowserGestures } from './ui/gestures';
 import { Haptics } from './ui/haptics';
@@ -167,7 +166,7 @@ import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
 import { Poles, poleDamage, type PoleItem } from './systems/poles';
 import { PoleFx } from './render/poleFx';
-import { WORLD, WORLD_ENTRY, switchWorld, titleWorlds, worldEntry } from './world/mapChoice';
+import { WORLD, WORLD_ENTRY, switchWorld, takePlayOnLoad, titleWorlds, worldEntry } from './world/mapChoice';
 import { worldMap } from './world/worldMap';
 import { useGraphWorld } from './game/graphWorldHooks';
 import { buildIslandWorld } from './world/islandWorld';
@@ -188,6 +187,7 @@ import { CityLifeLook } from './render/cityLifeLook';
 import { incidentsLook } from './render/incidentsLook';
 import { driversLook } from './render/driversLook';
 import { cityEventsLook } from './render/cityEventsLook';
+import { streetScenesLook } from './render/streetScenesLook';
 import { CityMood } from './game/cityMood';
 import { atmosphereLook } from './render/atmosphereLook';
 import { peopleLook } from './render/peopleLook';
@@ -790,6 +790,7 @@ cityLook.add(new RoadsideLook(cityLife.accidents, cityLife.doubleParking));
 cityLook.add(incidentsLook(cityLife));
 cityLook.add(driversLook(cityLife));
 cityLook.add(cityEventsLook(cityLife));
+cityLook.add(streetScenesLook(cityLife));
 // The city scenes' particles, on the sim's clock.
 frameSystems.add('cityLook', 'sim', (dt, f) => cityLook.update(dt, f.view));
 // Everyone's place, pose and clip each frame (and the player ducking into cars, cheering wins).
@@ -1249,7 +1250,7 @@ function simulate(dt: number) {
     const c = population.crowd[i];
     addObstacle(c.agent.s.x, c.agent.s.z, pedObstacleWidth(c.agent));
   }
-  cityLife.dogWalks.obstacles(addObstacle);
+  cityLife.obstacles(addObstacle);
   wildlife?.obstacles(addObstacle);
   prof.end(P_OBSTACLES);
 
@@ -1273,7 +1274,8 @@ function simulate(dt: number) {
       prof.end(P_DRIVE);
     }
     prof.begin(P_PHYSICS);
-    const ground = groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness, fx.weather.cover) : undefined;
+    // Rubbish tipped from a borrowed bin lorry beats the ground's own grip.
+    const ground = cityLife.tools.gripAt(v.sim.x, v.sim.z) ?? (groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness, fx.weather.cover) : undefined);
     const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);
@@ -2148,8 +2150,8 @@ const frontDoor = new FrontDoor(document.body, document.getElementById('paused')
 expose('frontDoor', frontDoor);
 // The pad picks talk choices with the D-pad and A (menu commands, otherwise dropped in play).
 if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
-// The other maps: a reload into one (each map builds its world at boot, and saves apart).
-for (const w of titleWorlds(WORLD)) frontDoor.title.addEntry(w.name, w.sub, w.icon, 'title-world', () => switchWorld(w.id));
+// The other maps: a reload into one (each map builds its world at boot, and saves apart), straight into a run there.
+for (const w of titleWorlds(WORLD)) frontDoor.title.addEntry(w.name, w.sub, w.icon, 'title-world', () => switchWorld(w.id, { play: true }));
 // Cash, saves, Chaos Run, activities and missions (adds CHAOS RUN to the title, PROGRESS / SHOP to the pause menu).
 const progress = new ProgressDirector({
   bus: events,
@@ -2178,21 +2180,20 @@ const progress = new ProgressDirector({
   enterTitle: () => enterTitle(),
 });
 expose('progress', progress);
-// MY MAPS on the title: the player's maps kept here (play, rename, export, delete, import); after the cold open, or once there are some.
+// MY MAPS on the title: the player's maps kept here (play, rename, export, delete, import); on a fresh save too.
 const myMaps = mountMyMaps(
   frontDoor.title,
   frontDoor,
   {
     audio,
     world: WORLD,
-    switchTo: (w) => (progress.progress.flush(), switchWorld(w)),
+    switchTo: (w, play) => (progress.progress.flush(), switchWorld(w, { play })),
     playHere: () => frontDoor.play(),
     openEditor: (closed) => void openMapEditor(closed),
     editorHere: finePointer,
     forgetSave: () => progress.progress.stopSaving(),
     showFocus: () => input.lastDevice !== 'touch',
   },
-  () => progress.offer.extras || listCustomMaps().length > 0,
 );
 /** MY MAPS: open() (resolves the sheet: kept(), importText(text, name)), sheet (null until first opened). */
 expose('myMaps', myMaps);
@@ -2246,6 +2247,8 @@ frameSystems.add('crossing', 'real', (dt) => crossing.update(dt));
 expose('crossing', crossing);
 /** A crossing from the other map waiting for this page (read once): play starts on the bridge instead of the title. */
 const arrival = waitingHandoff(WORLD, handoffStores);
+/** This map was picked on the other map's title or in MY MAPS (read once): straight into a run, no title. */
+const playOnLoad = takePlayOnLoad(WORLD, handoffStores.session) && !arrival;
 events.on('draggedOut', (e) => progress.notice(e.stolen ? 'DRAGGED OUT · CAR STOLEN' : 'DRAGGED OUT', 'lost'));
 // The townsfolk remember the player across sessions (SaveData.town; each map saves apart).
 if (townMemory) {
@@ -2314,22 +2317,24 @@ hud.setScene('title');
 radar.visible = false;
 haptics.enabled = false;
 audio.setMusicMode('menu');
-if (arrival) {
-  // Over the bridge: straight into play once the rest of this file has run (a run touches all of it).
+if (arrival || playOnLoad) {
+  // Over the bridge, or a map picked to play: straight into play once the rest of this file has run (a run touches all of it).
   queueMicrotask(() => {
-    if (!crossing.arrive(arrival)) {
-      document.getElementById('crossing-mist')?.setAttribute('hidden', '');
-      frontDoor.showTitle(score.best);
-      return;
-    }
-    // No title tap to unlock sound (iOS needs a gesture): the first touch, click or key in play does.
-    for (const type of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(type, () => audio.unlock(), { capture: true, once: true });
+    const crossed = arrival !== null && crossing.arrive(arrival);
+    if (!crossed) document.getElementById('crossing-mist')?.setAttribute('hidden', '');
+    if (crossed || playOnLoad) {
+      if (!crossed) frontDoor.play();
+      // No title tap to unlock sound (iOS needs a gesture): the first touch, click or key in play does.
+      for (const type of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(type, () => audio.unlock(), { capture: true, once: true });
+    } else frontDoor.showTitle(score.best);
+    // After the run starts: held upright, it pauses for the rotate (PLAY would undo a pause from before).
+    frontDoor.rotate.check();
   });
 } else {
   document.getElementById('crossing-mist')?.setAttribute('hidden', '');
   frontDoor.showTitle(score.best);
+  frontDoor.rotate.check();
 }
-frontDoor.rotate.check();
 // Behind the title: compile everything, and load the destruction test's physics if it is on.
 requestAnimationFrame(() => {
   logEvent('warm', `${Math.round(warmShaders())} ms boot`);

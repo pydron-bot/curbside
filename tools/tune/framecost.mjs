@@ -4,14 +4,18 @@
  * 1.5×) in a busy moment, for before/after comparisons of a change (run it
  * against two servers, e.g. a build of main and one of the branch).
  *
- *   npx -y -p playwright@1.63.0 node tools/tune/framecost.mjs [--world city|lowkey] [--scenario day|night|chase|crash|observe]
+ *   npx -y -p playwright@1.63.0 node tools/tune/framecost.mjs [--world city|lowkey] [--scenario day|night|chase|crash|observe|scene]
  *       [--frames 60] [--seed 7] [--scale 1] [--gpu] [--overdraw] [--heap] [--shot file.jpg] [--json] [--at x,z] [--snow] [--herd]
+ *       [--scene march] [--hour 12] [--settle 20]
  *
  * Scenarios: `day` drives a car through downtown at 13:00 (the City; Low
  * Key: from the spawn; --at x,z: from the road nearest there, following it,
  * e.g. Northridge's dense forest by the ring: --world northridge --at -486,757); `night` the same at 23:00 in the rain; `chase` at 3
  * stars after 14 s of it; `crash` blows up the four nearest cars round the
- * player on foot at night; `observe` is Observe mode's widest zoom. --snow:
+ * player on foot at night; `observe` is Observe mode's widest zoom; `scene`
+ * starts a city scene (`--scene`, a TEST menu id: march, roadworks, binDay,
+ * parcels, …; none: just stand there) round --at (or downtown) at --hour,
+ * lets it play --settle s and stands the player on foot at its subject. --snow:
  * a snow shower with full cover instead (Northridge). --herd: Northridge's
  * wildlife, a herd of deer, one of elk and rabbits put round the start. Frames
  * are stepped (`__ub.stepFrame`) and each is waited for (a 1-pixel
@@ -32,7 +36,7 @@ import { writeFileSync } from 'node:fs';
 import { VETERAN_SAVE, args, launch, playwright } from './lib.mjs';
 
 const URL = process.env.URL ?? 'http://localhost:5173/curbside/';
-const opt = args({ world: 'city', scenario: 'day', frames: 60, seed: 7, scale: 1, gpu: false, overdraw: false, heap: false, shot: '', json: false, at: '', snow: false, herd: false });
+const opt = args({ world: 'city', scenario: 'day', frames: 60, seed: 7, scale: 1, gpu: false, overdraw: false, heap: false, shot: '', json: false, at: '', scene: '', hour: 0, settle: 20, snow: false, herd: false });
 
 const browser = await launch();
 const { devices } = await playwright();
@@ -40,6 +44,7 @@ const ctx = await browser.newContext({ ...devices['iPhone 15 Pro landscape'], vi
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.text().startsWith('scene ') && console.log(m.text()));
 await page.addInitScript(
   ({ seed, save }) => {
     let s = seed;
@@ -64,7 +69,7 @@ await page.waitForFunction(() => window.__ub?.startGame, null, { timeout: 180000
 await page.waitForTimeout(1500);
 
 await page.evaluate(
-  ({ scenario, world, at, snow, herd }) => {
+  ({ scenario, world, at, scene, hour, settle, snow, herd }) => {
     const u = window.__ub;
     u.startGame();
     if (!u.player.invulnerable) u.testTools.god();
@@ -80,7 +85,11 @@ await page.evaluate(
       }
       if (n) u.testTools.teleport(x / n, z / n);
     }
-    u.testTools.setHour(scenario === 'day' || scenario === 'observe' ? 13 : 23, '');
+    if (scenario === 'scene' && at) {
+      const [ax, az] = at.split(',').map(Number);
+      u.testTools.teleport(ax, az);
+    }
+    u.testTools.setHour(hour || (scenario === 'night' || scenario === 'crash' || scenario === 'chase' ? 23 : 13), '');
     u.testTools.freeze();
     u.testTools.setRain(snow ? 'snow' : scenario === 'night' ? 'on' : 'off');
     u.fastForward(6);
@@ -173,8 +182,19 @@ await page.evaluate(
       wild.put('elk', p.x + fx * 24 - fz * 16, p.z + fz * 24 + fx * 16, 5);
       wild.put('rabbit', p.x + fx * 8 - fz * 9, p.z + fz * 8 + fx * 9, 3);
     }
+    if (scenario === 'scene' && scene && scene !== 'none') {
+      // Started, played a while, and the player on foot at what's worth watching.
+      const sc = u.testTools.starter.people(scene);
+      const sub = { x: 0, z: 0, vx: 0, vz: 0 };
+      const note = u.testTools.scene(scene);
+      let t = 0;
+      for (; t < 120 && !(sc?.subject?.(sub) ?? false); t++) u.fastForward(1);
+      u.fastForward(settle);
+      if (sc?.subject?.(sub)) u.testTools.teleport(sub.x, sub.z);
+      console.log(`scene ${scene}: ${note}, ${t} s to start, at ${sub.x.toFixed(0)},${sub.z.toFixed(0)}`);
+    }
   },
-  { scenario: opt.scenario, world: opt.world, at: String(opt.at || ''), snow: !!opt.snow, herd: !!opt.herd },
+  { scenario: opt.scenario, world: opt.world, at: String(opt.at || ''), scene: String(opt.scene || ''), hour: Number(opt.hour) || 0, settle: Number(opt.settle), snow: !!opt.snow, herd: !!opt.herd },
 );
 // Warm: programs, uploads, particles under way.
 await page.evaluate((observe) => {

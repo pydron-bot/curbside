@@ -80,3 +80,8 @@ export function letGo(life: SceneCtx, c: CrowdPed): void {
   const i = life.people.indexOf(c);
   if (i >= 0) life.people.splice(i, 1);
 }
+
+/** A map with the City's streets (its lots and districts): the street scenes (W3-C) play only there, not on Low Key or Northridge. */
+export function cityStreets(life: SceneCtx): boolean {
+  return life.d.city.buildings.length > 0;
+}

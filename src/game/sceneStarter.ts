@@ -65,6 +65,10 @@ export type SceneId =
   | 'dogWalk'
   | 'dogBolt'
   | 'delivery'
+  | 'march'
+  | 'roadworks'
+  | 'binDay'
+  | 'parcels'
   | 'rain';
 
 /** The TEST menu's scene buttons, in order. */
@@ -106,6 +110,10 @@ export const SCENES: ReadonlyArray<readonly [SceneId, string]> = [
   ['dogWalk', 'DOG WALKER'],
   ['dogBolt', 'RUNAWAY DOG'],
   ['delivery', 'DELIVERY RIDER'],
+  ['march', 'QUIET PLEASE MARCH'],
+  ['roadworks', 'ROADWORKS'],
+  ['binDay', 'BIN DAY'],
+  ['parcels', 'PARCEL VAN'],
   ['rain', 'RAIN CROWD'],
 ];
 
@@ -152,6 +160,11 @@ export const SCENE_KINDS: Readonly<Record<Exclude<SceneId, 'rain'>, string>> = {
   dogWalk: 'dogWalk',
   dogBolt: 'dogBolt',
   delivery: 'delivery',
+  // The street scenes (W3-C): each clock kind is the scene's id.
+  march: 'march',
+  roadworks: 'roadworks',
+  binDay: 'binDay',
+  parcels: 'parcels',
 };
 
 /** People scenes with a force() of their own, by the scene's `kind`. */
@@ -180,6 +193,10 @@ const PEOPLE_KIND: Partial<Record<SceneId, string>> = {
   photo: 'reactions',
   shoplift: 'shoplift',
   delivery: 'delivery',
+  march: 'march',
+  roadworks: 'roadworks',
+  binDay: 'binDay',
+  parcels: 'parcels',
 };
 
 /** The fire's car goes up this far off: clear of the 9 m blast, and on a phone often still on screen, m. */

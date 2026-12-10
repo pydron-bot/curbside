@@ -15,6 +15,35 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.72.0',
+    date: '2026-12-10',
+    title: 'Busy Streets',
+    notes: [
+      'A QUIET PLEASE march walks the City\'s streets behind a police escort, placards up and traffic stuck behind it. Drive through and they scatter; honk and they jeer.',
+      'Roadworks close a lane with cones, barriers and temporary lights; cars take turns past the crew. Scatter the cones for a DIVERSION bonus.',
+      'Bin day: a bin lorry works the side streets with its crew. Borrowed Blues has a fourth tool, the lorry\'s TIP: dump rubbish in the road and watch cars skid (FLY-TIPPING).',
+      'Couriers double-park and dash parcels to doorsteps. Grab one on foot for some cash (PORCH PIRATE), if you don\'t mind being shouted at.',
+    ],
+  },
+  {
+    version: '0.71.0',
+    date: '2026-12-10',
+    title: 'Straight In',
+    notes: [
+      'Picking LOW KEY, NORTHRIDGE or THE CITY on the title, or PLAY on one of MY MAPS, now drops you straight into a run there instead of that map\'s title.',
+      'MY MAPS is on the title from the very first play.',
+      'OBSERVE says what you\'ll watch: the city, the island or the valley.',
+    ],
+  },
+  {
+    version: '0.70.1',
+    date: '2026-12-10',
+    title: 'Back on the Road',
+    notes: [
+      'Fixed the game failing to load on some Windows PCs ("Reloading graphics…" for good): the road and ground drawing is back to a size every graphics card takes.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-10',
     title: 'The Road to the Mountains',

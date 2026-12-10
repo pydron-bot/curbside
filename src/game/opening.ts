@@ -182,8 +182,9 @@ export interface StillToCome {
   chips?: { label: string; items: Array<{ text: string; done: boolean }> };
 }
 
-export function stillToCome(save: Pick<SaveData, 'opening' | 'missions' | 'unlocks'>): StillToCome | null {
-  const rows = pastOpening(save) ? [] : [{ label: 'Observe: watch the city, no player', value: 'AFTER THE GETAWAY' }];
+/** `place`: what OBSERVE watches on this map (world/mapChoice.ts WorldEntry.place). */
+export function stillToCome(save: Pick<SaveData, 'opening' | 'missions' | 'unlocks'>, place = 'the city'): StillToCome | null {
+  const rows = pastOpening(save) ? [] : [{ label: `Observe: watch ${place}, no player`, value: 'AFTER THE GETAWAY' }];
   const side = sideModesOpen(save);
   if (rows.length === 0 && side) return null;
   return {

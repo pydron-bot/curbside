@@ -12,15 +12,17 @@ no page or console errors, under 150 draw calls, and a named-mayhem stamp
 activity card and score feed (on the phones in a Chaos Run too), and the
 police scanner's subtitle (`__ub.scanner.say()`) clear of all that, the
 stamp, the radio's card and the thumbs, on foot and in a car; a fresh
-save's title is PLAY and SETTINGS (OBSERVE too with Test tools on) and
-gains OBSERVE, CHARACTER and HOW TO PLAY after the cold open; the
+save's title is PLAY, LOW KEY, NORTHRIDGE, MY MAPS and SETTINGS (OBSERVE
+too with Test tools on), all on screen, and gains OBSERVE, CHARACTER and
+HOW TO PLAY after the cold open; the
 best-moment picture on WASTED (a forced stamp, then death: the photo and
 caption inside the view, clear of WASTED's title, numbers and timer, the
 pause button, corners and thumbs; SHARE gives the mocked share sheet a
 JPEG, a refused share saves it, the respawn frees it); at 852×393 (Test
 tools on) Northridge too: `?world=northridge`, a drive down a gravel road
 in the forest under the budget with no tree dropped for want of room; on
-desktop and offline, NORTHRIDGE from the title and over the pass to Low
+desktop and offline, NORTHRIDGE from the title (straight into a run,
+OBSERVE watching the valley) and over the pass to Low
 Key and back, by car and on foot (`ridgeCrossingCheck`); then
 installability and an offline boot from the service worker. About 6 min
 locally: the canvas is drawn at 0.35× its pixel ratio (`--scale`, the
@@ -179,7 +181,7 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   `--shots` saves the frames at those seconds (with `--fx auto`, each
   also from the same frame with smoke at full and at low resolution).
   JS ms is the median frame. Numbers under [*Effects and camera*](effects-and-camera.md).
-- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z] [--snow] [--herd]`**:
+- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe|scene] [--scene id|none] [--hour 13] [--settle 20] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z] [--snow] [--herd]`**:
   what a busy moment's frame costs on the iPhone profile (852×393, dpr 3,
   touch, the tier `auto` gives a phone: medium at 1.5×; `--at x,z` drives
   from the road nearest there, following the roads: Northridge's worst
@@ -197,6 +199,11 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   relative: compare on one machine. 2026-12-10 numbers (0.64.0 → 0.66.2 →
   the stencil-ordered paving) under [*Ground and paving*](look.md) in
   look.md; the street now 1.0 fragments a pixel (0.66.2: 1.7).
+  `--scenario scene` measures a City scene: it teleports to `--at`, sets
+  the hour, forces `--scene` (a TEST tools scene id; `none` for the
+  baseline), waits for it to start, settles `--settle` seconds and stands
+  the player at it (numbers for the street scenes in
+  [city-scenes.md](city-scenes.md)).
 - **`story.mjs [--job s4|s5|s6|all] [--shot dir]`**: KEEP IT LOUD's jobs
   4–6 from the ringing payphone (the TEST tools' jump, then the call and
   LET'S GO) to the debrief, with a bot driving and the police kept off (a

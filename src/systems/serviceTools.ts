@@ -1,7 +1,8 @@
 /**
  * Borrowed Blues: the tools on the service vehicles the player steals, one
  * action slot per vehicle type (the fire button's place): the fire truck's
- * hose, the ice cream van's chime and the tow truck's winch. The rules,
+ * hose, the ice cream van's chime, the tow truck's winch and the bin
+ * lorry's tipper (its rubbish piles: systems/streetScenes.ts Slicks). The rules,
  * pure and tested (tests/serviceTools.test.ts): which vehicle has which
  * tool, the hose's knockback cone and where its jet stops, the chime's
  * ring-park-release cycle, which car the winch hooks and how the hooked
@@ -15,11 +16,22 @@ import { len2 } from '../core/len';
 import { FIRE_AT, type DamageState } from './damage';
 import { towPose, type Pose } from './emergency';
 
-export type ToolKind = 'hose' | 'chime' | 'winch';
+export type ToolKind = 'hose' | 'chime' | 'winch' | 'tip';
 
 /** The tool a vehicle carries, or null (ambulance, bus and police duty wait for a later version). */
 export function toolFor(archetype: VehicleArchetype): ToolKind | null {
-  return archetype === 'firetruck' ? 'hose' : archetype === 'ice_cream_van' ? 'chime' : archetype === 'tow_truck' ? 'winch' : null;
+  switch (archetype) {
+    case 'firetruck':
+      return 'hose';
+    case 'ice_cream_van':
+      return 'chime';
+    case 'tow_truck':
+      return 'winch';
+    case 'garbage_truck':
+      return 'tip';
+    default:
+      return null;
+  }
 }
 
 // --- Hose -------------------------------------------------------------------

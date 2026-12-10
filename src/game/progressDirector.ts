@@ -60,7 +60,7 @@ import { OpeningMode } from './modes/openingMode';
 import { len2 } from '../core/len';
 import { settings } from '../core/settings';
 import { content } from './content';
-import { WORLD_ENTRY } from '../world/mapChoice';
+import { WORLD_ENTRY, watchLine } from '../world/mapChoice';
 import { worldMap } from '../world/worldMap';
 
 /** Stand on the safehouse door this long to open the shop, s. */
@@ -573,7 +573,7 @@ export class ProgressDirector implements ModeCtx {
     // Locked side modes aren't listed as things to do yet: STILL TO COME says when they open.
     const side = sideModesOpen(s);
     const sideOnly = <T>(rows: T[]): T[] => (side ? rows : []);
-    const toCome = stillToCome(s);
+    const toCome = stillToCome(s, WORLD_ENTRY.place);
     return {
       completion: done,
       cash: p.cash,
@@ -708,7 +708,7 @@ export class ProgressDirector implements ModeCtx {
     }
     if (!this.observeNotice || this.busy || !this.live || this.deps.heat.wanted.level > 0) return;
     this.observeNotice = false;
-    this.notice('OBSERVE OPEN · WATCH THE CITY FROM THE TITLE', 'progress');
+    this.notice(`OBSERVE OPEN · ${watchLine(WORLD_ENTRY).toUpperCase()} FROM THE TITLE`, 'progress');
   }
 
   /** Feed line on driving into a Pay 'n' Spray: what it'll cost. */

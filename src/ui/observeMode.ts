@@ -53,6 +53,7 @@ import type { PoliceForce } from '../systems/police';
 import { inHours } from '../systems/incidents';
 import type { Rect } from '../world/city';
 import { areaNameAt } from '../world/districts';
+import { WORLD_ENTRY, watchLine } from '../world/mapChoice';
 import type { AttractCamera } from './attract';
 import { FADE_IN, FADE_OUT, GLIDE_RANGE, fadeAlpha, groundPerPx } from './attractShow';
 import type { FrontDoor } from './frontDoor';
@@ -341,7 +342,7 @@ export class ObserveMode implements Panel {
     for (const h of Object.values(HIGHLIGHTS)) this.captions.set(h.kind, h.caption);
 
     // OBSERVE on the title and in the pause menu, once offered (not in the middle of the cold open).
-    d.frontDoor.title.addEntry('OBSERVE', 'Watch the city', 'eye', 'title-observe', () => this.enterFromTitle(), d.offered);
+    d.frontDoor.title.addEntry('OBSERVE', watchLine(WORLD_ENTRY), 'eye', 'title-observe', () => this.enterFromTitle(), d.offered);
     d.frontDoor.pause.addButton('OBSERVE', 'eye', () => this.enterFromRun(), d.offered);
     this.listen();
   }

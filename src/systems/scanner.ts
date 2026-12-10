@@ -64,7 +64,12 @@ export type StreetTopic =
   | 'shoplift'
   | 'goodsReturned'
   | 'dogLoose'
-  | 'dinnerSpill';
+  | 'dinnerSpill'
+  | 'march'
+  | 'marchScatter'
+  | 'roadworks'
+  | 'binDay'
+  | 'porchPirate';
 
 /** The player's own: a star up, a district crossed or a car switched while wanted, and how it ended. */
 export type YouTopic = 'wanted' | 'heading' | 'switched' | 'evaded' | 'respray' | 'busted';
@@ -244,6 +249,26 @@ export const TOPICS: Readonly<Record<ScannerTopic, TopicSpec>> = {
   goodsReturned: { priority: 1, cooldown: 60, lines: ['STOLEN GOODS HANDED BACK IN {place}. FAIR PLAY.'] },
   dogLoose: { priority: 1, cooldown: 180, lines: ['DOG OFF ITS LEAD IN {place}. OWNER GIVING CHASE.', 'LOOSE DOG IN {place}. MIND THE TRAFFIC, FIDO.'] },
   dinnerSpill: { priority: 1, cooldown: 120, lines: ['DELIVERY MOPED DOWN IN {place}. CHIPS EVERYWHERE.', "RIDER OFF IN {place}. SOMEONE'S DINNER IS ON THE ROAD."] },
+  // Street scenes (W3-C): the march, a car through it; temporary lights; the bin lorry; a parcel off a doorstep.
+  march: {
+    priority: 2,
+    cooldown: 150,
+    scene: 'march',
+    track: true,
+    life: 120,
+    lines: ['QUIET PLEASE MARCH IN {place}. TRAFFIC HELD.', "PROTEST MARCH, {place}. THE MAYOR'S FANS, LOUDLY."],
+  },
+  marchScatter: { priority: 2, cooldown: 60, lines: ['CAR DRIVEN AT MARCHERS IN {place}. PLACARDS EVERYWHERE.'] },
+  roadworks: {
+    priority: 1,
+    cooldown: 180,
+    scene: 'roadworks',
+    track: true,
+    life: 90,
+    lines: ['TEMPORARY LIGHTS IN {place}. EXPECT DELAYS.', 'ROADWORKS IN {place}. ONE LANE, NO PATIENCE.'],
+  },
+  binDay: { priority: 1, cooldown: 240, scene: 'binDay', track: true, life: 90, lines: ['BIN LORRY WORKING {place}. TRAFFIC CRAWLING.', "IT'S BIN DAY IN {place}. GOD HELP US."] },
+  porchPirate: { priority: 1, cooldown: 90, lines: ['PARCEL NICKED OFF A DOORSTEP IN {place}.', 'PORCH PIRATE IN {place}. LOCK UP YOUR TRAINERS.'] },
   // The player's own (wanted lines: WANTED_LINES by stars).
   wanted: { priority: 4, cooldown: 0, lines: [] },
   heading: { priority: 4, cooldown: 30, lines: ['{suspect} HEADING INTO {place}.', '{suspect} NOW IN {place}. STAY ON IT.'] },
@@ -302,6 +327,11 @@ export const STREET_TOPICS: Readonly<Partial<Record<StreetWhat, StreetTopic>>> =
   goodsReturned: 'goodsReturned',
   dogLoose: 'dogLoose',
   dinnerSpill: 'dinnerSpill',
+  march: 'march',
+  scatter: 'marchScatter',
+  roadworks: 'roadworks',
+  binDay: 'binDay',
+  parcelNicked: 'porchPirate',
 };
 
 /** Street events that end an incident: its scene's pings close by go. */

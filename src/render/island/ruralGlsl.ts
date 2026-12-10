@@ -33,8 +33,7 @@ vec3 forestFloor(vec2 w, float px) {
 }
 
 /** Meadow: Low Key's grass let grow long and gone gold in places, flowers through it. */
-vec3 meadow(vec2 w, float px) {
-  vec3 g = islandGrass(w, -100.0);
+vec3 meadow(vec2 w, float px, vec3 g) {
   float gold = smoothstep(0.35, 0.75, ubFbm(w * 0.03 + 7.0));
   g = mix(g * vec3(0.85, 0.95, 0.75), g * vec3(1.15, 1.0, 0.55), gold);
   // A cooler, deeper green than the island's lawns; the flowers small and in drifts.
@@ -72,13 +71,25 @@ vec3 ruralGround(vec2 w, float px) {
   vec2 j = vec2(ubNoise(w * 0.19), ubNoise(w * 0.19 + 7.7)) - 0.5;
   vec2 cell = floor((w + j * FIELD_CELL * 1.6 - uFieldOrigin) / FIELD_CELL);
   float kind = floor(texelFetch(uRural, ivec2(cell), 0).r * 255.0 + 0.5);
+  // Each look called from one place: Direct3D (ANGLE on Windows) inlines every call in full.
   vec3 c;
-  if (kind < 0.5 || kind > 5.5) c = forestFloor(w, px);
-  else if (kind < 1.5) c = mix(forestFloor(w, px), meadow(w, px) * 0.8, smoothstep(0.35, 0.7, ubFbm(w * 0.05 + 2.0)) * 0.8);
-  else if (kind < 2.5) c = meadow(w, px);
-  else if (kind < 3.5) c = gravel(w, px);
-  else if (kind < 4.5) c = dirt(w, px);
-  else c = islandGrass(w, -100.0);
+  if (kind > 2.5 && kind < 4.5) {
+    if (kind < 3.5) c = gravel(w, px);
+    else c = dirt(w, px);
+  } else {
+    bool forest = kind < 0.5 || kind > 5.5;
+    bool lawn = kind > 4.5 && kind < 5.5;
+    // The grass's share: none on the forest floor, patches in open woods, all of a meadow or lawn.
+    float m = forest ? 0.0 : kind < 1.5 ? smoothstep(0.35, 0.7, ubFbm(w * 0.05 + 2.0)) * 0.8 : 1.0;
+    vec3 f = vec3(0.0);
+    if (m < 1.0) f = forestFloor(w, px);
+    vec3 g = vec3(0.0);
+    if (m > 0.0) {
+      g = islandGrass(w, -100.0);
+      if (!lawn) g = meadow(w, px, g) * (kind < 1.5 ? 0.8 : 1.0);
+    }
+    c = mix(f, g, m);
+  }
   // Everything darker in the wet.
   c *= 1.0 - uWetness * 0.2;
   if (uSnow <= 0.0) return c;

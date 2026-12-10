@@ -5,7 +5,9 @@
  * ice cream van, a bus stop, a busker, a mugging, stray dogs after a
  * runner, and the V2 incidents: the cash van, chucking-out time, a funeral,
  * a burst hydrant, a conga, a film shoot; the street events: a
- * shoplifter, a runaway dog, a delivery rider; the night's only at night),
+ * shoplifter, a runaway dog, a delivery rider; the street scenes: the
+ * QUIET PLEASE march, roadworks, bin day, a parcel van; the night's only
+ * at night, the day's by day),
  * follows it while it plays out and goes back to cruising. When
  * and which is ui/attractShow.ts (pure); this starts the scenes
  * (game/sceneStarter.ts, shared with the TEST menu) round a spot well out
@@ -29,6 +31,7 @@ import { TurfWar } from './scenes/turfWar';
 import type { SceneId, SceneStarter } from './sceneStarter';
 import { len2 } from '../core/len';
 import { CASH_HOURS, FILM_HOURS, FUNERAL_HOURS, inHours } from '../systems/incidents';
+import { BIN_HOURS, MARCH_HOURS, WORKS_HOURS } from '../systems/streetScenes';
 
 export type HighlightId =
   | 'chase'
@@ -49,7 +52,11 @@ export type HighlightId =
   | 'filmShoot'
   | 'shoplift'
   | 'runaway'
-  | 'delivery';
+  | 'delivery'
+  | 'march'
+  | 'roadworks'
+  | 'binDay'
+  | 'parcels';
 
 interface Highlight {
   /** The caption's first half ("POLICE CHASE · NEON MILE"). */
@@ -89,6 +96,10 @@ export const HIGHLIGHTS: Readonly<Record<HighlightId, Highlight>> = {
   shoplift: { caption: 'SHOPLIFTER', kind: 'shoplift', start: 'shoplift', end: 'reset', hours: [9, 20] },
   runaway: { caption: 'RUNAWAY DOG', kind: 'dogBolt', start: 'dogBolt', end: 'callOff', hours: [6, 22] },
   delivery: { caption: 'DINNER RUSH', kind: 'delivery', start: 'delivery', end: 'reset', hours: [11, 22] },
+  march: { caption: 'QUIET PLEASE', kind: 'march', start: 'march', end: 'reset', hours: MARCH_HOURS },
+  roadworks: { caption: 'ROADWORKS', kind: 'roadworks', start: 'roadworks', end: 'reset', hours: WORKS_HOURS },
+  binDay: { caption: 'BIN DAY', kind: 'binDay', start: 'binDay', end: 'reset', hours: BIN_HOURS },
+  parcels: { caption: 'PARCEL RUSH', kind: 'parcels', start: 'parcels', end: 'reset', hours: [9, 19] },
 };
 const IDS = Object.keys(HIGHLIGHTS) as HighlightId[];
 /** A chase is the scooter this share of the time. */

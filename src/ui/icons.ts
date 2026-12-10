@@ -180,6 +180,11 @@ export const ICONS = {
     '<path d="M12 2.5v9.5a4 4 0 1 1-4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' +
       '<path d="M8.5 2.5h7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
   ),
+  /** The bin lorry's tipper: a tipped bin and its rubbish. */
+  tip: svg(
+    '<path d="M3.5 6.5 13 3l2.6 7.2-9.5 3.4z" fill="currentColor"/><path d="M3 5.2l10.4-3.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' +
+      '<circle cx="9" cy="18.5" r="2.3" fill="currentColor"/><circle cx="14.6" cy="19.5" r="1.7" fill="currentColor"/><circle cx="19" cy="17.5" r="2" fill="currentColor"/>',
+  ),
   bug: svg(
     '<ellipse cx="12" cy="14" rx="5" ry="6.2" fill="currentColor"/><circle cx="12" cy="6.6" r="2.6" fill="currentColor"/><path d="M7 11H3.5M7 15H3M7.6 18.8 4.5 21M17 11h3.5M17 15h4M16.4 18.8l3.1 2.2M10.3 4.6 8.6 2.6M13.7 4.6l1.7-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   ),

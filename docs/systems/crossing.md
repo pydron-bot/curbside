@@ -53,7 +53,8 @@ when the record goes `to` northridge).
   thinning as on arriving. In a car or on foot.
 - **Police** never put a roadblock on a linked road (`graphRoadblock.ts`).
 - **Sound**: no title tap on the far side, so the first touch, click or
-  key in play unlocks audio (iOS needs a gesture).
+  key in play unlocks audio (iOS needs a gesture), as after a map picked
+  on the title ([ui.md](ui.md) *The title's map picks*).
 
 ## What crosses (`Handoff`, game/crossing.ts)
 

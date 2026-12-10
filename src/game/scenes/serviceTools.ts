@@ -20,6 +20,12 @@
  *    tows (towPose), the truck held to TOW_TOP_SPEED. Stop with it in the
  *    docks yard to deliver it (serviceMode pays by condition); a press
  *    elsewhere drops it.
+ *  - Tipper (bin lorry, scenes/binDay.ts): a press tips a pile of rubbish
+ *    across the road behind it (Slicks; one every TIP_EVERY s, SLICKS at
+ *    once). A car that hits one at speed loses its grip (main.ts takes the
+ *    pile's grip for the ground's) and slews round; the first of the city's
+ *    drivers to slew on each pile is FLY-TIPPING. The piles lie a while (render/
+ *    streetScenesLook.ts draws them).
  *
  * The guard: the borrowed vehicle (driven, or left standing as the
  * player's last) and the car on its hook are never taken by the city's own
@@ -61,6 +67,7 @@ import {
   type HookLook,
   type ToolKind,
 } from '../../systems/serviceTools';
+import { KICK_SPEED, Slicks, TIP_EVERY, type Slick } from '../../systems/streetScenes';
 import { knockDown, type PedAgent } from '../../systems/crowd';
 import type { ToolWhat } from '../../core/events';
 import { len2 } from '../../core/len';
@@ -79,6 +86,11 @@ const HISS_EVERY = 1.1;
 const FIRE_SIZE = 1.3;
 const WALL_FIRE_SIZE = 1.8;
 const NO_FIRES: readonly { x: number; z: number; alive: boolean }[] = [];
+/** A car hitting a pile fast is slewed round this hard, rad/s (more by chance), and shoved sideways this fast, m/s: its grip gone, it slides on. */
+const SKID_KICK = 2.2;
+const SKID_SHOVE = 1.6;
+/** The pile goes down this far behind the lorry's tail, m. */
+const TIP_BEHIND = 2.2;
 
 export class ServiceTools implements Scene {
   /** Runs on Low Key too. */
@@ -108,6 +120,13 @@ export class ServiceTools implements Scene {
   yard: { x: number; z: number } | null;
   /** Winched up, 0..1. */
   winchUp = 0;
+  // --- Tipper ---
+  /** The rubbish tipped on the road (lies a while after the lorry's left). */
+  readonly slicks = new Slicks();
+  private tipIn = 0;
+  /** The last pile each car was kicked on (once per pile). */
+  private readonly kicked = new WeakMap<Vehicle, Slick>();
+  private readonly tail = { x: 0, z: 0 };
   private rear = false;
   private readonly from: Pose = { x: 0, z: 0, heading: 0 };
   private readonly pose: Pose = { x: 0, z: 0, heading: 0 };
@@ -168,6 +187,7 @@ export class ServiceTools implements Scene {
 
   step(dt: number): void {
     const life = this.life;
+    this.stepSlicks(dt);
     const p = life.d.player;
     const v = p.driving;
     if (v && v !== this.truck) {
@@ -186,18 +206,21 @@ export class ServiceTools implements Scene {
     const driving = v === t && p.alive && !t.damage.wrecked;
     if (this.tool === 'hose') this.hose(t, dt, driving && this.held);
     else if (this.tool === 'chime') this.stepChime(t, dt, driving && pressed);
+    else if (this.tool === 'tip') this.tip(t, dt, driving && pressed);
     else this.stepWinch(t, dt, driving && pressed, driving);
   }
 
   reset(): void {
     this.drop();
+    this.slicks.clear();
+    this.tipIn = 0;
     this.delivered = null;
     this.pressed = this.held = false;
     this.aim = null;
   }
 
   describe(out: LabelSink): void {
-    if (this.truck && this.tool) out.car(this.truck, this.tool === 'hose' ? (this.hosing ? 'YOUR HOSE (on)' : 'YOUR HOSE') : this.tool === 'chime' ? (this.chime.on ? 'YOUR CHIME (on)' : 'YOUR CHIME') : 'YOUR WINCH', 'mission');
+    if (this.truck && this.tool) out.car(this.truck, this.tool === 'hose' ? (this.hosing ? 'YOUR HOSE (on)' : 'YOUR HOSE') : this.tool === 'chime' ? (this.chime.on ? 'YOUR CHIME (on)' : 'YOUR CHIME') : this.tool === 'tip' ? 'YOUR TIPPER' : 'YOUR WINCH', 'mission');
     if (this.hooked) out.car(this.hooked, this.winchUp < 1 ? 'WINCHING' : 'ON YOUR HOOK', 'mission');
     for (const c of this.queue.members) out.ped(c, 'QUEUE (chime)', 'people');
   }
@@ -288,6 +311,58 @@ export class ServiceTools implements Scene {
       }
       vs.vx += dx * HOSE_CAR_SHOVE * dt;
       vs.vz += dz * HOSE_CAR_SHOVE * dt;
+    }
+  }
+
+  // --- Tipper -------------------------------------------------------------------
+
+  /** The grip under (x, z) where there's rubbish, or null (main.ts: the ground's own). */
+  gripAt(x: number, z: number) {
+    return this.slicks.gripAt(x, z);
+  }
+
+  private tip(t: Vehicle, dt: number, pressed: boolean): void {
+    this.tipIn -= dt;
+    if (!pressed) return;
+    const s = t.sim;
+    if (this.tipIn > 0) {
+      this.emit('noTip', s.x, s.z);
+      return;
+    }
+    this.tipIn = TIP_EVERY;
+    const back = (s.body?.reach ?? 4) + TIP_BEHIND;
+    this.tail.x = s.x - Math.sin(s.heading) * back;
+    this.tail.z = s.z - Math.cos(s.heading) * back;
+    this.slicks.drop(this.tail.x, this.tail.z, s.heading);
+    this.emit('tip', this.tail.x, this.tail.z);
+  }
+
+  /** The piles age; a car that hits one fast slews round on it (once a pile); the first of the city's drivers on each pays. */
+  private stepSlicks(dt: number): void {
+    const sl = this.slicks;
+    sl.step(dt);
+    if (sl.count === 0) return;
+    let any = false;
+    for (const q of sl.list) any ||= q.live;
+    if (!any) return;
+    const life = this.life;
+    const p = life.d.player;
+    for (const v of life.d.vehicles) {
+      if (v === p.driving || !v.mesh.root.visible || v.parked || isBike(v.archetype)) continue;
+      const vs = v.sim;
+      const pile = sl.at(vs.x, vs.z);
+      if (!pile || this.kicked.get(v) === pile || vs.vx * vs.vx + vs.vz * vs.vz < KICK_SPEED * KICK_SPEED) continue;
+      this.kicked.set(v, pile);
+      const way = life.d.rand() < 0.5 ? -1 : 1;
+      vs.yawRate += way * (SKID_KICK + life.d.rand());
+      // Across the heading h, one way or the other: ±(cos h, −sin h).
+      vs.vx += Math.cos(vs.heading) * way * SKID_SHOVE;
+      vs.vz -= Math.sin(vs.heading) * way * SKID_SHOVE;
+      if (!pile.paid && (v.ai || v.pursuit)) {
+        pile.paid = true;
+        life.d.award?.('flyTipping');
+        life.d.bus.emit({ type: 'tool', tool: 'tip', what: 'skid', x: vs.x, z: vs.z });
+      }
     }
   }
 

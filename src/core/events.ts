@@ -404,15 +404,28 @@ export type StreetWhat =
   | 'delivery'
   | 'dinnerSpill'
   | 'deliveryTaken'
-  | 'delivered';
+  | 'delivered'
+  // Street scenes (W3-C: scenes/quietMarch.ts, roadCrews.ts, binDay.ts, parcelVans.ts): the march's chant (repeated),
+  // its jeer at the player's horn (and the face-off), scattering from a car; a lane closed by roadworks, its cones
+  // knocked flying; the bin lorry on its round, a bin tipped into it; a parcel left at a door, one nicked off a step.
+  | 'march'
+  | 'jeer'
+  | 'scatter'
+  | 'roadworks'
+  | 'cones'
+  | 'binDay'
+  | 'binTip'
+  | 'parcel'
+  | 'parcelNicked';
 
 /**
  * What a borrowed service vehicle's tool did: the hose on, still going (the
  * pump's hiss, repeated), off, a fire it put out; the chime playing (each
  * jingle), a queue anchored where the van parked, let go; a car winched on,
- * dropped, delivered to the docks yard, or nothing in reach.
+ * dropped, delivered to the docks yard, or nothing in reach; the bin
+ * lorry's rubbish tipped across the road.
  */
-export type ToolWhat = 'hoseOn' | 'spray' | 'hoseOff' | 'fireOut' | 'chime' | 'queue' | 'release' | 'hook' | 'unhook' | 'deliver' | 'noHook';
+export type ToolWhat = 'hoseOn' | 'spray' | 'hoseOff' | 'fireOut' | 'chime' | 'queue' | 'release' | 'hook' | 'unhook' | 'deliver' | 'noHook' | 'tip' | 'noTip' | 'skid';
 
 export type GameEventType = GameEvent['type'];
 export type EventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;

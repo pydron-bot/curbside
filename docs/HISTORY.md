@@ -1055,3 +1055,25 @@ most this.
   8.3 s, heap 60 MB (Low Key 40, 6.1 s, 42 MB; City 49, 8.7 s,
   64–68 MB). The owner: the dark forest floor is fine, AI grip off the
   tarmac equals the player's (same code path), the heap is fine.
+- **0.70.1, the D3D load failure** (2026-12-10), from the owner's "a lot
+  of issues loading the game now" (Chrome on Windows, an RTX 5070 laptop,
+  ANGLE on Direct3D 11; first seen in 0.69.0): shaders failed to link with
+  empty logs and the GL context was lost at boot, every load, on Low Key.
+  0.69.0 had put Northridge's `countryRoad` (with `islandGrass` and
+  `asphaltAt` inside) into every map's paving shader, called from two
+  places, which Direct3D inlines in full. Now it's behind `COUNTRY_ROADS`
+  (maps with country roads only) with one call, and Northridge's ground
+  draws the forest floor and the grass from one place each. The City, Low
+  Key and the forest render pixel for pixel as before.
+- **0.71.0, straight in** (2026-12-10), the owner's answers: MY MAPS on
+  the title from the first play; a map picked on the title or in MY MAPS
+  reloads straight into a run (`curbside.playOnLoad`); OBSERVE's line names
+  the map's place ([ui.md](systems/ui.md) *The title's map picks*). The
+  smoke test's page loads got two minutes: CI's 852×393 job had timed out
+  loading Northridge since 0.69.0 (the deploy runs only the unit tests).
+- **0.72.0, W3-C street scenes** (2026-12-10): a QUIET PLEASE march,
+  roadworks with shuttle lights and cones, bin day with the lorry's TIP as
+  Borrowed Blues' fourth tool, and parcel vans (PORCH PIRATE); City only
+  ([city-scenes.md](systems/city-scenes.md) *Street scenes*; models asked
+  for in [BLENDER_TODO.md](BLENDER_TODO.md) §18). 47–51 calls downtown
+  with a scene, 0.2–0.4 ms of JS.
