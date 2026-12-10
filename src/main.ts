@@ -188,6 +188,7 @@ import { CityLifeLook } from './render/cityLifeLook';
 import { incidentsLook } from './render/incidentsLook';
 import { driversLook } from './render/driversLook';
 import { cityEventsLook } from './render/cityEventsLook';
+import { streetScenesLook } from './render/streetScenesLook';
 import { CityMood } from './game/cityMood';
 import { atmosphereLook } from './render/atmosphereLook';
 import { peopleLook } from './render/peopleLook';
@@ -781,6 +782,7 @@ cityLook.add(new RoadsideLook(cityLife.accidents, cityLife.doubleParking));
 cityLook.add(incidentsLook(cityLife));
 cityLook.add(driversLook(cityLife));
 cityLook.add(cityEventsLook(cityLife));
+cityLook.add(streetScenesLook(cityLife));
 // The city scenes' particles, on the sim's clock.
 frameSystems.add('cityLook', 'sim', (dt, f) => cityLook.update(dt, f.view));
 // Everyone's place, pose and clip each frame (and the player ducking into cars, cheering wins).

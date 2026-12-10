@@ -124,7 +124,7 @@ export type MissionSceneId = Exclude<SceneId, 'rain'>;
 export const MISSION_SCENES: readonly MissionSceneId[] = [
   'ambulance', 'fire', 'tow', 'alarm', 'chaseCar', 'chaseBike', 'chaseFoot', 'race', 'accident', 'doublePark', 'bus', 'iceCream', 'vendors', 'busker', 'fight', 'mugging', 'turf',
   'dogs', 'dogChase', 'cashRun', 'kebab', 'funeral', 'hydrant', 'conga', 'filmShoot', 'roadRage', 'breakdown', 'chat', 'argue', 'jaywalk', 'phoneZombie', 'jogger', 'photo',
-  'shoplift', 'dogWalk', 'dogBolt', 'delivery',
+  'shoplift', 'dogWalk', 'dogBolt', 'delivery', 'march', 'roadworks', 'binDay', 'parcels',
 ];
 
 export interface SceneAction extends Placed {

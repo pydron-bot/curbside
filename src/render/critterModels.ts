@@ -8,19 +8,25 @@ import type { PropModels } from './propModels';
  * program of their own. A model of the same name in props.glb wins
  * (docs/BLENDER_TODO.md has the contract): `dog` standing, `dog_stride`
  * mid-stride (the look swaps the two for a trot), `umbrella` open over
- * someone's head, `dog_lead` a 1 m strap along +Z (stretched hand to collar). Surfaces named `paint` take the instance's tint (the
- * dog's coat, the umbrella's colour).
+ * someone's head, `dog_lead` a 1 m strap along +Z (stretched hand to collar),
+ * `placard` a protest board on a stick held up (origin on the ground under
+ * the hand; the look stretches it into the march's banner). Surfaces named
+ * `paint` take the instance's tint (the dog's coat, the umbrella's colour,
+ * the placard's board).
  */
 export function addCritterModels(models: PropModels): void {
   if (!models.has('dog')) models.add(dog(false), 'dog');
   if (!models.has('dog_stride')) models.add(dog(true), 'dog_stride');
   if (!models.has('umbrella')) models.add(umbrella(), 'umbrella');
   if (!models.has('dog_lead')) models.add(lead(), 'dog_lead');
+  if (!models.has('placard')) models.add(placard(), 'placard');
 }
 
 const coat = new MeshStandardMaterial({ name: 'paint', color: 0xffffff });
 const dark = new MeshStandardMaterial({ name: 'dog_nose', color: 0x141210 });
 const pole = new MeshStandardMaterial({ name: 'umbrella_pole', color: 0x2a2a2e });
+const stick = new MeshStandardMaterial({ name: 'placard_stick', color: 0x8a6a44 });
+const ink = new MeshStandardMaterial({ name: 'placard_ink', color: 0x1b2a4a });
 
 /** A medium dog, +Z forward, feet on the ground; `stride` swings the legs. */
 function dog(stride: boolean): Group {
@@ -72,5 +78,26 @@ function lead(): Group {
   const strap = new Mesh(new BoxGeometry(0.035, 0.035, 1), coat);
   strap.position.set(0, 0, 0.5);
   g.add(strap);
+  return g;
+}
+
+/** A placard: a board on a stick, held up from the hand (~0.95 m) to above the head, its face along ±Z, origin on the ground. */
+function placard(): Group {
+  const g = new Group();
+  const post = new Mesh(new CylinderGeometry(0.018, 0.018, 1.2, 4), stick);
+  post.position.set(0, 1.5, 0);
+  g.add(post);
+  const board = new Mesh(new BoxGeometry(0.66, 0.44, 0.03), coat);
+  board.position.set(0, 2.12, 0);
+  g.add(board);
+  // Two lines of lettering on each face (QUIET PLEASE, as far as anyone can read from up there).
+  for (const [w, y] of [
+    [0.5, 2.2],
+    [0.38, 2.07],
+  ] as const) {
+    const line = new Mesh(new BoxGeometry(w, 0.065, 0.036), ink);
+    line.position.set(0, y, 0);
+    g.add(line);
+  }
   return g;
 }

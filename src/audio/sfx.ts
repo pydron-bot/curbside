@@ -1849,6 +1849,29 @@ export function rant(v: Voice): void {
   }
 }
 
+/** The march's chant (W3-C): QUI-ET, PLEASE! from a handful of throats a little apart, clapped on each beat. */
+export function chant(v: Voice): void {
+  const t = v.t;
+  const beat = 0.3;
+  for (let k = 0; k < 4; k++) {
+    const pitch = rnd(140, 250);
+    const off = rnd(0, 0.035);
+    shoutVowel(v, t + off, 0.17, pitch, 300, 2300, 340, 2150, 0.13);
+    shoutVowel(v, t + beat + off, 0.2, pitch * 0.95, 560, 1750, 470, 1900, 0.13);
+    shoutVowel(v, t + 2.3 * beat + off, 0.42, pitch * 1.05, 290, 2350, 280, 2500, 0.15);
+  }
+  for (const b of [0, 1, 2.3]) noiseHit(v, v.bank.white, t + b * beat, 'bandpass', 1700, 1.1, 0.22, 0.001, 0.02);
+}
+
+/** A crowd's jeer: a few long BOOs sliding down. */
+export function jeer(v: Voice): void {
+  const t = v.t;
+  for (let k = 0; k < 4; k++) {
+    const pitch = rnd(120, 190);
+    shoutVowel(v, t + rnd(0, 0.12), rnd(0.55, 0.8), pitch, 320, 820, 300, 700, 0.14);
+  }
+}
+
 /** A flat hand on a car's bonnet: a hollow sheet-metal thud. */
 export function bonnetSlap(v: Voice): void {
   const t = v.t;
