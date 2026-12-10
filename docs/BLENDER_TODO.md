@@ -1531,3 +1531,38 @@ All in forest.glb.
 - **Stroke lettering** is now a helper in forest.py (`word()`, a small
   stroke font), ready for NORTHRIDGE, WELCOME TO NORTHRIDGE and CHAINSAW
   ART.
+
+**Priority 5, kerbside (2026-12-10): done.** In forest.glb, all `street`.
+
+| root | tris | budget |
+|---|---|---|
+| `delineator` | 12 | 12 |
+| `split_rail_fence` | 22 | 30 |
+| `guard_rail` | 32 | 40 |
+| `mailbox_rural` | 36 | 40 |
+| `mailbox_row` | 94 | 100 |
+| `deer_sign` | 30 | 40 |
+| `wood_sign` | 36 | 40 |
+| `log_pile` | 46 | 50 |
+| `bear_bin` | 28 | 40 |
+| `picnic_table` | 38 | 40 |
+| `tent` | 24 | 40 |
+| `campfire` | 37 | 40 |
+| `outhouse` | 28 | 40 |
+| `chainsaw_bear` | 71 | 80 |
+
+- **Fences and rails tile along X** with a post at one end only, like
+  `chainlink_fence`: `split_rail_fence` every 3 m (post at −X),
+  `guard_rail` every 4 m (posts at X −1.9 and +0.1, the galvanised beam on
+  the road side). Put one extra post at a run's +X end.
+- **Paint:** `mailbox_rural` and `mailbox_row` boxes (tint each box, or the
+  row as one), the `tent`'s fly. The mailbox flags are `flag_red`, up.
+- **Lit:** `campfire` has `fire_glow` embers and a small flame cone (the
+  code's flicker); `check_assets.py` requires it. `delineator`'s reflector
+  is `hazard`.
+- **Signs:** `deer_sign`'s board is leant back 55° on a 1.75 m post (a
+  leaping deer in `sign_black` strokes); `wood_sign`'s board is leant back
+  40°, with two pale `sign_letter` bands standing in for the routed text
+  (the budget doesn't allow real lettering).
+- `log_pile`'s road face (+Z) is a wall of pale log ends; `outhouse` has its
+  door and a crescent moon at +Z under a rusty tin roof.

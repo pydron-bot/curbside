@@ -88,6 +88,10 @@ NORTHRIDGE = {
     # 17.6 the junkyard
     "car_stack": 120, "car_wreck": 150, "car_crusher": 200, "scrap_pile": 120, "chainlink_fence": 30,
     "yard_gate": 120,
+    # 17.7 kerbside
+    "delineator": 12, "split_rail_fence": 30, "guard_rail": 40, "mailbox_rural": 40, "mailbox_row": 100,
+    "deer_sign": 40, "wood_sign": 40, "log_pile": 50, "bear_bin": 40, "picnic_table": 40, "tent": 40,
+    "campfire": 40, "outhouse": 40, "chainsaw_bear": 80,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)
@@ -105,6 +109,7 @@ REQUIRED_MATERIALS = {
     "buoy": {"lamp_glow"},
     "pier_lamp": {"lamp_glow"},
 }
+REQUIRED_MATERIALS["campfire"] = {"fire_glow"}
 # Northridge's animals: a tinted coat and eyes that shine in headlights.
 for _a in ("deer", "deer_stride", "deer_graze", "buck", "buck_stride", "buck_graze"):
     REQUIRED_MATERIALS[_a] = {"paint", "eye_glow"}

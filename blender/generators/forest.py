@@ -79,6 +79,16 @@ def mats():
         "chainlink": material("chainlink", (130, 134, 136), 0.7),
         "sign_wood": material("sign_wood", (142, 102, 66), 0.9),
         "sign_letter": material("sign_letter", (238, 232, 214), 0.7),
+        # Kerbside.
+        "post_white": material("post_white", (232, 232, 228), 0.6),
+        "weathered": material("weathered_wood", (148, 142, 130), 0.95),
+        "flag_red": material("flag_red", (214, 44, 36), 0.6),
+        "sign_yellow": material("sign_yellow", (246, 204, 40), 0.5),
+        "sign_black": material("sign_black", (20, 20, 20), 0.6),
+        "bin_brown": material("bin_brown", (96, 72, 52), 0.6),
+        "tin_rust": material("tin_rust", (128, 80, 52), 0.7),
+        "carved_wood": material("carved_wood", (172, 122, 78), 0.9),
+        "fire_glow": material("fire_glow", (255, 140, 40), 0.5),
     }
 
 
@@ -966,6 +976,227 @@ def yard_gate(m):
     return [mb.done()]
 
 
+# ---------------------------------------------------------------- 17.7 kerbside
+# Along the gravel and dirt roads: front faces the road (game +Z, Blender -Y) unless said.
+
+def delineator(m):
+    mb = Mesh("delineator_mesh")
+    bx(mb, (0.1, 0.1, 1.2), (0, 0, 0.6), m["post_white"])
+    quad(mb, (-0.04, -0.051, 0.95), (0.04, -0.051, 0.95), (0.04, -0.051, 1.12), (-0.04, -0.051, 1.12), m["hazard"])
+    return [mb.done()]
+
+
+def split_rail_fence(m):
+    # 3 m along X: a post at -X (the next section's closes +X), two weathered rails.
+    mb = Mesh("split_rail_fence_mesh")
+    bx(mb, (0.14, 0.14, 1.2), (-1.5, 0, 0.6), m["weathered"])
+    limb(mb, -1.5, 0, 1.0, 1.5, 0, 0.95, 0.1, m["weathered"])
+    limb(mb, -1.5, 0, 0.5, 1.5, 0, 0.55, 0.1, m["weathered"])
+    return [mb.done()]
+
+
+def guard_rail(m):
+    # 4 m of galvanised W-beam on its road side (-Y), posts at X -2 and 0 (next section's post closes +X).
+    mb = Mesh("guard_rail_mesh")
+    bx(mb, (4.0, 0.08, 0.32), (0, -0.08, 0.6), m["steel_light"])
+    quad(mb, (-2.0, -0.121, 0.58), (2.0, -0.121, 0.58), (2.0, -0.121, 0.62), (-2.0, -0.121, 0.62), m["steel"])
+    for x in (-1.9, 0.1):
+        bx(mb, (0.15, 0.15, 0.72), (x, 0.06, 0.36), m["weathered"])
+    return [mb.done()]
+
+
+MAILBOX = [(-0.13, 0.0), (0.13, 0.0), (0.13, 0.12), (0.09, 0.21), (0.0, 0.25), (-0.09, 0.21), (-0.13, 0.12)]
+
+
+def mailbox_box(mb, x, z, mat, back=True, depth=0.5):
+    """A round-topped rural mailbox along Y (its door at -Y, the road): no bottom."""
+    front = [mb.v((x + px, -depth / 2, z + pz)) for px, pz in MAILBOX]
+    rear = [mb.v((x + px, depth / 2, z + pz)) for px, pz in MAILBOX]
+    n = len(MAILBOX)
+    for i in range(1, n):  # skip the bottom edge (i = 0)
+        j = (i + 1) % n
+        mb.face((front[i], rear[i], rear[j], front[j]), mat)
+    mb.face(front, mat)
+    if back:
+        mb.face(rear[::-1], mat)
+
+
+def mailbox_rural(m):
+    mb = Mesh("mailbox_rural_mesh")
+    bx(mb, (0.1, 0.1, 1.0), (0, 0, 0.5), m["weathered"])
+    mailbox_box(mb, 0, 1.0, m["paint"])
+    quad(mb, (0.135, 0.05, 1.12), (0.135, 0.17, 1.12), (0.135, 0.17, 1.38), (0.135, 0.1, 1.38), m["flag_red"],
+         both=True)
+    return [mb.done()]
+
+
+def mailbox_row(m):
+    # Four boxes on a plank between two posts, where a dirt road meets the highway.
+    mb = Mesh("mailbox_row_mesh")
+    for x in (-0.8, 0.8):
+        limb(mb, x, 0, 0.0, x, 0, 0.98, 0.05, m["weathered"])
+    bx(mb, (1.8, 0.55, 0.05), (0, 0, 0.975), m["weathered"])
+    for i, x in enumerate((-0.66, -0.22, 0.22, 0.66)):
+        mailbox_box(mb, x, 1.0, m["paint"], back=False)
+    quad(mb, (0.355, 0.05, 1.12), (0.355, 0.17, 1.12), (0.355, 0.17, 1.38), (0.355, 0.1, 1.38), m["flag_red"],
+         both=True)
+    return [mb.done()]
+
+
+def leant_board(lean_deg, z0):
+    """Right and up vectors (and a point maker) for a board leant back lean_deg about X at height z0."""
+    a = math.radians(lean_deg)
+    up = (0.0, math.sin(a), math.cos(a))
+
+    def at(x, v, out=0.0):  # v up the board's face, out towards the road
+        return (x, up[1] * v - out * math.cos(a), z0 + up[2] * v + out * math.sin(a))
+    return up, at
+
+
+def deer_sign(m):
+    # A yellow diamond, a leaping deer in black strokes; the board leant back 55 deg (as stop_sign).
+    mb = Mesh("deer_sign_mesh")
+    limb(mb, 0, 0.0, 0.0, 0, 0.0, 1.75, 0.04, m["steel"])
+    up, at = leant_board(55, 1.75)
+    r = 0.45
+    quad(mb, at(0, -r), at(r, 0), at(0, r), at(-r, 0), m["sign_yellow"])
+    quad(mb, at(0, -r, -0.01), at(-r, 0, -0.01), at(0, r, -0.01), at(r, 0, -0.01), m["steel"])
+    from mathutils import Vector
+    base = Vector(at(0, 0, 0.005))
+    U = Vector(up)
+    R = Vector((1, 0, 0))
+    N = R.cross(U)
+    # Leaping deer facing +X, in sign-local (x, v) metres.
+    strokes = [((-0.18, 0.0), (0.1, 0.04)),                                  # body
+               ((0.1, 0.04), (0.17, 0.15)), ((0.15, 0.15), (0.25, 0.12)),      # neck, head
+               ((0.16, 0.16), (0.12, 0.27)), ((0.17, 0.16), (0.22, 0.26)),     # antlers
+               ((0.08, 0.03), (0.24, -0.06)), ((0.06, 0.02), (0.2, -0.13)),    # forelegs reaching
+               ((-0.16, 0.0), (-0.3, -0.08)), ((-0.14, -0.01), (-0.26, -0.15)),  # hind legs pushing
+               ((-0.18, 0.01), (-0.22, 0.07))]                                 # tail
+    t = 0.04
+    for (x0, v0), (x1, v1) in strokes:
+        p, q = Vector((x0, v0)) * 0.95, Vector((x1, v1)) * 0.95
+        d = (q - p).normalized()
+        n = Vector((-d.y, d.x)) * t / 2
+        p, q = p - d * t / 2, q + d * t / 2
+        quad(mb, *(base + R * c.x + U * c.y + N * 0.002 for c in (p - n, q - n, q + n, p + n)), m["sign_black"])
+    return [mb.done()]
+
+
+def wood_sign(m):
+    # A routed board on two posts (trailheads, the campground), the board leant back 40 deg.
+    mb = Mesh("wood_sign_mesh")
+    for x in (-0.85, 0.85):
+        bx(mb, (0.12, 0.12, 1.5), (x, 0.06, 0.75), m["weathered"])
+    bx(mb, (1.95, 0.07, 0.6), (0, 0, 1.4), m["sign_wood"], rot=(-40, 0, 0), bottom=True)
+    # The routed lettering's light inlay as two bands across the face.
+    up, at = leant_board(40, 1.4)
+    for v in (0.09, -0.09):
+        quad(mb, at(-0.75, v - 0.035, 0.04), at(0.75, v - 0.035, 0.04), at(0.75, v + 0.035, 0.04),
+             at(-0.75, v + 0.035, 0.04), m["sign_letter"])
+    return [mb.done()]
+
+
+def log_pile(m):
+    # Firewood stacked 2.4 x 0.8 x 1.2: bark top and sides, the road face a wall of pale log ends.
+    mb = Mesh("log_pile_mesh")
+    bx(mb, (2.4, 0.8, 1.15), (0, 0, 0.575), m["bark"], skip=("-y",))
+    quad(mb, (-1.2, -0.4, 0), (1.2, -0.4, 0), (1.2, -0.4, 1.15), (-1.2, -0.4, 1.15), m["bark"])
+    for row in range(3):
+        for col in range(6):
+            cx = -1.0 + col * 0.4 + (0.2 if row % 2 else 0.0) * (1 if col < 5 else 0)
+            cz = 0.2 + row * 0.38
+            r = 0.16
+            quad(mb, (cx, -0.405, cz - r), (cx + r, -0.405, cz), (cx, -0.405, cz + r), (cx - r, -0.405, cz),
+                 m["wood_end"])
+    return [mb.done()]
+
+
+def bear_bin(m):
+    # A brown steel bear-proof bin: the box, a sloped lid with a latch bar.
+    mb = Mesh("bear_bin_mesh")
+    bx(mb, (1.2, 0.8, 1.0), (0, 0, 0.5), m["bin_brown"])
+    bx(mb, (1.24, 0.86, 0.12), (0, 0, 1.08), m["bin_brown"], rot=(-6, 0, 0), bottom=True)
+    limb(mb, -0.35, -0.44, 0.9, 0.35, -0.44, 0.9, 0.025, m["steel_light"])
+    return [mb.done()]
+
+
+def picnic_table(m):
+    mb = Mesh("picnic_table_mesh")
+    w = m["weathered"]
+    bx(mb, (1.8, 0.75, 0.06), (0, 0, 0.77), w)
+    for y in (-0.62, 0.62):
+        bx(mb, (1.8, 0.28, 0.05), (0, y, 0.45), w)
+    for x in (-0.7, 0.7):  # the A-frame ends as plates
+        quad(mb, (x, -0.75, 0.0), (x, 0.75, 0.0), (x, 0.2, 0.74), (x, -0.2, 0.74), w, both=True)
+    return [mb.done()]
+
+
+def tent(m):
+    # A dome tent, fly in paint, a dark door at the front (game +Z).
+    rnd = random.Random(1771)
+    mb = Mesh("tent_mesh")
+    pts = []
+    for i in range(8):
+        a = 2 * math.pi * i / 8 + math.pi / 8
+        pts.append((1.1 * math.cos(a), 1.2 * math.sin(a), 0.0))
+    for i in range(4):
+        a = 2 * math.pi * i / 4
+        pts.append((0.7 * math.cos(a), 0.75 * math.sin(a), 1.05))
+    pts.append((0, 0, 1.4))
+    add_hull(mb, pts, m["paint"])
+    bmesh.ops.delete(mb.bm, geom=[f for f in mb.bm.faces if f.normal.z < -0.5], context="FACES")
+    quad(mb, (-0.35, -1.13, 0.02), (0.35, -1.13, 0.02), (0.2, -0.83, 0.85), (-0.2, -0.83, 0.85), m["window_dark"])
+    return [mb.done()]
+
+
+def campfire(m):
+    # A ring of stones, two crossed logs, glowing embers in the middle.
+    rnd = random.Random(1772)
+    mb = Mesh("campfire_mesh")
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        cx, cy = 0.58 * math.cos(a), 0.58 * math.sin(a)
+        cap(mb, ring(mb, cx, cy, 0.0, [0.14 * rnd.uniform(0.85, 1.1)] * 3, a), (cx, cy, 0.17), m["granite_light"])
+    limb(mb, -0.4, -0.25, 0.07, 0.4, 0.25, 0.2, 0.07, m["bark"])
+    limb(mb, -0.35, 0.3, 0.2, 0.35, -0.3, 0.07, 0.07, m["bark"])
+    cap(mb, ring(mb, 0, 0, 0.02, [0.32] * 4, 0.4), (0, 0, 0.08), m["fire_glow"])
+    cap(mb, ring(mb, 0, 0, 0.1, [0.12] * 3, 0.0), (0, 0, 0.45), m["fire_glow"])
+    return [mb.done()]
+
+
+def outhouse(m):
+    # A board shack, a sloped roof, a crescent moon cut in the door (game +Z).
+    mb = Mesh("outhouse_mesh")
+    bx(mb, (1.2, 1.2, 2.2), (0, 0, 1.1), m["weathered"])
+    bx(mb, (1.4, 1.45, 0.08), (0, 0, 2.3), m["tin_rust"], rot=(-12, 0, 0), bottom=True)
+    quad(mb, (-0.35, -0.605, 0.05), (0.35, -0.605, 0.05), (0.35, -0.605, 1.9), (-0.35, -0.605, 1.9), m["sign_wood"])
+    c = (0.0, -0.61, 1.65)
+    pts = [(c[0] + 0.15 * math.cos(a), c[1], c[2] + 0.15 * math.sin(a)) for a in (1.9, 3.14, 4.4)]
+    inner = [(c[0] - 0.05 + 0.1 * math.cos(a), c[1], c[2] + 0.1 * math.sin(a)) for a in (1.9, 3.14, 4.4)]
+    quad(mb, pts[0], inner[0], inner[1], pts[1], m["window_dark"], both=True)
+    quad(mb, pts[1], inner[1], inner[2], pts[2], m["window_dark"], both=True)
+    return [mb.done()]
+
+
+def chainsaw_bear(m):
+    # A carved wooden bear standing on a stump, chunky so it reads at 20 m.
+    mb = Mesh("chainsaw_bear_mesh")
+    loops = [ring(mb, 0, 0, 0.0, [0.4] * 6, 0.3), ring(mb, 0, 0, 0.45, [0.34] * 6, 0.3)]
+    band(mb, loops[0], loops[1], m["bark"])
+    mb.face(loops[1], m["wood_end"])
+    wood = m["carved_wood"]
+    add_hull(mb, [(x, y, z) for x in (-0.2, 0.2) for y in (-0.13, 0.15) for z in (0.47, 1.15)]
+             + [(0, -0.2, 0.85), (0, 0.2, 0.8)], wood)
+    add_hull(mb, [(x, y, z) for x in (-0.15, 0.15) for y in (-0.12, 0.1) for z in (1.15, 1.42)]
+             + [(0, -0.3, 1.25), (0, -0.28, 1.32)], wood)
+    for s in (-1, 1):
+        add_hull(mb, [(s * 0.1, -0.02, 1.4), (s * 0.18, 0.0, 1.4), (s * 0.15, -0.01, 1.52), (s * 0.14, 0.04, 1.42)], wood)
+        limb(mb, s * 0.2, -0.02, 1.05, s * 0.18, -0.25, 0.85, 0.06, wood)
+    cap(mb, ring(mb, 0, -0.29, 1.28, [0.035] * 3, 0.0), (0, -0.33, 1.28), m["animal_dark"])
+    return [mb.done()]
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
@@ -978,6 +1209,10 @@ MODELS = {
     "buck_graze": deer_pose("graze", True),
     "car_stack": car_stack, "car_wreck": car_wreck, "car_crusher": car_crusher, "scrap_pile": scrap_pile,
     "chainlink_fence": chainlink_fence, "yard_gate": yard_gate,
+    "delineator": delineator, "split_rail_fence": split_rail_fence, "guard_rail": guard_rail,
+    "mailbox_rural": mailbox_rural, "mailbox_row": mailbox_row, "deer_sign": deer_sign, "wood_sign": wood_sign,
+    "log_pile": log_pile, "bear_bin": bear_bin, "picnic_table": picnic_table, "tent": tent, "campfire": campfire,
+    "outhouse": outhouse, "chainsaw_bear": chainsaw_bear,
 }
 
 
