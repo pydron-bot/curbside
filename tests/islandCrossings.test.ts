@@ -271,7 +271,7 @@ function soak(g: RoadGraph, signals: GraphSignals | null, seed: number, secs = 9
     for (const p of peds) obstacles.push({ x: p.s.x, z: p.s.z, halfWidth: pedObstacleWidth(p) });
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
-      stepVehicle(c.car, hooks.drive(c.ai, c.car, obstacles, c.rand, DT), VEHICLE_SPECS.sedan, DT);
+      stepVehicle(c.car, hooks.drive(c.ai, c.car, obstacles, c.rand, DT, false), VEHICLE_SPECS.sedan, DT);
       const out = Math.hypot(c.car.x, c.car.z) > 60 && c.car.vx * c.car.x + c.car.vz * c.car.z > 0;
       if (out || c.ai.stalled > 20) {
         const fresh = newCar(carSeed++);

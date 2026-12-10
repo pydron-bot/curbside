@@ -91,7 +91,7 @@ describe('air horn: people', () => {
 describe('air horn: drivers', () => {
   theCity();
 
-  it('brake hard and sit stalled', () => {
+  it('brake hard, sit stalled, then honk back', () => {
     const rand = random(4);
     const car = createVehicleState(0, 0, 0);
     car.vz = 10; // heading +Z at 10 m/s
@@ -102,8 +102,13 @@ describe('air horn: drivers', () => {
     expect(Math.abs(ai.swerve)).toBeLessThanOrEqual(0.6);
     const c = driveAi(ai, car, [], rand, 1 / 60);
     expect(c.throttle).toBe(-1);
-    for (let t = 0; t < HORN_STALL[1] + 0.1; t += 1 / 60) driveAi(ai, car, [], rand, 1 / 60);
+    let honked = false;
+    for (let t = 0; t < HORN_STALL[1] + 0.1; t += 1 / 60) {
+      driveAi(ai, car, [], rand, 1 / 60);
+      if (ai.honk > 0) honked = true;
+    }
     expect(ai.startled).toBeLessThanOrEqual(0);
+    expect(honked).toBe(true);
   });
 
   it('not one chasing you in a rage', () => {

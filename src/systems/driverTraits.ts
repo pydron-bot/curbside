@@ -1,10 +1,11 @@
 /**
  * Who's behind the wheel: every traffic driver rolls a trait when it joins
- * the street (game/population.ts), and driveAi reads its tuning when asked
- * to (ordinary traffic through heat.drive; a scene's, a chase's, the
- * police's or anyone urgent, panicking or raging drives as before). Most
- * are ordinary; the rest are speeders, Sunday drivers, hotheads and people
- * on their phones. Pure: tested in tests/driverTraits.test.ts.
+ * the street (game/population.ts), and the lane driver (systems/laneDriver.ts)
+ * reads its tuning when asked to (ordinary traffic through heat.drive; a
+ * scene's, a chase's, the police's or anyone urgent, panicking or raging
+ * drives as a normal driver). Most are ordinary; the rest are speeders,
+ * Sunday drivers, hotheads and people on their phones. Pure: tested in
+ * tests/driverTraits.test.ts.
  */
 
 export type DriverTrait = 'normal' | 'speeder' | 'cautious' | 'hothead' | 'distracted';
@@ -65,6 +66,12 @@ export function rollTrait(r: number): DriverTrait {
     if (r < acc) return t;
   }
   return 'normal';
+}
+
+/** A beat before pulling off for `trait`, from a roll `r` in [0, 1), s (0 for most). */
+export function reactDelay(trait: DriverTrait, r: number): number {
+  const [lo, hi] = TRAITS[trait].react;
+  return lo + r * (hi - lo);
 }
 
 /** Who'd start a row on the road: a hothead first, then a speeder; anyone else only now and then (scenes/roadRage.ts). */

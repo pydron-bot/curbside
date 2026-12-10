@@ -97,7 +97,8 @@ export interface AiDriver {
 export interface LaneHooks {
   /** A driver and where to put its car, on a road near (x, z), going as near `heading`'s way as it allows; null if none suits. */
   spawn(x: number, z: number, rand: () => number, heading?: number): { driver: AiDriver; x: number; z: number; heading: number } | null;
-  drive(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number): VehicleControls;
+  /** `traits`: drive the way its driver is (systems/driverTraits.ts), as ordinary traffic does. */
+  drive(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number, traits: boolean): VehicleControls;
   reroute(ai: AiDriver, car: VehicleState, rand: () => number): void;
   /** Take the turns that lead toward (x, z) from now on (a pursuit following the roads); `y`: the floor it's on (a deck's). */
   aimAt(ai: AiDriver, x: number, z: number, y?: number): void;
@@ -247,10 +248,13 @@ export function driverFor(car: VehicleState, rand: () => number): AiDriver {
 /**
  * Advance the driver along its lanes (systems/laneDriver.ts) and return
  * controls for this step. The returned object is reused: pass it to
- * stepVehicle before calling again.
+ * stepVehicle before calling again. `traits`: drive the way its trait says
+ * (ordinary traffic, through heat.drive); a scene's, a chase's or the
+ * police's road drives as a normal driver. Panic, rage and an urgent call
+ * override the trait anyway.
  */
-export function driveAi(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number): VehicleControls {
-  return laneHooks!.drive(ai, car, obstacles, rand, dt);
+export function driveAi(ai: AiDriver, car: VehicleState, obstacles: Obstacle[], rand: () => number, dt: number, traits = false): VehicleControls {
+  return laneHooks!.drive(ai, car, obstacles, rand, dt, traits);
 }
 
 /** Wedged somewhere it can't drive out of: better recycled (when nobody's looking). */

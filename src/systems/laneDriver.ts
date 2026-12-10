@@ -11,15 +11,20 @@
  * off the road it picks up the nearest lane. The same VehicleControls a
  * player would make, so it drives with the same physics.
  *
+ * Ordinary traffic drives the way its driver is (systems/driverTraits.ts:
+ * pace, gap, ambers, braking, a late start, honks, a wander, overtaking);
+ * scenes, chases and the police drive as a normal driver.
+ *
  * Pure (no three.js). `laneHooks` plugs it into systems/traffic.ts, so
  * everything that drives, spawns or reroutes a driver there (Population's
  * traffic, police placement, scenes) uses the graph on this map.
  */
 import { CAR_BODY, forwardSpeed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import { laneBack, laneEdge, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
-import type { GraphSignals } from '../world/graphSignals';
+import type { GraphSignals, Light } from '../world/graphSignals';
 import { crossingBusy, crossingNearBack, stopLineBack } from '../world/crosswalks';
 import { len2 } from '../core/len';
+import { TRAITS, reactDelay } from './driverTraits';
 import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, lastBlocker, offLevel, stripClear, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
 
 export interface LaneRoute {
@@ -59,6 +64,8 @@ export interface LaneRoute {
   changeIn: number;
   /** The lane it last came to a full stop at a stop sign on (−1: none), so it then goes. */
   stopped: number;
+  /** Passing a slow car on the move at its own pace (a speeder), not crawling round something stopped. */
+  passFast: boolean;
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
@@ -107,7 +114,26 @@ const LOST_DISTANCE = 14;
 const STUCK_SECONDS = 1.5;
 const REVERSE_SECONDS = 1;
 const PANIC_SPEED = 3;
-const HONK_PLAYER = 1.5;
+/** Someone on their phone wanders across the lane at this rate, rad/s. */
+const WANDER_RATE = 0.7;
+/** Sat still at a green this close to the junction, the car ahead is a dawdler (a honk), m. */
+const DAWDLE_NEAR = 22;
+/** Held under this share of its pace behind a slower car: slowed (the impatient honk). */
+const SLOWED_SHARE = 0.75;
+/** Stopping for a light this far off or nearer it's queued: none of the impatient honks, m. */
+const SIGNAL_QUEUE = 70;
+/**
+ * A speeder passes a car on the move mid-block on a one-lane road: one
+ * going under FAST_SLOWER of its pace within FAST_GAP m, with the road to
+ * get FAST_PAST m beyond it and FAST_ROOM m more before the junction (and
+ * never with under FAST_MIN m left), the oncoming lane empty FAST_CLEAR m.
+ */
+const FAST_SLOWER = 0.6;
+const FAST_GAP = 18;
+const FAST_PAST = 3;
+const FAST_ROOM = 8;
+const FAST_MIN = 35;
+const FAST_CLEAR = 60;
 /**
  * Lane changes (two lanes each way): stuck behind something going under
  * this share of its pace, within CHANGE_GAP m, it moves over if the other
@@ -150,7 +176,7 @@ const AIM_SLACK = 4;
 const NO_RAND = (): number => 0.5;
 
 export function newRoute(): LaneRoute {
-  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0, pass: 0, passWant: 0, passUntil: 0, changeIn: 0, stopped: -1 };
+  return { lane: 0, next: 0, turning: false, s: 0, u: 0, turnLen: 0, k: 0, odo: 0, deadEnd: false, about: 0, aboutSide: 1, aboutT: 0, goal: -1, goalEdge: -1, goalS: 0, pass: 0, passWant: 0, passUntil: 0, changeIn: 0, stopped: -1, passFast: false };
 }
 
 /** Lane `k`'s offset on `lane`'s road, clamped to the lanes it has; `shift` more toward the kerb, staying on the road. */
@@ -298,10 +324,10 @@ export function routeAhead(g: RoadGraph, r: LaneRoute, ahead: number, out: Pose,
   return g.lanePose(r.next, s, offsetOf(g, r.next, r.k, shift), out);
 }
 
-/** The speed for the turn from `from` into `to`: straight on near cruising, corners at TURN_SPEED. */
-function turnSpeed(g: RoadGraph, from: number, to: number, cruise: number): number {
+/** The speed for the turn from `from` into `to`: straight on near cruising, corners at TURN_SPEED (× `corner`: the driver's). */
+function turnSpeed(g: RoadGraph, from: number, to: number, cruise: number, corner: number): number {
   const kind = g.turnKind(from, to);
-  return kind === 'straight' ? cruise * 0.85 : kind === 'uturn' ? 3 : TURN_SPEED;
+  return kind === 'straight' ? cruise * 0.85 : kind === 'uturn' ? 3 : TURN_SPEED * corner;
 }
 
 /** Fastest it can take the bend in the next BEND_LOOK m, m/s. */
@@ -411,7 +437,16 @@ function turnAround(g: RoadGraph, r: LaneRoute, car: VehicleState, vF: number, r
   return controls;
 }
 
-/** One step of a lane driver: the controls (reused: use them before the next call). */
+function honk(ai: AiDriver, duration: number, cooldown: number): void {
+  ai.honk = duration;
+  ai.hornCooldown = cooldown;
+}
+
+/**
+ * One step of a lane driver: the controls (reused: use them before the next
+ * call). `traits`: drive the way its driver is (ordinary traffic), unless
+ * panicking, raging or urgent.
+ */
 export function driveLanes(
   g: RoadGraph,
   signals: GraphSignals | null,
@@ -420,6 +455,7 @@ export function driveLanes(
   obstacles: Obstacle[],
   rand: () => number,
   dt: number,
+  traits = false,
 ): VehicleControls {
   let r = ai.lanes;
   if (!r) {
@@ -434,10 +470,14 @@ export function driveLanes(
     ai.moodTimer -= dt;
     if (ai.moodTimer <= 0) ai.mood = 'calm';
   }
+  const own = traits && ai.mood === 'calm' && !ai.urgent;
+  const tune = TRAITS[own ? ai.trait : 'normal'];
   const vF = forwardSpeed(car);
   const off = trackRoute(g, r, car.x, car.z, rand);
   if (off > LOST_DISTANCE) routeFrom(g, car.x, car.z, car.heading, rand, r, 40, car.floor);
   indicate(g, r, car);
+  // Into the junction: a light it ran is behind it.
+  if (r.turning) ai.runLight = false;
 
   // Steer for a point ahead along the route (over toward the kerb while a siren gets by,
   // out into the oncoming lane while overtaking).
@@ -452,6 +492,11 @@ export function driveLanes(
   if (passShift !== 0) {
     Q.x += -Q.tz * passShift;
     Q.z += Q.tx * passShift;
+  } else if (tune.drift > 0 && !r.turning && !yielding) {
+    // Someone on their phone wanders either side of the line.
+    const d = tune.drift * Math.sin((ai.wander += dt * WANDER_RATE));
+    Q.x += -Q.tz * d;
+    Q.z += Q.tx * d;
   }
   const aim = wrapAngle(Math.atan2(Q.x - car.x, Q.z - car.z) - car.heading);
   const steer = Math.max(-1, Math.min(1, -aim * 2.5));
@@ -465,7 +510,8 @@ export function driveLanes(
     return controls;
   }
   if (ai.startled > 0) {
-    ai.startled -= dt;
+    // Air-horned: stamp on the brake (swerving if they jerked the wheel), sit stalled, then a honk back.
+    if ((ai.startled -= dt) <= 0) honk(ai, 0.5, 2);
     return speedTo(0, vF, Math.max(-1, Math.min(1, steer + ai.swerve)));
   }
 
@@ -485,9 +531,14 @@ export function driveLanes(
 
   const panic = ai.mood === 'panic';
   let givingWay = false;
-  let want = ai.cruise + (panic ? PANIC_SPEED : 0);
-  want = Math.min(want, bendSpeed(g, r, car.x, car.z, car.heading));
+  /** Stopping for a light not far off (or giving way): a queue, not a dawdler or a slowcoach. */
+  let queued = false;
+  let light: Light | null = null;
+  const cruise = ai.cruise * tune.cruise;
+  let want = cruise + (panic ? PANIC_SPEED : 0);
+  want = Math.min(want, bendSpeed(g, r, car.x, car.z, car.heading) * tune.turn);
   if (yielding) want = Math.min(want, YIELD_SPEED);
+  if (panic && ai.hornCooldown <= 0) honk(ai, 0.2 + rand() * 0.25, 0.8 + rand());
 
   if (!r.turning) {
     const toEnd = g.laneEnd(r.lane) - r.s;
@@ -495,13 +546,20 @@ export function driveLanes(
       // A barrier ahead: stop with the nose short of it, then turn round (below).
       want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, toEnd - reachOf(car) - END_CLEAR)));
     } else {
-      want = Math.min(want, Math.sqrt(turnSpeed(g, r.lane, r.next, ai.cruise) ** 2 + 2 * PLAN_DECEL * toEnd));
-      const light = panic || ai.urgent ? null : signals?.light(r.lane) ?? null;
+      want = Math.min(want, Math.sqrt(turnSpeed(g, r.lane, r.next, cruise, tune.turn) ** 2 + 2 * PLAN_DECEL * toEnd));
+      light = panic || ai.urgent ? null : signals?.light(r.lane) ?? null;
+      if (light === null || light === 'green') ai.runLight = false;
+      // Committed to an amber it turned red on: over the line it goes (the all-red has it covered).
+      else if (light === 'red' && ai.runLight && own) light = 'amber';
       const stopIn = toEnd - stopLineBack(g, r.lane) - STOP_BEHIND_LINE;
-      if (light === 'red' || (light === 'amber' && vF * vF <= 2 * 7 * stopIn)) {
-        // Stop at the line (on an amber only if there's room to).
-        if (stopIn > -1.5) want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
-      } else if (light === null && !panic && !ai.urgent && stopIn < 10 && stopIn > -1.5) {
+      if (light === 'red' || (light === 'amber' && vF * vF <= 2 * tune.amber * stopIn)) {
+        // Stop at the line (on an amber only if there's room to, by the driver's own reckoning), braking the driver's way.
+        if (stopIn > -1.5) {
+          want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * tune.ease * Math.max(0, stopIn)));
+          queued = stopIn < SIGNAL_QUEUE;
+        }
+      } else if (light === 'amber' && own && stopIn > -1.5) ai.runLight = true;
+      else if (light === null && !panic && !ai.urgent && stopIn < 10 && stopIn > -1.5) {
         if (g.nodes[g.laneTo(r.lane)].stop && !g.edges[laneEdge(r.lane)].major && r.stopped !== r.lane) {
           // Stop signs off a minor road: up to the line and a full stop, then give way as at any junction.
           want = Math.min(want, Math.sqrt(2 * PLAN_DECEL * Math.max(0, stopIn)));
@@ -540,6 +598,7 @@ export function driveLanes(
   // The car ahead (or the player, or someone on foot). Overtaking: whatever's
   // in the lane it's heading for, and straight ahead too (the one it's getting
   // round, while it's still in front), let close in.
+  if (givingWay) queued = true;
   const lightHeld = want;
   let gap = clearDistance(car, obstacles, 0);
   const blocker = lastBlocker();
@@ -547,32 +606,66 @@ export function driveLanes(
   // Behind something standing still mid-block: further back, room to pull out round it.
   const roomy = single && blocker !== null && len2(blocker.vx, blocker.vz) < 0.5 && g.laneEnd(r.lane) - r.s - gap > PASS_ROOM + PASS_PAST;
   const safe = FOLLOW_STOP * (panic ? 0.5 : 1) + (roomy && r.pass === 0 ? PASS_BACKOFF : 0);
-  if (!r.turning && !r.deadEnd && !yielding && r.about === 0) gap = overtake(g, r, ai, car, obstacles, gap, blocker, lightHeld, vF);
+  // A speeder passes a slowcoach mid-block (never a queue at a light, nor near the junction).
+  const fast = tune.overtakes && !queued && (light === null || light === 'green') && want >= cruise * 0.9;
+  if (!r.turning && !r.deadEnd && !yielding && r.about === 0) gap = overtake(g, r, ai, car, obstacles, gap, blocker, lightHeld, vF, fast);
+  if (r.pass === 0 && r.passWant === 0) r.passFast = false;
   if (r.pass > 0) {
     const across = -2 * offsetOf(g, r.lane, 0);
     const lane = clearDistance(car, obstacles, r.passWant === 1 ? across * (1 - r.pass) : -across * r.pass);
     const straight = clearDistance(car, obstacles, 0);
     gap = Math.min(lane, straight + safe - 0.6);
-    // Slow while swinging out, then on past.
-    want = Math.min(want, Math.max(1.5 + (PASS_SPEED - 1.5) * r.pass, Math.min(vF, PASS_SPEED)));
+    // Slow while swinging out, then on past (a speeder going by a slowcoach at its own pace).
+    if (!r.passFast) want = Math.min(want, Math.max(1.5 + (PASS_SPEED - 1.5) * r.pass, Math.min(vF, PASS_SPEED)));
   }
   if (gap < Infinity) {
-    want = Math.min(want, Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, gap - safe)));
+    // The braking kept in hand for the car ahead is the driver's: a tailgater sits closer at speed.
+    want = Math.min(want, Math.sqrt(((2 * FOLLOW_DECEL) / tune.gap) * Math.max(0, gap - safe)));
     if (gap < safe + 1 && isPlayerAhead(car, obstacles)) {
       ai.blockedByPlayer += dt;
-      if (ai.blockedByPlayer > HONK_PLAYER && ai.hornCooldown <= 0) {
-        ai.honk = 0.5 + rand() * 0.5;
-        ai.hornCooldown = 2 + rand();
-      }
+      if (ai.blockedByPlayer > tune.honkPlayer && ai.hornCooldown <= 0) honk(ai, 0.5 + rand() * 0.5, 2 + rand());
     } else ai.blockedByPlayer = 0;
   } else ai.blockedByPlayer = 0;
 
-  // After a real stop (a red, the car ahead, people over the road) a short
-  // reaction of their own, so a queue pulls away from a green in a ripple, as
-  // the city's do (traffic.ts). Giving way they go the moment the gap comes.
+  // Impatience (ordinary traffic): close behind someone sat still near the
+  // junction at a green (a dawdler: not one waiting its turn at a stop sign or
+  // a give-way), or held well under its pace behind a slower car on the move.
+  // Not in a queue at a light, nor out passing.
+  if (own && blocker !== null && !queued && r.pass === 0 && !r.turning && Math.cos(blocker.heading - car.heading) > 0.9) {
+    const aheadSpeed = len2(blocker.vx, blocker.vz);
+    if (aheadSpeed < 0.5 && light === 'green' && gap < safe + 3 && g.laneEnd(r.lane) - r.s < DAWDLE_NEAR) ai.dawdle += dt;
+    else ai.dawdle = 0;
+    if (aheadSpeed > 1 && gap >= safe && want < lightHeld * SLOWED_SHARE) ai.slowed += dt;
+    else ai.slowed = 0;
+    if (ai.hornCooldown <= 0) {
+      if (ai.dawdle > tune.honkDawdler) honk(ai, 0.3 + rand() * 0.4, 3 + rand() * 3);
+      else if (ai.slowed > tune.honkSlow) honk(ai, 0.3 + rand() * 0.5, 3 + rand() * 2);
+    }
+  } else ai.dawdle = ai.slowed = 0;
+
+  // Stopped, then free to go: a beat first for some (a Sunday driver, someone
+  // on their phone: late off the line, and the car behind may honk). Panic, an
+  // urgent call or a scene's road ends it at once.
+  if (!own) ai.react = 0;
+  if (ai.react > 0) {
+    ai.react -= dt;
+    want = 0;
+  } else if (want < 0.5) {
+    if (vF < 0.5) ai.halted = true;
+  } else if (ai.halted) {
+    ai.halted = false;
+    if (own && tune.react[1] > 0 && !r.turning) {
+      ai.react = reactDelay(ai.trait, rand());
+      want = 0;
+    }
+  }
+
+  // Everyone else, after a real stop (a red, the car ahead, people over the
+  // road): a short reaction of their own, so a queue pulls away from a green
+  // in a ripple. Giving way they go the moment the gap comes.
   if (givingWay || vF >= 0.3) ai.held = 0;
   else if (want <= 0.5) ai.held += dt;
-  if (!panic && !ai.urgent && vF < 0.3 && want > 0.5) {
+  if (!panic && !ai.urgent && tune.react[1] === 0 && vF < 0.3 && want > 0.5) {
     if (ai.goBeat < 0) ai.goBeat = ai.held > REACT_HELD ? REACT_MIN + ((ai.cruise * 7919.17) % 1) * REACT_SPREAD : 0;
     if (ai.goBeat > 0) {
       ai.goBeat = Math.max(0, ai.goBeat - dt);
@@ -607,7 +700,18 @@ export function driveLanes(
  * each way, or out into the oncoming lane past something stopped on a
  * one-lane road, and back in. Returns the gap to follow (the new lane's).
  */
-function overtake(g: RoadGraph, r: LaneRoute, ai: AiDriver, car: VehicleState, obstacles: Obstacle[], gap: number, blocker: VehicleState | null, free: number, vF: number): number {
+function overtake(
+  g: RoadGraph,
+  r: LaneRoute,
+  ai: AiDriver,
+  car: VehicleState,
+  obstacles: Obstacle[],
+  gap: number,
+  blocker: VehicleState | null,
+  free: number,
+  vF: number,
+  fast: boolean,
+): number {
   const E = g.edges[laneEdge(r.lane)];
   const toEnd = g.laneEnd(r.lane) - r.s;
   const off = offsetOf(g, r.lane, r.k);
@@ -632,14 +736,36 @@ function overtake(g: RoadGraph, r: LaneRoute, ai: AiDriver, car: VehicleState, o
     return gap;
   }
   if (r.pass > 0) return gap;
+  if (fast && blocker && gap < FAST_GAP && passFast(r, car, obstacles, gap, blocker, free, toEnd, across)) return clearDistance(car, obstacles, across);
   // Stopped behind something standing still (not a queue at a light or a crossing), room to get by.
   if (!blocker || ai.held < PASS_WAIT || vF > 0.5 || gap > 12 || free < 3 || len2(blocker.vx, blocker.vz) > 0.5) return gap;
   if (toEnd < gap + PASS_ROOM + PASS_PAST) return gap;
   if (!stripClear(car, obstacles, across, 6, Math.min(PASS_CLEAR, toEnd))) return gap;
   r.passWant = 1;
+  r.passFast = false;
   r.passUntil = r.odo + gap + 2 * (blocker.body?.reach ?? CAR_BODY.reach) + 2.4 + PASS_PAST;
   ai.held = 0;
   return clearDistance(car, obstacles, across);
+}
+
+/**
+ * A speeder behind a slowcoach on the move (going its way, under
+ * FAST_SLOWER of the speeder's pace, not the player) with the road to do it
+ * and the oncoming lane empty: out it goes, at its own pace. True if it did.
+ */
+function passFast(r: LaneRoute, car: VehicleState, obstacles: Obstacle[], gap: number, blocker: VehicleState, free: number, toEnd: number, across: number): boolean {
+  const ahead = len2(blocker.vx, blocker.vz);
+  if (ahead < 1 || ahead > free * FAST_SLOWER || Math.cos(blocker.heading - car.heading) < 0.9) return false;
+  // Ground covered while gaining the gap, both car lengths and FAST_PAST on it at the speed difference.
+  const by = gap + 2 * (blocker.body?.reach ?? CAR_BODY.reach) + 2.4 + FAST_PAST;
+  const need = (by * free) / (free - ahead);
+  if (toEnd < Math.max(FAST_MIN, need + FAST_ROOM) || isPlayerAhead(car, obstacles)) return false;
+  // On along the straight past the junction too: something coming out of it would meet us.
+  if (!stripClear(car, obstacles, across, 6, FAST_CLEAR)) return false;
+  r.passWant = 1;
+  r.passFast = true;
+  r.passUntil = r.odo + need;
+  return true;
 }
 
 /** Was the obstacle the last clearDistance() found the player? (Checked again here: cheap, and keeps traffic.ts's state private.) */
@@ -677,8 +803,8 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
       driver.bestProgress = 0;
       return { driver, x: P.x, z: P.z, heading: Math.atan2(P.tx, P.tz) };
     },
-    drive(ai, car, obstacles, rand, dt) {
-      return driveLanes(g, signals, ai, car, obstacles, rand, dt);
+    drive(ai, car, obstacles, rand, dt, traits) {
+      return driveLanes(g, signals, ai, car, obstacles, rand, dt, traits);
     },
     reroute(ai, car, rand) {
       const r = (ai.lanes ??= newRoute());
