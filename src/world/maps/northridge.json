@@ -1929,6 +1929,78 @@
     "places": [
       {"id":"safehouse","x":-60,"z":-24,"snap":"pavement","role":"safehouse"},
       {"id":"yard","x":640,"z":140,"snap":"kerb","role":"yard"}
+    ],
+    "payphones": [
+      {"id":"phone-store","x":-188,"z":50.7,"snap":"pavement"},
+      {"id":"phone-diner","x":-164.4,"z":50.7,"snap":"pavement"},
+      {"id":"phone-gas","x":-25.3,"z":-151.4,"snap":"pavement"},
+      {"id":"phone-lodge","x":-450.6,"z":30.7,"snap":"pavement"}
+    ],
+    "frenzies": [
+      {"id":"fz-main","x":-52.5,"z":60,"snap":"pavement","goal":"knockdown","target":8,"seconds":60,"gift":"smg"},
+      {"id":"fz-gravel","x":-2.6,"z":681,"snap":"pavement","goal":"drift","target":6,"seconds":75},
+      {"id":"fz-highway","x":21.9,"z":-430.7,"snap":"pavement","goal":"nearMiss","target":8,"seconds":60}
+    ],
+    "packages": [
+      {"x":270,"z":735.9},
+      {"x":-263.8,"z":523.1},
+      {"x":-299.3,"z":306},
+      {"x":-360.5,"z":-238.7},
+      {"x":452.9,"z":406.4},
+      {"x":640,"z":571.4},
+      {"x":-434,"z":-443.2},
+      {"x":413.3,"z":200},
+      {"x":-52.5,"z":-43,"where":"alley"},
+      {"x":52.5,"z":163,"where":"alley"}
+    ],
+    "races": [
+      {"id":"race-gravel","name":"GRAVEL RALLY","points":[[-29.8,686.5],[-192.9,716.1],[-377.7,696.7],[-527.6,633.5]]},
+      {"id":"race-route9","name":"ROUTE 9 RUN","points":[[-13.9,-124.6],[2.6,-277.6],[21.9,-430.7],[-9.4,-571.9]]}
+    ],
+    "arcs": [
+      {"id":"main","name":"Odd Jobs"}
+    ],
+    "jobs": [
+      {"id":"nr1-pies","title":"PIE IN THE SKY","arc":"main","phone":"phone-diner","reward":500,
+        "intro": [
+          {"who":"MAVIS","text":"You're the new one. Good. I'm Mavis. I run the diner, and the diner runs the valley."},
+          {"who":"MAVIS","text":"Three of my pies blew off the truck on the way up. Pies don't blow. Someone's had them."},
+          {"who":"MAVIS","text":"Find the tins before the bears do, then come to the safehouse. They're on your radar."}
+        ],
+        "outro": [
+          {"who":"MAVIS","text":"Tins back and only one licked. You'll do. Keep the phone close, love."}
+        ],
+        "steps": [
+          {"kind":"collect","points":[[10,324.4],[53.8,414.8],[132.8,257.4]],"text":"FIND MAVIS'S 3 PIE TINS","timer":240},
+          {"kind":"goto","at":"safehouse","r":9,"text":"BACK TO THE SAFEHOUSE","timer":150}
+        ]
+      },
+      {"id":"nr2-pickup","title":"PICK-UP","arc":"main","phone":"phone-store","reward":800,
+        "intro": [
+          {"who":"MAVIS","text":"The salvage yard owes me a pickup. He's forgotten. I haven't."},
+          {"who":"MAVIS","text":"Borrow any pickup in the valley and leave it at the yard. Mind the paintwork. Or don't."}
+        ],
+        "outro": [
+          {"who":"MAVIS","text":"He'll be thrilled. Well. He'll be something. Lovely."}
+        ],
+        "steps": [
+          {"kind":"enter","archetype":"pickup","text":"BORROW A PICKUP"},
+          {"kind":"deliver","at":"yard","r":9,"archetype":"pickup","minHealth":0.5,"text":"LEAVE IT AT THE SALVAGE YARD"}
+        ]
+      },
+      {"id":"nr3-chainsaws","title":"SAW POINT","arc":"main","phone":"phone-gas","reward":1000,
+        "intro": [
+          {"who":"MAVIS","text":"Two lads from the mill are carving rude bears by the road. The vicar's seen them."},
+          {"who":"MAVIS","text":"Have a word. A short one. With your fists."}
+        ],
+        "outro": [
+          {"who":"MAVIS","text":"Quiet at last. The bears are decent again. The vicar sends his thanks. I've kept them."}
+        ],
+        "steps": [
+          {"kind":"knockOutAll","tags":["saw1","saw2"],"text":"STOP THE CHAINSAW LADS","start":[{"do":"spawnPed","x":-7.7,"z":379.4,"snap":"pavement","tag":"saw1","shirt":"#b3352b","hostile":true,"body":"ped_stocky"},{"do":"spawnPed","x":-9.9,"z":385,"snap":"pavement","tag":"saw2","shirt":"#b3352b","hostile":true,"body":"ped_slim"}]},
+          {"kind":"loseHeat","text":"LOSE THE HEAT"}
+        ]
+      }
     ]
   }
 }

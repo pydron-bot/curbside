@@ -8,7 +8,7 @@ import { SIDEWALK_W } from '../src/world/lowKey';
 import { CONTENT_LIMITS, contentEmpty, emptyContent, parseContent, serializeContent, type MapContent } from '../src/world/mapContent';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { graphFromMap } from '../src/world/mapIsland';
-import { cityMap, lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
+import { cityMap, lowKeyMap, shippedMap, testLakeMap } from '../src/world/shippedMaps';
 
 /** The City's content as its map file carries it (mapFiles.test checks the file reads cleanly and canonically). */
 const CITY_CONTENT = cityMap().content;
@@ -223,6 +223,35 @@ describe('map content: Low Key', () => {
   });
 
   it("resolves every job's places (nothing `at` left)", () => {
+    for (const j of placeJobs(c)) expect(placesNamed(j), j.id).toEqual([]);
+  });
+});
+
+describe('map content: Northridge', () => {
+  const map = shippedMap('northridge')!;
+  const g = graphFromMap(map);
+  const c = mapContent(map);
+  const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1, y: 0 };
+
+  it('ships a starter set like Low Key’s, all of it read, payphones on pavements, races on the roads', () => {
+    expect(parseMapFile(serializeMapFile(map)).problems).toEqual([]);
+    const nr = map.content;
+    expect(c.safehouse).not.toBeNull();
+    expect(c.yard).not.toBeNull();
+    expect(nr.payphones.length).toBeGreaterThanOrEqual(3);
+    expect(nr.races.length).toBeGreaterThanOrEqual(2);
+    expect(nr.frenzies.length).toBeGreaterThanOrEqual(3);
+    expect(nr.packages.length).toBeGreaterThanOrEqual(8);
+    expect(nr.jobs.length).toBeGreaterThanOrEqual(3);
+    expectWired(nr);
+    for (const p of [...c.payphones, ...c.frenzies, c.safehouse!]) {
+      const h = g.nearest(p.x, p.z, 60, hit)!;
+      expect(Math.abs(h.dist - (g.edges[h.edge].width / 2 + SIDEWALK_W / 2)), p.id).toBeLessThan(0.05);
+    }
+    for (const r of c.races) for (const [x, z] of r.points) expect(g.onRoad(x, z), r.id).toBe(true);
+    // The gravel rally runs on gravel.
+    const rally = c.races.find((r) => r.id === 'race-gravel')!;
+    for (const [x, z] of rally.points) expect(g.edges[g.nearest(x, z, 20, hit)!.edge].kind).toBe('gravel');
     for (const j of placeJobs(c)) expect(placesNamed(j), j.id).toEqual([]);
   });
 });

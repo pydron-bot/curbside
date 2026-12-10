@@ -1062,6 +1062,92 @@ areas = [
     {"id": "pass", "name": "THE PASS", "style": "arts", "poly": [[-1000, -1000], [1000, -1000], [1000, -700], [-1000, -700]]},
 ]
 
+# --- Starter content (as Low Key's): Mavis at the diner, her payphones and jobs, frenzies, packages, two races ---
+
+
+def along(eid, f, off=0.0):
+    """The point a fraction `f` along an edge, `off` m to its right."""
+    line = edge_line[eid][0]
+    cum = [0.0]
+    for i in range(1, len(line)):
+        cum.append(cum[-1] + math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+    s = f * cum[-1]
+    i = max(1, next(k for k in range(1, len(cum)) if cum[k] >= s - 1e-9))
+    t = (s - cum[i - 1]) / max(1e-6, cum[i] - cum[i - 1])
+    x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t
+    z = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t
+    l = max(1e-6, cum[i] - cum[i - 1])
+    tx, tz = (line[i][0] - line[i - 1][0]) / l, (line[i][1] - line[i - 1][1]) / l
+    return [round(x - tz * off, 1), round(z + tx * off, 1)]
+
+
+def front_of(sign, extra=2.0):
+    """In front of the first lot with this sign, toward its road (snapped to the pavement at load)."""
+    l = next(q for q in lots if q.get("sign") == sign)
+    o = l["d"] / 2 + extra
+    return round(l["x"] + math.sin(l["rot"]) * o, 1), round(l["z"] + math.cos(l["rot"]) * o, 1)
+
+
+def race(rid, name, eids, every=150):
+    pts = []
+    for eid in eids:
+        line = edge_line[eid][0]
+        n = max(1, round(sum(math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) for i in range(1, len(line))) / every))
+        for k in range(n):
+            pts.append(along(eid, (k + 0.5) / n))
+    return {"id": rid, "name": name, "points": pts}
+
+
+def say(*lines):
+    return [{"who": "MAVIS", "text": t} for t in lines]
+
+
+payphones = [
+    {"id": "phone-store", "x": front_of("GENERAL STORE")[0], "z": front_of("GENERAL STORE")[1], "snap": "pavement"},
+    {"id": "phone-diner", "x": front_of("TIMBER DINER")[0], "z": front_of("TIMBER DINER")[1], "snap": "pavement"},
+    {"id": "phone-gas", "x": front_of("RIDGE GAS", 15)[0], "z": front_of("RIDGE GAS", 15)[1], "snap": "pavement"},
+    {"id": "phone-lodge", "x": front_of("MOTOR LODGE", 15)[0], "z": front_of("MOTOR LODGE", 15)[1], "snap": "pavement"},
+]
+frenzies = [
+    {"id": "fz-main", "x": along("main1", 0.5)[0], "z": along("main1", 0.5)[1], "snap": "pavement", "goal": "knockdown", "target": 8, "seconds": 60, "gift": "smg"},
+    {"id": "fz-gravel", "x": along("e-g15", 0.3)[0], "z": along("e-g15", 0.3)[1], "snap": "pavement", "goal": "drift", "target": 6, "seconds": 75},
+    {"id": "fz-highway", "x": along("r9-7", 0.5)[0], "z": along("r9-7", 0.5)[1], "snap": "pavement", "goal": "nearMiss", "target": 8, "seconds": 60},
+]
+# Hidden packages: just off the gravel and dirt roads (in the trees' shade), and two in town.
+packages = [{"x": x, "z": z} for (x, z) in (
+    along("e-g2", 0.5, 9), along("e-g21", 0.6, -9), along("e-g30", 0.4, 9), along("e-g57", 0.5, -9),
+    along("e-g41", 0.5, 9), along("e-g10", 0.5, -9), along("e-g65", 0.5, 9), along("trailer-back", 0.5, 9),
+)] + [{"x": x, "z": z, "where": "alley"} for (x, z) in (along("first1", 0.5, 7), along("second2", 0.5, -7))]
+races = [
+    race("race-gravel", "GRAVEL RALLY", ["e-g15", "e-g16", "e-g17", "e-g18"]),
+    race("race-route9", "ROUTE 9 RUN", ["r9-5", "r9-6", "r9-7", "r9-8"], every=200),
+]
+pies = [along("r9-3", 0.3, 7), along("e-g38", 0.5, 7), along("e-g47", 0.6, -7)]
+jobs = [
+    {"id": "nr1-pies", "title": "PIE IN THE SKY", "arc": "main", "phone": "phone-diner", "reward": 500,
+     "intro": say("You're the new one. Good. I'm Mavis. I run the diner, and the diner runs the valley.",
+                  "Three of my pies blew off the truck on the way up. Pies don't blow. Someone's had them.",
+                  "Find the tins before the bears do, then come to the safehouse. They're on your radar."),
+     "outro": say("Tins back and only one licked. You'll do. Keep the phone close, love."),
+     "steps": [{"kind": "collect", "points": pies, "text": "FIND MAVIS'S 3 PIE TINS", "timer": 240},
+               {"kind": "goto", "at": "safehouse", "r": 9, "text": "BACK TO THE SAFEHOUSE", "timer": 150}]},
+    {"id": "nr2-pickup", "title": "PICK-UP", "arc": "main", "phone": "phone-store", "reward": 800,
+     "intro": say("The salvage yard owes me a pickup. He's forgotten. I haven't.",
+                  "Borrow any pickup in the valley and leave it at the yard. Mind the paintwork. Or don't."),
+     "outro": say("He'll be thrilled. Well. He'll be something. Lovely."),
+     "steps": [{"kind": "enter", "archetype": "pickup", "text": "BORROW A PICKUP"},
+               {"kind": "deliver", "at": "yard", "r": 9, "archetype": "pickup", "minHealth": 0.5, "text": "LEAVE IT AT THE SALVAGE YARD"}]},
+    {"id": "nr3-chainsaws", "title": "SAW POINT", "arc": "main", "phone": "phone-gas", "reward": 1000,
+     "intro": say("Two lads from the mill are carving rude bears by the road. The vicar's seen them.",
+                  "Have a word. A short one. With your fists."),
+     "outro": say("Quiet at last. The bears are decent again. The vicar sends his thanks. I've kept them."),
+     "steps": [{"kind": "knockOutAll", "tags": ["saw1", "saw2"], "text": "STOP THE CHAINSAW LADS",
+                "start": [{"do": "spawnPed", "x": along("r9-3", 0.8, 9)[0], "z": along("r9-3", 0.8, 9)[1], "snap": "pavement", "tag": "saw1", "shirt": "#b3352b", "hostile": True, "body": "ped_stocky"},
+                          {"do": "spawnPed", "x": along("r9-3", 0.85, 9)[0], "z": along("r9-3", 0.85, 9)[1], "snap": "pavement", "tag": "saw2", "shirt": "#b3352b", "hostile": True, "body": "ped_slim"}]},
+               {"kind": "loseHeat", "text": "LOSE THE HEAT"}]},
+]
+
+
 m = {
     "format": "curbside-map", "version": 1, "id": "northridge", "name": "Northridge", "author": "Curbside", "seed": 4711,
     "places": {
@@ -1079,7 +1165,8 @@ m = {
             {"id": "safehouse", "x": -60, "z": -24, "snap": "pavement", "role": "safehouse"},
             {"id": "yard", "x": 640, "z": 140, "snap": "kerb", "role": "yard"},
         ],
-        "payphones": [], "frenzies": [], "packages": [], "races": [], "arcs": [], "jobs": [],
+        "payphones": payphones, "frenzies": frenzies, "packages": packages, "races": races,
+        "arcs": [{"id": "main", "name": "Odd Jobs"}], "jobs": jobs,
     },
 }
 
