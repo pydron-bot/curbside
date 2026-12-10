@@ -26,7 +26,8 @@ and every new program is compiled behind the current frame.
   `street` (traffic lights, furniture, road works, carts and shelters),
   `roofs`, `trees`, `landmarks`, `things` (pickups, frenzy tokens,
   packages, roadblock barriers and cones, knocked-over props in flight)
-  and `debris`. Static instances are bucketed in 32 m cells and the
+  and `debris` (and `forest` on a map with one: [northridge.md](northridge.md);
+  `PropBatch.dropped` counts props a refill left out for want of room). Static instances are bucketed in 32 m cells and the
   buffers (a copy per chunk) are refilled only when the view crosses a
   cell; per-frame ones are appended. One program for all of them, each
   family with its own vertex texture. Not `BatchedMesh`: it draws every

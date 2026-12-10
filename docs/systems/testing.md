@@ -17,7 +17,9 @@ gains OBSERVE, CHARACTER and HOW TO PLAY after the cold open; the
 best-moment picture on WASTED (a forced stamp, then death: the photo and
 caption inside the view, clear of WASTED's title, numbers and timer, the
 pause button, corners and thumbs; SHARE gives the mocked share sheet a
-JPEG, a refused share saves it, the respawn frees it); then
+JPEG, a refused share saves it, the respawn frees it); at 852×393 (Test
+tools on) Northridge too: `?world=northridge`, a drive down a gravel road
+in the forest under the budget with no tree dropped for want of room; then
 installability and an offline boot from the service worker. About 6 min
 locally: the canvas is drawn at 0.35× its pixel ratio (`--scale`, the
 page's `?renderScale=`), since software rendering costs by the pixel and
@@ -175,9 +177,11 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   `--shots` saves the frames at those seconds (with `--fx auto`, each
   also from the same frame with smoke at full and at low resolution).
   JS ms is the median frame. Numbers under [*Effects and camera*](effects-and-camera.md).
-- **`framecost.mjs [--world city|lowkey] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file]`**:
+- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z]`**:
   what a busy moment's frame costs on the iPhone profile (852×393, dpr 3,
-  touch, the tier `auto` gives a phone: medium at 1.5×), for comparing two
+  touch, the tier `auto` gives a phone: medium at 1.5×; `--at x,z` drives
+  from the road nearest there, following the roads: Northridge's worst
+  spot is `--world northridge --at -486,757`), for comparing two
   builds (point `URL` at each: a `vite preview` of each build gives JS
   numbers without the dev server's overhead). Frames stepped and each
   waited for (a 1-pixel readPixels): JS by section and in `look.render`,

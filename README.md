@@ -73,6 +73,7 @@ How each system works, its API and its budget: one file per system in
 | [npc-actions.md](docs/systems/npc-actions.md) | The townsfolk acting on what they think of you: dragged out of your car (road-ragers, grudges), a hand up, tip-offs, keeping quiet, grasses, the car kicked in, family wading in, pickpockets |
 | [low-key.md](docs/systems/low-key.md) | Low Key, the island map: the road graph (curved roads), the island's generator, land and lamp fields, its drawing, areas, radar, water (sinking cars, swimming), map choice and its save |
 | [map-editor.md](docs/systems/map-editor.md) | The map files' editor: opening it, NEW MAP, the tools (roads, curves, shapes, areas, PLACE, races), CHECKS, CHANGES, IMPORT/EXPORT, PLAY ON and maps kept on this device (`custom:<id>`) |
+| [northridge.md](docs/systems/northridge.md) | Northridge, the third map (hidden): its generator, country grounds and road styles, the mountain relief and its walls, the forest (scatter, family, canopy cut, far swap, trunk grid) and loose ground under the tyres |
 | [crossing.md](docs/systems/crossing.md) | The bridge between the City and Low Key: the mist at a linked road's end, the reload with the player handed across (car, health, weapons, stars a star down, hour, weather), arriving on the far bridge; map links |
 | [decks.md](docs/systems/decks.md) | Bridges and overpasses: raised edges, levels (floors) in the sim, deck solids, traffic over and under, water, drawing the decks and their shadows |
 | [map-files.md](docs/systems/map-files.md) | Map files: the format (`mapFile.ts`), reading and canonical writing, limits, loading an island from one (`mapIsland.ts`), Low Key's file and the generator, the City's file and what makes a map a city (`cityLots.ts`, urban grounds) |
@@ -89,4 +90,4 @@ wave 3), [docs/BLENDER_TODO.md](docs/BLENDER_TODO.md) (GLB contracts),
 [docs/STORY.md](docs/STORY.md), [docs/CRED.md](docs/CRED.md),
 [docs/W3A_CITY.md](docs/W3A_CITY.md), [docs/W3D_MAP.md](docs/W3D_MAP.md),
 [docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) (the map files plan and its stages),
-[docs/NORTHRIDGE.md](docs/NORTHRIDGE.md) (the third map, the forest: planned).
+[docs/NORTHRIDGE.md](docs/NORTHRIDGE.md) (the third map, the forest: stages 1–3 built, hidden).

@@ -282,16 +282,20 @@ map arrives.
 
 ## Build plan
 
-Stages 1–5 need no models (stand-ins: §17's list).
+Stages 1–5 need no models (stand-ins: §17's list). **Stages 1–3 are
+done** (branch `claude/northridge`; how they work:
+[northridge.md](systems/northridge.md)). Left from them for stage 4: the
+town still wears Low Key's look and welcome sign, walkers use every road's
+verges, and the junkyard is a gravel yard with tyres and wrecks only.
 
-1. **The valley**: mountain grounds, the rural grounds and road styles,
+1. ✓ **The valley**: mountain grounds, the rural grounds and road styles,
    the closed link, the generator and `maps/northridge.json`, a hidden
    world (`?world=northridge`). Free roam with traffic, people, police,
    fire, ambulances and tows. Measure draws, heap and boot.
-2. **The forest**: scatter, the family on stand-ins, the canopy cut, far
+2. ✓ **The forest**: scatter, the family on stand-ins, the canopy cut, far
    swap, trunk grid, tiers. Measure with `tools/tune/framecost.mjs` on the
    iPhone profile at the worst spots.
-3. **Loose ground**: grip, dust, scuffs, the crunch, mud in the rain.
+3. ✓ **Loose ground**: grip, dust, scuffs, the crunch, mud in the rain.
 4. **The town**: signs and building looks (log siding, chimneys, porches,
    false fronts), the line bank, welcome sign, traffic mix, scenes,
    ambience, the starter content. Then on the title screen.
