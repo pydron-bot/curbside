@@ -106,6 +106,13 @@ def mats():
         "barn_red_dark": material("barn_red_dark", (112, 30, 28), 0.8),
         "hay": material("hay", (214, 182, 104), 0.95),
         "hay_end": material("hay_end", (190, 156, 84), 0.95),
+        # More wildlife.
+        "elk_mane": material("elk_mane", (74, 50, 34), 0.9),
+        "elk_rump": material("elk_rump", (222, 196, 150), 0.9),
+        "bear_muzzle": material("bear_muzzle", (176, 136, 96), 0.9),
+        "raccoon_dark": material("raccoon_dark", (40, 38, 38), 0.9),
+        "raccoon_mask": material("raccoon_mask", (26, 24, 24), 0.9),
+        "owl_pale": material("owl_pale", (214, 196, 164), 0.9),
     }
 
 
@@ -636,43 +643,51 @@ def tube_pts(a, b, r0, r1, n=4):
 def quadruped(name, m, spec, pose="stand"):
     """
     One animal from a spec (all Blender coords, metres):
-      torso: [(y, half_w, half_h, z)] rings nose to tail; legs: [(x, y, hip_z, r_top, r_foot)];
-      neck: (base, top) and head: (length, r_back, r_nose) for the standing pose, `graze_head` the
-      head base when grazing; ears: (length, width, splay); tail: (base, tip, width);
-      coat_fn(centre, normal) -> material key or None for paint.
+      torso: [(y, half_w, half_h, z)] rings nose to tail (torso_n points each, default 6);
+      legs: [(x, y, hip_z, r_top, r_foot)] front pair first (leg_open: thin open limbs, no hooves);
+      neck: (base, top) and head: (length, r_back, r_nose) standing; `graze_head` the head base
+      when grazing; ears: (length, width, splay); tail: (base, tip, width), tail_mats to band it;
+      coat_fn / neck_fn / head_fn(centre, normal) -> material key or None for the paint coat.
+    Poses: stand, stride (diagonal pairs +-swing), graze (head down), hop (front legs reach
+    forward, hind legs push back, the body lifted `hop_lift`), up (reared on the hind legs).
     """
     from mathutils import Matrix, Vector
 
     mb = Mesh(f"{name}_mesh")
     coat = m["paint"]
 
-    def coat_mat(c, nrm):
-        k = spec.get("coat_fn", lambda c, n: None)(c, nrm)
-        return m[k] if k else coat
+    def painter(key):
+        fn = spec.get(key)
+        if fn is None:
+            return coat
+        return lambda c, n: m[fn(c, n)] if fn(c, n) else coat
 
     # Torso: hull of its rings.
     pts = []
+    tn = spec.get("torso_n", 6)
     for y, w, h, z in spec["torso"]:
-        pts += ring_pts((0, y, z), w, h, n=6, spin=math.pi / 6)
-    add_hull(mb, pts, coat_mat)
+        pts += ring_pts((0, y, z), w, h, n=tn, spin=math.pi / tn)
+    add_hull(mb, pts, painter("coat_fn"))
 
-    # Legs: front pair first. Stride swings FL + RR forward, FR + RL back (diagonals together).
+    # Legs. Stride swings FL + RR forward, FR + RL back (diagonals together).
     swing = math.radians(spec.get("swing", 15))
     for i, (x, y, hip_z, r0, r1) in enumerate(spec["legs"]):
-        front = i < 2
+        front = i < spec.get("n_front", 2)
         if pose == "stride":
-            fwd = (x < 0) == front  # FL (x<0) and RR (x>0) go forward
+            fwd = (x < 0) == front
             th = -swing if fwd else swing
-        elif pose == "up" and front:
-            th = None
+        elif pose == "hop":
+            th = math.radians(-50 if front else 45)
         else:
             th = 0.0
         hip = Vector((x, y, hip_z))
-        if th is None:  # up on the hind legs: forelegs hang down and forward from the raised chest
-            continue
-        L = hip_z / math.cos(th)
+        L = hip_z / math.cos(th) if pose != "hop" else hip_z * 0.95
         foot = hip + Matrix.Rotation(th, 3, "X") @ Vector((0, 0, -L))
-        add_hull(mb, tube_pts(hip, foot + Vector((0, 0, 0.06)), r0, r1, n=3), coat)
+        if spec.get("leg_open"):
+            limb(mb, *hip, *(foot + Vector((0, 0, 0.01))), r0, m[spec["leg_mat"]] if spec.get("leg_mat") else coat)
+            continue
+        add_hull(mb, tube_pts(hip, foot + Vector((0, 0, 0.06)), r0, r1, n=3),
+                 m[spec["leg_mat"]] if spec.get("leg_mat") else coat)
         add_hull(mb, [foot + Vector((dx, dy, dz)) for dx, dy, dz in
                       ((-r1 * 1.2, -r1 * 1.6, 0), (r1 * 1.2, -r1 * 1.6, 0), (0, r1 * 1.2, 0),
                        (0, -r1 * 0.2, 0.08))], m["animal_dark"])
@@ -686,43 +701,68 @@ def quadruped(name, m, spec, pose="stand"):
     else:
         hdir = Vector(spec.get("head_dir", (0, -1, -0.45))).normalized()
     nr0, nr1 = spec.get("neck_r", (0.09, 0.07))
-    add_hull(mb, tube_pts(nb, nt, nr0, nr1, n=4),
-             (lambda c, n: m["deer_white"] if n.z < -0.5 else coat) if spec.get("white_throat") else coat)
+    neck_paint = painter("neck_fn")
+    if spec.get("white_throat"):
+        neck_paint = lambda c, n: m["deer_white"] if n.z < -0.5 else coat  # noqa: E731
+    if not spec.get("no_neck"):
+        add_hull(mb, tube_pts(nb, nt, nr0, nr1, n=4), neck_paint)
     nose = nt + hdir * hl
-    add_hull(mb, tube_pts(nt, nose, hr0, hr1, n=4), coat)
+    add_hull(mb, tube_pts(nt, nose, hr0, hr1, n=spec.get("head_n", 4)), painter("head_fn"))
     side = Vector((1, 0, 0))
     up = hdir.cross(side).normalized()
-    add_hull(mb, [nose + side * s * hr1 * 0.9 for s in (-1, 1)] + [nose + up * hr1, nose + hdir * 0.05],
-             m["animal_dark"])
-    # Eyes: small glow wedges either side, a third of the way down the head.
+    if not spec.get("no_nose"):
+        add_hull(mb, [nose + side * s * hr1 * 0.9 for s in (-1, 1)] + [nose + up * hr1, nose + hdir * 0.05],
+                 m[spec.get("nose_mat", "animal_dark")])
     for s in (-1, 1):
         e = nt + hdir * (hl * 0.3) + side * s * (hr0 * 0.95) + up * (hr0 * 0.35)
-        a, b, c = (mb.v(p) for p in (e, e + hdir * 0.06, e + up * 0.045 + hdir * 0.02))
+        es = spec.get("eye_size", 1.0)
+        a, b, c = (mb.v(p) for p in (e, e + hdir * 0.06 * es, e + (up * 0.045 + hdir * 0.02) * es))
         mb.face((a, b, c) if s > 0 else (a, c, b), m["eye_glow"])
-    # Ears.
     el, ew, splay = spec["ears"]
     for s in (-1, 1):
         base = nt + side * s * hr0 * 0.7 + up * hr0 * 0.6 - hdir * 0.02
         tip = base + (up * math.cos(splay) + side * s * math.sin(splay)) * el - hdir * 0.05
         add_hull(mb, [base + hdir * ew / 2, base - hdir * ew / 2, tip, base + side * s * 0.02 + up * el * 0.4],
                  coat if not spec.get("ear_mat") else m[spec["ear_mat"]])
-    # Tail.
-    tb, tt, tw = spec["tail"]
-    add_hull(mb, tube_pts(tb, tt, tw, tw * 0.5, n=3), m[spec.get("tail_mat")] if spec.get("tail_mat") else coat)
-    # Antlers: (beam points from the skull outward, tine (from, to) pairs), mirrored.
+    # Tail, in bands if asked (the raccoon's rings).
+    tb, tt, tw = (Vector(spec["tail"][0]), Vector(spec["tail"][1]), spec["tail"][2])
+    bands = spec.get("tail_mats")
+    if bands:
+        for k, key in enumerate(bands):
+            a, b = tb.lerp(tt, k / len(bands)), tb.lerp(tt, (k + 1) / len(bands))
+            limb(mb, *a, *b, tw * (1 - 0.3 * k / len(bands)), m[key])
+    else:
+        add_hull(mb, tube_pts(tb, tt, tw, tw * 0.5, n=3),
+                 m[spec.get("tail_mat")] if spec.get("tail_mat") else coat)
+    # Antlers: (beam points, tine (from, to) pairs, radius) or palms (moose): mirrored.
     if spec.get("antlers"):
         beam, tines, r = spec["antlers"]
         for s in (-1, 1):
             def at(p, s=s):
-                # relative to the head base, in the head's frame: x out, y back along the head, z up
                 return nt + side * s * p[0] - hdir * p[1] + up * p[2]
 
             for a, b in zip(beam, beam[1:]):
                 limb(mb, *at(a), *at(b), r, m["antler"])
             for a, b in tines:
                 limb(mb, *at(a), *at(b), r * 0.8, m["antler"])
+    if spec.get("palms"):
+        for s in (-1, 1):
+            pts = [nt + side * s * p[0] - hdir * p[1] + up * p[2] for p in spec["palms"]]
+            add_hull(mb, pts, m["antler"])
+    if spec.get("bell"):
+        b0 = nt + hdir * (hl * 0.25) - up * hr0
+        add_hull(mb, [b0 + side * 0.04, b0 - side * 0.04, b0 - hdir * 0.08, b0 - up * spec["bell"]], coat)
+    if pose == "hop":  # mid-hop: the whole animal off the ground
+        for v in mb.bm.verts:
+            v.co.z += spec.get("hop_lift", 0.0)
+    if pose == "up":  # rear up: everything in front of the hind hips swings up about them
+        hy, hz = spec["legs"][2][1], spec["legs"][2][2]
+        R = Matrix.Rotation(math.radians(-spec.get("rear", 70)), 3, "X")
+        for v in mb.bm.verts:
+            if v.co.y < hy - 0.02:
+                p = R @ Vector((0, v.co.y - hy, v.co.z - hz))
+                v.co.y, v.co.z = hy + p.y, hz + p.z
     return [mb.done()]
-
 
 DEER = {
     "torso": [(-0.5, 0.13, 0.16, 0.98), (-0.05, 0.19, 0.21, 0.96), (0.5, 0.15, 0.17, 1.0)],
@@ -753,6 +793,132 @@ def deer_pose(pose, antlers=False):
         spec = dict(DEER, antlers=BUCK_ANTLERS if antlers else None)
         return quadruped(("buck" if antlers else "deer") + {"stand": "", "stride": "_stride",
                                                              "graze": "_graze"}[pose], m, spec, pose)
+    return make
+
+
+ELK = {
+    "torso": [(-0.75, 0.2, 0.26, 1.35), (-0.1, 0.27, 0.32, 1.32), (0.7, 0.24, 0.27, 1.38)],
+    "legs": [(-0.15, -0.55, 1.2, 0.08, 0.035), (0.15, -0.55, 1.2, 0.08, 0.035),
+             (-0.16, 0.58, 1.25, 0.09, 0.035), (0.16, 0.58, 1.25, 0.09, 0.035)],
+    "neck": ((0, -0.62, 1.45), (0, -0.95, 1.85)),
+    "neck_r": (0.17, 0.12),
+    "neck_fn": lambda c, n: "elk_mane",
+    "graze_head": (0, -1.15, 0.62),
+    "head": (0.45, 0.11, 0.06),
+    "ears": (0.2, 0.1, 0.9),
+    "tail": ((0, 0.95, 1.45), (0, 1.0, 1.35), 0.07),
+    "tail_mat": "elk_rump",
+    "coat_fn": lambda c, n: "elk_rump" if n.y > 0.5 else ("elk_mane" if c.y < -0.6 else None),
+    "antlers": ([(0.06, 0.0, 0.1), (0.32, 0.18, 0.5), (0.42, -0.05, 0.95)],
+                [((0.12, 0.04, 0.2), (0.16, -0.22, 0.28)), ((0.38, 0.05, 0.75), (0.48, 0.12, 1.05))], 0.03),
+}
+
+MOOSE = {
+    "torso": [(-0.85, 0.25, 0.36, 1.78), (-0.2, 0.3, 0.36, 1.7), (0.75, 0.27, 0.3, 1.62)],
+    "legs": [(-0.17, -0.6, 1.5, 0.09, 0.04), (0.17, -0.6, 1.5, 0.09, 0.04),
+             (-0.18, 0.65, 1.45, 0.1, 0.04), (0.18, 0.65, 1.45, 0.1, 0.04)],
+    "neck": ((0, -0.8, 1.85), (0, -1.12, 1.95)),
+    "neck_r": (0.2, 0.15),
+    "head": (0.6, 0.14, 0.1),
+    "head_dir": (0, -1, -0.9),
+    "ears": (0.2, 0.09, 1.1),
+    "tail": ((0, 0.95, 1.7), (0, 1.0, 1.6), 0.06),
+    "palms": [(0.12, 0.0, 0.08), (0.25, 0.05, 0.14), (0.7, 0.15, 0.25), (0.75, -0.15, 0.35), (0.5, 0.2, 0.45),
+              (0.35, -0.2, 0.3), (0.72, 0.0, 0.15)],
+    "bell": 0.3,
+}
+
+BEAR = {
+    "torso": [(-0.55, 0.25, 0.3, 0.7), (0.0, 0.32, 0.36, 0.74), (0.5, 0.3, 0.32, 0.7)],
+    "legs": [(-0.18, -0.42, 0.6, 0.11, 0.08), (0.18, -0.42, 0.6, 0.11, 0.08),
+             (-0.19, 0.45, 0.62, 0.12, 0.08), (0.19, 0.45, 0.62, 0.12, 0.08)],
+    "neck": ((0, -0.55, 0.82), (0, -0.74, 0.86)),
+    "neck_r": (0.2, 0.17),
+    "head": (0.34, 0.17, 0.08),
+    "head_dir": (0, -1, -0.25),
+    "head_fn": lambda c, n: "bear_muzzle" if c.y < -0.95 else None,
+    "ears": (0.08, 0.1, 0.6),
+    "tail": ((0, 0.8, 0.76), (0, 0.86, 0.7), 0.05),
+    "swing": 18,
+    "rear": 72,
+}
+
+RACCOON = {
+    "torso_n": 5,
+    "torso": [(-0.2, 0.1, 0.1, 0.28), (0.2, 0.12, 0.12, 0.3)],
+    "legs": [(-0.07, -0.14, 0.22, 0.025, 0), (0.07, -0.14, 0.22, 0.025, 0),
+             (-0.08, 0.16, 0.24, 0.03, 0), (0.08, 0.16, 0.24, 0.03, 0)],
+    "leg_open": True,
+    "leg_mat": "raccoon_dark",
+    "no_neck": True,
+    "neck": ((0, -0.2, 0.3), (0, -0.22, 0.33)),
+    "head": (0.16, 0.08, 0.025),
+    "head_dir": (0, -1, -0.3),
+    "head_fn": lambda c, n: "raccoon_mask" if abs(n.x) > 0.5 and c.y > -0.33 else None,
+    "ears": (0.06, 0.05, 0.5),
+    "tail": ((0, 0.22, 0.32), (0, 0.48, 0.48), 0.05),
+    "tail_mats": ["raccoon_dark", "paint"],
+    "eye_size": 0.5,
+    "swing": 20,
+}
+
+RABBIT = {
+    "torso_n": 4,
+    "torso": [(-0.08, 0.07, 0.08, 0.15), (0.12, 0.09, 0.1, 0.15)],
+    "legs": [(0.0, -0.06, 0.1, 0.03, 0), (0.0, 0.12, 0.12, 0.05, 0)],
+    "n_front": 1,
+    "leg_open": True,
+    "no_neck": True,
+    "neck": ((0, -0.1, 0.2), (0, -0.11, 0.24)),
+    "head": (0.12, 0.05, 0.025),
+    "head_n": 3,
+    "head_dir": (0, -1, -0.3),
+    "no_nose": True,
+    "ears": (0.13, 0.04, 0.25),
+    "tail": ((0, 0.2, 0.17), (0, 0.24, 0.19), 0.04),
+    "tail_mats": ["deer_white"],
+    "eye_size": 0.4,
+    "hop_lift": 0.08,
+}
+
+
+def animal(name, spec, pose):
+    def make(m):
+        return quadruped(name, m, spec, pose)
+    return make
+
+
+def owl(fly):
+    # A perched owl (origin at its feet), or flying with its wings spread 1.1 m. Big round head,
+    # ear tufts, yellow eyes (eye_glow), barred brown coat (paint) with a pale front.
+    def make(m):
+        from mathutils import Matrix, Vector
+
+        mb = Mesh("owl_fly_mesh" if fly else "owl_mesh")
+        front = lambda c, n: m["owl_pale"] if n.y < -0.55 else m["paint"]  # noqa: E731
+        pts = []
+        for z, r in ((0.02, 0.08), (0.18, 0.13), (0.32, 0.11)):
+            pts += [(r * math.cos(a), r * 0.9 * math.sin(a), z) for a in (2 * math.pi * i / 4 + math.pi / 4 for i in range(4))]
+        add_hull(mb, pts, front)
+        pts = []
+        for z, r in ((0.32, 0.12), (0.47, 0.11)):
+            pts += [(r * math.cos(a), r * 0.9 * math.sin(a), z) for a in (2 * math.pi * i / 5 + math.pi / 2 for i in range(5))]
+        add_hull(mb, pts, front)
+        for s in (-1, 1):
+            add_hull(mb, [(s * 0.05, 0.0, 0.46), (s * 0.1, 0.02, 0.46), (s * 0.09, 0.03, 0.55), (s * 0.07, -0.03, 0.47)],
+                     m["paint"])
+            e = [mb.v((s * x, y, z)) for x, y, z in ((0.03, -0.1, 0.38), (0.08, -0.085, 0.38), (0.055, -0.095, 0.43))]
+            mb.face(e if s > 0 else e[::-1], m["eye_glow"])
+        add_hull(mb, [(-0.02, -0.1, 0.36), (0.02, -0.1, 0.36), (0, -0.14, 0.34), (0, -0.1, 0.32)], m["animal_dark"])
+        if fly:
+            # Lean the body forward (head to -Y) into level flight, then spread the wings flat.
+            R = Matrix.Rotation(math.radians(65), 3, "X")
+            for v in mb.bm.verts:
+                v.co = R @ (v.co - Vector((0, 0, 0.22))) + Vector((0, 0, 0.22))
+            for s in (-1, 1):
+                w = [(s * 0.08, -0.12, 0.25), (s * 0.55, -0.06, 0.27), (s * 0.5, 0.08, 0.25), (s * 0.08, 0.06, 0.23)]
+                quad(mb, *(w if s > 0 else w[::-1]), m["paint"], both=True)
+        return [mb.done()]
     return make
 
 
@@ -1612,6 +1778,14 @@ MODELS = {
     "gas_canopy": gas_canopy, "gas_pump": gas_pump, "church_steeple": church_steeple, "water_tower": water_tower,
     "welcome_sign": welcome_sign, "sawmill": sawmill, "wigwam_burner": wigwam_burner, "log_deck": log_deck,
     "lumber_stack": lumber_stack, "barn": barn, "silo": silo, "hay_bale": hay_bale,
+    "elk": animal("elk", ELK, "stand"), "elk_stride": animal("elk_stride", ELK, "stride"),
+    "elk_graze": animal("elk_graze", ELK, "graze"),
+    "moose": animal("moose", MOOSE, "stand"), "moose_stride": animal("moose_stride", MOOSE, "stride"),
+    "bear": animal("bear", BEAR, "stand"), "bear_stride": animal("bear_stride", BEAR, "stride"),
+    "bear_up": animal("bear_up", BEAR, "up"),
+    "raccoon": animal("raccoon", RACCOON, "stand"), "raccoon_stride": animal("raccoon_stride", RACCOON, "stride"),
+    "rabbit": animal("rabbit", RABBIT, "stand"), "rabbit_hop": animal("rabbit_hop", RABBIT, "hop"),
+    "owl": owl(False), "owl_fly": owl(True),
 }
 
 

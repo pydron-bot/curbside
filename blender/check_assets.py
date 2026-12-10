@@ -26,7 +26,7 @@ CHAR_CLIPS = {
 }
 CHARACTER_FILES = re.compile(r"^(player(_f)?|ped_\w+|cop|vex|tuna|pike)\.glb$")
 TWO_WHEELERS = {"scooter": 600, "cop_bike": 600}
-BUDGET = {"pigeon": 40, "character": 700, "vehicle": 1500, "vehicle_heli": 1500, "prop": 300, "debris": 80}
+BUDGET = {"pigeon": 40, "crow": 50, "character": 700, "vehicle": 1500, "vehicle_heli": 1500, "prop": 300, "debris": 80}
 # Large props that are allowed more than the small-prop budget.
 PROP_BUDGET_OVERRIDE = {"rocket": 60, "frenzy_token": 120, "spray_booth": 300, "streetlamp": 300, "traffic_light": 300, "water_tank": 300, "palm": 300, "ramp": 300}
 # Street props, round 2 (docs/BLENDER_TODO.md §10): one shared draw for the street family, so tight.
@@ -98,9 +98,14 @@ NORTHRIDGE = {
     "gas_canopy": 160, "gas_pump": 40, "church_steeple": 160, "water_tower": 240, "welcome_sign": 200,
     "sawmill": 400, "wigwam_burner": 160, "log_deck": 160, "lumber_stack": 40, "barn": 300, "silo": 120,
     "hay_bale": 40,
+    # 17.8 the other animals
+    "elk": 180, "elk_stride": 180, "elk_graze": 180, "moose": 200, "moose_stride": 200, "bear": 180,
+    "bear_stride": 180, "bear_up": 180, "raccoon": 80, "raccoon_stride": 80, "rabbit": 50, "rabbit_hop": 50,
+    "owl": 60, "owl_fly": 60,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)
+REQUIRED_ROOTS["crow.glb"] = {"crow"}
 # Named child nodes the code reads (wire anchors, the shark's bones).
 REQUIRED_NODES = {
     "power_pole": {"wire_l", "wire_c", "wire_r"},
@@ -120,7 +125,9 @@ REQUIRED_MATERIALS["wigwam_burner"] = {"fire_glow"}
 REQUIRED_MATERIALS["gas_canopy"] = {"lamp_glow", "stripe_gas"}
 REQUIRED_MATERIALS["sawmill"] = {"booth_roof"}
 # Northridge's animals: a tinted coat and eyes that shine in headlights.
-for _a in ("deer", "deer_stride", "deer_graze", "buck", "buck_stride", "buck_graze"):
+for _a in ("deer", "deer_stride", "deer_graze", "buck", "buck_stride", "buck_graze", "elk", "elk_stride",
+           "elk_graze", "moose", "moose_stride", "bear", "bear_stride", "bear_up", "raccoon", "raccoon_stride",
+           "rabbit", "rabbit_hop", "owl", "owl_fly"):
     REQUIRED_MATERIALS[_a] = {"paint", "eye_glow"}
 
 problems = []
@@ -288,12 +295,19 @@ def main():
                     problem(f"heli.glb: no {rotor} node")
                 elif "rotation" in next(n for n in gltf["nodes"] if n.get("name") == rotor):
                     problem(f"heli.glb: {rotor} is rotated; its local axes must match the root's")
-        elif path.name == "pigeon.glb":
-            check_multi_root(path, gltf, "pigeon")
+        elif path.name in ("pigeon.glb", "crow.glb"):
+            bird = path.stem
+            check_multi_root(path, gltf, bird)
             clips = {a.get("name"): clip_seconds(gltf, a) for a in gltf.get("animations", [])}
             print("  clips: " + ", ".join(f"{k} {v:.3f}s" for k, v in clips.items()))
             if "Flap" not in clips:
-                problem("pigeon.glb: no Flap clip")
+                problem(f"{path.name}: no Flap clip")
+            elif abs(clips["Flap"] - 0.25) > 0.02:
+                problem(f"{path.name}: Flap is {clips['Flap']:.3f}s, want 0.25s")
+            names = {n.get("name") for n in gltf["nodes"]}
+            for bone in ("wing.L", "wing.R"):
+                if bone not in names:
+                    problem(f"{path.name}: no {bone} bone")
         elif path.name == "debris.glb":
             check_multi_root(path, gltf, "debris", {"paint", "trim", "tyre"})
         else:

@@ -1635,3 +1635,44 @@ forest.glb, `landmarks` except `hay_bale` (`street`).
   +Z gable.
 - **`log_deck`**: 11 logs (5 + 4 + 2) along X, pale `wood_end` at both
   ends; `hay_bale` lies along X with darker `hay_end` faces.
+
+**Priority 8, the other animals and the crow (2026-12-10): done.**
+In forest.glb (`things`), and the new crow.glb (new generator
+`blender/generators/crow.py`, in `GENERATORS`).
+
+| roots | tris each | budget |
+|---|---|---|
+| `elk`, `elk_stride`, `elk_graze` | 174 | 180 |
+| `moose`, `moose_stride` | 150 | 200 |
+| `bear`, `bear_stride`, `bear_up` | 126 | 180 |
+| `raccoon`, `raccoon_stride` | 78 | 80 |
+| `rabbit`, `rabbit_hop` | 48 | 50 |
+| `owl`, `owl_fly` | 50, 58 | 60 |
+| `crow` (crow.glb) | 42 | 50 |
+
+- **Same contract as the deer**: one rigid mesh per root, coat `paint`
+  (tints: elk ~(150, 110, 70), moose ~(50, 36, 28), bear ~(28, 24, 22),
+  raccoon ~(130, 128, 124), rabbit ~(130, 112, 92), owl ~(120, 90, 60)),
+  `eye_glow` either side of the head, `animal_dark` nose and hooves.
+  `check_assets.py` requires `paint` and `eye_glow` on every pose.
+- **Fixed colours** (not tinted): `elk_mane` (the elk's dark neck and chest)
+  and `elk_rump` (pale rump and tail); `bear_muzzle` (tan); `raccoon_mask`,
+  `raccoon_dark` (legs and the tail's dark ring); `owl_pale` (the owl's
+  front); `antler` (the elk's rack, the moose's palms).
+- **Sizes**: elk 2.4 m long, 2.85 m to the rack; moose 2.9 m, the hump at
+  2.1 m and the palms to ~2.6 m, with a bell under the chin; bear 1.75 m
+  long, 1.1 m at the shoulder; raccoon 0.75 m with its tail up; rabbit 0.45 m.
+- **`bear_up`**: everything forward of the hind hips swung up 72° about
+  them, so the head is at ~2 m and the forepaws reach forward. The origin is
+  still between the hind feet.
+- **`rabbit_hop`**: front legs reaching forward, hind legs pushed back, the
+  body lifted 8 cm (it's mid-air; keep it on the ground's height and the
+  legs won't touch).
+- **`owl`**: perched, its origin at its feet, 0.55 m to the ear tufts.
+  **`owl_fly`**: the body leant into level flight and the wings spread
+  1.1 m flat, both sides shown. Its eyes are the shared `eye_glow` (the
+  owl's yellow is the code's lit colour to pick).
+- **crow.glb**: the pigeon's contract. Armature `crow`, bones `wing.L` /
+  `wing.R` with one wing each, folded at rest, and a `Flap` clip of 0.25 s.
+  Glossy blue-black, a heavy beak, 0.57 m beak to tail. `check_assets.py`
+  checks both birds for `Flap` (0.25 s) and the two wing bones now.
