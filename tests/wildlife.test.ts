@@ -177,7 +177,7 @@ describe('wildlife: in the headlights', () => {
     const { wild } = setup();
     const h = wild.put('deer', 0, 0, 1);
     const a = h.animals[0];
-    const w = world({ hour: 23, night: 1, threats: [car(0, -25, 0, 9)] });
+    const w = world({ hour: 23, night: 1, threats: [car(0, -20, 0, 9)] });
     wild.step(DT, w);
     expect(a.mode).toBe('freeze');
     expect(a.shine).toBe(1);
@@ -187,11 +187,15 @@ describe('wildlife: in the headlights', () => {
     expect(Math.abs(a.x)).toBeGreaterThan(3);
   });
 
-  it('does not freeze by day: it just runs', () => {
+  it("does not freeze by day: it just runs, off the car's line rather than on ahead of it", () => {
     const { wild } = setup();
-    const a = wild.put('deer', 0, 0, 1).animals[0];
+    const a = wild.put('deer', 0.5, 0, 1).animals[0];
     wild.step(DT, world({ threats: [car(0, -15, 0, 9)] }));
     expect(a.mode).toBe('flee');
+    run(wild, world(), 2);
+    // Off to its side of the road (+x), not 16 m on down it.
+    expect(a.x).toBeGreaterThan(6);
+    expect(a.x).toBeGreaterThan(Math.abs(a.z));
   });
 });
 

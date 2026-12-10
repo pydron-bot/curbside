@@ -41,7 +41,7 @@ const COAT: Readonly<Record<AnimalKind, string>> = {
   rabbit: '#82705c',
   owl: '#785a3c',
 };
-const SIZE: Readonly<Record<AnimalKind, number>> = { deer: 1.1, buck: 1.1, elk: 1.05, moose: 1, bear: 1.1, raccoon: 1.35, rabbit: 1.5, owl: 1.4 };
+const SIZE: Readonly<Record<AnimalKind, number>> = { deer: 1.25, buck: 1.25, elk: 1.15, moose: 1.1, bear: 1.25, raccoon: 1.5, rabbit: 1.7, owl: 1.6 };
 /** Lying on its side, its middle is this far up (half its body's width), m at life size. */
 const HALF: Readonly<Record<AnimalKind, number>> = { deer: 0.22, buck: 0.24, elk: 0.32, moose: 0.38, bear: 0.36, raccoon: 0.12, rabbit: 0.1, owl: 0.1 };
 /** The dog stand-in's size for each (a deer is a dog at ×2.2). */

@@ -200,7 +200,8 @@ const RUNNING = 3.2;
 /** At night a car's lights catch an animal this far ahead, within this cone (cos), m. */
 export const LIGHTS_REACH = 32;
 const LIGHTS_CONE = 0.94;
-/** Caught in them, it freezes this long, s, then bolts. */
+/** Caught in them this near (in view ahead of a driving camera), it freezes this long, s, then bolts. */
+export const FREEZE_NEAR = 24;
 export const FREEZE_TIME = [0.7, 1.4] as const;
 /** Fleeing this long, s. */
 const FLEE_TIME = [4, 6.5] as const;
@@ -614,12 +615,23 @@ export class Wildlife {
     }
   }
 
-  /** Something scared the herd at (x, z): everyone bolts (a beat apart), away from it. */
-  private spook(h: Herd, x: number, z: number): void {
+  /**
+   * Something scared the herd at (x, z): everyone bolts (a beat apart), away
+   * from it. A car moving (vx, vz): off its line to the side each is on, not
+   * on ahead down the road in front of it.
+   */
+  private spook(h: Herd, x: number, z: number, vx = 0, vz = 0): void {
     let first: Animal | null = null;
+    const sp = Math.hypot(vx, vz);
     for (const a of h.animals) {
       if (a.mode === 'down' || a.mode === 'rise' || a.mode === 'flee' || a.mode === 'fly' || a.mode === 'rear') continue;
-      this.bolt(a, x, z);
+      if (sp > 0.5) {
+        const fx = vx / sp;
+        const fz = vz / sp;
+        const side = (a.x - x) * -fz + (a.z - z) * fx >= 0 ? 1 : -1;
+        // Toward the side, a little ahead: a point behind and across from it to run from.
+        this.bolt(a, a.x + fz * side * 0.85 - fx * 0.5, a.z - fx * side * 0.85 - fz * 0.5);
+      } else this.bolt(a, x, z);
       a.wait = this.rand() * 0.35;
       first ??= a;
     }
@@ -811,7 +823,7 @@ export class Wildlife {
         if (sp > CAR_KNOCK && a.y < 0.5 && carTouches(t.x, t.z, t.vx, t.vz, t.reach, t.half, dt, a.x, a.z, spec.radius)) {
           const k = Math.min(SLIDE_MAX, sp * SLIDE_SHARE) / sp;
           this.fell(a, t.vx * k, t.vz * k, t, t.player, sp);
-          this.spook(h, t.x, t.z);
+          this.spook(h, t.x, t.z, t.vx, t.vz);
           return;
         }
         if (sp < CAR_MOVING) continue;
@@ -820,7 +832,7 @@ export class Wildlife {
         if (lit) a.shine = 1;
         if (fleeing) continue;
         // Night: caught in the beams near the road, it freezes a beat, then bolts.
-        if (lit && !a.froze && a.kind !== 'owl' && a.kind !== 'bear' && (a.onRoad || d < 14)) {
+        if (lit && !a.froze && a.kind !== 'owl' && a.kind !== 'bear' && d < FREEZE_NEAR && (a.onRoad || d < 14)) {
           a.froze = true;
           a.mode = 'freeze';
           a.timer = this.between(FREEZE_TIME);
@@ -837,7 +849,7 @@ export class Wildlife {
         // A moose on the road stands its ground: traffic waits for it.
         if (a.kind === 'moose' && a.onRoad) continue;
         if (d < spec.carReach * (coming ? 1 : 0.55)) {
-          this.spook(h, t.x, t.z);
+          this.spook(h, t.x, t.z, t.vx, t.vz);
           return;
         }
       } else if (!fleeing) {
@@ -872,9 +884,17 @@ export class Wildlife {
       a.awayX = vx / sp;
       a.awayZ = vz / sp;
     }
-    // Over away from the blow: which side of it the hit came from.
+    // Over away from the blow: the push along its own +x rolls its back that way (a negative roll).
     const side = Math.sin(a.heading) * -a.awayZ + Math.cos(a.heading) * a.awayX;
-    a.side = side >= 0 ? 1 : -1;
+    a.side = side >= 0 ? -1 : 1;
+    // Once up it bolts off the car's line, to the side it's on, rather than on down the road.
+    if (by && sp > 0.01) {
+      const fx = vx / sp;
+      const fz = vz / sp;
+      const across = (a.x - by.x) * -fz + (a.z - by.z) * fx >= 0 ? 1 : -1;
+      a.awayX = -fz * across * 0.8 + fx * 0.6;
+      a.awayZ = fx * across * 0.8 + fz * 0.6;
+    }
     a.speed = 0;
     a.y = 0;
     a.froze = true;
