@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-ATLAS_W, ATLAS_H = 2048, 1024
+ATLAS_W, ATLAS_H = 2048, 1536
 GAP = 2  # transparent pixels between regions, so mip levels don't bleed
 
 AXES = {

@@ -61,7 +61,7 @@ contracts:
     materials (every car's and truck's tyre, `chrome` rim and `trim` hub are one object).
   - **Decals** (every car and truck; not the bikes): a root with the custom
     property `decals` = 1 keeps its `paint` faces' UVs, which sample
-    `public/assets/vehicle_decals.png`, one 2048×1024 atlas shared by every
+    `public/assets/vehicle_decals.png`, one 2048×1536 atlas shared by every
     vehicle (RGB = marking colour, alpha = how much it covers the paint).
     `blender/lib/decals.py` gives each vehicle five regions (both sides,
     top, front, rear; 64 px/m for cars, 40 for trucks, shrunk together if
@@ -1676,6 +1676,136 @@ In forest.glb (`things`), and the new crow.glb (new generator
   `wing.R` with one wing each, folded at rest, and a `Flap` clip of 0.25 s.
   Glossy blue-black, a heavy beak, 0.57 m beak to tail. `check_assets.py`
   checks both birds for `Flap` (0.25 s) and the two wing bones now.
+
+**Priority 9, the other trees (2026-12-10): done.** In forest.glb, the
+`forest` family.
+
+| root | tris | budget |
+|---|---|---|
+| `cedar` | 174 | 180 |
+| `fir_tall` | 166 | 200 |
+| `aspen` | 90 | 120 |
+| `snag` | 39 | 60 |
+| `pine_stand` | 320 | 400 |
+| `spruce_stand` | 300 | 320 |
+
+- **Leaf colours** (green-dominant, as the sway needs): `cedar_crown`
+  (92, 128, 52), `cedar_crown_light` (128, 160, 68), `cedar_crown_dark`
+  (62, 96, 44), `aspen_crown` (118, 158, 66), `aspen_crown_light`
+  (150, 184, 82). **Not leaves:** `bark_cedar`, `aspen_bark` (white),
+  `aspen_mark` (black), `snag_grey` (silver-grey). The snag is all
+  `snag_grey`, so nothing on it sways, if the code goes by colour. Put it
+  in `forest` for the trunk solid, or in `street` if it shouldn't sway at all.
+- **`cedar`**: a flared trunk (0.55 m at the foot) and five strongly drooping
+  tiers, 5 × 9 m. **`fir_tall`**: 5.5 m wide, the crown stops at 10.6 m and
+  a bare grey spike carries it to 12 m (the broken top).
+- **`aspen`**: white trunk to 4.4 m with three black marks, a round crown of
+  three clumps, 3.5 × 7 m.
+- **Stands**, origin in the middle: `pine_stand` is four pines (10, 9, 8.4,
+  7.4 m) at (0, 0), (4.2, −1.6), (−4, −1.2), (−1, 3.6) and three fir
+  saplings at (3, 3.2), (−5.6, 2), (1.6, −4) in game X/Z; `spruce_stand` is
+  five spires (8, 7.6, 7.2, 6.6, 6 m) at (0, 0), (−2, 2.6), (−2.7, −1.4),
+  (2.8, −1.6), (1.4, 2.8). Neither has a `_far` version (none was asked
+  for); say if you want them.
+
+**Priority 10, part one: the owner's picks (2026-12-10): done.** In
+forest.glb. (The vehicles, including `snowplough` and `snowmobile`, come
+next in vehicles.glb.)
+
+| root | tris | budget | family |
+|---|---|---|---|
+| `lookout_tower` | 214 | 300 | `landmarks` |
+| `tunnel_portal` | 74 | 200 | `landmarks` |
+| `drive_in_screen` | 58 | 120 | `landmarks` |
+| `chairlift_tower` | 52 | 80 | `landmarks` |
+| `ski_lodge` | 71 | 500 | `landmarks` |
+| `covered_bridge` | 74 | 300 | `landmarks` |
+| `mine_entrance` | 110 | 200 | `landmarks` |
+| `bigfoot`, `bigfoot_look` | 130 | 300 | `things` |
+| `quarry_crusher` | 92 | 300 | `landmarks` |
+| `carving_shop_sign` | 116 | 120 | `street` |
+
+- **Lit** (`check_assets.py` requires them): `lookout_tower` and
+  `ski_lodge` `window_glow` (the cab's band all round at 12.8–13.9 m; the
+  lodge's whole front gable window), `mine_entrance` `lamp_glow` (a lantern
+  on the right post), `drive_in_screen` `screen` (20 × 8.5 m, from 3.5 to
+  12 m, facing +Z).
+- **`tunnel_portal`**: the face is at game Z 0, toward +Z; mouth 8 m wide,
+  7 m to the arch's crown, centred on X 0; the barrel (`tunnel_dark`) runs
+  4 m back to a black wall. Set it into a cliff with the road running in;
+  wing walls splay forward either side.
+- **`covered_bridge`**: runs along game Z, 24 m (Z ±12), 6 m clear inside
+  (walls at X ±3.15), the deck's top at the origin (road height). Open ends
+  with red gables; roof `tin_dark`, both sides, for the angled view through
+  the ends. Stone abutments at the ends and a dry creek under it along X
+  (gravel banks down to a `granite` bed at −2.2 m, 4 m wide). Cut a gap in
+  the ground there.
+- **`ski_lodge`**: 14 m wide (X) by 18 deep, an A-frame to 11 m with eaves
+  at 0.4 m; the front gable (+Z) is the lit window with mullions; a
+  fieldstone chimney to 13 m; a deck 14 × 4 across the front at 0.6 m.
+- **`mine_entrance`**: a 8 m wide rock face (back and ends open), a dark
+  mouth 2.2 × 2.6 m in a timber frame, rails running 6 m out toward +Z with
+  an ore cart on them; the hidden package can sit just inside the mouth
+  (Z −0.5 or so).
+- **`bigfoot`**: 2.4 m, coat `paint` (tint dark brown ~(70, 50, 36)),
+  `bigfoot_face` (face, hands and feet) fixed, `eye_glow` eyes, shaggy
+  tufts on the shoulders and back. Mid-stride, the left leg forward.
+  `bigfoot_look` turns the head 110° to look back over the right shoulder.
+- **`carving_shop_sign`**: CHAINSAW / ART in strokes on a board leant back
+  35°, a carved bear on the top beam.
+- **`quarry_crusher`**: the jaw crusher and its open hopper at X −3.5 on
+  four legs, a conveyor rising to +X over a gravel heap at X +6.
+- **Snow look**: nothing new to add. Every crown's top faces are already
+  their own faces (each tier's cap is separate from its skirt), so a
+  shader can whiten them by normal.
+
+**Priority 10, part two: the vehicles (2026-12-10): done.** In
+`vehicles.glb` (`blender/generators/vehicles.py`); that finishes §17.
+`check_assets.py` requires the six roots and checks their budgets
+(`VEHICLE_BUDGET`; the atv and the snowmobile join `TWO_WHEELERS`, the
+ridden contract).
+
+| root | tris | budget | length × width (m) | contract |
+|---|---|---|---|---|
+| `logging_truck` | 1,140 | 1,200 | 14.1 × 2.5 | truck, `decals` |
+| `rv` | 500 | 1,000 | 8.6 × 2.4 | truck, `decals` |
+| `snowplough` | 560 | 900 | 7.6 (+1.3 blade) × 2.5 (blade 3.4) | truck, `decals` |
+| `wagon` | 850 | 900 | 5.0 × 1.9 | car, `decals` |
+| `atv` | 408 | 500 | 2.0 × 1.2 | bike (§9) |
+| `snowmobile` | 240 | 400 | 2.9 × 1.0 | bike (§9) |
+
+- **`logging_truck`**: front axle at game Z +5.3 (`_FL/_FR`), then `_RL/_RR`
+  at +1.6, `_RL2/_RR2` at +0.35 and `_RL3/_RR3` at −5.5 (game Z = −Blender
+  Y). The load is one child mesh, `logging_truck_load`, of nine logs (4, 3,
+  2) from Z +2.65 back to ~−7.6, over the bunks, in `bark` and `log_end`
+  (fixed colours, no paint, so no decals). Hide that node to drop the
+  load. Long-nose cab in `paint` with TIMBER on the doors, an `amber`
+  beacon on the cab roof, chrome stacks and tanks. For the circles, the
+  body runs Z +7.1 to −7.0 and the logs overhang the back by ~0.4 m.
+- **`rv`**: class C. Van bonnet and cab, the overcab bunk over the cab, a
+  box house to 3.3 m. All of it `paint` (spawn it cream), with fixed bands
+  `stripe_rv_brown` and `stripe_rv_orange` down both sides. Windows are
+  `glass`; the door is `trim` on the kerb side (the right).
+- **`snowplough`**: the truck cab and a V salt hopper, both `paint` (spawn
+  it orange). The blade is `hazard` yellow, 3.4 m wide, angled 24° (its
+  right end forward) and leaning back. `siren_amber_glow` is the light
+  bar: flash it like a siren. Headlamps sit up on the cab, clear of the
+  blade. ROADS is on the hopper and hazard stripes are on the back.
+- **`wagon`**: the car builder, roof to an upright tailgate, four side
+  windows, roof rails and two rack bars. The `wood` side panels (with a
+  `chrome` strip) are fixed colour, so tint `paint` around them.
+- **`atv`**: four plain wheels, `atv_wheel_FL/FR` (steer) and `_RL/_RR`.
+  `atv_seat` is at game Z −0.2, 0.9 m up. Racks front and back.
+- **`snowmobile`**: `snowmobile_wheel_FL` is the two skis and their
+  spindles as one object, origin on the spindles (game Z +0.85, 0.2 m up),
+  so it steers like a front wheel. `snowmobile_wheel_RL` is the track
+  (`tyre`); nothing turns it. `snowmobile_seat` is at game Z −0.35, 0.72 m
+  up.
+- **Decal atlas**: 21 vehicles now, so it grew to 2048 × 1536 (was
+  2048 × 1024; the UVs are normalised, so the code needs no change). Every
+  vehicle is at full density (×1.00, up from ×0.95), the new trucks at the
+  trucks' 40 px/m and the wagon at the cars' 64. The cost is a third more
+  texture memory for the atlas (~12 MB plus mips on the GPU, was ~8).
 
 ## 18. Street scenes (W3-C, requested 2026-12-10)
 
