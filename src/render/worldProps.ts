@@ -12,6 +12,8 @@ import { PropBatch, propUniforms } from './propBatch';
 import { PropModels } from './propModels';
 import { addStandIns } from './propStandIns';
 import { addCritterModels } from './critterModels';
+import { addForestModels } from './forestModels';
+import { FOREST_FAR, FOREST_KINDS, UNDER_KINDS, type Forest } from '../world/forest';
 import { worldUniforms } from './shaderLib';
 import { publicUrl } from '../core/paths';
 
@@ -122,8 +124,14 @@ export const STREET_FAMILY = [
   'old_sofa',
   'loose_litter',
   'old_fridge',
+  // Northridge's undergrowth, logs and rocks (world/forest.ts; stand-ins on that map only: forestModels.ts).
+  ...UNDER_KINDS,
 ];
 export const TREE_FAMILY = ['tree_round', 'tree_tall', 'palm', 'flame_tree'];
+/** Northridge's trees and their far versions (world/forest.ts). */
+export const FOREST_FAMILY = [...FOREST_KINDS, 'fir_far', 'pine_far', 'stand_far'];
+/** Trees in view at most (the worst spot measures ~X; past it they'd drop silently: PropBatch.dropped). */
+const FOREST_CAPACITY = 1600;
 
 /**
  * Every props.glb model in the world, drawn as seven instanced families
@@ -187,6 +195,8 @@ export class WorldProps {
   );
   /** Car parts thrown by explosions (fx debris writes them per frame), tinted with the car's paint; no shadows. */
   readonly debris = new PropBatch('debris', ['door', 'hood', 'bumper', 'wheel', 'panel_a', 'panel_b', 'panel_c'], 96, { shadows: false });
+  /** A country map's trees (one more draw, and one in the shadow pass), or null. */
+  readonly forest: PropBatch | null;
   /** The traffic lights' clock (set by main.ts); the lenses follow it. */
   signals: SignalClock | null = null;
   models: PropModels | null = null;
@@ -204,13 +214,16 @@ export class WorldProps {
   /** Wall lamps on landmarks (the station's blue lamp, the safehouse's light): x, y, z, kind (0 police, 1 warm). */
   private wallLamps = new Float32Array(0);
 
-  /** `extra`: more files of models (Low Key's island.glb). */
+  /** `extra`: more files of models (Low Key's island.glb). `forestData`: a country map's trees and undergrowth (world/forest.ts). */
   constructor(
     private streetProps: StreetProps,
     private plans: readonly BuildingPlan[],
     extra: readonly string[] = [],
+    private readonly forestData: Forest | null = null,
   ) {
+    this.forest = forestData ? new PropBatch('forest', FOREST_FAMILY, FOREST_CAPACITY, { receiveShadows: false, sway: true, far: FOREST_FAR }) : null;
     this.families = [this.lamps, this.street, this.roofs, this.trees, this.landmarks, this.things, this.debris];
+    if (this.forest) this.families.push(this.forest);
     this.signalData = signalData(streetProps);
     this.signalDown = new Uint8Array(this.signalData.length / SIGNAL_STRIDE);
     PropModels.load(publicUrl('assets/props.glb'), publicUrl('assets/pickups.glb'), publicUrl('assets/debris.glb'), ...extra).then(
@@ -271,10 +284,18 @@ export class WorldProps {
    * Start a frame (before anything adds `things`): the static families follow
    * the view; (focusX, focusZ) is the player, whose booth roof opens up.
    */
-  begin(view: Rect, focusX = 0, focusZ = 0, focusActive = false): void {
+  begin(view: Rect, focusX = 0, focusZ = 0, focusActive = false, canopy = 0, far = false): void {
     propUniforms.uSignalTime.value = this.signals?.time ?? 0;
     propUniforms.uFocus.value.set(focusX, focusZ, focusActive ? ROOF_CUT_RADIUS : 0);
+    // The forest: its crowns open `canopy` m round the player; the far trees while the camera is high.
+    propUniforms.uCanopy.value.set(focusX, focusZ, focusActive && this.forest ? canopy : 0);
+    this.forest?.setFar(far);
     for (const f of this.families) f.begin(view);
+  }
+
+  /** The low tier draws half the forest. */
+  setForestThin(on: boolean): void {
+    this.forest?.setThin(on);
   }
 
   /** Finish the frame (after every presenter has added its things). */
@@ -338,8 +359,10 @@ export class WorldProps {
     this.models = models;
     addStandIns(models);
     addCritterModels(models);
+    if (this.forestData) addForestModels(models);
     for (const f of this.families) f.setModels(models);
     this.addStreet();
+    if (this.forestData) this.addForest(this.forestData);
     this.addRoofs(models);
     if (this.landmarkData) this.addLandmarks();
     for (const fn of this.loadedHooks) fn();
@@ -355,6 +378,15 @@ export class WorldProps {
       const h = f.addStatic(p.kind, p.x, 0, p.z, p.heading, p.scale, p.scale, p.scale, p.phase, p.eastWest ? 1 : 0, 0, tint.r, tint.g, tint.b);
       this.handles.set(i, [f, h]);
     });
+  }
+
+  /** The forest's trees (scale across, height its own) and its undergrowth, logs and rocks in the street family. */
+  private addForest(f: Forest): void {
+    const forest = this.forest!;
+    const t = f.trees;
+    for (let i = 0; i < t.count; i++) forest.addStatic(FOREST_KINDS[t.kind[i]], t.x[i], t.y[i], t.z[i], t.heading[i], t.scale[i], t.height[i], t.scale[i]);
+    const u = f.under;
+    for (let i = 0; i < u.count; i++) this.street.addStatic(UNDER_KINDS[u.kind[i]], u.x[i], u.y[i], u.z[i], u.heading[i], u.scale[i], u.height[i], u.scale[i]);
   }
 
   private addLandmarks(): void {

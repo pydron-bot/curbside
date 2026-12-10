@@ -59,6 +59,16 @@ export interface PlayerView {
   under?: boolean;
 }
 
+/** The forest's far trees swap in above this camera height and back below the other, m. */
+const FAR_TREES_ABOVE = 42;
+const FAR_TREES_BELOW = 36;
+
+/** How far round the player the forest's crowns open: ~7 m on foot, 10–14 m driving (more at speed), m. */
+function canopyRadius(p: PlayerView | null): number {
+  if (!p) return 0;
+  return p.driving ? 10 + Math.min(4, p.speed / 6) : 7;
+}
+
 /** Marker colour (linear): a warm gold that reads on asphalt, paving and grass. */
 const MARKER = [1.0, 0.62, 0.08] as const;
 
@@ -120,6 +130,8 @@ export class Look {
   exposureBoost = 1;
   /** Cut a hole round the player in the tilted view (Observe's free camera turns it off). */
   seeThrough = true;
+  /** The forest draws its far trees (the camera is high). */
+  private farTrees = false;
   /** Metres added to the fog's near and far each frame (Observe mode's high camera; 0 in play). */
   fogPush = 0;
 
@@ -167,7 +179,7 @@ export class Look {
     this.sky = createSky();
     scene.add(this.sky.mesh);
     const plans = this.plans;
-    this.props = new WorldProps(streetProps, plans, [publicUrl('assets/island.glb')]);
+    this.props = new WorldProps(streetProps, plans, [publicUrl('assets/island.glb')], islandWorld.forest);
     scene.add(...this.props.objects);
     // The models replace the city's box stand-ins for lamps, rooftop kit and trees.
     this.props.onLoaded(() => {
@@ -259,13 +271,13 @@ export class Look {
     this.contactShadows.begin();
     this.glows.begin();
     const p = this.player;
-    this.props.begin(view, p?.x ?? 0, p?.z ?? 0, p !== null && p.alive);
+    camera.getWorldPosition(this.eyeAt);
+    this.props.begin(view, p?.x ?? 0, p?.z ?? 0, p !== null && p.alive, canopyRadius(p), this.forestFar(p));
     this.characters.flush(this.contactShadows, view);
     this.cars.flush(view, this.dt, this.contactShadows, this.glows);
     // A redraw without update() (resized while paused) must not read as motion.
     this.dt = 0;
     this.pickups.update(worldUniforms.uTime.value, this.glows, view);
-    camera.getWorldPosition(this.eyeAt);
     this.aimSeeThrough(p);
     const hole = DECK_HOLE.value;
     if (p && p.alive && p.under) hole.set(p.x, p.y ?? 0, p.z, p.driving ? 3 + p.reach : 3.2);
@@ -438,5 +450,13 @@ export class Look {
   private applyTier(): void {
     // Without a shadow map the contact shadows do all the grounding.
     this.contactShadows.strength = getQuality().shadowMapSize > 0 ? 1 : 1.35;
+    this.props.setForestThin(getQuality().name === 'low');
+  }
+
+  /** The forest's far trees while the camera is high over the player (with a margin, so it doesn't flicker). */
+  private forestFar(p: PlayerView | null): boolean {
+    const h = this.eyeAt.y - (p?.y ?? 0);
+    this.farTrees = h > (this.farTrees ? FAR_TREES_BELOW : FAR_TREES_ABOVE);
+    return this.farTrees;
   }
 }

@@ -288,6 +288,8 @@ expose('ramps', ramps);
 const dressing = world.dressing;
 expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
+// A forest's trunks are circles in their own grid (world/forest.ts), not 25,000 boxes.
+collision.circles = world.forest?.trunks ?? null;
 /** Bridges and overpasses (world/decks.ts): who's on which floor, the parapets up on a deck, the ramps the crowd keeps off. */
 const decks = new Decks(world.island.graph, world.island.decks);
 expose('decks', decks);

@@ -13,6 +13,7 @@ import { bakeIslandField, RURAL_CELL, type IslandField } from './islandField';
 import { isRuralKind } from './mapFile';
 import { bakeRelief, type Relief } from './relief';
 import { stampCountryGround } from './countryGround';
+import { scatterForest, type Forest } from './forest';
 import type { LowKeyIsland } from './lowKey';
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
@@ -65,6 +66,8 @@ export interface IslandWorld {
   parkWater: ParkWater;
   /** Its mountains and gorges (world/relief.ts), or null with none; their walls are among the island's obstacles. */
   relief: Relief | null;
+  /** A country map's trees, undergrowth and rocks (world/forest.ts), or null; its trunks join the collision grid (main.ts). */
+  forest: Forest | null;
 }
 
 /** Knock these flying, as the city's furniture. */
@@ -226,8 +229,10 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed, parkWater.fountains), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
   // The mountains' and gorges' walls go in last, after everything placed above has checked the obstacles.
   const relief = bakeRelief(island.shapes, openDeckAt(island));
+  // The forest last of all: everything it keeps clear of is placed (and none of the passes above walk its 30,000 trees).
+  const forest = scatterForest(island, field, relief, seed);
   if (relief) island.obstacles.push(...relief.walls);
-  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater, relief };
+  return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban, parkWater, relief, forest };
 }
 
 /** Is (x, z) on an open bridge's deck (where a gorge's rim gets no wall)? */
