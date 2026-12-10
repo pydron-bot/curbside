@@ -73,6 +73,15 @@ JUNK = {"tyres": 160, "mattress": 70, "milk_crates": 70, "old_sofa": 80, "loose_
 LIVED_IN.update(JUNK)
 PROP_BUDGET_OVERRIDE.update(LIVED_IN)
 REQUIRED_ROOTS["props.glb"] |= set(LIVED_IN)
+# Northridge, the forest (§17): forest.glb, loaded on Northridge only. Roots are added here as
+# they land (the priority order in §17), so every root listed is also required.
+NORTHRIDGE = {
+    # 17.1 trees (the `forest` family)
+    "fir": 160, "spruce": 100, "pine": 160, "fir_young": 50, "fir_stand": 480,
+    "fir_far": 30, "pine_far": 30, "stand_far": 120,
+}
+PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
+REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)
 # Named child nodes the code reads (wire anchors, the shark's bones).
 REQUIRED_NODES = {
     "power_pole": {"wire_l", "wire_c", "wire_r"},

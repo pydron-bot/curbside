@@ -1401,3 +1401,49 @@ Added with the owner's picks (same contracts):
 The water-bomber is code (a shadow and a sound), and hunters are crowd
 looks (orange vests and caps in the people batch).
 
+
+### §17 notes (Northridge's models; branch `blender/northridge`)
+
+Landing in the priority order. New generator `blender/generators/forest.py`
+(in `GENERATORS`, so `npm run assets` builds `forest.glb`);
+`python3 blender/check_assets.py` checks the `NORTHRIDGE` table's budgets and
+requires every root in it (roots join the table as they land).
+
+**Priority 1, the evergreens (2026-12-10): done.**
+
+| root | tris | budget | footprint W × H (m) |
+|---|---|---|---|
+| `fir` | 130 | 160 | 4.5 × 9.5 |
+| `spruce` | 98 | 100 | 2.8 × 8 |
+| `pine` | 138 | 160 | 4.9 × 10 |
+| `fir_young` | 44 | 50 | 2 × 3.5 |
+| `fir_stand` | 468 | 480 | 13 × 6.2–10 |
+| `fir_far` | 22 | 30 | 4.5 × 9.5 |
+| `pine_far` | 22 | 30 | 4.8 × 10 |
+| `stand_far` | 96 | 120 | 13 × 6.2–10 |
+
+Things the code side needs to know:
+
+- **One mesh per root**, so each tree is a single node under its root (the
+  family can merge it straight in).
+- **Leaf colours.** Crowns use `fir_crown` (38, 92, 70), `fir_crown_light`
+  (72, 134, 92), `fir_crown_dark` (22, 60, 50), `spruce_crown` (40, 88, 80),
+  `spruce_crown_light` (80, 136, 112), `pine_crown` (58, 102, 52) and
+  `pine_crown_light` (92, 134, 64): all green-dominant (G > R × 1.1 in sRGB
+  and in linear). Trunks are `bark` (82, 58, 44) and `bark_pine`
+  (158, 92, 54), neither green-dominant.
+- **No undersides.** The tiers and tufts are open below and the trunks are
+  open tubes (no caps), so draw them front-side only from above. From below
+  you'd see through them; the camera never goes there.
+- **Fir from above** is a ten-point star (long and short tips), lighter in
+  the middle where the top two tiers show; the stand's six firs are
+  eight-point stars whose crowns overlap into one mass, ~13 m across.
+  `fir_stand` and `stand_far` share their six trunk spots, so the swap
+  doesn't move anything.
+- **Trunks for the solid circle:** `fir` 0.27 m radius at the foot, `pine`
+  0.28 m, `spruce` 0.13 m; the stand's six trunks are at
+  (0, 0), (3.6, −1.8), (−3.4, −2.4), (−2.6, 3.0), (2.8, 3.2) and (4.8, 0.4)
+  in game X/Z (Blender's Y flips to game −Z). A 0.8 m solid on each is as
+  the brief says.
+- **The pine's crown** is six tufts on three limbs, bare below ~4.6 m; the
+  limbs are bark (they sway with the crown, which is harmless at 0.09 m).
