@@ -257,6 +257,13 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   and CRED moved to `curbside.player`, made once from every map's save
   (cash added up; [progression.md](systems/progression.md) *One wallet*).
   Low Key's bridges-out lines rewritten (the east bridge is still out).
+  Since (branch `claude/bridge-endless`), from the owner's "there
+  shouldn't be roadblocks on the bridge... it should just keep going": no
+  barrier at a linked end; both causeways run on 250 m past the crossing
+  (which stays where they ended), beyond anything the camera sees (132 m
+  at most); mid-job the mist turns you round instead of a barrier; police
+  roadblocks never go on the bridge. **Ask the owner** whether being
+  turned back in the mist mid-job reads well.
   **Ask the owner** how long the reload feels on the phone, whether the
   mist bank (140 m) is the right length, whether 1★ should drop to 0,
   whether CRED should be shared (it is) or per map, and whether the first

@@ -78,7 +78,10 @@ works out from it is derived at load. Plan and stages:
   short of it (Low Key's causeways' far ends); `link: "<world id>"` on a
   barrier dead end makes it a crossing to that world (Low Key's west
   causeway and the City's east bridge: [crossing.md](crossing.md); dropped
-  with a problem on a node without `barrier`).
+  with a problem on a node without `barrier`). A linked end draws no
+  barrier: the crossing is 250 m in from it and the road runs on out of
+  sight, so a linked road wants at least 410 m (shorter, the crossing
+  moves out toward the end).
 - **Surfaces**: the first grass outline is the coast, the first sand the
   beach (one each until stage 2).
 - **Signs** are names from lowKey.ts `SIGNS` (an unknown name draws none).
@@ -117,10 +120,11 @@ works out from it is derived at load. Plan and stages:
   heads (each street lamp's arm, `LAMP_ARM` the way it faces; pier ends),
   collision (lots' walls as rotated boxes, a 0.8 m trunk under every palm
   and tree, a 0.6 m post under every lamp, the barriers), `roadEnds`
-  (across each `barrier` dead end, `ROAD_END_BACK` short of it and 2 m
-  past either edge; across each end at a junction of a closed or
+  (across each `barrier` dead end but a linked one, `ROAD_END_BACK` short
+  of it and 2 m past either edge; across each end at a junction of a closed or
   pedestrian road, kerb to kerb 1.6 m past the stop line, its barrels on
-  the line; drawn by islandDressing.ts), bounds (coast and junctions + 60 m).
+  the line; drawn by islandDressing.ts), bounds (coast and junctions + 60 m;
+  a linked road only up to its crossing).
   islandWater.ts counts a road as dry over the water if any of its
   centreline runs off the land (the causeways).
 - `buildIslandWorld(map = lowKeyMap())` (islandWorld.ts) dresses it as
