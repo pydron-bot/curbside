@@ -179,11 +179,12 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   `--shots` saves the frames at those seconds (with `--fx auto`, each
   also from the same frame with smoke at full and at low resolution).
   JS ms is the median frame. Numbers under [*Effects and camera*](effects-and-camera.md).
-- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z]`**:
+- **`framecost.mjs [--world city|lowkey|northridge] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file] [--at x,z] [--snow] [--herd]`**:
   what a busy moment's frame costs on the iPhone profile (852×393, dpr 3,
   touch, the tier `auto` gives a phone: medium at 1.5×; `--at x,z` drives
   from the road nearest there, following the roads: Northridge's worst
-  spot is `--world northridge --at -486,757`), for comparing two
+  spot is `--world northridge --at -486,757`; `--snow` a snow shower
+  with full cover, `--herd` deer, elk and rabbits round the start), for comparing two
   builds (point `URL` at each: a `vite preview` of each build gives JS
   numbers without the dev server's overhead). Frames stepped and each
   waited for (a 1-pixel readPixels): JS by section and in `look.render`,

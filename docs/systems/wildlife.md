@@ -86,7 +86,9 @@ bear rearing); a model missing a root stands in as the dog. Sizes are the
 models' times `SIZE` (`wildlifeLook.ts`). Eye shine adds flat glows (no
 lights). No per-frame allocation: the threats are pooled objects.
 
-Measured: see *Measured* in [northridge.md](northridge.md).
+Measured (iPhone profile, a build): a herd in Elk Meadow 25 calls, the
+heap unchanged at 60.3 MB; table in [northridge.md](northridge.md)
+*Measured*.
 
 ## Debugging
 

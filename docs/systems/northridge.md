@@ -212,6 +212,27 @@ kept after upload: a lost GL context rebuilds from them.
 The worst Northridge spot seen in screenshots: 54 calls, 97k tris (a gravel
 road through dense forest, driving). `PropBatch.dropped` stayed 0.
 
+With the wildlife and snow (branch `claude/northridge-wildlife`, a build
+against main 0.70.0's, the same profile, `framecost --frames 30 --heap`;
+JS on SwiftShader is noisy, ±2 ms run to run):
+
+| | calls (max) | tris | JS ms | heap MB | main 0.70.0 |
+|---|---|---|---|---|---|
+| Northridge, spawn | 35 (37) | 84k | 10.6 | 60.3 | 35 (37), 8.3 ms, 60.3 MB |
+| the town (`--at 0,60`) | 37 (39) | 99k | 8.6 | 60.3 | 37 (39), 9.3 ms |
+| the forest (`--at -486,757`) | 21 | 133k | 5.1 | 60.3 | 21, 6.4 ms |
+| Elk Meadow, a herd (`--at -110,368 --herd`) | 25 | 70k | 8.2 | 60.3 | — |
+| the same, snow at night (`--scenario night --snow`) | 24 | 70k | 6.9 | 60.3 | — |
+| the town in snow (`--snow --at 0,60`) | 38 (42) | 95k | 7.3 | 60.3 | — |
+| Low Key | 42 (45) | 90k | 6.3 | 42.1 | 42 (45), 8.1 ms |
+| City | 49 (51) | 218k | 7.6 | 68 | 49 (51), 10.3 ms |
+
+Boot to the models in (`look.props.loaded`): Northridge 7.4–8.5 s (main
+7.3–7.5), Low Key 4.9 (5.0), City 7.5 (7.5). The animals add no draw (the
+`things` family) and no program; snow adds the flakes' draw (the rain's)
+while it falls; no per-frame allocation from either (`--heap`'s top sites
+match main's).
+
 ## Tests
 
 `tests/ruralFormat.test.ts` (format, relief extent, closed links, field

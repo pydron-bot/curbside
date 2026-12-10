@@ -938,8 +938,8 @@ vec3 paving() {
  * Snow lying on the paving (Northridge's showers, uSnow): in drifts as it
  * starts, over most of it as it builds. On a road the wheels keep two dark
  * tracks a lane open and churn the rest to grey slush (a paved one, salted,
- * more than gravel or dirt); its edges and the walks keep it all; the walls
- * of a deck catch little.
+ * more than gravel or dirt; a junction all over); its edges and the walks
+ * keep it all; the walls of a deck catch little.
  */
 vec3 pSnow(vec3 c) {
 #ifdef CITY_STREETS
@@ -960,6 +960,10 @@ vec3 pSnow(vec3 c) {
     float onRoad = 1.0 - smoothstep(hw - 1.4, hw - 0.5, au);
     s *= mix(1.0, mix(mix(1.0, 0.35, track), mix(0.6, 0.06, track), paved), onRoad);
     snow = mix(snow, srgbP(0.58, 0.59, 0.61), onRoad * mix(0.25, 0.5, paved));
+  } else if (kind < 1.5) {
+    // A junction: churned by every turn.
+    s *= 0.5;
+    snow = mix(snow, srgbP(0.58, 0.59, 0.61), 0.45);
   } else if (kind > 4.5) s *= 0.3;
   return mix(c, snow, s);
 #endif
