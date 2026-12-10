@@ -207,6 +207,8 @@ export type GameEvent =
    * raises heat listens.
    */
   | { type: 'animal'; what: 'hit' | 'flee'; kind: AnimalKind; x: number; z: number; impact: number; byPlayer: boolean }
+  /** Northridge's hunters (game/northridgeScenes.ts): a rifle shot far off in the woods at (x, z). Nobody's hit; the wildlife there bolts. */
+  | { type: 'huntShot'; x: number; z: number }
   /** Something went into the sea (Low Key): a car off the shore, or someone wading out. */
   | { type: 'splash'; x: number; z: number; car: boolean; byPlayer: boolean }
   /**

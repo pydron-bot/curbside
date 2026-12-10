@@ -581,6 +581,49 @@ export class OutboardVoice {
  * amplitude modulation from one oscillator) with a faint turbine whine,
  * placed like a siren (level, pan, air absorption). Six nodes, one loop.
  */
+/**
+ * Northridge's water-bomber going over (render/flyovers.ts): two big
+ * piston engines' drone, a low buzz beating slowly against itself.
+ */
+export class PropVoice {
+  readonly v: Voice;
+  x = 0;
+  z = 0;
+  age = 0;
+  private readonly air: BiquadFilterNode;
+  private readonly pan: StereoPannerNode | null;
+
+  constructor(ctx: BaseAudioContext, bank: NoiseBank, dest: AudioNode, now: number) {
+    const v = (this.v = new Voice(ctx, bank, now, 0));
+    this.pan = typeof ctx.createStereoPanner === 'function' ? v.track(ctx.createStereoPanner()) : null;
+    if (this.pan) v.chain(v.out, this.pan, dest);
+    else v.out.connect(dest);
+    // Two engines a hair apart: the slow beat between them.
+    const lp = v.filter('lowpass', 420, 0.8);
+    const a = v.osc('sawtooth', 74, now);
+    const b = v.osc('sawtooth', 76.5, now);
+    const ga = v.gain(0.16);
+    const gb = v.gain(0.16);
+    v.chain(a, ga, lp);
+    v.chain(b, gb, lp);
+    const rumble = v.noise(bank.brown, now, undefined, 1, true);
+    const rg = v.gain(0.35);
+    v.chain(rumble, rg, lp);
+    this.air = v.filter('lowpass', 12000, 0.5);
+    v.chain(lp, this.air, v.out);
+  }
+
+  place(gain: number, pan: number, cutoff: number, now: number): void {
+    to(this.v.out.gain, gain, now, 0.15);
+    if (this.pan) to(this.pan.pan, pan, now, 0.15);
+    to(this.air.frequency, cutoff, now, 0.15);
+  }
+
+  release(now: number): number {
+    return this.v.release(now, 1.5);
+  }
+}
+
 export class RotorVoice {
   readonly v: Voice;
   x = 0;

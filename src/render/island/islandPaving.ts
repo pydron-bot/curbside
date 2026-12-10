@@ -17,6 +17,7 @@
  */
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector4, type DataTexture, type Material } from 'three';
 import { CITY_LOT_GLSL } from './cityLotGlsl';
+import { VALLEY_FOG } from './ruralGlsl';
 import { UB_COMMON, UB_STREET_LIGHT, after, replace, useWorldUniforms } from '../shaderLib';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import type { LowKeyIsland } from '../../world/lowKey';
@@ -483,7 +484,7 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
     }
     // Country roads (Northridge's) only where the map has them: Direct3D (ANGLE on Windows) inlines
     // every call, and a road shader carrying them everywhere lost the GL context on load there.
-    if (country) shader.defines = { ...shader.defines, COUNTRY_ROADS: '' };
+    if (country) shader.defines = { ...shader.defines, COUNTRY_ROADS: '', VALLEY_FOG: VALLEY_FOG.toFixed(2) };
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <common>',
@@ -532,7 +533,7 @@ export function pavingMaterial(depthWrite: boolean, urban: UrbanPaving | null = 
         }`,
       );
     }
-    shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = pSnow(paving()) * ubCloudShade(vPaveW.xz);`);
+    shader.fragmentShader = replace(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb = pFog(pSnow(paving())) * ubCloudShade(vPaveW.xz);`);
     shader.fragmentShader = after(
       shader.fragmentShader,
       '#include <emissivemap_fragment>',
@@ -980,6 +981,16 @@ vec3 pSnow(vec3 c) {
     snow = mix(snow, srgbP(0.58, 0.59, 0.61), 0.45);
   } else if (kind > 4.5) s *= 0.3;
   return mix(c, snow, s);
+#endif
+}
+
+/** The valley's dawn fog over a country road (ruralGlsl.ts valleyFog: the same patches as the ground beside it). */
+vec3 pFog(vec3 c) {
+#ifndef COUNTRY_ROADS
+  return c;
+#else
+  if (uMist < 0.01) return c;
+  return mix(c, ubMistColour(), ubMist(vPaveW.xz, 0.0, VALLEY_FOG) * 0.55);
 #endif
 }
 `;

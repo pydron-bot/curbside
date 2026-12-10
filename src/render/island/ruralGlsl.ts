@@ -9,6 +9,9 @@
  * in a snow shower (uSnow). Needs UB_COMMON
  * and ISLAND_GRASS_GLSL.
  */
+/** The valley fog's thickness at dawn (ubMist's weight; the City's old town is 1). */
+export const VALLEY_FOG = 0.9;
+
 export const RURAL_GROUND_GLSL = /* glsl */ `
 uniform sampler2D uRural;
 
@@ -98,5 +101,17 @@ vec3 ruralGround(vec2 w, float px) {
   // Tufts and stones poke through in places.
   float s = clamp(uSnow * 1.4 * (0.55 + 0.9 * ubFbm(w * 0.09 + 9.0)) - 0.25, 0.0, 0.95) * under * (0.8 + 0.2 * ubNoise(w * 2.9));
   return mix(c, rRgb(0.8, 0.82, 0.86) * (0.94 + 0.08 * ubNoise(w * 1.7)), s);
+}
+
+/**
+ * Valley fog: the dawn mist (uMist, render/timeOfDay.ts morningMist) lying
+ * in drifting patches over the valley floor, the trees' crowns standing out
+ * of it. Only the ground and the country roads take it (no pass of its own).
+ */
+vec3 valleyFog(vec3 c, vec2 w, inout vec3 glow) {
+  if (uMist < 0.01) return c;
+  float m = ubMist(w, 0.0, VALLEY_FOG);
+  glow += ubMistColour() * m * 0.08;
+  return mix(c, ubMistColour(), m * 0.55);
 }
 `;

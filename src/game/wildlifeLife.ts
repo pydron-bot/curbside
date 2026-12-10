@@ -15,6 +15,8 @@ import type { VehicleState } from '../entities/vehicle';
 
 /** What scares them from how far, m: a gunshot, a blast, a hard crash, a horn, the air horn. */
 const SHOT_REACH = 70;
+/** A hunter's shot far off in the woods (game/northridgeScenes.ts): everything round it bolts, m. */
+const HUNT_REACH = 60;
 const BLAST_REACH = 100;
 const CRASH_REACH = 35;
 const HORN_REACH = 30;
@@ -92,6 +94,7 @@ export class WildlifeLife {
     };
     const wild = this.wild;
     bus.on('shot', (e) => wild.startle(e.x, e.z, SHOT_REACH));
+    bus.on('huntShot', (e) => wild.startle(e.x, e.z, HUNT_REACH));
     bus.on('airHorn', (e) => wild.startle(e.x, e.z, SHOT_REACH));
     bus.on('horn', (e) => wild.startle(e.x, e.z, HORN_REACH));
     bus.on('crash', (e) => e.impact > 6 && wild.startle(e.x, e.z, CRASH_REACH));

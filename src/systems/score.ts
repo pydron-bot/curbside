@@ -37,7 +37,9 @@ export type ScoreKind =
   // Street scenes (W3-C): the QUIET PLEASE march driven through, a roadworks' cones ploughed, a car skidding on the bin lorry's rubbish.
   | 'dispersed'
   | 'diversion'
-  | 'flyTipping';
+  | 'flyTipping'
+  // Northridge (systems/northridgePicks.ts): close to Bigfoot before it slips back into the trees.
+  | 'sighting';
 
 export const BASE_POINTS: Record<Exclude<ScoreKind, 'drift'>, number> = {
   nearMiss: 100,
@@ -68,6 +70,7 @@ export const BASE_POINTS: Record<Exclude<ScoreKind, 'drift'>, number> = {
   dispersed: 400,
   diversion: 200,
   flyTipping: 250,
+  sighting: 1500,
 };
 
 export const LABELS: Record<ScoreKind, string> = {
@@ -97,6 +100,7 @@ export const LABELS: Record<ScoreKind, string> = {
   dispersed: 'DISPERSED',
   diversion: 'DIVERSION',
   flyTipping: 'FLY-TIPPING',
+  sighting: 'SIGHTING',
 };
 
 /** Shaking off a chase of this many stars or more earns the EVADED bonus. */

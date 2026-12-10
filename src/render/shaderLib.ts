@@ -238,7 +238,7 @@ float ubCloudShade(vec2 xz) {
   float c = smoothstep(cover, cover + 0.08, ubFbm(p));
   float shade = 1.0 - min(0.28 * LK_CLOUD, 0.9) * c * day * (1.0 - 0.8 * uWetness);
   if (uFlyer.w > 0.5) {
-    // A plane's or blimp's shadow sliding over (render/flyovers.ts): along = its heading, across = to its side.
+    // A plane's, blimp's or water-bomber's (a plane's, no contrail) shadow sliding over (render/flyovers.ts): along = its heading, across = to its side.
     vec2 d = xz - uFlyer.xy;
     float sh = sin(uFlyer.z);
     float ch = cos(uFlyer.z);
@@ -246,12 +246,12 @@ float ubCloudShade(vec2 xz) {
     float across = d.x * ch - d.y * sh;
     float ax = abs(across);
     float m;
-    if (uFlyer.w < 1.5) {
+    if (uFlyer.w < 1.5 || uFlyer.w > 2.5) {
       float fuselage = (1.0 - smoothstep(0.9, 1.4, ax)) * (1.0 - smoothstep(11.0, 12.0, abs(along)));
       float wing = (1.0 - smoothstep(12.5, 13.5, ax)) * (1.0 - smoothstep(1.2, 1.8, abs(along - 1.0 + ax * 0.22)));
       float tail = (1.0 - smoothstep(4.0, 4.6, ax)) * (1.0 - smoothstep(0.6, 1.1, abs(along + 10.0 - ax * 0.15)));
       // The contrail's faint shadow, widening and fading behind it.
-      float trail = (1.0 - smoothstep(0.4 - along * 0.012, 0.9 - along * 0.012, ax)) * step(along, -12.0) * (1.0 - smoothstep(40.0, 260.0, -along)) * 0.3;
+      float trail = (1.0 - smoothstep(0.4 - along * 0.012, 0.9 - along * 0.012, ax)) * step(along, -12.0) * (1.0 - smoothstep(40.0, 260.0, -along)) * 0.3 * step(uFlyer.w, 1.5);
       m = max(max(fuselage, wing), max(tail, trail));
     } else {
       float body = length(vec2(across / 4.6, along / 17.0));

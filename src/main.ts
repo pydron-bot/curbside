@@ -160,6 +160,7 @@ import { enterGameMode } from './ui/titleScreen';
 import { WantedHud } from './ui/wantedHud';
 import { ScreenAwake } from './ui/wakeLock';
 import { type Rect } from './world/city';
+import { RURAL, ruralAt } from './world/islandField';
 import { StaticGrid } from './world/collision';
 import { Decks, floorOf, sameLevel, upOnDeck } from './world/decks';
 import { mulberry32 } from './world/random';
@@ -227,6 +228,9 @@ import { walkerShare } from './systems/countryWalkers';
 import { activeWalks } from './systems/crowd';
 import { SNOW_SHARE } from './render/fxWeather';
 import { WildlifeLife } from './game/wildlifeLife';
+import { Hunters, Ploughs } from './game/northridgeScenes';
+import { NorthridgeLook } from './render/northridgeLook';
+import { Bigfoot, DayCount, WATER_BOMBERS, forestEdge } from './systems/northridgePicks';
 import { WildlifeLook } from './render/wildlifeLook';
 import { crowSpots, habitatSampler, wildSpots } from './world/wildHabitat';
 import { Pigeons, usePigeonSpots } from './systems/pigeons';
@@ -758,6 +762,65 @@ let hullKnockIn = 0;
   look.addGlowSource((g, view) => seasideLook.glows(g, view));
   expose('boats', boats_);
 }
+// Northridge's picks alive (docs/systems/northridge.md *The picks*): the plough and the hunters (game/northridgeScenes.ts),
+// the drive-in's film, the plough's beacons and Bigfoot (render/northridgeLook.ts), the water-bomber going over.
+const northridge = ridgeWays
+  ? (() => {
+      const ploughs = cityLife.add(new Ploughs(cityLife, { get snow() { return fx.weather.snow; }, get cover() { return fx.weather.cover; } }), 'plough');
+      const trees = world.forest?.trunks ?? null;
+      const woods = (x: number, z: number) => {
+        const k = ruralAt(world.field, x, z);
+        return (k === RURAL.forest || k === RURAL.woods) && !collision.touches(x, z, 0.8);
+      };
+      const hunters = cityLife.add(new Hunters(cityLife, { hour: () => look.time.hour, woods }), 'hunters');
+      const bigfoot = new Bigfoot(mulberry32((Date.now() ^ 0xb16f) >>> 0));
+      const days = new DayCount();
+      const screens = dressing.street.props.filter((p) => p.kind === 'drive_in_screen').map((p) => ({ x: p.x, z: p.z, heading: p.heading }));
+      const nrLook = new NorthridgeLook(screens, vehicles, bigfoot, () => look.time.hour);
+      look.addGlowSource((g, view) => nrLook.draw(g, view, look.props));
+      const edge = { x: 0, z: 0, heading: 0 };
+      let view: Rect | null = null;
+      const finder = (px: number, pz: number, out: typeof edge) =>
+        trees !== null &&
+        view !== null &&
+        forestEdge(
+          px,
+          pz,
+          cityLife.d.rand,
+          (x, z) => woods(x, z) && !trees.touches(x, z, 2),
+          (x, z) => trees.touches(x, z, 3),
+          (x, z) => x > view!.minX + 3 && x < view!.maxX - 3 && z > view!.minZ + 3 && z < view!.maxZ - 3,
+          out,
+        );
+      frameSystems.add('northridge', 'sim', (dt, f) => {
+        nrLook.update(dt);
+        view = f.view;
+        const p = player.position;
+        const day = days.step(look.time.hour);
+        const outside = !player.driving || Math.hypot(player.driving.sim.vx, player.driving.sim.vz) < 12;
+        if (bigfoot.step(dt, day, look.time.hour, p.x, p.z, finder, outside && !attract.active) && player.alive && !player.arrested) award(score.award('sighting'));
+        // The water-bomber's engines while it's over.
+        const fly = look.flyovers.current;
+        if (fly?.kind === 'bomber') audio.planeDrone(look.flyovers.position.x, look.flyovers.position.z);
+      });
+      look.flyovers.bombers = WATER_BOMBERS;
+      return {
+        ploughs,
+        hunters,
+        bigfoot,
+        /** TEST: Bigfoot at the forest's edge in view now (false: no edge here). */
+        bigfootNow: () => {
+          const p = player.position;
+          if (!finder(p.x, p.z, edge)) return false;
+          bigfoot.show(edge.x, edge.z, edge.heading, p.x, p.z);
+          return true;
+        },
+        /** TEST: the water-bomber over the player now. */
+        bomberNow: () => look.flyovers.sendNow('bomber', player.position.x, player.position.z, Math.PI / 3, 60),
+      };
+    })()
+  : null;
+expose('northridge', northridge);
 /** Low Key runs the city's scenes that find their places on the island (Scene.island), Northridge those that suit a mountain town too; `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
   !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island && (!ridgeWays || s.mountain !== false))) : null;

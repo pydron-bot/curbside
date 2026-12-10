@@ -8,13 +8,14 @@
  */
 import { worldUniforms } from './shaderLib';
 
-export type FlyerKind = 'plane' | 'blimp';
+/** `bomber`: Northridge's water-bomber, low and slow on its way to a fire: a plane's shadow, no contrail. */
+export type FlyerKind = 'plane' | 'blimp' | 'bomber';
 /** uFlyer.w for each kind (0 = nothing overhead). */
-export const FLYER_CODE: Readonly<Record<FlyerKind, number>> = { plane: 1, blimp: 2 };
+export const FLYER_CODE: Readonly<Record<FlyerKind, number>> = { plane: 1, blimp: 2, bomber: 3 };
 
-const SPEED: Readonly<Record<FlyerKind, number>> = { plane: 48, blimp: 7 };
+const SPEED: Readonly<Record<FlyerKind, number>> = { plane: 48, blimp: 7, bomber: 34 };
 /** It starts and ends this far from the point it passes over, m (well outside any view). */
-const REACH: Readonly<Record<FlyerKind, number>> = { plane: 260, blimp: 120 };
+const REACH: Readonly<Record<FlyerKind, number>> = { plane: 260, blimp: 120, bomber: 220 };
 /** Seconds between flyovers by day: at least, plus up to. */
 const GAP_MIN = 70;
 const GAP_SPREAD = 70;
@@ -54,6 +55,18 @@ export class Flyovers {
   private t = 0;
   private wait = 25;
   private readonly at = { x: 0, z: 0 };
+  /** This share of the flyovers are the water-bomber (Northridge sets it; 0 elsewhere). */
+  bombers = 0;
+
+  /** The flyover overhead now, or null (audio follows the water-bomber's engines). */
+  get current(): FlyoverPath | null {
+    return this.path;
+  }
+
+  /** Where the current one is (valid while `current`). */
+  get position(): { readonly x: number; readonly z: number } {
+    return this.at;
+  }
 
   /** Per frame: maybe send one over (x, z), move it along, publish its shadow. */
   update(dt: number, hour: number, x: number, z: number): void {
@@ -74,7 +87,8 @@ export class Flyovers {
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = GAP_MIN + Math.random() * GAP_SPREAD;
-    const kind: FlyerKind = Math.random() < 0.75 ? 'plane' : 'blimp';
+    const r = Math.random();
+    const kind: FlyerKind = r < this.bombers ? 'bomber' : r < this.bombers + (1 - this.bombers) * 0.75 ? 'plane' : 'blimp';
     // Over somewhere near the player, so it crosses the view.
     this.path = flyoverPath(kind, x + (Math.random() - 0.5) * 30, z + (Math.random() - 0.5) * 20, Math.random() * Math.PI * 2);
     this.t = 0;

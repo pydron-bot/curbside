@@ -98,6 +98,8 @@ export function categoryOf(kind: ScoreKind): ChaosCategory {
       return 'smash';
     // Gatecrashing (V2-12): a race won is driving, a van driven off a theft.
     case 'raceCrasher':
+    // Close to Bigfoot (Northridge): a rare thing seen.
+    case 'sighting':
       return 'stunt';
     case 'vanNicked':
       return 'carjack';

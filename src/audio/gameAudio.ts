@@ -14,7 +14,7 @@ import { BREACH_RADIUS_CAP } from '../systems/breaches';
 import type { Award } from '../systems/score';
 import type { CarSound } from './carSound';
 import { ChaosMeter, MAX_INTENSITY } from './chaos';
-import { AmbientBed, EngineVoice, FireVoice, OutboardVoice, RainVoice, RotorVoice, SirenVoice, StreetChain, SurfVoice, TyreVoice, type SirenStyle } from './loops';
+import { AmbientBed, EngineVoice, FireVoice, OutboardVoice, PropVoice, RainVoice, RotorVoice, SirenVoice, StreetChain, SurfVoice, TyreVoice, type SirenStyle } from './loops';
 import {
   AIR_FILTER_BELOW,
   Dip,
@@ -262,6 +262,7 @@ export class GameAudio {
   private surfIdle = 0;
   private readonly sirens: SirenVoice[] = [];
   private rotorVoice: RotorVoice | null = null;
+  private propVoice: PropVoice | null = null;
   private outboardVoice: OutboardVoice | null = null;
   /** Released continuous voices, disconnected once they've faded. */
   private readonly retiring: Voice[] = [];
@@ -436,6 +437,16 @@ export class GameAudio {
     this.rotorVoice.x = x;
     this.rotorVoice.z = z;
     this.rotorVoice.age = 0;
+  }
+
+  /** Northridge's water-bomber's engines overhead at (x, z): call every frame while it's over; stop calling and they fade. */
+  planeDrone(x: number, z: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.bank) return;
+    if (!this.propVoice) this.propVoice = new PropVoice(ctx, this.bank, this.worldIn, ctx.currentTime);
+    this.propVoice.x = x;
+    this.propVoice.z = z;
+    this.propVoice.age = 0;
   }
 
   /** How hard it's raining, 0..1 (a weather loop; 0 fades it out). Call whenever it changes. */
@@ -781,6 +792,9 @@ export class GameAudio {
         return this.oneShot('ambient', e, FALLOFF.crash, e.car ? 0.9 : 0.4, 0.2, sfx.gush);
       case 'animal':
         return this.onAnimal(e);
+      case 'huntShot':
+        // Far off in the woods: soft, and mostly its echo.
+        return this.oneShot('ambient', e, FALLOFF.horn, 0.55, 0.7, (v) => sfx.gunshot(v, null, false));
       case 'shark':
         // A warning thud as the fin shows, a harder one as it turns in, then the bite.
         if (e.phase === 'bite') {
@@ -1021,6 +1035,7 @@ export class GameAudio {
     this.streetChain?.v.dispose();
     for (const s of this.sirens) s.v.dispose();
     this.rotorVoice?.v.dispose();
+    this.propVoice?.v.dispose();
     this.outboardVoice?.v.dispose();
     for (const x of [this.engine, this.tyres, this.fire, this.ambient, this.rain, this.surf]) x?.v.dispose();
     this.ctx?.close().catch(() => {});
@@ -1724,6 +1739,19 @@ export class GameAudio {
         const dx = r.x - this.listenerX;
         const d = len2(dx, r.z - this.listenerZ);
         r.place(distanceGain(d, FALLOFF.rotor), panFor(dx), airCutoff(d), now);
+      }
+    }
+    const pv = this.propVoice;
+    if (pv) {
+      pv.age += dt;
+      if (pv.age > SIREN_STALE) {
+        this.retire(pv.v, pv.release(now));
+        this.propVoice = null;
+      } else {
+        // High up: heard a long way round (FALLOFF.rotor's reach, from 40 m off at the closest).
+        const dx = pv.x - this.listenerX;
+        const d = Math.max(40, len2(dx, pv.z - this.listenerZ));
+        pv.place(distanceGain(d, FALLOFF.rotor) * 0.8, panFor(dx), airCutoff(d), now);
       }
     }
     const o = this.outboardVoice;

@@ -16,7 +16,7 @@ import type { Rect } from '../../world/city';
 import { ISLAND_GRASS_GLSL } from './grassGlsl';
 import { CITY_LOT_GLSL } from './cityLotGlsl';
 import { PAVED, PAVING_ORDER } from './islandPaving';
-import { RURAL_GROUND_GLSL } from './ruralGlsl';
+import { RURAL_GROUND_GLSL, VALLEY_FOG } from './ruralGlsl';
 
 /** A map's city (world/islandWorld.ts `urban`): its grounds' zones and per-cell facts, and the buildings whose footprints darken the ground round them. */
 export interface UrbanGroundInput {
@@ -63,7 +63,7 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
     }
     if (rural) {
       shader.uniforms.uRural = { value: rural };
-      shader.defines = { ...shader.defines, RURAL: '', FIELD_CELL: field.cell.toFixed(3) };
+      shader.defines = { ...shader.defines, RURAL: '', FIELD_CELL: field.cell.toFixed(3), VALLEY_FOG: VALLEY_FOG.toFixed(2) };
     }
     shader.vertexShader = after(shader.vertexShader, '#include <common>', 'varying vec2 vGroundXZ;');
     shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -213,7 +213,7 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   // their wobble): the land alone.
   if (fd.r > 12.0 && fd.g < -12.0) {
 #ifdef RURAL
-    return ruralGround(w, wpx);
+    return valleyFog(ruralGround(w, wpx), w, glow);
 #endif
 #ifdef URBAN
     return zone.r > 0.5 ? urbanGround(w, zone, wpx, glow) : islandGrass(w, sand);

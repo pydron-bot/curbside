@@ -192,6 +192,9 @@ export class WorldProps {
       'placard',
       // Northridge's wildlife (forest.glb, §17.8; render/wildlifeLook.ts): no geometry on the other maps.
       ...WILDLIFE_ROOTS,
+      // Bigfoot (render/northridgeLook.ts): a rare dusk on Northridge.
+      'bigfoot',
+      'bigfoot_look',
     ],
     192,
     { snow: false },
