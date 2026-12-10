@@ -17,16 +17,15 @@ import type { CharacterModel, Outfit } from '../render/characterModel';
 import { type IslanderRoster, outfitAt } from './islanders';
 import { HAIR, PANTS, SHIRTS, SKIN, randomCrowdLook } from './crowdLook';
 import { CAP_COLOURS, STORY_BODIES, pickCrowdBody, type BodyKind } from './bodies';
-import { activeWalks, cornerPoint, spawnPed, type PedAgent } from '../systems/crowd';
+import { activeWalks, newPed, type PedAgent } from '../systems/crowd';
 import { faceAlong, nearestWalk, type Walks } from '../systems/sidewalks';
 import type { DamageState } from '../systems/damage';
 import type { PursuitDriver } from '../systems/pursuit';
 import type { WeaponKind } from '../systems/weapons';
-import { isHopeless, onLanes, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from '../systems/traffic';
+import { isHopeless, spawnAiAt, type AiDriver, type Obstacle } from '../systems/traffic';
 import { newSimClock, type SimClock } from '../systems/simLod';
 import { rollTrait } from '../systems/driverTraits';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, type Rect } from '../world/city';
-import { DIRS, MAX_NODE } from '../world/roads';
+import { type Rect } from '../world/city';
 import { len2 } from '../core/len';
 
 export interface Vehicle {
@@ -194,10 +193,6 @@ export function trafficPaint(archetype: VehicleArchetype, rand: () => number): s
   return LIVERY[archetype] ?? (own ? pick(own, rand) : pick(PAINTS, rand));
 }
 const PAINTS = ['#c8342b', '#2f6fc0', '#d9d6cc', '#e8b923', '#3d7a4a', '#1f2328', '#8a8f96', '#7a2f5a', '#c86a2b'];
-
-/** Sidewalk path inset from the road centreline, as in crowd.ts. */
-const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
-const EDGE_LENGTH = BLOCK_SIZE - 2 * WALK_INSET;
 
 const pick = <T>(list: readonly T[], rand: () => number): T => list[Math.floor(rand() * list.length)];
 
@@ -630,11 +625,8 @@ export class Population {
       const r = lo + this.rand() * (hi - lo);
       const sx = ctx.x + Math.cos(a) * r;
       const sz = ctx.z + Math.sin(a) * r;
-      const ix = Math.round(sx / BLOCK_SIZE);
-      const iz = Math.round(sz / BLOCK_SIZE);
-      // A road graph: the lane nearest the point, anywhere on the map; the grid: a lattice segment on it.
-      if (!onLanes() && (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE)) continue;
-      const spawned = onLanes() ? spawnAiAt(sx, sz, this.rand() * Math.PI * 2, this.rand) : spawnAi(ix, iz, pick(DIRS, this.rand), this.rand(), this.rand);
+      // The lane nearest the point, anywhere on the map.
+      const spawned = spawnAiAt(sx, sz, this.rand() * Math.PI * 2, this.rand);
       if (!spawned) continue;
       const d = len2(spawned.x - ctx.x, spawned.z - ctx.z);
       if (d < lo || d > hi) continue;
@@ -695,10 +687,7 @@ export class Population {
     this.spareModels.push(model);
   }
 
-  /**
-   * A little group (2–4) on a sidewalk somewhere in the spawn ring, out of
-   * view: at a street corner about half the time, else mid-block.
-   */
+  /** A little group (2–4) on a sidewalk somewhere in the spawn ring, out of view. */
   private trySpawnCluster(ctx: MaintainContext, target: number): void {
     const [lo, hi] = ctx.seed ? CROWD_SEED_SPAWN : CROWD_SPAWN;
     const a = this.rand() * Math.PI * 2;
@@ -707,65 +696,15 @@ export class Population {
     const r = lo + this.rand() ** 2 * (hi - lo);
     const tx = ctx.x + Math.cos(a) * r;
     const tz = ctx.z + Math.sin(a) * r;
-    const walks = activeWalks();
-    if (walks) return this.spawnWalkers(ctx, target, walks, tx, tz, lo, hi);
-    const bx = Math.floor((tx + HALF_EXTENT) / BLOCK_SIZE);
-    const bz = Math.floor((tz + HALF_EXTENT) / BLOCK_SIZE);
-    if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) return;
-
-    // Nearest point on the block's sidewalk loop, as (edge, t along it).
-    const nw = cornerPoint(bx, bz, 0);
-    const se = cornerPoint(bx, bz, 2);
-    const cx = Math.max(nw.x, Math.min(se.x, tx));
-    const cz = Math.max(nw.z, Math.min(se.z, tz));
-    const gaps = [cz - nw.z, se.x - cx, se.z - cz, cx - nw.x]; // top, right, bottom, left
-    let edge = 0;
-    for (let e = 1; e < 4; e++) if (gaps[e] < gaps[edge]) edge = e;
-    // Edges run clockwise: 0 NW→NE, 1 NE→SE, 2 SE→SW, 3 SW→NW.
-    // (A merged block's edges are longer: round 3.)
-    const edgeLength = edge % 2 === 0 ? se.x - nw.x : se.z - nw.z;
-    let t = [cx - nw.x, cz - nw.z, se.x - cx, se.z - cz][edge] / edgeLength;
-    if (this.rand() < CORNER_SHARE) t = t < 0.5 ? 0.04 : 0.96; // gather at the corner
-    const from = cornerPoint(bx, bz, edge);
-    const to = cornerPoint(bx, bz, edge + 1);
-    const ax = from.x + (to.x - from.x) * t;
-    const az = from.z + (to.z - from.z) * t;
-    const d = len2(ax - ctx.x, az - ctx.z);
-    if (d < lo - 2 || d > hi + 4) return;
-    // The group spreads up to ~2.5 m either way.
-    if (inRect(ax, az, ctx.spawnView ?? ctx.view, VIEW_MARGIN + 3)) return;
-    if (ctx.spawnWeight && this.rand() > ctx.spawnWeight(ax, az)) return;
-
-    const [cmin, cmax] = CROWD_CLUSTER;
-    const n = Math.min(target - this.crowd.length, cmin + Math.floor(this.rand() * (cmax - cmin + 1)));
-    const runsAlongZ = edge === 1 || edge === 3;
-    // Which way round the block leads toward the player (so most walk into view).
-    const towardPlayer = (to.x - from.x) * (ctx.x - ax) + (to.z - from.z) * (ctx.z - az) > 0;
-    for (let i = 0; i < n; i++) {
-      // A pace or so apart along the sidewalk...
-      const along = ((i - (n - 1) / 2) * 1.3 + (this.rand() - 0.5) * 0.6) / EDGE_LENGTH;
-      const agent = spawnPed(bx, bz, edge, Math.max(0.01, Math.min(0.99, t + along)), this.rand);
-      const clockwise = this.rand() < TOWARD_PLAYER_SHARE ? towardPlayer : !towardPlayer;
-      if (!clockwise) {
-        // ...walking either way round the block...
-        agent.corner = edge;
-        agent.clockwise = false;
-      }
-      // ...and spread across it so they don't walk in single file.
-      const jitter = (this.rand() * 2 - 1) * 0.6;
-      if (runsAlongZ) agent.s.x += jitter;
-      else agent.s.z += jitter;
-      agent.street = true;
-      this.addIslander(agent, ctx.hour ?? 12, ax, az);
-    }
+    this.spawnWalkers(ctx, target, activeWalks(), tx, tz, lo, hi);
   }
 
-  /** Low Key: a little group on the island's sidewalk nearest (tx, tz) (systems/sidewalks.ts). */
   /** The townsfolk (Low Key's islanders, the city's people): the crowd is them, picked by who's out now near the spot. */
   useRoster(roster: IslanderRoster | null): void {
     this.roster = roster;
   }
 
+  /** The little group on the sidewalk nearest (tx, tz) (systems/sidewalks.ts). */
   private spawnWalkers(ctx: MaintainContext, target: number, walks: Walks, tx: number, tz: number, lo: number, hi: number): void {
     const at = nearestWalk(walks, tx, tz, 25, this.rand, WALK_AT);
     if (!at) return;
@@ -785,7 +724,7 @@ export class Population {
     const [cmin, cmax] = CROWD_CLUSTER;
     const n = Math.min(target - this.crowd.length, cmin + Math.floor(this.rand() * (cmax - cmin + 1)));
     for (let i = 0; i < n; i++) {
-      const agent = spawnPed(0, 0, 0, 0.5, this.rand);
+      const agent = newPed(0, 0, this.rand);
       // A pace or so apart along the sidewalk, spread across it.
       const along = (i - (n - 1) / 2) * 1.3 + (this.rand() - 0.5) * 0.6;
       const across = (this.rand() * 2 - 1) * 0.6;

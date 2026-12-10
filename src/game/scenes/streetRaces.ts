@@ -325,7 +325,7 @@ export class StreetRaces implements Scene {
             aimLanes(ai, f.x, f.z);
             if (overLine(f, v.sim.x, v.sim.z)) this.finish(r, racer);
           }
-          const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+          const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt);
           // Which route node it's driving to: further on is progress; off the route past the last one, it's home.
           const k = f ? -1 : routeIndex(r.route, ai.ix, ai.iz);
           if (k > racer.leg) racer.leg = k;

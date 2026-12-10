@@ -13,7 +13,6 @@
  */
 import type { VehicleControls } from '../../entities/vehicle';
 import { IN_PLAY } from '../../systems/cityScenes';
-import { routeToward } from '../../systems/pursuit';
 import { busDoor, shelterSpot, type Stand } from '../../systems/streetPeople';
 import { aimLanes, driveAi, type AiDriver, type Obstacle } from '../../systems/traffic';
 import { inLane, kerbGraph, newKerb } from '../../world/kerbside';
@@ -219,7 +218,7 @@ export class Buses implements Scene {
     }
     const life = this.life;
     const ai = v.ai;
-    const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+    const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt);
     if (ai.honk > 0) {
       life.d.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;
@@ -243,7 +242,7 @@ export class Buses implements Scene {
     }
     // Otherwise turn toward the nearest shelter with people waiting.
     const goal = this.goalFor(r);
-    if (goal && !aimLanes(ai, goal.stopX, goal.stopZ)) ai.next = routeToward(ai.ix, ai.iz, ai.dir, goal.stopX, goal.stopZ);
+    if (goal) aimLanes(ai, goal.stopX, goal.stopZ);
     return c;
   }
 

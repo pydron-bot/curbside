@@ -41,7 +41,7 @@ import type { Outfit } from '../render/characterModel';
 import { SceneClock, busyCap, type SceneWorld } from '../systems/cityScenes';
 import { RouteAhead, onRoute, routeAheadSpot, type RouteSpot } from '../systems/routeAhead';
 import type { QualityTierName } from '../render/quality';
-import { PUNCH_REACH, dropWalkPlans, hurtPed, resumeWalking, spawnPed, type PedAgent, type Target } from '../systems/crowd';
+import { PUNCH_REACH, dropWalkPlans, hurtPed, resumeWalking, newPed, type PedAgent, type Target } from '../systems/crowd';
 import { policeSpawnPoint, stationSpawnPoint, type StationDoor } from '../systems/police';
 import { placeFireStation, placeStation, stationBays, type FireStation, type StationBay } from '../world/landmarks';
 import { driverFor } from '../systems/traffic';
@@ -49,7 +49,7 @@ import type { Crime } from '../systems/wanted';
 import type { WeaponKind } from '../systems/weapons';
 import type { Rect } from '../world/city';
 import { WeaponDrops } from '../world/drops';
-import type { SignalView } from '../world/signals';
+import type { GraphSignals } from '../world/graphSignals';
 import { PARKED_COUNT, inRect, trafficPaint, type CrowdPed, type ParkingSpot, type Population, type Vehicle } from './population';
 import {
   carParkBays,
@@ -145,7 +145,7 @@ export interface CityLifeDeps {
   population: Population;
   player: Player;
   city: City;
-  signals: SignalView;
+  signals: GraphSignals;
   rand: () => number;
   /** Sim time, s. */
   now(): number;
@@ -785,7 +785,7 @@ export class CityLife {
 
   /** Put someone on the street for a scene (`scene`: the director takes them off). */
   addPed(x: number, z: number, heading: number, outfit?: Outfit, body?: BodyKind): CrowdPed {
-    const agent = spawnPed(0, 0, 0, 0, this.d.rand);
+    const agent = newPed(0, 0, this.d.rand);
     Object.assign(agent.s, { x, z, vx: 0, vz: 0, heading });
     agent.temper = 'calm';
     agent.scene = true;

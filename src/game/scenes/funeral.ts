@@ -259,7 +259,7 @@ export class Funerals implements Scene {
       const c = this.of(v);
       if (!c || !v.ai) return null;
       if (c.phase !== 'procession') return holdStill(v.sim);
-      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
+      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt);
       const next = c.cars[1];
       if (next && len2(next.sim.x - v.sim.x, next.sim.z - v.sim.z) > WAIT_GAP) return holdStill(v.sim);
       // Never above the cortege's pace (driveAi eases toward cruise; keep it there).

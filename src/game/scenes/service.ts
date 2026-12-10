@@ -216,7 +216,7 @@ export class ServiceRun implements SceneDriver {
         if (this.home) return holdStill(v.sim);
         if (this.leaveTo) return this.errand.drive(v, obstacles, life.d.rand, dt);
         if (!v.ai) return null;
-        return driveAi(v.ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+        return driveAi(v.ai, v.sim, obstacles, life.d.rand, dt);
       default:
         return null;
     }

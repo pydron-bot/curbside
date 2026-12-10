@@ -643,7 +643,7 @@ export class Accidents implements Scene {
       const c = this.of(v);
       if (!c || !v.ai) return null;
       if (c.phase !== 'closing') return holdStill(v.sim);
-      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
+      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt);
       const vF = forwardSpeed(v.sim);
       out.throttle = c.phone ? (vF < 10 ? 0.7 : 0.1) : vF < 13 ? 1 : 0.2;
       return out;

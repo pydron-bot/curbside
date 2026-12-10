@@ -93,12 +93,12 @@ import { createRenderer } from './render/post';
 import { getQuality, setQualityTier } from './render/quality';
 import { VehicleModels } from './render/vehicleModels';
 import { charVehicle, restoreVehicleLook } from './render/vehicleLooks';
-import { fullRatePed, knockDown, pedObstacleWidth, provoke, resumeWalking, scare, spawnPed, stepCrowdPed, type Target } from './systems/crowd';
-import { LOD_FAR, LOD_NEAR, SimLod, newSimClock } from './systems/simLod';
+import { fullRatePed, knockDown, pedObstacleWidth, provoke, resumeWalking, scare, newPed, stepCrowdPed, type Target } from './systems/crowd';
+import { SimLod } from './systems/simLod';
 import { holdsFire } from './systems/police';
 import { WEAPONS, WEAPON_ORDER, type WeaponKind } from './systems/weapons';
 import { toolFor } from './systems/serviceTools';
-import { PICKUP_RESPAWN, placePickups, pickupAt, respawnPickups } from './world/pickups';
+import { PICKUP_RESPAWN, pickupAt, respawnPickups } from './world/pickups';
 import {
   PLAYER_CRASH_SHARE,
   applyDamage,
@@ -112,7 +112,7 @@ import {
   stepDamage,
 } from './systems/damage';
 import { StuntTracker } from './systems/stunts';
-import { enteringRamp, placeCityRamps, rampSolids, rideRamps } from './world/ramps';
+import { enteringRamp, rampSolids, rideRamps } from './world/ramps';
 import { RampMesh } from './render/rampMesh';
 import {
   bodiesMayTouch,
@@ -126,7 +126,7 @@ import {
 } from './systems/physics';
 import { Score, rammed, smashCredit, type Award } from './systems/score';
 import { PIT_COP_BONUS, PIT_MIN_SPIN, PitCredit } from './systems/pit';
-import { fullRateDriver, holdAi, nearJunction, vehicleObstacles, type Obstacle } from './systems/traffic';
+import { vehicleObstacles, type Obstacle } from './systems/traffic';
 import type { PauseReason } from './ui/pauseOverlay';
 import { loadBest } from './ui/scoreHud';
 import { StampHud } from './ui/stampHud';
@@ -158,8 +158,6 @@ import { enterGameMode } from './ui/titleScreen';
 import { WantedHud } from './ui/wantedHud';
 import { ScreenAwake } from './ui/wakeLock';
 import { type Rect } from './world/city';
-import { buildCity } from './world/civic';
-import { ACTIVE_MAP } from './world/shippedMap';
 import { StaticGrid } from './world/collision';
 import { Decks, floorOf, sameLevel, upOnDeck } from './world/decks';
 import { mulberry32 } from './world/random';
@@ -167,13 +165,11 @@ import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
 import { Poles, poleDamage, type PoleItem } from './systems/poles';
 import { PoleFx } from './render/poleFx';
-import { dressCity } from './world/dressing';
-import { GRAPH_WORLD, WORLD, WORLD_ENTRY, switchWorld } from './world/mapChoice';
+import { WORLD, WORLD_ENTRY, switchWorld } from './world/mapChoice';
 import { worldMap } from './world/worldMap';
 import { useGraphWorld } from './game/graphWorldHooks';
 import { buildIslandWorld } from './world/islandWorld';
 import { signalGlows } from './render/island/signalGlows';
-import { TrafficSignals } from './world/signals';
 import { GameAudio, createAudioFrame, createCarSound, describeCar } from './audio/gameAudio';
 import { StreetLife } from './game/streetLife';
 import { CityLife, type Scene as CityScene } from './game/cityLife';
@@ -243,15 +239,15 @@ const CAMERA_ATTRACT = [34, 46] as const;
 /** Passing this close (centre to centre) at speed without touching is a near miss. */
 const NEAR_MISS_DIST = 3.4;
 const NEAR_MISS_SPEED = 10;
-/** A map file on the road graph (Low Key, docs/LOW_KEY.md), when this page plays one: its world in place of the grid city's. */
-const graphWorld = GRAPH_WORLD ? buildIslandWorld(worldMap()!) : null;
-/** Its traffic lights; its drivers, walkers and scenes on the road graph (game/graphWorldHooks.ts) in place of the grid. */
-const graphSignals = graphWorld ? useGraphWorld(graphWorld) : null;
+/** The map this page plays (The City, Low Key, a map file: docs/MAP_FORMAT.md), built into its world. */
+const world = buildIslandWorld(worldMap()!);
+/** Its traffic lights: its drivers, walkers and scenes run on its road graph (game/graphWorldHooks.ts). */
+const signals = useGraphWorld(world);
 /** Low Key's share of the city's traffic (a small town, but a busy one). */
 const ISLAND_TRAFFIC = 0.75;
 /** A small resort town in season: about as busy as the old town (the owner wanted it busier than 0.8). */
 const ISLAND_CROWD = 1.05;
-const SPAWN_POINT = graphWorld ? { x: graphWorld.island.spawn.x, z: graphWorld.island.spawn.z } : { x: 9.5, z: 9.5 };
+const SPAWN_POINT = { x: world.island.spawn.x, z: world.island.spawn.z };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;
 
@@ -275,21 +271,21 @@ const frameSystems = new FrameSystems();
 
 // --- Scene ---
 const scene = new Scene();
-const city = graphWorld ? graphWorld.city : buildCity(1337, ACTIVE_MAP);
+const city = world.city;
 /** A map with the City's buildings (world/cityLots.ts) lives as the City does: its people, their lines, its density and kerbside parking. */
-const cityWays = !graphWorld || city.buildings.length > 0;
+const cityWays = city.buildings.length > 0;
 expose('city', city);
-expose('graphWorld', graphWorld);
-const pickups = graphWorld ? graphWorld.extras.pickups : placePickups(1337, ACTIVE_MAP);
+expose('world', world);
+const pickups = world.extras.pickups;
 /** Stunt ramps and kickers: their sides and backs are solid. */
-const ramps = graphWorld ? graphWorld.extras.ramps : placeCityRamps(1337, ACTIVE_MAP);
+const ramps = world.extras.ramps;
 expose('ramps', ramps);
 /** Street furniture and landmark models: lamp posts, signal poles, bollards, booth walls... collide. */
-const dressing = graphWorld ? graphWorld.dressing : dressCity(city, pickups, ramps);
+const dressing = world.dressing;
 expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
 /** Bridges and overpasses (world/decks.ts): who's on which floor, the parapets up on a deck, the ramps the crowd keeps off. */
-const decks = graphWorld ? new Decks(graphWorld.island.graph, graphWorld.island.decks) : null;
+const decks = new Decks(world.island.graph, world.island.decks);
 expose('decks', decks);
 const rand = mulberry32(Date.now() >>> 0);
 const rig = new CameraRig(1);
@@ -297,7 +293,7 @@ rig.angled = viewAngle(settings.view, location.search);
 if (rig.angled) enableSeeThrough();
 expose('rig', rig);
 // Lights, time of day, ground, city, props, and the batched people/car/glow renderers.
-const look = new Look(renderer, scene, city, rig, pickups, app, dressing.street, graphWorld);
+const look = new Look(renderer, scene, city, rig, pickups, app, dressing.street, world);
 expose('look', look);
 look.props.setLandmarks(dressing.landmarks);
 /** The destruction test's craters (systems/breaches.ts): building faces found through the collision grid, awnings from the city's plans. */
@@ -332,15 +328,13 @@ expose('stunts', stunts);
 const pigeons = new PigeonLook(scene, look, city, collision, events, mulberry32((Date.now() ^ 0x5eed) >>> 0));
 expose('pigeons', pigeons);
 /** Seagulls wheeling over the docks' shore (Low Key's piers) by day (one draw call while any is in view). */
-const gulls = new GullLook(scene, look, city.seed, graphWorld?.gulls);
+const gulls = new GullLook(scene, look, city.seed, world.gulls);
 expose('gulls', gulls);
 /** Traffic lights: their clock runs with the sim; traffic stops on red, the lenses show it. */
-const signals = new TrafficSignals();
 expose('signals', signals);
 look.props.signals = signals;
 // Drivers pulling over for a siren stay in lane past road works at the kerb.
 signals.setRoadworks(dressing.street.roadworks);
-graphSignals?.setRoadworks(dressing.street.roadworks);
 
 // --- Vehicles ---
 const vehicles: Vehicle[] = [];
@@ -366,24 +360,11 @@ function createVehicle(archetype: VehicleArchetype, paint: ColorRepresentation):
     damage: createDamage(VEHICLE_HEALTH[archetype]),
     wreckAge: 0,
     charred: false,
-    lod: newSimClock(),
   };
 }
 
-/**
- * Parked at the kerbs around the spawn intersection; put back on every
- * respawn. The yellow sports car waits on the centreline across the
- * junction, lined up on the ramp a block east: the first car invites the
- * first STUNT (23 m of run-up, ~0.9 s of air flat out).
- */
-const PARKED: ParkingSpot[] = graphWorld ? graphWorld.parked : [
-  { archetype: 'sedan', x: 5.5, z: -14, heading: Math.PI, paint: '#c8342b' },
-  { archetype: 'compact', x: -5.5, z: 16, heading: 0, paint: '#2f6fc0' },
-  { archetype: 'van', x: 20, z: 5.5, heading: Math.PI / 2, paint: '#d9d6cc' },
-  { archetype: 'sports', x: -11, z: 0, heading: Math.PI / 2, paint: '#e8b923' },
-  { archetype: 'police', x: 5.5, z: 34, heading: Math.PI, paint: '#f2f2f2' },
-  { archetype: 'scooter', x: -20, z: -5.8, heading: Math.PI / 2, paint: '#2fb5a8' },
-];
+/** The map's parked cars (world/islandWorld.ts), put back on every respawn. */
+const PARKED: ParkingSpot[] = world.parked;
 
 /** Ready a recycled car for traffic: full health, and its proper look if it was a wreck or restyled. */
 function resetVehicle(v: Vehicle, restyled: boolean) {
@@ -408,7 +389,7 @@ const population = new Population(
 );
 expose('population', population);
 /** The townsfolk: Low Key's islanders (game/islanders.ts) or the city's people (game/citizens.ts); the crowd is them. */
-const islanders = !cityWays ? new IslanderRoster(buildIslanders(graphWorld!.island), islandPlaces(graphWorld!.island), graphWorld!.island.hospital) : cityRoster();
+const islanders = !cityWays ? new IslanderRoster(buildIslanders(world.island), islandPlaces(world.island), world.island.hospital) : cityRoster();
 /** A city's people (the grid's, or a map's city buildings: world/cityLots.ts). */
 function cityRoster(): IslanderRoster {
   const town = buildCitizens(city, look.plans);
@@ -582,7 +563,6 @@ const heat = new Heat({
   // A race or Chaos Run 3-2-1 holds the car: no bust while it can't move.
   held: () => progress.holdControls,
   bustFine: () => progress.bustShare(),
-  signals,
   witnesses: (crime, x, z) => cityLife.witnesses.report(crime, x, z),
   rammedSceneCop: (v) => cityLife.chases.rammed(v),
   adoptCrash: (v, impact) => cityLife.accidents.adopt(v, impact),
@@ -709,22 +689,22 @@ const cityLife = new CityLife({
 expose('cityLife', cityLife);
 /** How much of the city the player has seen (systems/inViewMeter.ts): per-kind seconds in view, starts, seen, unseen. */
 expose('inView', () => cityLife.inViewMeter.report());
-// Kerbside parking upkeep is the grid city's; Low Key tops up its own PARKED spots out of view; both maps stock the stations' bays.
+// The City keeps its kerbs parked up; every map tops up its own PARKED spots out of view and stocks the stations' bays.
 maintainCity = (seed) => {
   if (cityWays) cityLife.maintain(seed);
-  if (graphWorld && !seed) cityLife.maintainSpots(PARKED);
+  if (!seed) cityLife.maintainSpots(PARKED);
   cityLife.maintainBays();
 };
 // Low Key's seaside: anglers on the piers, people on the beach (game/scenes/seaside.ts), boats under way (systems/boats.ts).
 let boats: Boats | null = null;
 /** Seconds before a boat can knock the swimmer again. */
 let hullKnockIn = 0;
-if (graphWorld) {
-  const seaside = cityLife.add(new Seaside(cityLife, graphWorld.seaside), 'seaside');
-  const boats_ = (boats = new Boats(graphWorld.seaside.loops, cityLife.d.rand));
+{
+  const seaside = cityLife.add(new Seaside(cityLife, world.seaside), 'seaside');
+  const boats_ = (boats = new Boats(world.seaside.loops, cityLife.d.rand));
   const seasideLook = new SeasideLook(scene, boats_, seaside.anglers, look.props);
   const inWater = (i: number, out: { x: number; z: number }): boolean => {
-    if (i === 0 && !player.driving && graphWorld.water.wet(player.ped.x, player.ped.z)) {
+    if (i === 0 && !player.driving && world.water.wet(player.ped.x, player.ped.z)) {
       out.x = player.ped.x;
       out.z = player.ped.z;
       return true;
@@ -749,7 +729,7 @@ if (graphWorld) {
 }
 /** Low Key runs the city's scenes that find their places on the island (Scene.island); `?islandscenes=all` tries every one. */
 const islandScenes: ReadonlySet<CityScene> | null =
-  graphWorld && !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
+  !location.search.includes('islandscenes=all') ? new Set<CityScene>(cityLife.scenes.filter((s) => s.island)) : null;
 // An islander or citizen the ambulance takes is in hospital for a while (game/islanders.ts admit), off the street.
 const memoryHooks = townMemory ? new IslandMemoryHooks(events, population.crowd, townMemory, () => look.time.hour, () => simTime) : null;
 expose('memoryHooks', memoryHooks);
@@ -792,8 +772,8 @@ const people = new PeoplePose({
   playing: () => !attract.active,
   view: (out) => rig.visibleGround(out),
   // Wading in deeper by the metre, then swimming low in it.
-  standY: () => (playerSwimming() ? -SWIM_DEPTH : graphWorld && !player.driving ? standHeight(graphWorld.water, DECK_TOP, player.ped.x, player.ped.z, player.ped.floor) : 0),
-  groundY: graphWorld ? (x, z) => standHeight(graphWorld.water, DECK_TOP, x, z) : undefined,
+  standY: () => (playerSwimming() ? -SWIM_DEPTH : !player.driving ? standHeight(world.water, DECK_TOP, player.ped.x, player.ped.z, player.ped.floor) : 0),
+  groundY: (x, z) => standHeight(world.water, DECK_TOP, x, z),
 });
 expose('people', people);
 
@@ -996,7 +976,7 @@ function ejectDriver(v: Vehicle, fromX: number, fromZ: number) {
   const at = player.position;
   if (len2(v.sim.x - at.x, v.sim.z - at.z) > CROWD_DESPAWN) return;
   const door = driverDoorPosition(v.sim);
-  const agent = spawnPed(0, 0, 0, 0, rand);
+  const agent = newPed(0, 0, rand);
   Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: v.sim.heading });
   agent.street = true;
   scare(agent, fromX, fromZ, 5);
@@ -1084,8 +1064,8 @@ const contact: CarContact = { x: 0, z: 0, nx: 0, nz: 0, closingA: 0, closingB: 0
 // iterator into, and each one it doesn't allocates a result per element.
 /** Low Key: cars that run into the sea sink (systems/water.ts); their driver swims back. */
 // Cars drive through the shallows and go under where it's deep.
-const sinking = graphWorld ? new Sinking<Vehicle>({ wet: (x, z) => graphWorld.water.deep(x, z) }) : null;
-if (graphWorld) useWetGround((x, z) => graphWorld.water.wet(x, z));
+const sinking = new Sinking<Vehicle>({ wet: (x, z) => world.water.deep(x, z) });
+useWetGround((x, z) => world.water.wet(x, z));
 expose('sinking', sinking);
 let wasSwimming = false;
 const sinkHooks: SinkHooks<Vehicle> = {
@@ -1102,23 +1082,21 @@ const sinkHooks: SinkHooks<Vehicle> = {
     population.retireVehicle(v);
   },
 };
-if (graphSignals) look.addGlowSource(signalGlows(graphWorld!.island.graph, graphSignals));
+look.addGlowSource(signalGlows(world.island.graph, signals));
 // Rings on the water round the swimming player, the cars going down and the buoys.
 const ripples: Ripple[] = [];
-const buoys = graphWorld ? graphWorld.island.props.filter((p) => p.kind === 'buoy') : [];
-if (graphWorld) {
-  look.addGlowSource(
-    rippleGlows(() => {
-      ripples.length = 0;
-      if (!player.driving && graphWorld.water.wet(player.ped.x, player.ped.z)) ripples.push(swimRipple(player.ped.x, player.ped.z, 1));
-      for (const v of vehicles) if (sinking!.sinking(v)) ripples.push(swimRipple(v.sim.x, v.sim.z, 3));
-      if (shark && shark.show > 0.3) ripples.push(swimRipple(shark.x, shark.z, 1.4));
-      // The buoys float: from overhead, without a ring they read as cones on the water.
-      for (let i = 0; i < buoys.length; i++) ripples.push(swimRipple(buoys[i].x, buoys[i].z, 0.7));
-      return ripples;
-    }),
-  );
-}
+const buoys = world.island.props.filter((p) => p.kind === 'buoy');
+look.addGlowSource(
+  rippleGlows(() => {
+    ripples.length = 0;
+    if (!player.driving && world.water.wet(player.ped.x, player.ped.z)) ripples.push(swimRipple(player.ped.x, player.ped.z, 1));
+    for (const v of vehicles) if (sinking.sinking(v)) ripples.push(swimRipple(v.sim.x, v.sim.z, 3));
+    if (shark.show > 0.3) ripples.push(swimRipple(shark.x, shark.z, 1.4));
+    // The buoys float: from overhead, without a ring they read as cones on the water.
+    for (let i = 0; i < buoys.length; i++) ripples.push(swimRipple(buoys[i].x, buoys[i].z, 0.7));
+    return ripples;
+  }),
+);
 /** Pooled ripples: the list is rebuilt every frame. */
 const ripplePool: Ripple[] = [];
 function swimRipple(x: number, z: number, size: number): Ripple {
@@ -1132,9 +1110,9 @@ function swimRipple(x: number, z: number, size: number): Ripple {
 const HULL_KNOCK_SPEED = 2.5;
 const HULL_KNOCK_HURT = 3;
 /** Swim too far out and the shark comes (systems/shark.ts): island.glb's shark, its fin cutting the water. */
-const shark = graphWorld ? new Shark() : null;
+const shark = new Shark();
 expose('shark', shark);
-if (shark) {
+{
   const fin = new SharkFin(shark, publicUrl('assets/island.glb'));
   scene.add(fin.mesh);
   look.addGlowSource(() => fin.drawShadow(look.contactShadows));
@@ -1150,12 +1128,12 @@ const sharkHooks: SharkHooks = {
 };
 /** On foot out of their depth in Low Key's sea: no aiming, shooting or punching there (wading in the shallows is fine). */
 function playerSwimming(): boolean {
-  return graphWorld !== null && !player.driving && swimsAt(graphWorld.water, player.ped.x, player.ped.z, player.ped.floor);
+  return !player.driving && swimsAt(world.water, player.ped.x, player.ped.z, player.ped.floor);
 }
 /** In the water but on their feet (the shallows): slowed, still armed. */
 function playerWading(): boolean {
   const { x, z, floor } = player.ped;
-  return graphWorld !== null && !player.driving && graphWorld.water.wet(x, z, floor) && !swimsAt(graphWorld.water, x, z, floor);
+  return !player.driving && world.water.wet(x, z, floor) && !swimsAt(world.water, x, z, floor);
 }
 /** The surf is heard this far inland, m; a nearby gull cries every few seconds (s), heard this far off (m). */
 const SURF_REACH = 70;
@@ -1164,7 +1142,7 @@ const GULL_CRY_REACH = 60;
 /** Past the shark (god mode): the current carries a swimmer back toward the island, off the map's edge. */
 const OPEN_SEA = -120;
 function keepNearShore(p: { x: number; z: number; vx: number; vz: number }): void {
-  if (!graphWorld || graphWorld.water.shore(p.x, p.z) > OPEN_SEA) return;
+  if (world.water.shore(p.x, p.z) > OPEN_SEA) return;
   const dx = SPAWN_POINT.x - p.x;
   const dz = SPAWN_POINT.z - p.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -1246,10 +1224,8 @@ function simulate(dt: number) {
       player.ped.heading = approachAngle(player.ped.heading, face, AIM_TURN_RATE * dt);
     }
   }
-  if (shark) {
-    const swimmer = swimming && player.alive && !attract.active ? player.ped : null;
-    shark.step(swimmer, swimmer ? graphWorld!.water.offshore(swimmer.x, swimmer.z) : 0, dt, rand, sharkHooks);
-  }
+  const swimmer = swimming && player.alive && !attract.active ? player.ped : null;
+  shark.step(swimmer, swimmer ? world.water.offshore(swimmer.x, swimmer.z) : 0, dt, rand, sharkHooks);
   // A swimmer can't go through a boat's hull: shoved off it, and knocked about by one going at a lick.
   hullKnockIn = Math.max(0, hullKnockIn - dt);
   if (boats && swimming && !attract.active) {
@@ -1285,7 +1261,7 @@ function simulate(dt: number) {
     if (pedDt === 0) continue;
     // Someone a city scene set on someone else (a scuffle, a suspect and the officers) fights them, not the player.
     const own = cityLife.targetFor(c);
-    const event = stepCrowdPed(c.agent, vehicleStates, rand, pedDt, own ?? target, signals);
+    const event = stepCrowdPed(c.agent, vehicleStates, rand, pedDt, own ?? target);
     if (event?.kind === 'struck') pedHitByCar(c, driving !== null && event.car === driving.sim ? driving : null);
     else if (event?.kind === 'punch') {
       if (own) cityLife.punch(c);
@@ -1386,7 +1362,6 @@ function simulate(dt: number) {
     }
   }
   signals.step(dt);
-  graphSignals?.step(dt);
   if (!hold) score.step(dt);
   if (driving) {
     const stunt = stunts.step(driving.sim, dt);
@@ -1497,29 +1472,9 @@ function simulate(dt: number) {
   prof.end(P_SIM);
 }
 
-/**
- * A driven car's controls this step. Calm traffic off screen thinks on its
- * tick (systems/simLod.ts) and holds its last decision between (steering
- * and braking every step); a scene's or a chase's car, the police, and
- * anyone reacting to the player think every step.
- */
+/** A driven car's controls this step (every driver thinks every step: the lanes carry no decision between ticks). */
 function driveCar(v: Vehicle, dt: number): VehicleControls {
-  const ai = v.ai;
-  const clock = v.lod;
-  let step = dt;
-  if (clock) {
-    const pinned = ai === null || v.scene != null || v.pursuit != null || v.police === true || fullRateDriver(ai);
-    let tier = simLod.tier(v.sim.x, v.sim.z);
-    // Lights and cross traffic don't wait for a 5 Hz tick.
-    if (tier === LOD_FAR && !pinned && nearJunction(ai, v.sim)) tier = LOD_NEAR;
-    step = simLod.due(clock, tier, dt, pinned);
-    if (step === 0) {
-      const held = holdAi(ai!, v.sim);
-      if (held) return held;
-      step = simLod.settle(clock);
-    }
-  }
-  return (v.scene ? v.scene.drive(v, obstacles, step) : null) ?? heat.drive(v, obstacles, step);
+  return (v.scene ? v.scene.drive(v, obstacles, dt) : null) ?? heat.drive(v, obstacles, dt);
 }
 
 /** A car (or a scene: null) knocked street furniture flying: it's gone from its spot, a copy tumbles away, and the hit is heard. */
@@ -1586,7 +1541,7 @@ function throwRider(v: Vehicle, impact: number, byPlayer = false) {
   const at = player.position;
   if (len2(s.x - at.x, s.z - at.z) > CROWD_DESPAWN) return;
   const door = driverDoorPosition(s);
-  const agent = spawnPed(0, 0, 0, 0, rand);
+  const agent = newPed(0, 0, rand);
   Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: s.heading });
   agent.street = true;
   knockDown(agent, fromX, fromZ, push, 2.5);
@@ -1837,7 +1792,7 @@ function frame(now: number) {
   audioFrame.footSpeed = player.driving || attract.active ? 0 : len2(ped.vx, ped.vz);
   audioFrame.swimming = playerSwimming();
   // Low Key's surf: loudest at the water's edge (or in it), gone SURF_REACH m inland.
-  if (graphWorld) audio.setSea(1 - Math.min(1, Math.max(0, graphWorld.water.shore(focus.x, focus.z)) / SURF_REACH));
+  audio.setSea(1 - Math.min(1, Math.max(0, world.water.shore(focus.x, focus.z)) / SURF_REACH));
   audioFrame.health = player.health;
   audioFrame.playerCar = player.driving;
   audioFrame.lastCar = player.lastDriven;
@@ -2361,7 +2316,7 @@ DefaultLoadingManager.onProgress = (url) => {
 };
 addDiagnosticsButton(diagnostics, frontDoor, () => input.lastDevice !== 'touch');
 // MAP in the pause menu (ui/fullMap.ts): the whole map, its names and the radar's markers.
-const fullMap = mountFullMap(frontDoor, audio, radar, graphWorld ? graphWorld.island.areas : null, () => {
+const fullMap = mountFullMap(frontDoor, audio, radar, world.island.areas, () => {
   const at = player.position;
   return { x: at.x, z: at.z, heading: player.driving ? player.driving.sim.heading : player.ped.heading };
 }, () => input.lastDevice);

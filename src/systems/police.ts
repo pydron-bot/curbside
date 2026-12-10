@@ -30,7 +30,7 @@ import { HELI_FROM, HELI_GONE, HELI_REFUEL, HELI_SHIFT, HELI_SPAWN, stepHelicopt
 import { GUNNER_FROM, createGunner, resetGunner, stepGunner, type GunnerView, type HeliGunner } from './heliGunner';
 import { lineOfSight, sees } from './sight';
 import { createDaze, driveDazed, stepDaze, type Daze, type SmokeView } from './smoke';
-import { knockDown, resumeWalking, spawnPed, type PedRole } from './crowd';
+import { knockDown, resumeWalking, newPed, type PedRole } from './crowd';
 import { createPursuit, drivePursuit, isPursuitHopeless, type PursuitDriver, type PursuitTarget } from './pursuit';
 import { CRUISE_SPEED, TURN_SPEED, createDriver, onLanes, rerouteAi, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
@@ -710,7 +710,7 @@ export class PoliceForce {
       const side = i === 0 ? 1 : -1;
       const lx = Math.cos(v.sim.heading) * side;
       const lz = -Math.sin(v.sim.heading) * side;
-      const agent = spawnPed(0, 0, 0, 0, rand);
+      const agent = newPed(0, 0, rand);
       agent.role = 'cop';
       agent.temper = 'armed';
       agent.mode = 'arrest';

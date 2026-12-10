@@ -13,7 +13,7 @@
 import { driverDoorPosition, isBike, isPoliceArchetype, speed, type VehicleArchetype } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { resumeWalking, scare, spawnPed } from '../../systems/crowd';
+import { resumeWalking, scare, newPed } from '../../systems/crowd';
 import type { BlipOptions } from '../../ui/radar';
 import { fmt } from '../../ui/scoreHud';
 import type { Rect } from '../../world/city';
@@ -186,7 +186,7 @@ export class LiftMode implements Mode {
     ctx.unblip('lift');
     if (!car) return deps.population.letOut(this.rider);
     const door = driverDoorPosition(car.sim);
-    const agent = spawnPed(0, 0, 0, 0, deps.rand);
+    const agent = newPed(0, 0, deps.rand);
     agent.temper = 'calm';
     agent.street = true;
     Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: car.sim.heading });

@@ -663,7 +663,7 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
   return {
     spawn(x, z, rand, heading) {
       const r = newRoute();
-      if (!routeFrom(g, x, z, heading ?? rand() * Math.PI * 2, rand, r, 45)) return null;
+      if (!routeFrom(g, x, z, heading, rand, r, 45)) return null;
       // Off the junctions, a few metres into the lane.
       const lo = g.laneStart(r.lane) + 6;
       const hi = g.laneEnd(r.lane) - 6;

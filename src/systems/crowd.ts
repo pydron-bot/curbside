@@ -1,5 +1,5 @@
 /**
- * Pedestrian AI: stroll around block sidewalks, cross at crosswalks, dodge
+ * Pedestrian AI: walk the map's sidewalks, cross at its crossings, dodge
  * speeding cars, get knocked over when hit, then get up and run.
  *
  * Police officers on foot are crowd peds too (role 'cop'), so they're drawn,
@@ -14,18 +14,14 @@
  * out, down for KO_SECONDS, and then run (no grudge left in them). Police
  * officers take hits the same way.
  */
-import { advanceWalk, chooseAtEnd, nextPoint, faceAlong, nearestWalk, walkAway, walkTarget, type CornerLinks, type WalkPlace, type Walks } from './sidewalks';
+import { chooseAtEnd, nextPoint, faceAlong, nearestWalk, walkAway, walkTarget, type CornerLinks, type WalkPlace, type Walks } from './sidewalks';
 import { crossingClear, crossingPoint, hasRefuge, type Crossing, type Crosswalks } from '../world/crosswalks';
 import type { GraphSignals } from '../world/graphSignals';
 import { PLAYER_ON_FOOT, createPedState, stepPedestrian, type PedSpec, type PedState } from '../entities/pedestrian';
 import { type VehicleState } from '../entities/vehicle';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK } from '../world/city';
 import { PED_RADIUS, bodyOf, carCircles } from './physics';
-import { STREET_PEDESTRIAN, STREET_ROAD, roadRules } from '../world/roadRules';
 import { len2 } from '../core/len';
 import { wrapAngle } from '../entities/vehicle';
-import { type SignalView } from '../world/signals';
-import { type Dir } from '../world/roads';
 
 export type PedMode = 'walk' | 'flee' | 'down' | 'fight' | 'shoot' | 'arrest';
 export type PedRole = 'civilian' | 'cop';
@@ -51,11 +47,6 @@ export interface Target {
 export interface PedAgent {
   s: PedState;
   mode: PedMode;
-  /** Current sidewalk block and the corner (0..3, clockwise from NW) being walked to. */
-  bx: number;
-  bz: number;
-  corner: number;
-  clockwise: boolean;
   /** Seconds left in flee/down. */
   timer: number;
   fleeX: number;
@@ -114,23 +105,15 @@ export interface PedAgent {
   jog?: boolean;
   /** The car they last leapt clear of (dodge): scenes/reactions.ts reads it to shake a fist at the player's. */
   dodged?: VehicleState | null;
-  /**
-   * Waiting at the kerb to cross (systems/crowd.ts, *Crossing the road*): 0
-   * not, 1 over a north-south road, 2 over an east-west one; the block and
-   * corner across, seconds waited, and seconds left before stepping off
-   * once it's clear (-1 while it isn't).
-   */
+  /** Waiting at the kerb (or a median) to cross (*Crossing the road*): 1 while waiting; seconds waited, and seconds left before stepping off once it's clear (-1 while it isn't). */
   kerb?: number;
-  kerbBx?: number;
-  kerbBz?: number;
-  kerbCorner?: number;
   kerbWait?: number;
   kerbGo?: number;
   /** Out on the road over a crossing: walks briskly, and drivers give them a wider berth. */
   crossing?: boolean;
   /** Seconds left stood still on the pavement, looking in a shop window. */
   pause?: number;
-  /** Low Key: where on the island's sidewalks (systems/sidewalks.ts) instead of round a block. */
+  /** Where on the map's sidewalks (systems/sidewalks.ts); none for someone too far from any (they stand). */
   walk?: WalkPlace;
 }
 
@@ -168,29 +151,12 @@ const SHOOT_RANGE = 22;
 const HOSTILE_SECONDS = 15;
 const GIVE_UP_DISTANCE = 40;
 
-/** Sidewalk path: midway across the sidewalk, measured from the road centreline. */
-const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
-const CROSS_CHANCE = 0.3;
-
-/**
- * Crossing the road. Peds wait at the kerb: at lights, for the parallel
- * traffic's green with time left to get over; elsewhere for a gap. Then a
- * reaction beat of their own before stepping off, so a crowd at the kerb
- * goes in a ripple, not as one. The bold few cross against the light once
- * their patience runs out, if it's clear (mid-block jaywalking is a city
- * scene: game/scenes/jaywalkers.ts).
- * Everyone's traits come from a hash of their pace (no extra draws).
- */
-/** Stand this far toward the road from the walking line, m (just short of the kerb). */
-const KERB_STEP = 0.9;
 /** At a light, start over only with this much green left, s (they walk briskly; stragglers are braked for). */
 const GREEN_TO_START = 4;
 /** No light (or against one): the nearest car must be this many seconds off the crossing. */
 const GAP_SECONDS = 4.5;
 /** Even on green: nobody steps out in front of a car this close in time (a red-runner, a turner). */
 const GREEN_GAP_SECONDS = 1.5;
-/** A car's middle within this of the crossing line is on it, m. */
-const ON_CROSSING = 3.2;
 /** Out on the road: at least this pace (×walkSpeed), and a fifth quicker than their stroll. */
 const CROSS_PACE = 0.72;
 /** Bold enough (trait above this) to cross against the light. */
@@ -220,119 +186,36 @@ const patience = (p: PedAgent) => 6 + trait(p, 5521.93) * 18;
 /** Seconds from "clear" to stepping off. */
 const reaction = (p: PedAgent) => 0.3 + trait(p, 7919.17) * 1.1;
 
-/**
- * A block's sidewalk corner, 0..3 clockwise from (left, top). Written into
- * `out` (the walking peds pass a shared one: this runs for each of them
- * every step, and must not allocate).
- */
-export function cornerPoint(bx: number, bz: number, corner: number, out: { x: number; z: number } = { x: 0, z: 0 }): { x: number; z: number } {
-  const c = corner & 3;
-  let x0 = -HALF_EXTENT + bx * BLOCK_SIZE;
-  let z0 = -HALF_EXTENT + bz * BLOCK_SIZE;
-  let w = BLOCK_SIZE;
-  let h = BLOCK_SIZE;
-  // A merged block (round 3): the corners of the whole merge, one pavement ring round the outside.
-  const rules = roadRules();
-  if (rules.merges.length > 0) {
-    const m = rules.mergeAt(bx - BLOCKS_PER_SIDE / 2, bz - BLOCKS_PER_SIDE / 2);
-    if (m) {
-      x0 = m.ix * BLOCK_SIZE;
-      z0 = m.iz * BLOCK_SIZE;
-      w = m.w * BLOCK_SIZE;
-      h = m.h * BLOCK_SIZE;
-    }
-  }
-  out.x = c === 1 || c === 2 ? x0 + w - WALK_INSET : x0 + WALK_INSET;
-  out.z = c >= 2 ? z0 + h - WALK_INSET : z0 + WALK_INSET;
-  return out;
-}
-
-/** Round 3: people walk down a pedestrian street, not just its pavements; each keeps to their own line across it (0..this, m in from the pavement's walking line). */
-const STROLL_WIDTH = 7;
-/** ...and their corner there is this far along the street, past the bollards across its end. */
-const STROLL_IN = 4;
-
-/**
- * A corner on a pedestrian street (either side of it), moved out into the
- * street by the ped's own stroll line (from their pace, so no draw) and
- * along it past the end's bollards. Allocates nothing.
- */
-function strollCorner(p: PedAgent, out: { x: number; z: number }): void {
-  const rules = roadRules();
-  const n = BLOCKS_PER_SIDE / 2;
-  const c = p.corner & 3;
-  let ix = p.bx - n;
-  let iz = p.bz - n;
-  let w = 1;
-  let h = 1;
-  const m = rules.merges.length > 0 ? rules.mergeAt(ix, iz) : null;
-  if (m) {
-    ix = m.ix;
-    iz = m.iz;
-    w = m.w;
-    h = m.h;
-  }
-  const stroll = ((p.pace * 3711.7) % 1) * STROLL_WIDTH;
-  const east = c === 1 || c === 2;
-  const south = c >= 2;
-  // The north or south side at this corner (the stretch of it in the corner's own block), then east or west.
-  const ns = rules.sideStreet(east ? ix + w - 1 : ix, south ? iz + h - 1 : iz, south ? 2 : 0) === STREET_PEDESTRIAN;
-  const ew = rules.sideStreet(east ? ix + w - 1 : ix, south ? iz + h - 1 : iz, east ? 1 : 3) === STREET_PEDESTRIAN;
-  if (ns) {
-    out.z += south ? stroll : -stroll;
-    out.x += east ? -STROLL_IN : STROLL_IN;
-  }
-  if (ew) {
-    out.x += east ? stroll : -stroll;
-    out.z += south ? -STROLL_IN : STROLL_IN;
-  }
-}
-
-/** cornerPoint's scratch for the per-step walk (read at once, never kept). */
+/** The per-step walk's target (read at once, never kept). */
 const cornerAt = { x: 0, z: 0 };
-/** Low Key's sidewalks (systems/sidewalks.ts), or null on the grid. */
-let walks: Walks | null = null;
+/** The map's sidewalks (systems/sidewalks.ts)... */
+let walks: Walks;
 /** ...and how people get over its roads: the crossings, how the walks meet at the corners, the lights. */
 export interface WalkCrossings {
   crosswalks: Crosswalks;
   links: CornerLinks;
   signals: GraphSignals | null;
 }
-let crossings: WalkCrossings | null = null;
-export function useWalks(w: Walks | null, over: WalkCrossings | null = null): void {
+let crossings: WalkCrossings;
+/** Walk this map's sidewalks (boot only). */
+export function useWalks(w: Walks, over: WalkCrossings): void {
   walks = w;
-  crossings = w ? over : null;
+  crossings = over;
 }
-/** The island's sidewalks, if in use (Population spawns onto them). */
-export function activeWalks(): Walks | null {
+/** The map's sidewalks (Population spawns onto them). */
+export function activeWalks(): Walks {
   return walks;
 }
 /** Round a walker onto the nearest sidewalk point (spawning, calming down). */
 const WALK_REACH = 60;
 const HALF = (): number => 0.5;
-const crossFrom = { x: 0, z: 0 };
-/** A crossing at a corner is straight over a road: the corner across is this close, m. */
-const CROSS_REACH = 24;
 
-export function blockAt(x: number, z: number): { bx: number; bz: number } {
-  const clamp = (v: number) => Math.max(0, Math.min(BLOCKS_PER_SIDE - 1, v));
-  return {
-    bx: clamp(Math.floor((x + HALF_EXTENT) / BLOCK_SIZE)),
-    bz: clamp(Math.floor((z + HALF_EXTENT) / BLOCK_SIZE)),
-  };
-}
-
-export function spawnPed(bx: number, bz: number, edge: number, t: number, rand: () => number): PedAgent {
-  const a = cornerPoint(bx, bz, edge);
-  const b = cornerPoint(bx, bz, edge + 1);
-  const s = createPedState(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+/** Someone new on foot at (x, z), walking (place them on a sidewalk yourself). */
+export function newPed(x: number, z: number, rand: () => number): PedAgent {
+  const s = createPedState(x, z);
   return {
     s,
     mode: 'walk',
-    bx,
-    bz,
-    corner: (edge + 1) & 3,
-    clockwise: true,
     timer: 0,
     fleeX: 0,
     fleeZ: 0,
@@ -465,7 +348,6 @@ export function stepCrowdPed(
   rand: () => number,
   dt: number,
   target?: Target,
-  signals?: SignalView | null,
 ): CrowdEvent | null {
   p.attackCooldown = Math.max(0, p.attackCooldown - dt);
   // --- Hit or about to be hit by a car? ---
@@ -594,10 +476,9 @@ export function stepCrowdPed(
   }
 
   // --- Walking the sidewalk loop ---
-  const over = crossings && p.walk && p.walk.cross !== undefined && p.walk.cross >= 0 ? crossings.crosswalks.list[p.walk.cross] : null;
-  if (p.kerb) {
-    if (over) atCrossing(p, over, vehicles, dt);
-    else atKerb(p, vehicles, dt, signals);
+  const over = p.walk && p.walk.cross !== undefined && p.walk.cross >= 0 ? crossings.crosswalks.list[p.walk.cross] : null;
+  if (over && p.kerb) {
+    atCrossing(p, over, vehicles, dt);
     return null;
   }
   // Stood a moment on the pavement.
@@ -609,10 +490,11 @@ export function stepCrowdPed(
   let pace = p.pace;
   if (p.crossing && !p.jog) pace = Math.max(pace * 1.2, CROSS_PACE);
   if (over && p.crossing) legEnd(p, over, cornerAt);
-  else if (walks && p.walk) walkTarget(walks, p.walk, cornerAt);
+  else if (p.walk) walkTarget(walks, p.walk, cornerAt);
   else {
-    cornerPoint(p.bx, p.bz, p.corner, cornerAt);
-    if (roadRules().streets) strollCorner(p, cornerAt);
+    // Nowhere to walk: stand.
+    stepPedestrian(p.s, move(0, 0, false), NPC_SPEC, dt);
+    return null;
   }
   const dx = cornerAt.x - p.s.x;
   const dz = cornerAt.z - p.s.z;
@@ -623,18 +505,15 @@ export function stepCrowdPed(
       p.crossing = false;
       if (hasRefuge(over) && p.walk!.leg === 0) {
         p.walk!.leg = 1;
-        const left = crossings!.signals ? crossings!.signals.walkLeft(over.lane) : -1;
+        const left = crossings.signals ? crossings.signals.walkLeft(over.lane) : -1;
         if (left > MEDIAN_ON && crossingClear(over, vehicles, -p.walk!.from!, GREEN_GAP_SECONDS)) p.crossing = true;
         else waitToCross(p);
       } else p.walk!.cross = -1;
       return null;
     }
     p.crossing = false;
-    // On the island's sidewalks: on to the next point, or round the corner, or to the kerb to cross.
-    if (walks && p.walk) {
-      if (!crossings) p.crossing = advanceWalk(walks, p.walk, rand);
-      else if (!nextPoint(walks, p.walk) && chooseAtEnd(walks, crossings.links, p.walk, rand) >= 0) waitToCross(p);
-    } else arriveAtCorner(p, rand);
+    // On to the next point, or round the corner, or to the kerb to cross.
+    if (!nextPoint(walks, p.walk!) && chooseAtEnd(walks, crossings.links, p.walk!, rand) >= 0) waitToCross(p);
     return null;
   }
   if (!p.crossing && p.role === 'civilian' && !p.jog && d > 3 && rand() < dt * PAUSE_RATE) {
@@ -647,111 +526,13 @@ export function stepCrowdPed(
 
 /** Stop on the pavement for a few seconds for a look in a shop window (facing the block). */
 function startPause(p: PedAgent, rand: () => number): void {
+  // They stop where they are, facing on.
   p.pause = 2 + rand() * 5;
-  // No blocks on the island: they stop where they are, facing on.
-  if (p.walk) return;
-  const cx = -HALF_EXTENT + (p.bx + 0.5) * BLOCK_SIZE;
-  const cz = -HALF_EXTENT + (p.bz + 0.5) * BLOCK_SIZE;
-  // Squared to the building line: the block's middle along whichever axis is further off.
-  const ax = cx - p.s.x;
-  const az = cz - p.s.z;
-  p.s.heading = Math.abs(ax) > Math.abs(az) ? Math.atan2(Math.sign(ax), 0) : Math.atan2(0, Math.sign(az));
-}
-
-/**
- * Is the road clear to step out over? `across` 1: walking along x over a
- * north-south road whose middle is x = `rx`, the crossing line at z = `cz`;
- * 2: the same turned. Clear when nothing is on the crossing line and nothing
- * is due there within `need` s.
- */
-function roadClear(vehicles: VehicleState[], across: number, rx: number, cz: number, need: number): boolean {
-  const ns = across === 1;
-  const band = ROAD_WIDTH / 2 + 1;
-  for (let i = 0; i < vehicles.length; i++) {
-    const v = vehicles[i];
-    const side = (ns ? v.x : v.z) - rx;
-    if (side > band || side < -band) continue;
-    const off = cz - (ns ? v.z : v.x);
-    if (off > 40 || off < -40) continue;
-    if (Math.abs(off) < ON_CROSSING) return false;
-    const vel = ns ? v.vz : v.vx;
-    // Coming this way: how long until it's on the crossing?
-    if (off * vel > 0 && (Math.abs(off) - ON_CROSSING) < Math.abs(vel) * need) return false;
-  }
-  return true;
 }
 
 const kerbFrom = { x: 0, z: 0 };
-const kerbTo = { x: 0, z: 0 };
 
-/**
- * Waiting at the kerb: step up to it, face over, and go when the light (or
- * the gap) allows and their reaction beat is up. A bold ped kept waiting past
- * their patience at a red goes anyway if it's clear; anyone held up twice
- * that long by a car sat on the crossing carries on round the block instead.
- */
-function atKerb(p: PedAgent, vehicles: VehicleState[], dt: number, signals?: SignalView | null): void {
-  const across = p.kerb!;
-  cornerPoint(p.bx, p.bz, p.corner, kerbFrom);
-  cornerPoint(p.kerbBx!, p.kerbBz!, p.kerbCorner!, kerbTo);
-  const ox = kerbTo.x - kerbFrom.x;
-  const oz = kerbTo.z - kerbFrom.z;
-  const ol = Math.sqrt(ox * ox + oz * oz) || 1;
-  const ux = ox / ol;
-  const uz = oz / ol;
-  // Spread along the kerb a little (each their own spot), on the crosswalk's side away from the junction.
-  const mx = (kerbFrom.x + kerbTo.x) / 2;
-  const mz = (kerbFrom.z + kerbTo.z) / 2;
-  const ix = Math.round(mx / BLOCK_SIZE);
-  const iz = Math.round(mz / BLOCK_SIZE);
-  const spread = (trait(p, 3301.7) - 0.3) * 1.4;
-  const sx = across === 2 ? Math.sign(mx - ix * BLOCK_SIZE) * spread : 0;
-  const sz = across === 1 ? Math.sign(mz - iz * BLOCK_SIZE) * spread : 0;
-  const tx = kerbFrom.x + ux * KERB_STEP + sx;
-  const tz = kerbFrom.z + uz * KERB_STEP + sz;
-  const dx = tx - p.s.x;
-  const dz = tz - p.s.z;
-  const d = Math.sqrt(dx * dx + dz * dz);
-  if (d > 0.3) stepPedestrian(p.s, move((dx / d) * p.pace, (-dz / d) * p.pace, false), NPC_SPEC, dt);
-  else {
-    stepPedestrian(p.s, move(0, 0, false), NPC_SPEC, dt);
-    const turn = wrapAngle(Math.atan2(ux, uz) - p.s.heading);
-    p.s.heading = wrapAngle(p.s.heading + Math.max(-dt * 5, Math.min(dt * 5, turn)));
-  }
-  const waited = (p.kerbWait = (p.kerbWait ?? 0) + dt);
-  // The crossing line: over the road at (mx, mz); the road's middle is the junction's line.
-  const rx = across === 1 ? ix * BLOCK_SIZE : iz * BLOCK_SIZE;
-  const cz = across === 1 ? mz : mx;
-  // The parallel road's light (north-south traffic when crossing the east-west road).
-  const parallel: Dir = across === 1 ? 1 : 0;
-  const light = signals ? signals.at(ix, iz, parallel) : null;
-  let go: boolean;
-  if (light) {
-    const left = signals!.greenLeft ? signals!.greenLeft(ix, iz, parallel) : light === 'green' ? GREEN_TO_START + 1 : 0;
-    go = left > GREEN_TO_START && roadClear(vehicles, across, rx, cz, GREEN_GAP_SECONDS);
-    // Against the light: the bold, once fed up, if there's a real gap.
-    if (!go && left === 0 && boldness(p) > BOLD && waited > patience(p)) go = roadClear(vehicles, across, rx, cz, GAP_SECONDS);
-  } else go = roadClear(vehicles, across, rx, cz, GAP_SECONDS);
-  if (!go) {
-    p.kerbGo = -1;
-    // Held up far too long (a car sat on the crossing, a jam): give up and carry on round.
-    if (waited > patience(p) * 2 + 30) {
-      p.kerb = 0;
-      p.corner = (p.corner + (p.clockwise ? 1 : 3)) & 3;
-    }
-    return;
-  }
-  const beat = (p.kerbGo = (p.kerbGo === undefined || p.kerbGo < 0 ? reaction(p) : p.kerbGo) - dt);
-  if (beat > 0) return;
-  // Off they go: over to the corner across.
-  p.bx = p.kerbBx!;
-  p.bz = p.kerbBz!;
-  p.corner = p.kerbCorner!;
-  p.kerb = 0;
-  p.crossing = true;
-}
-
-/** Low Key: start waiting at the kerb (or on the median) of the crossing in `p.walk`. */
+/** Start waiting at the kerb (or on the median) of the crossing in `p.walk`. */
 function waitToCross(p: PedAgent): void {
   p.kerb = 1;
   p.kerbWait = 0;
@@ -769,7 +550,7 @@ function legEnd(p: PedAgent, c: Crossing, out: { x: number; z: number }): void {
 }
 
 /**
- * Low Key's kerbs (and medians): as atKerb, on the island's crossings. At
+ * At the kerb (or a median) of a crossing: step up to it, face over, and go. At
  * lights they go on the green of the traffic alongside them
  * (`GraphSignals.walkLeft`); elsewhere for a gap. A crossing over a median
  * goes in two halves, each its own wait.
@@ -792,7 +573,7 @@ function atCrossing(p: PedAgent, c: Crossing, vehicles: VehicleState[], dt: numb
   // Not until they're there (a crowd arriving together still steps off in a ripple).
   if (d > 1.2) return;
   const half = hasRefuge(c) ? (onMedian ? -from : from) : 0;
-  const left = crossings!.signals ? crossings!.signals.walkLeft(c.lane) : -1;
+  const left = crossings.signals ? crossings.signals.walkLeft(c.lane) : -1;
   let go: boolean;
   if (left >= 0) {
     go = left > GREEN_TO_START && crossingClear(c, vehicles, half, GREEN_GAP_SECONDS);
@@ -804,7 +585,7 @@ function atCrossing(p: PedAgent, c: Crossing, vehicles: VehicleState[], dt: numb
     // Held up far too long at the kerb (a jam sat on the crossing): give up and walk on round.
     if (!onMedian && waited > patience(p) * 2 + 30) {
       p.kerb = 0;
-      walkAway(walks!, w, p.s.x, p.s.z, c.node);
+      walkAway(walks, w, p.s.x, p.s.z, c.node);
     }
     return;
   }
@@ -924,7 +705,7 @@ function dodge(p: PedAgent, v: VehicleState, sp: number) {
   if (p.mode === 'fight' || p.mode === 'shoot') return; // too angry to notice
   // On the island's crossings: a step back from the kerb, or on out of the road
   // to whichever kerb is nearer, never a leap along it (on a median, stay put).
-  const over = (p.kerb || p.crossing) && crossings && p.walk && p.walk.cross !== undefined && p.walk.cross >= 0 ? crossings.crosswalks.list[p.walk.cross] : null;
+  const over = (p.kerb || p.crossing) && p.walk && p.walk.cross !== undefined && p.walk.cross >= 0 ? crossings.crosswalks.list[p.walk.cross] : null;
   let backX = 0;
   let backZ = 0;
   if (over) {
@@ -935,8 +716,8 @@ function dodge(p: PedAgent, v: VehicleState, sp: number) {
     const side = p.kerb ? p.walk!.from! : lat >= 0 ? 1 : -1;
     backX = over.ax * side;
     backZ = over.az * side;
-  } else if (walks && p.walk) {
-    // On the island's sidewalk: back off the kerb, away from the road (the walks run a→b, `side` of it).
+  } else if (p.walk) {
+    // On the sidewalk: back off the kerb, away from the road (the walks run a→b, `side` of it).
     const k = walks.walks[p.walk.walk];
     const i0 = Math.max(0, p.walk.i - 1);
     const i1 = Math.min(k.xs.length - 1, i0 + 1);
@@ -986,8 +767,8 @@ export function fullRatePed(p: PedAgent): boolean {
 
 /** Forget any crossing or pause in hand (a scene borrowing them steers them itself). */
 export function dropWalkPlans(p: PedAgent): void {
-  // Partway over an island crossing: back onto the nearest sidewalk instead (not straight on over the road).
-  if (walks && crossings && p.walk && p.walk.cross !== undefined && p.walk.cross >= 0) {
+  // Partway over a crossing: back onto the nearest sidewalk instead (not straight on over the road).
+  if (p.walk && p.walk.cross !== undefined && p.walk.cross >= 0) {
     walkAway(walks, p.walk, p.s.x, p.s.z, crossings.crosswalks.list[p.walk.cross].node);
   }
   p.kerb = 0;
@@ -997,104 +778,13 @@ export function dropWalkPlans(p: PedAgent): void {
 
 /** Calm down and head back to the sidewalk loop. */
 export function resumeWalking(p: PedAgent) {
-  if (walks) {
-    // The nearest sidewalk point, walking on the way they face.
-    const place = p.walk ?? (p.walk = { walk: 0, i: 0, dir: 1 });
-    place.cross = -1;
-    if (nearestWalk(walks, p.s.x, p.s.z, WALK_REACH * 4, HALF, place)) faceAlong(walks, place, p.s.heading);
-    else p.walk = undefined;
-    p.mode = 'walk';
-    p.cower = 0;
-    dropWalkPlans(p);
-    return;
-  }
-  const { bx, bz } = blockAt(p.s.x, p.s.z);
-  p.bx = bx;
-  p.bz = bz;
-  // Head for the closest corner of whatever block we ended up beside.
-  let best = 0;
-  let bestD = Infinity;
-  for (let c = 0; c < 4; c++) {
-    const pt = cornerPoint(bx, bz, c, cornerAt);
-    const dd = len2(pt.x - p.s.x, pt.z - p.s.z);
-    if (dd < bestD) {
-      bestD = dd;
-      best = c;
-    }
-  }
-  p.corner = best;
+  // The nearest sidewalk point, walking on the way they face.
+  const place = p.walk ?? (p.walk = { walk: 0, i: 0, dir: 1 });
+  place.cross = -1;
+  if (nearestWalk(walks, p.s.x, p.s.z, WALK_REACH * 4, HALF, place)) faceAlong(walks, place, p.s.heading);
+  else p.walk = undefined;
   p.mode = 'walk';
   p.cower = 0;
   dropWalkPlans(p);
 }
 
-/** At a corner: maybe cross to the neighbouring block, else carry on round. */
-function arriveAtCorner(p: PedAgent, rand: () => number) {
-  if (rand() < CROSS_CHANCE) {
-    // Corners: 0 NW, 1 NE, 2 SE, 3 SW. Horizontal crossing mirrors 0<->1, 3<->2.
-    const horizontal = rand() < 0.5;
-    const c = p.corner;
-    let nbx = p.bx;
-    let nbz = p.bz;
-    let nc = c;
-    if (horizontal) {
-      const east = c === 1 || c === 2;
-      nbx += east ? 1 : -1;
-      nc = [1, 0, 3, 2][c];
-    } else {
-      const south = c === 2 || c === 3;
-      nbz += south ? 1 : -1;
-      nc = [3, 2, 1, 0][c];
-    }
-    // A merged block (round 3): across from the merge's own corner, to the block there.
-    const rules = roadRules();
-    const m = rules.merges.length > 0 ? rules.mergeAt(p.bx - BLOCKS_PER_SIDE / 2, p.bz - BLOCKS_PER_SIDE / 2) : null;
-    if (m) {
-      const bx0 = m.ix + BLOCKS_PER_SIDE / 2;
-      const bz0 = m.iz + BLOCKS_PER_SIDE / 2;
-      const east = c === 1 || c === 2;
-      const south = c === 2 || c === 3;
-      nbx = horizontal ? (east ? bx0 + m.w : bx0 - 1) : east ? bx0 + m.w - 1 : bx0;
-      nbz = horizontal ? (south ? bz0 + m.h - 1 : bz0) : south ? bz0 + m.h : bz0 - 1;
-    }
-    // Only straight over the road (the corner across may be a merged block's, further along).
-    const near = () => {
-      const here = cornerPoint(p.bx, p.bz, c, crossFrom);
-      const there = cornerPoint(nbx, nbz, nc, cornerAt);
-      return len2(there.x - here.x, there.z - here.z) < CROSS_REACH;
-    };
-    if (nbx >= 0 && nbx < BLOCKS_PER_SIDE && nbz >= 0 && nbz < BLOCKS_PER_SIDE && (rules.merges.length === 0 || near())) {
-      // A road to cross (not a pedestrian street): wait at the kerb for the light or a gap.
-      if (crossesRoad(p, nbx, nbz, nc, horizontal)) {
-        p.kerb = horizontal ? 1 : 2;
-        p.kerbBx = nbx;
-        p.kerbBz = nbz;
-        p.kerbCorner = nc;
-        p.kerbWait = 0;
-        p.kerbGo = -1;
-        return;
-      }
-      p.bx = nbx;
-      p.bz = nbz;
-      p.corner = nc;
-      return;
-    }
-  }
-  p.corner = (p.corner + (p.clockwise ? 1 : 3)) & 3;
-  if (rand() < 0.1) p.clockwise = !p.clockwise;
-}
-
-/** Is the way over from the ped's corner to (nbx, nbz)'s corner `nc` across a road traffic uses? */
-function crossesRoad(p: PedAgent, nbx: number, nbz: number, nc: number, horizontal: boolean): boolean {
-  const rules = roadRules();
-  if (!rules.streets) return true;
-  cornerPoint(p.bx, p.bz, p.corner, kerbFrom);
-  cornerPoint(nbx, nbz, nc, kerbTo);
-  const mx = (kerbFrom.x + kerbTo.x) / 2;
-  const mz = (kerbFrom.z + kerbTo.z) / 2;
-  const ix = Math.round(mx / BLOCK_SIZE);
-  const iz = Math.round(mz / BLOCK_SIZE);
-  // The arm of junction (ix, iz) the crossing is on: south or north of it over a north-south road, else east or west.
-  const arm: Dir = horizontal ? (mz > iz * BLOCK_SIZE ? 2 : 0) : mx > ix * BLOCK_SIZE ? 1 : 3;
-  return rules.streetAt(ix, iz, arm) === STREET_ROAD;
-}

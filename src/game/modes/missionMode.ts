@@ -21,7 +21,7 @@
 import { driverDoorPosition, speed, type VehicleArchetype } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, gate, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { COP_SPEC, provoke, resumeWalking, spawnPed } from '../../systems/crowd';
+import { COP_SPEC, provoke, resumeWalking, newPed } from '../../systems/crowd';
 import {
   arcOf,
   arcRings,
@@ -582,7 +582,7 @@ export class MissionMode implements Mode {
           if (m) m.aboard = false;
           if (!car) break;
           const door = driverDoorPosition(car.sim);
-          const agent = spawnPed(0, 0, 0, 0, ctx.deps.rand);
+          const agent = newPed(0, 0, ctx.deps.rand);
           agent.temper = 'calm';
           Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: car.sim.heading });
           const story = m?.body !== undefined && STORY_BODIES.includes(m.body);
@@ -727,7 +727,7 @@ export class MissionMode implements Mode {
       }
       if (!m.ped) {
         if (len2(at.x - m.x, at.z - m.z) > MATERIALISE) continue;
-        const agent = spawnPed(0, 0, 0, 0, ctx.deps.rand);
+        const agent = newPed(0, 0, ctx.deps.rand);
         Object.assign(agent.s, { x: m.x, z: m.z, vx: 0, vz: 0 });
         agent.temper = m.armed ? 'armed' : m.hostile ? 'fighter' : 'calm';
         agent.mode = 'arrest';

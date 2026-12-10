@@ -313,7 +313,7 @@ export class RoadRage implements Scene {
         if (ai.lanes && bi.lanes) ai.lanes.next = bi.lanes.next;
         else ai.next = bi.next;
       }
-      const out = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+      const out = driveAi(ai, v.sim, obstacles, life.d.rand, dt);
       const gap = laneGapAhead(v.sim, r.b.sim, 40, 2.5);
       const vF = forwardSpeed(v.sim);
       // Lost it round a corner: steer the lanes at the speed traffic would (driveAi's), until it's back ahead.
@@ -331,7 +331,7 @@ export class RoadRage implements Scene {
     drive: (v: Vehicle, obstacles: Obstacle[], dt: number): VehicleControls | null => {
       const r = this.of(v);
       if (!r || !v.ai) return null;
-      if (r.phase === 'tailgate') return driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
+      if (r.phase === 'tailgate') return driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt);
       if (r.phase === 'chase') return null;
       const c = holdStill(v.sim);
       // The brake-check: hard, but not so hard the one on its bumper can't stop.
