@@ -115,6 +115,7 @@ export class CombatLook {
     for (let i = 0; i < CAPACITY; i++) this.mesh.setColorAt(i, GRENADE_COLOUR);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.count = 0;
+    this.mesh.visible = false;
     this.mesh.frustumCulled = false;
     this.mesh.name = 'projectiles';
     scene.add(this.mesh);
@@ -208,6 +209,8 @@ export class CombatLook {
       }
     }
     this.mesh.count = n;
+    // None in flight: no draw call.
+    this.mesh.visible = n > 0;
     if (n > 0) {
       uploadRange(this.mesh.instanceMatrix, n);
       uploadRange(this.sel, n);

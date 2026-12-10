@@ -49,5 +49,7 @@ export function createPowerLines(power: PowerLines): Mesh {
   g.computeBoundingSphere();
   const mesh = new Mesh(g, new MeshBasicMaterial({ color: '#1c1e22', side: DoubleSide }));
   mesh.name = 'power lines';
+  // A map without any: no draw call.
+  mesh.visible = pos.length > 0;
   return mesh;
 }

@@ -299,12 +299,16 @@ export class Look {
    * the title or a pause card, never mid-play.
    */
   precompile(camera: Camera): void {
-    // The sky hides from the steep play camera (sky.ts): compile it all the same.
-    const sky = this.sky?.mesh;
-    const skyShown = sky?.visible ?? false;
-    if (sky) sky.visible = true;
+    // What's hidden now is compiled all the same: the sky (hidden from the steep play
+    // camera, sky.ts), and whatever hides while it has nothing to draw (the shark, rods, batches).
+    const hidden: Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (o.visible) return;
+      hidden.push(o);
+      o.visible = true;
+    });
     precompile(this.renderer, this.scene, camera);
-    if (sky) sky.visible = skyShown;
+    for (const o of hidden) o.visible = false;
     this.cars.precompileDepth(this.scene, camera);
     this.lowFx.precompile(camera);
   }

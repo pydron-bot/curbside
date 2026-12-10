@@ -104,6 +104,7 @@ export class StingerLook {
     this.mesh = new InstancedMesh(stripGeometry(), new MeshLambertMaterial({ vertexColors: true }), CAPACITY);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.count = 0;
+    this.mesh.visible = false;
     this.mesh.frustumCulled = false;
     this.mesh.name = 'stingers';
     scene.add(this.mesh);
@@ -127,6 +128,8 @@ export class StingerLook {
       this.put(n++, p.x, p.y, p.z, FOLDED, FOLDED_THICK);
     }
     this.mesh.count = n;
+    // None in flight: no draw call.
+    this.mesh.visible = n > 0;
     if (n > 0) uploadRange(this.mesh.instanceMatrix, n);
   }
 

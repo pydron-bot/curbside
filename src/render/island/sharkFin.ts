@@ -117,6 +117,8 @@ export class SharkFin {
   update(dt: number): void {
     const s = this.shark;
     const p = this.mesh.position;
+    // Out of sight (most of the time, and always on a map without sharks): no draw calls.
+    this.mesh.visible = s.show > 0;
     if (s.show <= 0) {
       p.y = PARKED_Y;
       return;

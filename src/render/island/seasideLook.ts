@@ -117,6 +117,8 @@ export class SeasideLook {
     }
     const g = this.rods.geometry;
     g.setDrawRange(0, n * 4);
+    // Nobody fishing in view: no draw call.
+    this.rods.visible = n > 0;
     (g.getAttribute('position') as BufferAttribute).needsUpdate = true;
   }
 

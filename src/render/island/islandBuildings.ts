@@ -207,6 +207,8 @@ export function createIslandBuildings(island: LowKeyIsland): IslandBuildings {
     const g = geo.clone();
     const mesh = new InstancedMesh(g, mat, Math.max(1, list.length));
     mesh.count = list.length;
+    // None of this kind on the map (the City has no Low Key houses): no draw call in either pass.
+    mesh.visible = list.length > 0;
     const meta = new Float32Array(list.length * 4);
     const roof = new Float32Array(list.length * 3);
     list.forEach((b, i) => {

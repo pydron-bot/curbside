@@ -78,6 +78,7 @@ export class ChargeLook {
     this.mesh = new InstancedMesh(chargeGeometry(), new MeshLambertMaterial({ vertexColors: true }), CAPACITY);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.count = 0;
+    this.mesh.visible = false;
     this.mesh.frustumCulled = false;
     this.mesh.name = 'charges';
     scene.add(this.mesh);
@@ -144,6 +145,8 @@ export class ChargeLook {
       this.put(n++, p.x, p.y, p.z);
     }
     this.mesh.count = n;
+    // None thrown: no draw call.
+    this.mesh.visible = n > 0;
     if (n > 0) uploadRange(this.mesh.instanceMatrix, n);
   }
 
