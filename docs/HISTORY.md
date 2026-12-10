@@ -1065,3 +1065,15 @@ most this.
   (maps with country roads only) with one call, and Northridge's ground
   draws the forest floor and the grass from one place each. The City, Low
   Key and the forest render pixel for pixel as before.
+- **0.71.0, straight in** (2026-12-10), the owner's answers: MY MAPS on
+  the title from the first play; a map picked on the title or in MY MAPS
+  reloads straight into a run (`curbside.playOnLoad`); OBSERVE's line names
+  the map's place ([ui.md](systems/ui.md) *The title's map picks*). The
+  smoke test's page loads got two minutes: CI's 852×393 job had timed out
+  loading Northridge since 0.69.0 (the deploy runs only the unit tests).
+- **0.72.0, W3-C street scenes** (2026-12-10): a QUIET PLEASE march,
+  roadworks with shuttle lights and cones, bin day with the lorry's TIP as
+  Borrowed Blues' fourth tool, and parcel vans (PORCH PIRATE); City only
+  ([city-scenes.md](systems/city-scenes.md) *Street scenes*; models asked
+  for in [BLENDER_TODO.md](BLENDER_TODO.md) §18). 47–51 calls downtown
+  with a scene, 0.2–0.4 ms of JS.

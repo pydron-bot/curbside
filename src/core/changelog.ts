@@ -15,6 +15,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.72.0',
+    date: '2026-12-10',
+    title: 'Busy Streets',
+    notes: [
+      'A QUIET PLEASE march walks the City\'s streets behind a police escort, placards up and traffic stuck behind it. Drive through and they scatter; honk and they jeer.',
+      'Roadworks close a lane with cones, barriers and temporary lights; cars take turns past the crew. Scatter the cones for a DIVERSION bonus.',
+      'Bin day: a bin lorry works the side streets with its crew. Borrowed Blues has a fourth tool, the lorry\'s TIP: dump rubbish in the road and watch cars skid (FLY-TIPPING).',
+      'Couriers double-park and dash parcels to doorsteps. Grab one on foot for some cash (PORCH PIRATE), if you don\'t mind being shouted at.',
+    ],
+  },
+  {
     version: '0.71.0',
     date: '2026-12-10',
     title: 'Straight In',
