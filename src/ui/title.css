@@ -416,7 +416,17 @@
   }
 
   .title-play {
-    min-height: 48px;
+    min-height: 44px;
+  }
+
+  /* Three maps' worth of buttons (the other two maps, CHAOS RUN, MY MAPS, OBSERVE) in three short rows. */
+  .title-modes {
+    gap: 6px;
+  }
+
+  .title-mode {
+    min-height: 36px;
+    padding: 3px 12px;
   }
 }
 

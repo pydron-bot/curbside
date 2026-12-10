@@ -27,9 +27,16 @@ export const WORLDS: readonly WorldEntry[] = [
   { id: 'city', name: 'THE CITY' },
   { id: 'lowkey', name: 'LOW KEY' },
   { id: 'testlake', name: 'TEST LAKE', hidden: true },
-  // The forest valley (docs/NORTHRIDGE.md): hidden while it's built.
-  { id: 'northridge', name: 'NORTHRIDGE', hidden: true },
+  // The forest valley (docs/NORTHRIDGE.md).
+  { id: 'northridge', name: 'NORTHRIDGE' },
 ];
+
+/** How the title screen offers the other shipped maps from `here`: each one's line under its name and its icon. */
+export function titleWorlds(here: WorldId): Array<{ id: WorldId; name: string; sub: string; icon: 'sun' | 'peak' | 'map' }> {
+  const SUB: Record<string, string> = { city: here === 'lowkey' ? 'To the mainland' : 'Back to the city', lowkey: 'To the island', northridge: 'To the mountains' };
+  const ICON: Record<string, 'sun' | 'peak' | 'map'> = { city: 'map', lowkey: 'sun', northridge: 'peak' };
+  return WORLDS.filter((w) => !w.hidden && w.id !== here).map((w) => ({ id: w.id, name: w.name, sub: SUB[w.id] ?? 'Another map', icon: ICON[w.id] ?? 'map' }));
+}
 
 /** Where the title screen's choice is kept. */
 export const WORLD_KEY = 'curbside.world';

@@ -204,6 +204,11 @@ export const ICONS = {
   sun: svg(
     '<circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   ),
+  /** Two peaks, snow on the taller: the mountains (Northridge). */
+  peak: svg(
+    '<path d="M2.5 19.5 9 8l3.6 6.2L15.5 10l6 9.5z" fill="currentColor" opacity=".22"/>' +
+      '<path d="M2.5 19.5 9 8l3.6 6.2L15.5 10l6 9.5zM7 11.5l2 1.3 2-1.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
+  ),
   /** A cloud and drops: the rain. */
   rain: svg(
     '<path d="M7 15.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.2 8.6 3.5 3.5 0 0 1 17 15.5z" fill="currentColor"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',

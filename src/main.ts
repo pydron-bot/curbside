@@ -167,7 +167,7 @@ import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
 import { Poles, poleDamage, type PoleItem } from './systems/poles';
 import { PoleFx } from './render/poleFx';
-import { WORLD, WORLD_ENTRY, switchWorld, worldEntry } from './world/mapChoice';
+import { WORLD, WORLD_ENTRY, switchWorld, titleWorlds, worldEntry } from './world/mapChoice';
 import { worldMap } from './world/worldMap';
 import { useGraphWorld } from './game/graphWorldHooks';
 import { buildIslandWorld } from './world/islandWorld';
@@ -2111,15 +2111,8 @@ const frontDoor = new FrontDoor(document.body, document.getElementById('paused')
 expose('frontDoor', frontDoor);
 // The pad picks talk choices with the D-pad and A (menu commands, otherwise dropped in play).
 if (talkPanel) frontDoor.playNav = (cmd) => talkPanel.nav(cmd);
-// The other map: a reload into it (each map builds its world at boot, and saves apart).
-const onCity = WORLD === 'city';
-frontDoor.title.addEntry(
-  onCity ? 'LOW KEY' : 'THE CITY',
-  onCity ? 'To the island' : WORLD === 'lowkey' ? 'To the mainland' : 'Back to the city',
-  'sun',
-  'title-world',
-  () => switchWorld(onCity ? 'lowkey' : 'city'),
-);
+// The other maps: a reload into one (each map builds its world at boot, and saves apart).
+for (const w of titleWorlds(WORLD)) frontDoor.title.addEntry(w.name, w.sub, w.icon, 'title-world', () => switchWorld(w.id));
 // Cash, saves, Chaos Run, activities and missions (adds CHAOS RUN to the title, PROGRESS / SHOP to the pause menu).
 const progress = new ProgressDirector({
   bus: events,

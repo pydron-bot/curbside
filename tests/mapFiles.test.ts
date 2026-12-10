@@ -5,7 +5,7 @@ import { MAP_MAX_EXTENT, parseMapFile, serializeMapFile } from '../src/world/map
 import { islandFromMap, mapFromIsland } from '../src/world/mapIsland';
 import { emptyContent } from '../src/world/mapContent';
 import { lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
-import { WORLDS } from '../src/world/mapChoice';
+import { WORLDS, titleWorlds } from '../src/world/mapChoice';
 import { shippedMap } from '../src/world/shippedMaps';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { landAt, sandDistance } from '../src/world/islandField';
@@ -68,6 +68,16 @@ const NORTHRIDGE_FILE = new URL('../src/world/maps/northridge.json', import.meta
 if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(NORTHRIDGE_FILE, serializeMapFile(parseMapFile(readFileSync(NORTHRIDGE_FILE, 'utf8')).map!));
 
 describe('the other shipped maps', () => {
+  test('the title screen offers the other two of the City, Low Key and Northridge, never a test map', () => {
+    expect(titleWorlds('city').map((w) => w.id)).toEqual(['lowkey', 'northridge']);
+    expect(titleWorlds('lowkey').map((w) => w.id)).toEqual(['city', 'northridge']);
+    expect(titleWorlds('northridge').map((w) => [w.id, w.icon])).toEqual([
+      ['city', 'map'],
+      ['lowkey', 'sun'],
+    ]);
+    expect(titleWorlds('testlake').map((w) => w.id)).toEqual(['city', 'lowkey', 'northridge']);
+  });
+
   test('every world has a shipped map file that reads cleanly and canonically', () => {
     for (const w of WORLDS) {
       const id = w.id;
