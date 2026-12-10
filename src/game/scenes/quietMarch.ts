@@ -50,7 +50,7 @@ import type { Obstacle } from '../../systems/traffic';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, type LabelSink } from '../debugLabels';
-import { handBack, PEOPLE_CAP, roomFor, streetBody } from './people';
+import { cityStreets, handBack, PEOPLE_CAP, roomFor, streetBody } from './people';
 import { holdStill, pullIn } from './service';
 import { len2 } from '../../core/len';
 
@@ -100,6 +100,9 @@ export interface March {
 }
 
 export class QuietMarches implements Scene {
+  /** Stepped on every map (main.ts), but only the City's streets have one (cityStreets). */
+  readonly island = true;
+  readonly mountain = false;
   readonly kind = 'march';
   readonly list: March[] = [];
   /** Counts (tests, __ub). */
@@ -182,6 +185,7 @@ export class QuietMarches implements Scene {
 
   /** Debug (TEST menu) and the title's show: a march down the nearest street that will take one, any hour, any district. */
   force(): boolean {
+    if (!cityStreets(this.life)) return false;
     if (this.list.length > 0) return false;
     return this.startNear(true);
   }
@@ -190,6 +194,10 @@ export class QuietMarches implements Scene {
 
   private look(): void {
     const life = this.life;
+    if (!cityStreets(life)) {
+      life.clock.defer('march', life.now, 600);
+      return;
+    }
     const at = life.d.focus();
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
     if (!marchTime(hour, districtAt(at.x, at.z)) || !roomFor(life, MARCH_SIZE[0] + TRADERS[0])) {
@@ -329,6 +337,11 @@ export class QuietMarches implements Scene {
     }
     // On down the road at a walk: held back by the escort (stuck in traffic) and by anyone dropping behind.
     let pace = MARCH_PACE;
+    // Near the end the escort's job's done: off it goes (the rolling roadblock lifts).
+    if (m.escort && m.d > m.path.length - ESCORT_AHEAD - 4) {
+      life.release(m.escort);
+      m.escort = null;
+    }
     if (m.escort) {
       const esc = m.escort;
       const along = m.path.project(esc.sim.x, esc.sim.z, m.d + ESCORT_AHEAD);

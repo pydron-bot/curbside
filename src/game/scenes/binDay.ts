@@ -35,7 +35,7 @@ import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, type LabelSink } from '../debugLabels';
 import { LaneBlock } from './laneBlock';
-import { handBack, roomFor, streetBody } from './people';
+import { cityStreets, handBack, roomFor, streetBody } from './people';
 import { holdStill, pullIn } from './service';
 import { len2 } from '../../core/len';
 
@@ -66,6 +66,8 @@ export interface Bin {
   z: number;
   heading: number;
   state: BinState;
+  /** The lorry's stop for it (index into BinRound.stops). */
+  stop: number;
   /** A recycling bin (the look's other model). */
   recycling: boolean;
 }
@@ -82,7 +84,7 @@ export interface BinRound {
   readonly path: RoadPath;
   lorry: Vehicle | null;
   bins: Bin[];
-  /** The lorry's stops along the path, and the one it's making for (bins 2k and 2k+1). */
+  /** The lorry's stops along the path (lorryStops), and the one it's making for. */
   stops: number[];
   stop: number;
   phase: 'drive' | 'stop' | 'done';
@@ -96,6 +98,9 @@ export interface BinRound {
 }
 
 export class BinDays implements Scene {
+  /** Stepped on every map (main.ts), but only the City's streets have one (cityStreets). */
+  readonly island = true;
+  readonly mountain = false;
   readonly kind = 'binDay';
   readonly rounds: BinRound[] = [];
   /** Counts (tests, __ub). */
@@ -104,6 +109,7 @@ export class BinDays implements Scene {
   private readonly path = new RoadPath();
   private readonly P: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
   private readonly spots: number[] = [];
+  private readonly stopOf: number[] = [];
   private readonly rear = { x: 0, z: 0 };
   private readonly driver: SceneDriver;
 
@@ -152,6 +158,7 @@ export class BinDays implements Scene {
 
   /** Debug (TEST menu) and the title's show: a round down the nearest street that takes one, any hour. */
   force(): boolean {
+    if (!cityStreets(this.life)) return false;
     if (this.rounds.length > 0) return false;
     return this.startNear(true);
   }
@@ -160,6 +167,10 @@ export class BinDays implements Scene {
 
   private look(): void {
     const life = this.life;
+    if (!cityStreets(life)) {
+      life.clock.defer('binDay', life.now, 600);
+      return;
+    }
     const at = life.d.focus();
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
     if (!binTime(hour, districtAt(at.x, at.z)) || !roomFor(life, 2)) {
@@ -215,14 +226,15 @@ export class BinDays implements Scene {
     const side = kerbOffset(g, lane) - g.laneOffset(laneEdge(lane)) + BIN_OUT;
     binSpots(path, 9, 3, rand, this.spots);
     if (this.spots.length < 2) return false;
+    const stops: number[] = [];
+    lorryStops(this.spots, stops, this.stopOf);
     const bins: Bin[] = [];
-    for (const d of this.spots) {
+    for (let i = 0; i < this.spots.length; i++) {
+      const d = this.spots[i];
       const p = path.at(d, side, this.P);
       // Side on to the road, handle to the kerb.
-      bins.push({ d, x: p.x, z: p.z, heading: Math.atan2(p.tx, p.tz) + Math.PI / 2, state: 'out', recycling: rand() < 0.35 });
+      bins.push({ d, x: p.x, z: p.z, heading: Math.atan2(p.tx, p.tz) + Math.PI / 2, state: 'out', stop: this.stopOf[i], recycling: rand() < 0.35 });
     }
-    const stops: number[] = [];
-    lorryStops(this.spots, stops);
     const at = path.at(0, 0, this.P);
     const lorry = life.placeCar('garbage_truck', LORRY_PAINT, at.x, at.z, Math.atan2(at.tx, at.tz));
     lorry.scene = this.driver;
@@ -304,7 +316,7 @@ export class BinDays implements Scene {
 
   /** Both of this stop's bins back on the kerb? */
   private stopDone(r: BinRound): boolean {
-    for (let k = 2 * r.stop; k < Math.min(r.bins.length, 2 * r.stop + 2); k++) if (r.bins[k].state !== 'back') return false;
+    for (const b of r.bins) if (b.stop === r.stop && b.state !== 'back') return false;
     for (const c of r.crew) if (c.leg === 'wheel' || c.leg === 'tip' || c.leg === 'return') return false;
     return true;
   }
@@ -338,7 +350,7 @@ export class BinDays implements Scene {
         case 'fetch':
           if (this.walk(c, bin!.x, bin!.z)) {
             // Only out to the back once the lorry's stopped for it.
-            if (r.phase !== 'stop' || bin!.d > r.stops[r.stop] + 9) {
+            if (r.phase !== 'stop' || bin!.stop !== r.stop) {
               life.walkTo(c.ped, a.s.x, a.s.z);
               break;
             }
@@ -369,11 +381,11 @@ export class BinDays implements Scene {
     }
   }
 
-  /** The nearest bin not yet done or taken, within the next two stops, for crewman `i`. */
+  /** The first bin not yet done or taken, for this stop or the next, for crewman `i`. */
   private nextBin(r: BinRound, i: number): number {
-    const upTo = Math.min(r.bins.length, 2 * r.stop + 4);
-    for (let k = 2 * r.stop; k < upTo; k++) {
-      if (r.bins[k].state !== 'out') continue;
+    for (let k = 0; k < r.bins.length; k++) {
+      const b = r.bins[k];
+      if (b.state !== 'out' || b.stop < r.stop || b.stop > r.stop + 1) continue;
       if (r.crew.some((o, j) => j !== i && o.bin === k)) continue;
       return k;
     }

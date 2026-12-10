@@ -43,7 +43,7 @@ import { laneEdge, laneOf, type RoadGraph } from '../../world/roadGraph';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, type LabelSink } from '../debugLabels';
-import { handBack, roomFor, streetBody } from './people';
+import { cityStreets, handBack, roomFor, streetBody } from './people';
 import { holdStill } from './service';
 import { len2 } from '../../core/len';
 
@@ -103,6 +103,9 @@ export interface Works {
 }
 
 export class RoadCrews implements Scene {
+  /** Stepped on every map (main.ts), but only the City's streets have one (cityStreets). */
+  readonly island = true;
+  readonly mountain = false;
   readonly kind = 'roadworks';
   readonly sites: Works[] = [];
   /** Counts (tests, __ub). */
@@ -155,6 +158,7 @@ export class RoadCrews implements Scene {
 
   /** Debug (TEST menu) and the title's show: a site on the nearest street that takes one, any hour. */
   force(): boolean {
+    if (!cityStreets(this.life)) return false;
     if (this.sites.length > 0) return false;
     return this.pick(true);
   }
@@ -193,6 +197,10 @@ export class RoadCrews implements Scene {
 
   private look(): void {
     const life = this.life;
+    if (!cityStreets(life)) {
+      life.clock.defer('roadworks', life.now, 600);
+      return;
+    }
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
     if (!inHours(hour, WORKS_HOURS) || !roomFor(life, 3)) {
       life.clock.defer('roadworks', life.now, 30);

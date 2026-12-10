@@ -23,8 +23,8 @@
  *  - Tipper (bin lorry, scenes/binDay.ts): a press tips a pile of rubbish
  *    across the road behind it (Slicks; one every TIP_EVERY s, SLICKS at
  *    once). A car that hits one at speed loses its grip (main.ts takes the
- *    pile's grip for the ground's) and is kicked sideways; the first car to
- *    skid on each pile is FLY-TIPPING. The piles lie a while (render/
+ *    pile's grip for the ground's) and slews round; the first of the city's
+ *    drivers to slew on each pile is FLY-TIPPING. The piles lie a while (render/
  *    streetScenesLook.ts draws them).
  *
  * The guard: the borrowed vehicle (driven, or left standing as the
@@ -67,7 +67,7 @@ import {
   type HookLook,
   type ToolKind,
 } from '../../systems/serviceTools';
-import { SKID_SPEED, Slicks, TIP_EVERY, skidding, type Slick } from '../../systems/streetScenes';
+import { KICK_SPEED, Slicks, TIP_EVERY, type Slick } from '../../systems/streetScenes';
 import { knockDown, type PedAgent } from '../../systems/crowd';
 import type { ToolWhat } from '../../core/events';
 import { len2 } from '../../core/len';
@@ -86,8 +86,9 @@ const HISS_EVERY = 1.1;
 const FIRE_SIZE = 1.3;
 const WALL_FIRE_SIZE = 1.8;
 const NO_FIRES: readonly { x: number; z: number; alive: boolean }[] = [];
-/** A car hitting a pile fast is kicked this hard, rad/s (its grip gone, it slides on). */
-const SKID_KICK = 1.4;
+/** A car hitting a pile fast is slewed round this hard, rad/s (more by chance), and shoved sideways this fast, m/s: its grip gone, it slides on. */
+const SKID_KICK = 2.2;
+const SKID_SHOVE = 1.6;
 /** The pile goes down this far behind the lorry's tail, m. */
 const TIP_BEHIND = 2.2;
 
@@ -336,7 +337,7 @@ export class ServiceTools implements Scene {
     this.emit('tip', this.tail.x, this.tail.z);
   }
 
-  /** The piles age; a car that hits one fast slides (kicked once a pile); the first to skid on each pays. */
+  /** The piles age; a car that hits one fast slews round on it (once a pile); the first of the city's drivers on each pays. */
   private stepSlicks(dt: number): void {
     const sl = this.slicks;
     sl.step(dt);
@@ -350,12 +351,14 @@ export class ServiceTools implements Scene {
       if (v === p.driving || !v.mesh.root.visible || v.parked || isBike(v.archetype)) continue;
       const vs = v.sim;
       const pile = sl.at(vs.x, vs.z);
-      if (!pile) continue;
-      if (this.kicked.get(v) !== pile && vs.vx * vs.vx + vs.vz * vs.vz > SKID_SPEED * SKID_SPEED) {
-        this.kicked.set(v, pile);
-        vs.yawRate += (life.d.rand() < 0.5 ? -1 : 1) * SKID_KICK;
-      }
-      if (!pile.paid && (v.ai || v.pursuit) && skidding(vs.vx, vs.vz, vs.heading)) {
+      if (!pile || this.kicked.get(v) === pile || vs.vx * vs.vx + vs.vz * vs.vz < KICK_SPEED * KICK_SPEED) continue;
+      this.kicked.set(v, pile);
+      const way = life.d.rand() < 0.5 ? -1 : 1;
+      vs.yawRate += way * (SKID_KICK + life.d.rand());
+      // Right of heading h is (cos h, -sin h).
+      vs.vx += Math.cos(vs.heading) * way * SKID_SHOVE;
+      vs.vz -= Math.sin(vs.heading) * way * SKID_SHOVE;
+      if (!pile.paid && (v.ai || v.pursuit)) {
         pile.paid = true;
         life.d.award?.('flyTipping');
         life.d.bus.emit({ type: 'tool', tool: 'tip', what: 'skid', x: vs.x, z: vs.z });

@@ -33,7 +33,7 @@ import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
 import { secs, type LabelSink } from '../debugLabels';
 import { LaneBlock } from './laneBlock';
-import { roomFor } from './people';
+import { cityStreets, roomFor } from './people';
 import { holdStill, pullIn } from './service';
 import { len2 } from '../../core/len';
 
@@ -59,7 +59,7 @@ const PENDING_GIVE_UP = 50;
 const SEES = 26;
 
 type Phase = 'pullIn' | 'work' | 'back' | 'drive';
-type Leg = 'unload' | 'run' | 'drop' | 'return' | 'cab';
+type Leg = 'unload' | 'stack' | 'run' | 'drop' | 'return' | 'cab';
 
 export interface ParcelRun {
   van: Vehicle;
@@ -88,6 +88,9 @@ export interface ParcelRun {
 }
 
 export class ParcelVans implements Scene {
+  /** Stepped on every map (main.ts), but only the City's streets have one (cityStreets). */
+  readonly island = true;
+  readonly mountain = false;
   readonly kind = 'parcels';
   readonly runs: ParcelRun[] = [];
   readonly parcels = new Parcels();
@@ -157,6 +160,7 @@ export class ParcelVans implements Scene {
 
   /** Debug (TEST menu) and the title's show: a van now (or brought in to stop when it finds a spot), any hour. */
   force(): boolean {
+    if (!cityStreets(this.life)) return false;
     if (this.runs.length >= PARCEL_CLOCK.cap) return false;
     return this.begin(true);
   }
@@ -165,6 +169,10 @@ export class ParcelVans implements Scene {
 
   private look(): void {
     const life = this.life;
+    if (!cityStreets(life)) {
+      life.clock.defer('parcels', life.now, 600);
+      return;
+    }
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
     if (life.d.rand() >= parcelRush(hour) || !roomFor(life, 2)) {
       life.clock.defer('parcels', life.now, 20);
@@ -352,18 +360,26 @@ export class ParcelVans implements Scene {
     const pave = kerbPose(kerbGraph(), r.lane, r.s - 2.2, 0.9, this.kerb);
     switch (r.leg) {
       case 'unload':
-        if (this.walk(r, rear.x, rear.z) && r.timer > 0.6) {
-          r.carrying = true;
-          if (this.walk(r, pave.x, pave.z)) {
-            for (let i = 0; i < r.doors.length; i++) r.stack.push(this.parcels.drop(pave.x + (i % 2) * 0.35, pave.z + (i >> 1) * 0.35, pave.heading + i * 0.4, true));
-            r.carrying = false;
-            this.next(r, 'run');
+        // To the back doors, and the parcels out.
+        if (this.walk(r, rear.x, rear.z)) {
+          life.walkTo(c, a.s.x, a.s.z);
+          if (r.timer > LEG_GIVE_UP || len2(a.s.x - rear.x, a.s.z - rear.z) < 1.1) {
+            r.carrying = true;
+            this.next(r, 'stack');
           }
+        }
+        break;
+      case 'stack':
+        // Stacked on the pavement beside the van, one per door.
+        if (this.walk(r, pave.x, pave.z)) {
+          for (let i = 0; i < r.doors.length; i++) r.stack.push(this.parcels.drop(pave.x + (i % 2) * 0.35, pave.z + (i >> 1) * 0.35, pave.heading + i * 0.4, true));
+          r.carrying = false;
+          this.next(r, 'run');
         }
         break;
       case 'run': {
         // The next parcel off the stack (one nicked: the next door gets nothing).
-        if (r.door >= r.doors.length || r.stack.length === 0) {
+        if (!r.carrying && (r.door >= r.doors.length || r.stack.length === 0)) {
           this.next(r, 'cab');
           break;
         }

@@ -465,10 +465,26 @@ export function binSpots(path: RoadPath, from: number, clear: number, rand: () =
   return out.length;
 }
 
-/** The lorry's stops: one for each two bins (it pulls up level with the first of them), along-path distances into `out`. */
-export function lorryStops(bins: readonly number[], out: number[]): number {
+/** Two bins this close share a stop, m (further apart, across a junction: a stop each). */
+export const BIN_PAIR = BIN_GAP[1] + 1;
+
+/**
+ * The lorry's stops: one for each two bins close together (it pulls up
+ * between them), one for a bin on its own; along-path distances into
+ * `out`, and each bin's stop (index into `out`) into `stopOf`.
+ */
+export function lorryStops(bins: readonly number[], out: number[], stopOf: number[]): number {
   out.length = 0;
-  for (let i = 0; i < bins.length; i += 2) out.push(i + 1 < bins.length ? (bins[i] + bins[i + 1]) / 2 : bins[i]);
+  stopOf.length = 0;
+  for (let i = 0; i < bins.length; i++) {
+    const pair = i + 1 < bins.length && bins[i + 1] - bins[i] <= BIN_PAIR;
+    stopOf.push(out.length);
+    if (pair) {
+      stopOf.push(out.length);
+      out.push((bins[i] + bins[i + 1]) / 2);
+      i++;
+    } else out.push(bins[i]);
+  }
   return out.length;
 }
 
@@ -481,9 +497,8 @@ export const SLICKS = 4;
 export const TIP_EVERY = 3;
 /** On it, the tyres get this much of the tarmac's grip. */
 export const RUBBISH: GroundGrip = { grip: 0.32, top: 0.75 };
-/** A car on rubbish this fast with its slip this big is skidding on it (FLY-TIPPING), m/s, rad. */
-export const SKID_SPEED = 7;
-export const SKID_SLIP = 0.35;
+/** A car hitting a pile this fast slews round on it (FLY-TIPPING, for a driver of the city's), m/s. */
+export const KICK_SPEED = 6;
 
 export interface Slick {
   x: number;
@@ -493,7 +508,7 @@ export interface Slick {
   /** A seed for the look's scatter of bags and litter. */
   seed: number;
   live: boolean;
-  /** Someone's skidded on it already (one FLY-TIPPING per pile). */
+  /** Someone's slewed on it already (one FLY-TIPPING per pile). */
   paid: boolean;
 }
 
@@ -545,14 +560,6 @@ export class Slicks {
   clear(): void {
     for (const s of this.list) s.live = false;
   }
-}
-
-/** Is a car moving (vx, vz), pointing `heading`, skidding (going this fast, this far off its nose)? */
-export function skidding(vx: number, vz: number, heading: number): boolean {
-  const v = len2(vx, vz);
-  if (v < SKID_SPEED) return false;
-  const fwd = (vx * Math.sin(heading) + vz * Math.cos(heading)) / v;
-  return Math.acos(Math.max(-1, Math.min(1, fwd))) > SKID_SLIP;
 }
 
 // --- The delivery rush's parcel vans -------------------------------------------------
