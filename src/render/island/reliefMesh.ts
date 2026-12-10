@@ -196,12 +196,13 @@ export function createReliefMesh(relief: Relief, bounds: Rect): Object3D {
 /** The relief's material: Lambert with the vertex colours, the surface drawn in (RELIEF_GLSL), marking the stencil. */
 function reliefMaterial(): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true });
+  // vRelD is the gorge's -1 or ≥ 0; at the foot (0 at every corner) it interpolates a hair below 0, so the test is -0.5.
   mat.onBeforeCompile = (shader) => {
     useWorldUniforms(shader);
     shader.vertexShader = after(shader.vertexShader, '#include <common>', 'attribute float aRelD;\nvarying vec3 vRelW;\nvarying float vRelD;\nvarying float vRelUp;');
     shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', 'vRelW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRelD = aRelD; vRelUp = normal.y;');
     shader.fragmentShader = after(shader.fragmentShader, '#include <common>', `varying vec3 vRelW;\nvarying float vRelD;\nvarying float vRelUp;\n${UB_COMMON}\n${RELIEF_GLSL}`);
-    shader.fragmentShader = after(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb *= ${COLOUR_SCALE.toFixed(2)}; if (vRelD >= 0.0) diffuseColor.rgb *= reliefSurface(vRelW, vRelD, vRelUp);`);
+    shader.fragmentShader = after(shader.fragmentShader, '#include <color_fragment>', `diffuseColor.rgb *= ${COLOUR_SCALE.toFixed(2)}; if (vRelD > -0.5) diffuseColor.rgb *= reliefSurface(vRelW, max(vRelD, 0.0), vRelUp);`);
   };
   mat.customProgramCacheKey = () => 'curbside-relief';
   // Drawn with the opaque things (before the paving), marking its pixels so the paving and ground skip them.
