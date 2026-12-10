@@ -617,6 +617,45 @@ async function crossingCheck(page, label) {
   check(a.world === 'city' && !a.title && a.car === null, `${label}: and back to the City on foot (${JSON.stringify(a)})`);
 }
 
+/**
+ * Northridge (docs/systems/northridge.md), the hidden third map: it boots
+ * from ?world=northridge, and a drive down a gravel road through the dense
+ * forest draws under the budget with no tree dropped for want of room.
+ * Reloads the page: the last check of a profile.
+ */
+async function northridgeCheck(page, label) {
+  await page.goto(`${URL}${URL.includes('?') ? '&' : '?'}world=northridge`);
+  await page.waitForFunction(() => window.__ub?.startGame && window.__ub.look.props.loaded, null, { timeout: 120000 });
+  const r = await page.evaluate(async () => {
+    const u = window.__ub;
+    u.startGame();
+    // The gravel road nearest (300, 300), in the deep forest: a car on it, heading along it.
+    const g = u.world.island.graph;
+    let best = null;
+    for (const e of g.edges) {
+      if (e.kind !== 'gravel') continue;
+      for (let i = 1; i < e.xs.length; i++) {
+        const d = Math.hypot(e.xs[i] - 300, e.zs[i] - 300);
+        if (!best || d < best.d) best = { d, x: e.xs[i], z: e.zs[i], h: Math.atan2(e.xs[i] - e.xs[i - 1], e.zs[i] - e.zs[i - 1]) };
+      }
+    }
+    const v = u.progress.spawnCar('sedan', 0x3366ff, best.x, best.z, best.h);
+    u.progress.board(v);
+    const ctl = { throttle: 0.7, steer: 0, handbrake: false, boost: false };
+    u.input.readVehicle = () => ctl;
+    u.fastForward(3);
+    let calls = 0;
+    for (let i = 0; i < 4; i++) {
+      await new Promise((res) => requestAnimationFrame(() => res()));
+      calls = Math.max(calls, u.renderer.info.render.calls);
+    }
+    const f = u.look.props.forest;
+    return { calls, trees: f ? f.mesh.count : -1, dropped: f ? f.dropped : -1, driving: u.player.driving === v, speed: Math.round(Math.hypot(v.sim.vx, v.sim.vz)) };
+  });
+  check(r.driving && r.trees > 0 && r.dropped === 0 && r.calls > 0 && r.calls < DRAW_BUDGET, `${label}: Northridge, driving a gravel road through the forest: ${r.calls} draw calls (budget ${DRAW_BUDGET}), ${r.trees} tree chunks drawn, ${r.dropped} dropped (${JSON.stringify(r)})`);
+  await page.screenshot({ path: path.join(opt.out, `${label}-northridge.png`), timeout: 120000 });
+}
+
 /** What the best-moment card must stay clear of on WASTED: its title, numbers and timer, the pause button, the corners' HUD and the thumbs. */
 const MOMENT_CLEAR_OF = ['.wasted-title', '.wasted-stats', '.wasted-timer', '.hud-pause', '#radar', '#score', '#wanted', '.tbtn', '.stick-base', '.aim-base', '.pedal-pad'];
 
@@ -798,6 +837,8 @@ try {
       if (label.startsWith('desktop')) await mapEditorCheck(page, label);
       await momentCheck(page, label);
       if (label.startsWith('desktop')) await crossingCheck(page, label);
+      // The phone with Test tools: the hidden third map too (a page of its own: last).
+      if (saved?.testTools) await northridgeCheck(page, label);
     } catch (e) {
       check(false, `${label}: ${e.message.split('\n')[0]}`);
     }

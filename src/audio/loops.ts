@@ -158,6 +158,9 @@ export class TyreVoice {
   private readonly bp: BiquadFilterNode;
   private readonly squeal: GainNode;
   private readonly scrub: GainNode;
+  /** Gravel and dirt under the tyres: crackling grit in a low-mid band, with the speed (made on the first loose ground). */
+  private crunch: GainNode | null = null;
+  private readonly bank: NoiseBank;
 
   constructor(ctx: BaseAudioContext, bank: NoiseBank, dest: AudioNode, now: number) {
     const v = (this.v = new Voice(ctx, bank, now, 1));
@@ -178,12 +181,23 @@ export class TyreVoice {
     const lp = v.filter('lowpass', 300, 0.7);
     this.scrub = v.gain(0);
     v.chain(brown, lp, this.scrub, v.out);
+    this.bank = bank;
   }
 
   apply(c: CarSound | null, now: number): void {
     const amount = c ? squealAmount(c) : 0;
     const slip = c ? c.slip : 0;
-    to(this.squeal.gain, amount * 0.3, now, 0.04);
+    // On loose ground the tyres crunch with the speed, harder in a slide (silent on tarmac: loose 0).
+    const crunch = c && c.loose > 0 ? c.loose * Math.min(1, c.speed / 14) * (0.55 + 0.45 * Math.min(1, slip / 4)) : 0;
+    if (crunch > 0 && !this.crunch) {
+      const v = this.v;
+      const grit = v.noise(this.bank.crackle, now, undefined, 1.6, true);
+      const gbp = v.filter('bandpass', 1300, 0.9);
+      this.crunch = v.gain(0);
+      v.chain(grit, gbp, this.crunch, v.out);
+    }
+    if (this.crunch) to(this.crunch.gain, crunch * 0.32, now, 0.08);
+    to(this.squeal.gain, amount * (c && c.loose > 0.5 ? 0.12 : 0.3), now, 0.04);
     to(this.scrub.gain, amount * 0.25, now, 0.04);
     to(this.tone.frequency, clamp(880 + slip * 25, 880, 1400), now, 0.06);
     to(this.bp.frequency, 1900 + (c ? c.speed : 0) * 15, now, 0.06);

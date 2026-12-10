@@ -63,6 +63,9 @@ describe('a generated island as a map file', () => {
 // The hand-laid test town (tools/maps/testlake.py writes it; CURBSIDE_WRITE_MAPS=1 puts it in canonical form).
 const LAKE_FILE = new URL('../src/world/maps/testlake.json', import.meta.url);
 if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(LAKE_FILE, serializeMapFile(parseMapFile(readFileSync(LAKE_FILE, 'utf8')).map!));
+// Northridge (tools/maps/northridge.py writes it), the same way.
+const NORTHRIDGE_FILE = new URL('../src/world/maps/northridge.json', import.meta.url);
+if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(NORTHRIDGE_FILE, serializeMapFile(parseMapFile(readFileSync(NORTHRIDGE_FILE, 'utf8')).map!));
 
 describe('the other shipped maps', () => {
   test('every world has a shipped map file that reads cleanly and canonically', () => {

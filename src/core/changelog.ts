@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.69.0',
+    date: '2026-12-10',
+    title: 'Into the Woods',
+    notes: [
+      'A first look at Northridge, the third map: a forested mountain valley with a town on Route 9, homes and businesses out along gravel and dirt roads, and a ring of mountains all round. Not on the title yet: open it by adding ?world=northridge to the address.',
+      'Gravel and dirt drive differently: less grip, kicked-up dust, ruts and a crunch under the tyres, and mud in the rain.',
+      'Its trees, rocks and buildings are stand-ins for now; the real models, wildlife, its own people and jobs, and the road from Low Key are on the way.',
+    ],
+  },
+  {
     version: '0.68.1',
     date: '2026-12-10',
     title: 'Open Road',

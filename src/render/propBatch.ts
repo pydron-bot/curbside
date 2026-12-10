@@ -47,6 +47,13 @@ export const propUniforms = {
    * is within the radius of its middle, so you see your car inside.
    */
   uFocus: { value: new Vector3(0, 0, 0) },
+  /**
+   * The player (x, z) and a radius: a swaying family's trees whose trunks
+   * stand inside it draw their leaves in to the trunk in the lit pass (the
+   * forest's crowns open over the player; the shadow stays). 0: no cut
+   * (every map without a forest).
+   */
+  uCanopy: { value: new Vector3(0, 0, 0) },
 } satisfies Record<string, IUniform>;
 
 /**
@@ -128,17 +135,26 @@ export class PropBatch {
   /** Draw even when empty for a couple of frames, so the programs compile and buffers upload up front. */
   private warm = 2;
   private ready = false;
+  /** Per kind, the kind drawn instead while `far` (the forest's `_far` trees), or −1. */
+  private readonly farOf: Int16Array;
+  private far = false;
+  /** Draw every other static prop (by a hash): the low tier's forest. */
+  private thin = false;
+  /** Static props left out of the last refill for want of room (the in-view capacity is silent otherwise). */
+  dropped = 0;
 
   constructor(
     name: string,
     kinds: readonly string[],
     /** Props in view at most (the instance buffers hold this many props' worth of chunks). */
     readonly capacity: number,
-    opts: { shadows?: boolean; receiveShadows?: boolean; sway?: boolean } = {},
+    opts: { shadows?: boolean; receiveShadows?: boolean; sway?: boolean; far?: Readonly<Partial<Record<string, string>>> } = {},
   ) {
     this.kinds = kinds;
     kinds.forEach((k, i) => this.index.set(k, i));
     const n = kinds.length;
+    this.farOf = new Int16Array(n).fill(-1);
+    for (const [near, far] of Object.entries(opts.far ?? {})) if (far && this.index.has(near) && this.index.has(far)) this.farOf[this.index.get(near)!] = this.index.get(far)!;
     this.kStart = new Int32Array(n);
     this.kEnd = new Int32Array(n);
     this.kChunks = new Int32Array(n);
@@ -279,6 +295,20 @@ export class PropBatch {
     return i;
   }
 
+  /** Draw the far models (camera high) or the near ones; the statics are rewritten on a change. */
+  setFar(on: boolean): void {
+    if (this.far === on) return;
+    this.far = on;
+    this.dirty = true;
+  }
+
+  /** Draw half the statics (the low tier) or all of them. */
+  setThin(on: boolean): void {
+    if (this.thin === on) return;
+    this.thin = on;
+    this.dirty = true;
+  }
+
   /** Hide (knocked over) or show a static prop again. */
   setHidden(handle: number, hidden: boolean): void {
     if (handle < 0 || handle >= this.sCount) return;
@@ -304,20 +334,29 @@ export class PropBatch {
     this.cz1 = cz1;
     const cap = this.chunkCap;
     const data = this.sData;
+    const far = this.far;
+    const thin = this.thin;
     let n = 0;
+    let dropped = 0;
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cz = cz0; cz <= cz1; cz++) {
         const list = this.cells!.get(cellKey(cx, cz));
         if (!list) continue;
         for (let j = 0; j < list.length; j++) {
           const i = list[j];
-          if (this.sHidden[i]) continue;
+          if (this.sHidden[i] || (thin && Math.imul(i, 0x9e3779b1) < 0)) continue;
           const o = i * STRIDE;
-          if (n + this.kChunks[data[o + 16]] > cap) continue;
-          n = this.write(n, data, o);
+          let k = data[o + 16];
+          if (far && this.farOf[k] >= 0) k = this.farOf[k];
+          if (n + this.kChunks[k] > cap) {
+            dropped++;
+            continue;
+          }
+          n = this.write(n, data, o, k);
         }
       }
     }
+    this.dropped = dropped;
     this.shown = n;
     this.refilled = true;
   }
@@ -392,9 +431,8 @@ export class PropBatch {
     this.dyn = this.write(i, s, 0) - this.shown;
   }
 
-  /** One prop (STRIDE floats of `src` at `o`) into the instance buffers as its chunks from slot n; returns the next free slot. */
-  private write(n: number, src: Float32Array, o: number): number {
-    const k = src[o + 16];
+  /** One prop (STRIDE floats of `src` at `o`) into the instance buffers as its chunks from slot n, drawn as kind k; returns the next free slot. */
+  private write(n: number, src: Float32Array, o: number, k = src[o + 16]): number {
     const first = this.kStart[k];
     const end = this.kEnd[k];
     const chunks = this.kChunks[k];
@@ -405,7 +443,8 @@ export class PropBatch {
     const chunk = this.chunk.array as Float32Array;
     for (let j = 0; j < chunks; j++, n++) {
       for (let e = 0; e < 16; e++) mat[n * 16 + e] = src[o + e];
-      for (let e = 0; e < 4; e++) prop[n * 4 + e] = src[o + 16 + e];
+      prop[n * 4] = k;
+      for (let e = 1; e < 4; e++) prop[n * 4 + e] = src[o + 16 + e];
       for (let e = 0; e < 3; e++) tint[n * 3 + e] = src[o + 20 + e];
       for (let e = 0; e < 4; e++) lamps[n * 4 + e] = src[o + 23 + e];
       chunk[n * 2] = first + j * this.size;
@@ -442,8 +481,13 @@ export class PropBatch {
     this.matrix.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz));
   }
 
-  private grow(): void {
-    const n = this.sX.length * 2;
+  /** Room for `more` statics on top of those in: one exact grow instead of doublings (Northridge's 20,000 trees, all added at once). */
+  reserve(more: number): void {
+    if (this.sCount + more > this.sX.length) this.grow(this.sCount + more);
+  }
+
+  private grow(size = this.sX.length * 2): void {
+    const n = size;
     const data = new Float32Array(n * STRIDE);
     data.set(this.sData);
     this.sData = data;
@@ -547,6 +591,22 @@ const ROOF_CUT = /* glsl */ `
  */
 /** Kinds that float (bob and rock on the swell; island.glb's buoy). One per family at most. */
 const FLOATING: ReadonlySet<string> = new Set(['buoy']);
+
+/**
+ * The forest's crowns open over the player (lit pass only, so they keep
+ * their shade): a tree whose trunk stands inside uCanopy's circle has its
+ * leaves drawn in to the trunk, shrinking away over the last 4 m (no
+ * stretched faces, no discard). A stand shrinks about its middle. And no
+ * tree reaches past half way up to the lens: one whose nominal top (9.5 m
+ * at its scale) would is drawn smaller about its foot (the phone's camera
+ * on foot is 20 m up; a tree on the mountains' foot stands higher).
+ */
+const CANOPY_CUT = /* glsl */ `
+  if (uCanopy.z > 0.0 && uSway > 0.5) {
+    vec4 foot = modelMatrix * instanceMatrix[3];
+    if (pLeaf > 0.5) transformed.xz *= smoothstep(uCanopy.z, uCanopy.z + 4.0, distance(foot.xz, uCanopy.xy));
+    transformed *= clamp(0.5 * (cameraPosition.y - foot.y) / (9.5 * length(instanceMatrix[1].xyz)), 0.5, 1.0);
+  }`;
 
 const SWAY_DECLS = /* glsl */ `
 uniform float uSway;
@@ -659,6 +719,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
     shader.uniforms.uBob = bob;
     shader.uniforms.uSignalTime = propUniforms.uSignalTime;
     shader.uniforms.uFocus = propUniforms.uFocus;
+    shader.uniforms.uCanopy = propUniforms.uCanopy;
     shader.uniforms.uPropVerts = verts;
     shader.vertexShader = after(
       shader.vertexShader,
@@ -676,6 +737,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
       ${shaderLookGlsl()}
       uniform float uSignalTime;
       uniform vec3 uFocus;
+      uniform vec3 uCanopy;
       varying vec3 vPropColor;
       varying vec3 vPropGlow;
       varying vec3 vPropWorld;
@@ -689,7 +751,7 @@ function propMaterial(verts: IUniform<DataTexture>, sway: IUniform<number>, bob:
     );
     shader.vertexShader = replace(shader.vertexShader, 'void main() {', PULL + PULL_LIT + LEAF + ROOF_CUT);
     shader.vertexShader = replace(shader.vertexShader, '#include <beginnormal_vertex>', 'vec3 objectNormal = pNormal;');
-    shader.vertexShader = replace(shader.vertexShader, '#include <begin_vertex>', `vec3 transformed = pPos;${SWAY}`);
+    shader.vertexShader = replace(shader.vertexShader, '#include <begin_vertex>', `vec3 transformed = pPos;${SWAY}${CANOPY_CUT}`);
     shader.vertexShader = after(
       shader.vertexShader,
       '#include <project_vertex>',

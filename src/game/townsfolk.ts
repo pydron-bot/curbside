@@ -63,7 +63,7 @@ export class TownsfolkView implements Townsfolk {
   }
 
   say(c: CrowdPed, cue: BarkCue, urgent = false): boolean {
-    return c.islander !== undefined && this.barks.say(c.islander, cue, this.hour(), urgent) !== null;
+    return c.islander !== undefined && this.barks.say(c.islander, cue, this.hour(), urgent, c.agent.s.x, c.agent.s.z) !== null;
   }
 
   feel(c: CrowdPed, delta: number): void {

@@ -219,6 +219,10 @@ import { DISTRICT_NAMES, districtAt } from './world/districts';
 import { crossingRoads } from './game/crossing';
 import { Crossing, waitingHandoff } from './game/crossingRuntime';
 import { CrossingMist } from './ui/crossingMist';
+import { crunchOf, gripOf, surfaceSampler } from './world/looseGround';
+import { useLooseGround } from './render/fxDriving';
+import { walkerShare } from './systems/countryWalkers';
+import { activeWalks } from './systems/crowd';
 
 const app = document.getElementById('app')!;
 
@@ -251,6 +255,8 @@ const signals = useGraphWorld(world);
 const ISLAND_TRAFFIC = 0.75;
 /** A small resort town in season: about as busy as the old town (the owner wanted it busier than 0.8). */
 const ISLAND_CROWD = 1.05;
+/** Northridge: the crowd by the roads (town streets full, a walker now and then on the country roads); null elsewhere. */
+const walkersAt = walkerShare(activeWalks(), world.island.graph);
 const SPAWN_POINT = { x: world.island.spawn.x, z: world.island.spawn.z };
 /** Crashes slower than this (m/s closing speed) aren't worth an event. */
 const CRASH_EVENT_MIN = 2.5;
@@ -288,6 +294,11 @@ expose('ramps', ramps);
 const dressing = world.dressing;
 expose('dressing', dressing);
 const collision = new StaticGrid([...city.obstacles, ...dressing.solids]);
+// A forest's trunks are circles in their own grid (world/forest.ts), not 25,000 boxes.
+collision.circles = world.forest?.trunks ?? null;
+// The country's loose ground under the tyres (world/looseGround.ts): grip, dust and ruts, the crunch. Null on paved maps.
+const groundAt = surfaceSampler(world.island.graph, world.field);
+useLooseGround(groundAt);
 /** Bridges and overpasses (world/decks.ts): who's on which floor, the parapets up on a deck, the ramps the crowd keeps off. */
 const decks = new Decks(world.island.graph, world.island.decks);
 expose('decks', decks);
@@ -506,8 +517,8 @@ function maintainPopulation(seed = false, parked = seed) {
     keep: keepVehicles,
     // Low Key: a smaller town's traffic and crowd, on its road graph and sidewalks.
     trafficScale: getQuality().trafficScale * trafficTestScale() * (cityWays ? 1 : ISLAND_TRAFFIC),
-    crowdScale: getQuality().crowdScale * crowdTestScale() * (cityWays ? cityMood.densityAt(at.x, at.z) : ISLAND_CROWD),
-    spawnWeight: cityMood.weight,
+    crowdScale: getQuality().crowdScale * crowdTestScale() * (cityWays ? cityMood.densityAt(at.x, at.z) : ISLAND_CROWD * (walkersAt ? walkersAt(at.x, at.z) : 1)),
+    spawnWeight: walkersAt ? crowdWeight : cityMood.weight,
     seed,
     hour: look.time.hour,
     parked: parked ? PARKED : undefined,
@@ -519,6 +530,8 @@ function maintainPopulation(seed = false, parked = seed) {
 }
 const restoreProp = (k: KnockableItem) => look.props.restore(k.id);
 const liftPole = (k: PoleItem) => poleFx.lift(k);
+/** Where the crowd spawns: the city's mood, thinned on Northridge's country roads. */
+const crowdWeight = (x: number, z: number) => cityMood.weight(x, z) * (walkersAt ? walkersAt(x, z) : 1);
 /** The city's parked cars are topped up with the rest (set once CityLife exists, below). */
 let maintainCity: (seed: boolean) => void = () => {};
 /** The car on a borrowed tow truck's hook (set once CityLife exists, below). */
@@ -1206,7 +1219,8 @@ function simulate(dt: number) {
       prof.end(P_DRIVE);
     }
     prof.begin(P_PHYSICS);
-    const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage);
+    const ground = groundAt ? gripOf(groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness) : undefined;
+    const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);
     if (rideRamps(v.sim, ramps) === 'launch') carJumped(v, v === driving);
@@ -1792,7 +1806,7 @@ function frame(now: number) {
   }
   audioFrame.x = focus.x;
   audioFrame.z = focus.z;
-  audioFrame.car = player.driving && controls ? describeCar(audioCar, player.driving.sim, controls, player.driving.archetype) : null;
+  audioFrame.car = player.driving && controls ? describeCar(audioCar, player.driving.sim, controls, player.driving.archetype, groundAt ? crunchOf(groundAt(player.driving.sim.x, player.driving.sim.z, player.driving.sim.floor)) : 0) : null;
   audioFrame.footSpeed = player.driving || attract.active ? 0 : len2(ped.vx, ped.vz);
   audioFrame.swimming = playerSwimming();
   // Low Key's surf: loudest at the water's edge (or in it), gone SURF_REACH m inland.
@@ -1996,6 +2010,8 @@ labels.bindKey(window);
 const barks = islanders ? new Barks(cityWays ? CITY_BARK_LINES : BARK_LINES, islanders.people, rand) : null;
 // What the town's talking about (game/townNews.ts): passed on in small talk and conversation.
 const townNews = barks ? new TownNews(NEWS_LINES, (x, z) => DISTRICT_NAMES[districtAt(x, z)]) : null;
+// Northridge: no town talk out on the country roads.
+if (barks && walkersAt) barks.country = (x, z) => walkersAt(x, z) < 0.5;
 if (townNews && barks) {
   barks.news = townNews;
   watchNews(events, townNews, () => player.position, () => !attract.active);

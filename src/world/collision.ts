@@ -13,8 +13,17 @@ export interface Contact {
   depth: number;
 }
 
+/** Solid circles kept apart from the boxes (Northridge's trunks: world/forest.ts TrunkGrid). */
+export interface CircleObstacles {
+  touches(x: number, z: number, r: number): boolean;
+  /** Push `pos` out of every circle it overlaps; the deepest contact into `out`. */
+  resolveCircle(pos: { x: number; z: number }, r: number, out: Contact): boolean;
+}
+
 export class StaticGrid {
   private cells = new Map<number, Rect[]>();
+  /** Circles to stop at too (a forest's trunks), or none. Rays (`near`) don't see them. */
+  circles: CircleObstacles | null = null;
   /** Reused result for queries spanning several cells. */
   private readonly scratch: Rect[] = [];
   /** Reused contacts for resolveCircle. */
@@ -109,7 +118,7 @@ export class StaticGrid {
       const cz = z < b.minZ ? b.minZ : z > b.maxZ ? b.maxZ : z;
       if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return true;
     }
-    return false;
+    return this.circles !== null && this.circles.touches(x, z, r);
   }
 
   /**
@@ -133,6 +142,12 @@ export class StaticGrid {
         deepest.depth = c.depth;
         found = true;
       }
+    }
+    if (this.circles && this.circles.resolveCircle(pos, radius, c) && (!found || c.depth > deepest.depth)) {
+      deepest.nx = c.nx;
+      deepest.nz = c.nz;
+      deepest.depth = c.depth;
+      found = true;
     }
     return found ? deepest : null;
   }

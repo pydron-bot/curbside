@@ -355,11 +355,26 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
    PLEASE march, roadworks, bin day with a tipper for Borrowed Blues, delivery
    rush; [V2_PLAN.md](V2_PLAN.md)).
    **Northridge**, the owner's third map (a forest valley in a mountain
-   ring, 2 × 2 km, a bridge north to a future map): planned on branch
-   `claude/northridge-plan` ([NORTHRIDGE.md](NORTHRIDGE.md), its build
-   stages and the questions for the owner); its models are requested in
-   [BLENDER_TODO.md](BLENDER_TODO.md) §17 for the Blender agent. Stages
-   1–5 can start on stand-ins.
+   ring, 2 × 2 km, a bridge north to a future map;
+   [NORTHRIDGE.md](NORTHRIDGE.md), [systems/northridge.md](systems/northridge.md)):
+   stages 1–3 (the valley, the forest, loose ground) are built on branch
+   `claude/northridge`, hidden at `?world=northridge`, on stand-ins for the
+   [BLENDER_TODO.md](BLENDER_TODO.md) §17 models. The south pass ends at a
+   barrier and the north bridge is closed before it (`r9-bridge`/`r9-runon`
+   carry unknown link ids, so they read closed). Measured on the build,
+   iPhone 852×393, SwiftShader: the forest by the ring driving 17–23 calls,
+   112k tris (`framecost --world northridge --at -486,757`); the worst spot
+   seen in screenshots 54 calls (a gravel road through dense forest);
+   framecost JS 4–6 ms against Low Key's 5.3 and the City's 6.1; boot to
+   first frame 8.7–9.6 s (Low Key 6.6–7.1, City 9.1–9.4); heap after GC
+   53 MB (Low Key 40, City 64; broken down in the system doc). Walkers are
+   thinned to 6% on country roads and town-talk barks kept off them.
+   Open for the owner: the forest floor's darkness, AI grip off the
+   tarmac, the north link's id. Next: stage 4 (the town's own look,
+   welcome sign and content, country bark lines, a real junkyard, the title
+   entry), then wildlife, the Low Key link (its east causeway and the pass,
+   one link id both sides), snow and the owner's picks; `forest.glb` goes in
+   Look's extra files on this map only when it lands.
 6. **Known gaps, low priority:** NO KERB, NO CURBSIDE's diggers are
    works-yellow pickups until there's a digger to drive (a GLB per
    [BLENDER_TODO.md](BLENDER_TODO.md) and a `VehicleArchetype`; swap

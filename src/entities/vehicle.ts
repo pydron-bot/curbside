@@ -599,16 +599,18 @@ export function terminalSpeed(spec: Pick<VehicleSpec, 'maxSpeed'>, boost = false
 /**
  * Advance the vehicle by `dt` seconds in place. Returns the vertical speed
  * (m/s) of a landing on this step, 0 otherwise, for landing damage and fx.
- * `tyres`: burst ones handle worse (FLAT_*).
+ * `tyres`: burst ones handle worse (FLAT_*). `ground`: loose ground under
+ * them (world/looseGround.ts): less grip and a lower top speed; none is tarmac.
  */
-export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSpec, dt: number, tyres?: Tyres): number {
+export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSpec, dt: number, tyres?: Tyres, ground?: { readonly grip: number; readonly top: number }): number {
   if (s.airborne) return stepAir(s, dt);
+  const loose = ground ? ground.grip : 1;
   const throttle = clamp(c.throttle, -1, 1);
   const steer = clamp(c.steer, -1, 1);
   const boost = c.boost === true && throttle > 0;
   const flat = tyres?.flat ?? 0;
   const spin = s.spin;
-  const brakeDecel = spec.brakeDecel * (1 - FLAT_BRAKE * flat) * (1 - (1 - SPIN_POWER) * spin);
+  const brakeDecel = spec.brakeDecel * (1 - FLAT_BRAKE * flat) * (1 - (1 - SPIN_POWER) * spin) * (ground ? 0.7 + 0.3 * loose : 1);
 
   const fx = Math.sin(s.heading);
   const fz = Math.cos(s.heading);
@@ -631,9 +633,10 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
   if (s.launchTime > 0) s.launchTime = throttle > 0 ? Math.max(0, s.launchTime - dt) : 0;
 
   // --- Longitudinal ---
-  const top = terminalSpeed(spec, boost) * (1 - FLAT_TOP * flat);
+  const top = terminalSpeed(spec, boost) * (1 - FLAT_TOP * flat) * (ground ? ground.top : 1);
+  // Loose ground: the wheels spin up some of the pull.
   const accel =
-    spec.accel * (boost ? BOOST_ACCEL : 1) * (s.launchTime > 0 ? (spec.launch ?? LAUNCH_ACCEL) : 1) * (1 - FLAT_ACCEL * flat) * (1 - (1 - SPIN_POWER) * spin);
+    spec.accel * (boost ? BOOST_ACCEL : 1) * (s.launchTime > 0 ? (spec.launch ?? LAUNCH_ACCEL) : 1) * (1 - FLAT_ACCEL * flat) * (1 - (1 - SPIN_POWER) * spin) * (ground ? 0.6 + 0.4 * loose : 1);
   const limit = taperLimit(accel, top, spec.drag);
   if (burning) {
     // The brakes hold the car while the rear wheels spin.
@@ -670,7 +673,7 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
   }
 
   // --- Lateral grip: bleed off sideways slip ---
-  let grip = (c.handbrake ? spec.handbrakeGrip : spec.grip + (spec.driftGrip - spec.grip) * s.slide) * (1 - FLAT_GRIP * flat);
+  let grip = (c.handbrake ? spec.handbrakeGrip : spec.grip + (spec.driftGrip - spec.grip) * s.slide) * (1 - FLAT_GRIP * flat) * loose;
   if (spin > 0) grip += (Math.min(grip, SPIN_GRIP) - grip) * spin;
   const vL0 = vL;
   vL *= Math.exp(-grip * dt);
@@ -693,7 +696,7 @@ export function stepVehicle(s: VehicleState, c: VehicleControls, spec: VehicleSp
     if (c.handbrake) targetYaw *= spec.handbrakeYawBoost;
     // Cornering limit: grip turns the car only as fast as latAccel allows. A
     // loose rear rotates past it (that's the drift), and catches a bit quicker.
-    const cap = ((spec.latAccel * (1 - FLAT_LAT * flat)) / Math.max(1, absF)) * (1 + (DRIFT_YAW - 1) * s.slide);
+    const cap = ((spec.latAccel * (1 - FLAT_LAT * flat) * loose) / Math.max(1, absF)) * (1 + (DRIFT_YAW - 1) * s.slide);
     const want = Math.abs(targetYaw);
     if (want > cap) {
       targetYaw = Math.sign(targetYaw) * cap;

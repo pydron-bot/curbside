@@ -29,6 +29,8 @@ export const DECAL = {
   spill: 4,
   /** The same in brick: red-brown. */
   spillBrick: 5,
+  /** Tyres through gravel or dirt (Northridge): a brown rut of churned ground, no tread. */
+  rut: 6,
 } as const;
 export type DecalKind = (typeof DECAL)[keyof typeof DECAL];
 
@@ -307,6 +309,11 @@ function decalMaterial(): ShaderMaterial {
           a = smoothstep(0.0, 0.35, x) * smoothstep(1.0, 0.65, x) * (0.6 + 0.4 * noise(vec2(x * 4.0, vUv.y * 6.0)));
           // Bare metal catches the daylight; unlit at night it would glow on the dark road.
           col = vec3(0.62, 0.6, 0.56) * (1.0 - 0.75 * uNight);
+        } else if (vKind > 5.5) {
+          // Rut: churned earth, darker in the middle, ragged along.
+          float x = vUv.x;
+          a = smoothstep(0.0, 0.3, x) * smoothstep(1.0, 0.7, x) * (0.55 + 0.45 * noise(vec2(x * 5.0, vUv.y * 2.3)));
+          col = mix(vec3(0.16, 0.11, 0.07), vec3(0.09, 0.06, 0.04), smoothstep(0.3, 0.5, 1.0 - abs(x - 0.5)));
         } else {
           // Rubble spill: x along the wall, y out from it (behind it: nothing).
           vec2 p = vUv * 2.0 - 1.0;

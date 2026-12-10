@@ -158,8 +158,8 @@ const LIST_LABEL: Readonly<Record<ItemList, string>> = {
   frenzies: 'FRENZY',
   packages: 'HIDDEN PACKAGE',
 };
-const STYLE_LABEL: Readonly<Record<RoadKind, string>> = { boulevard: 'BOULEVARD', street: 'STREET', lane: 'LANE', causeway: 'CAUSEWAY' };
-const GROUND: Readonly<Record<SurfaceKind | 'sea', string>> = { land: '#2f4a31', sand: '#a89463', water: '#1d4b6c', sea: '#143450', paved: '#4a4946', park: '#3c6a35', plaza: '#7a746a', carpark: '#3a3b3e', waste: '#5a5040' };
+const STYLE_LABEL: Readonly<Record<RoadKind, string>> = { boulevard: 'BOULEVARD', street: 'STREET', lane: 'LANE', causeway: 'CAUSEWAY', highway: 'HIGHWAY', gravel: 'GRAVEL', dirt: 'DIRT' };
+const GROUND: Readonly<Record<SurfaceKind | 'sea', string>> = { land: '#2f4a31', sand: '#a89463', water: '#1d4b6c', sea: '#143450', paved: '#4a4946', park: '#3c6a35', plaza: '#7a746a', carpark: '#3a3b3e', waste: '#5a5040', woods: '#2a4a2c', meadow: '#5a7a3a', gravel: '#7a7468', dirt: '#6a5038', mountain: '#5a5a66', gorge: '#1a1612' };
 const ROLE_COLOR: Readonly<Record<PlaceRole, string>> = { safehouse: '#5dff9a', yard: '#ff9a3c', exports: '#c77dff' };
 const RACE_COLORS = ['#ffd23f', '#3fe0ff', '#ff5ad1', '#9dff5d', '#ff8a5c'];
 const STATION_LABEL = { spawn: 'SPAWN', police: 'POLICE', fire: 'FIRE', hospital: 'HOSPITAL' } as const;

@@ -12,6 +12,14 @@ import { mulberry32 } from './random';
 import { RoadGraph, type EdgeSpec, type NodeSpec } from './roadGraph';
 import { emptyContent } from './mapContent';
 import { MAP_FORMAT, MAP_VERSION, type MapFile, type MapSpot, type Pt } from './mapFile';
+import { worldEntry } from './mapChoice';
+
+/**
+ * Does a road's `link` go anywhere in this build: a shipped world (WORLDS)
+ * or a map kept on this device? A link to one that isn't (Northridge's
+ * north bridge, to a map still to come) is a barrier dead end until it is.
+ */
+export const liveLink = (id: string | undefined): boolean => !!id && worldEntry(id) !== null;
 
 const flat = (poly: readonly Pt[]): Float32Array => {
   const out = new Float32Array(poly.length * 2);
@@ -33,7 +41,7 @@ const spot = (s: MapSpot) => ({ x: s.x, z: s.z, heading: s.heading });
 /** A map file's road graph (all islandFromMap builds of its roads; game/content.ts snaps the content to it). */
 export function graphFromMap(map: MapFile): RoadGraph {
   const nodeIndex = new Map(map.roads.nodes.map((n, i) => [n.id, i]));
-  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal', stop: n.control === 'stop', barrier: !!n.barrier, linked: !!n.link }));
+  const nodes: NodeSpec[] = map.roads.nodes.map((n) => ({ x: n.x, z: n.z, signal: n.control === 'signal', stop: n.control === 'stop', barrier: !!n.barrier, linked: liveLink(n.link) }));
   const edges: EdgeSpec[] = map.roads.edges.map((e) => ({
     a: nodeIndex.get(e.a)!,
     b: nodeIndex.get(e.b)!,

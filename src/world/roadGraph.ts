@@ -22,7 +22,11 @@
  */
 import { len2 } from '../core/len';
 
-export type RoadKind = 'boulevard' | 'street' | 'lane' | 'causeway';
+export type RoadKind = 'boulevard' | 'street' | 'lane' | 'causeway' | RuralRoad;
+/** Country roads (Northridge): a two-lane highway with gravel shoulders, gravel and dirt roads; no sidewalks (walkers keep to the verges), no crossings. */
+export type RuralRoad = 'highway' | 'gravel' | 'dirt';
+/** Is this a country road (no sidewalk, no crossing, loose ground under a gravel or dirt one)? */
+export const ruralRoad = (k: RoadKind): k is RuralRoad => k === 'highway' || k === 'gravel' || k === 'dirt';
 
 export interface NodeSpec {
   x: number;
@@ -203,7 +207,7 @@ export class RoadGraph {
       oneway: spec.oneway ?? 0,
       access: spec.access ?? 'open',
       major: !!spec.major,
-      speed: spec.speed ?? (spec.kind === 'boulevard' || spec.kind === 'causeway' ? 17 : 12),
+      speed: spec.speed ?? (spec.kind === 'boulevard' || spec.kind === 'causeway' || spec.kind === 'highway' ? 17 : spec.kind === 'dirt' ? 10 : 12),
       deck: spec.deck && spec.deck.height > 0 ? { ...spec.deck } : null,
       xs,
       zs,

@@ -27,6 +27,13 @@ const SHOW_PER_CHAR = 0.045;
 const OWN_TEMPER = 3;
 /** Small talk is the town's news this often, when there's any. */
 const GOSSIP = 0.45;
+/**
+ * Town talk: lines about crosswalks, sidewalks, kids, the city or the island
+ * don't fit a country road (Northridge's gravel and dirt, the highway out of
+ * town), so they're left out there (`Barks.country`).
+ */
+export const TOWN_TALK = /\b(crosswalks?|sidewalks?|pavements?|kids?|children|school|city|island|islanders?|beach|mainland)\b/i;
+
 /** The longest news line that goes in a bubble, filled in (the bark lines keep to 70). */
 export const NEWS_BUBBLE = 80;
 
@@ -80,6 +87,10 @@ export class Barks {
   said = 0;
   /** The town's news (game/townNews.ts), passed on in small talk; null: none. */
   news: TownNews | null = null;
+  /** Is (x, z) out in the country (no town talk there)? Null: everywhere's town. */
+  country: ((x: number, z: number) => boolean) | null = null;
+  /** Per cue, which lines are town talk. */
+  private readonly townTalk: Record<string, Uint8Array> = {};
 
   constructor(
     private readonly bank: BarkBank,
@@ -90,6 +101,7 @@ export class Barks {
   ) {
     this.lastAt = new Float64Array(people.length).fill(-Infinity);
     this.lastLine = new Int32Array(people.length).fill(-1);
+    for (const cue of Object.keys(bank) as BarkCue[]) this.townTalk[cue] = Uint8Array.from(bank[cue], (l) => (TOWN_TALK.test(l.text) ? 1 : 0));
   }
 
   step(dt: number): void {
@@ -117,12 +129,15 @@ export class Barks {
 
   /**
    * `id` says a line for `cue` at `hour`, if the limits allow and a line
-   * fits; returns the bubble or null.
+   * fits; returns the bubble or null. (x, z): where they stand, for `country`.
    */
-  say(id: number, cue: BarkCue, hour: number, urgent = false): Bubble | null {
+  say(id: number, cue: BarkCue, hour: number, urgent = false, x = NaN, z = NaN): Bubble | null {
     if (!this.canSpeak(id, urgent)) return null;
     const p = this.people[id];
-    if (cue === 'smalltalk' && this.news && this.rand() < GOSSIP) {
+    // Out in the country (x, z given): no town talk, and no town news.
+    const country = this.country !== null && !Number.isNaN(x) && this.country(x, z);
+    const town = country ? this.townTalk[cue] : null;
+    if (cue === 'smalltalk' && this.news && !country && this.rand() < GOSSIP) {
       const told = this.news.tell(p, hour, this.rand, undefined, NEWS_BUBBLE);
       if (told) return this.speak(id, cue, told.text, -1);
     }
@@ -131,12 +146,12 @@ export class Barks {
     // (out of what fits them); never the line they said last.
     const c = BARK_INDEX[cue];
     let pool = 0;
-    for (let i = 0; i < lines.length; i++) if (fits(lines[i], p, hour) && this.lastLine[id] !== key(cue, i)) pool++;
+    for (let i = 0; i < lines.length; i++) if (fits(lines[i], p, hour) && !town?.[i] && this.lastLine[id] !== key(cue, i)) pool++;
     let pick = -1;
     let total = 0;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!fits(line, p, hour) || this.lastLine[id] === key(cue, i)) continue;
+      if (!fits(line, p, hour) || town?.[i] || this.lastLine[id] === key(cue, i)) continue;
       const w = (line.temper ? OWN_TEMPER : 1) * this.heard.freshness(c, i, pool);
       total += w;
       if (this.rand() * total < w) pick = i;

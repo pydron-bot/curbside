@@ -7,13 +7,14 @@
 import lowKeyText from './maps/lowkey.json?raw';
 import testLakeText from './maps/testlake.json?raw';
 import cityText from './maps/city.json?raw';
+import northridgeText from './maps/northridge.json?raw';
 import type { LowKeyIsland } from './lowKey';
 import { parseMapFile, type MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
 
 /** Each shipped map's text by its id (the id in the file: the tests check they agree). */
-const TEXTS: Readonly<Record<string, string>> = { lowkey: lowKeyText, testlake: testLakeText, city: cityText };
-/** The shipped maps' ids, in the editor's order: Low Key, the test lake, The City. */
+const TEXTS: Readonly<Record<string, string>> = { lowkey: lowKeyText, testlake: testLakeText, city: cityText, northridge: northridgeText };
+/** The shipped maps' ids, in the editor's order: Low Key, the test lake, The City, Northridge. */
 export const SHIPPED_IDS: readonly string[] = Object.keys(TEXTS);
 const read = new Map<string, MapFile>();
 

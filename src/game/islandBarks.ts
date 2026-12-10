@@ -217,6 +217,6 @@ export class IslandBarks {
   }
 
   private say(c: CrowdPed, cue: BarkCue, urgent = false): boolean {
-    return this.d.barks.say(c.islander!, cue, this.d.hour(), urgent) !== null;
+    return this.d.barks.say(c.islander!, cue, this.d.hour(), urgent, c.agent.s.x, c.agent.s.z) !== null;
   }
 }

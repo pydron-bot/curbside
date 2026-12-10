@@ -95,10 +95,33 @@ export interface MapSurface {
   /** 0..1: a city ground's variety (whether a park has a basketball court and which half, a waste lot's old slab); left out, seeded. */
   seed?: number;
 }
-export type SurfaceKind = 'land' | 'sand' | 'water' | UrbanGround;
+export type SurfaceKind = 'land' | 'sand' | 'water' | UrbanGround | RuralGround | Relief;
 export type UrbanGround = 'paved' | 'park' | 'plaza' | 'carpark' | 'waste';
 /** The city's grounds, in the order the ground shader numbers them (world/ground.ts LOT_KIND). */
 export const URBAN_GROUNDS: readonly UrbanGround[] = ['paved', 'park', 'plaza', 'carpark', 'waste'];
+/**
+ * The country's grounds (Northridge): on a map with any of them the base
+ * land is forest floor, and these lie on it: open woods, meadow, gravel
+ * (yards, lots, the mill), packed dirt (farmyards, the quarry). Their
+ * order is the rural ground's kind numbers (world/islandField.ts RURAL).
+ */
+export type RuralGround = 'woods' | 'meadow' | 'gravel' | 'dirt';
+export const RURAL_GROUNDS: readonly RuralGround[] = ['woods', 'meadow', 'gravel', 'dirt'];
+/**
+ * Raised and sunken ground nobody goes on (world/relief.ts): a `mountain`
+ * (the ring round a valley, drawn as a height-field skirt, walled at its
+ * foot) and a `gorge` (a ravine under a bridge, walled at its rim). A
+ * mountain isn't counted in the map's extent, but reaches at most
+ * MOUNTAIN_REACH past it.
+ */
+export type Relief = 'mountain' | 'gorge';
+export const RELIEFS: readonly Relief[] = ['mountain', 'gorge'];
+/** How far a mountain may reach past the rest of the map, m. */
+export const MOUNTAIN_REACH = 400;
+/** Is this a rural ground or relief (a map with any is drawn as country: world/islandField.ts)? */
+export const isRuralKind = (k: SurfaceKind): boolean => (RURAL_GROUNDS as readonly string[]).includes(k) || (RELIEFS as readonly string[]).includes(k);
+/** Is this one of the City's grounds? */
+export const isUrbanKind = (k: SurfaceKind): boolean => (URBAN_GROUNDS as readonly string[]).includes(k);
 
 /** A named area: what the area card calls it, the District it behaves as. The first outline holding a point wins; outside them all, the nearest. */
 export interface MapArea {
@@ -246,8 +269,8 @@ export interface MapRead {
   problems: string[];
 }
 
-const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water', ...URBAN_GROUNDS];
-const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway'];
+const SURFACE_KINDS: readonly SurfaceKind[] = ['land', 'sand', 'water', ...URBAN_GROUNDS, ...RURAL_GROUNDS, ...RELIEFS];
+const ROAD_STYLES: readonly RoadKind[] = ['boulevard', 'street', 'lane', 'causeway', 'highway', 'gravel', 'dirt'];
 const ROAD_ACCESS: readonly RoadAccess[] = ['open', 'closed', 'pedestrian'];
 const CONTROLS: ReadonlyArray<MapNode['control']> = ['signal', 'stop'];
 /** A crossing's world id (`city`, `lowkey`): letters, digits and `_.:-`. */
@@ -526,6 +549,13 @@ export function parseMapFile(input: unknown): MapRead {
   if (ext.maxX - ext.minX > MAP_MAX_EXTENT || ext.maxZ - ext.minZ > MAP_MAX_EXTENT) {
     return { map: null, problems: [...problems, `the map is ${Math.round(ext.maxX - ext.minX)} × ${Math.round(ext.maxZ - ext.minZ)} m, over ${MAP_MAX_EXTENT} × ${MAP_MAX_EXTENT}`] };
   }
+  // Mountains past the rest of the map: at most MOUNTAIN_REACH out (the ground and its field cover no further).
+  map.surfaces = map.surfaces.filter((s) => {
+    if (s.kind !== 'mountain') return true;
+    const out = s.poly.some(([x, z]) => x < ext.minX - MOUNTAIN_REACH || x > ext.maxX + MOUNTAIN_REACH || z < ext.minZ - MOUNTAIN_REACH || z > ext.maxZ + MOUNTAIN_REACH);
+    if (out) problems.push(`surfaces ${s.id}: a mountain reaches more than ${MOUNTAIN_REACH} m past the map (left out)`);
+    return !out;
+  });
   return { map, problems };
 }
 
@@ -552,7 +582,7 @@ function curveLength(nodes: readonly MapNode[], e: MapEdge): number {
   return len;
 }
 
-/** What the map covers: its land, roads and lots (no margin), m. */
+/** What the map covers: its land (not water or mountains), roads and lots (no margin), m. */
 export function mapExtent(map: MapFile): { minX: number; minZ: number; maxX: number; maxZ: number } {
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
   const add = (x: number, z: number) => {
@@ -561,7 +591,7 @@ export function mapExtent(map: MapFile): { minX: number; minZ: number; maxX: num
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   };
-  for (const s of map.surfaces) if (s.kind !== 'water') for (const [x, z] of s.poly) add(x, z);
+  for (const s of map.surfaces) if (s.kind !== 'water' && s.kind !== 'mountain') for (const [x, z] of s.poly) add(x, z);
   for (const n of map.roads.nodes) add(n.x, n.z);
   for (const e of map.roads.edges) for (const [x, z] of e.via ?? []) add(x, z);
   for (const l of map.lots) add(l.x, l.z);

@@ -5,10 +5,11 @@
  * against two servers, e.g. a build of main and one of the branch).
  *
  *   npx -y -p playwright@1.63.0 node tools/tune/framecost.mjs [--world city|lowkey] [--scenario day|night|chase|crash|observe]
- *       [--frames 60] [--seed 7] [--scale 1] [--gpu] [--overdraw] [--heap] [--shot file.jpg] [--json]
+ *       [--frames 60] [--seed 7] [--scale 1] [--gpu] [--overdraw] [--heap] [--shot file.jpg] [--json] [--at x,z]
  *
  * Scenarios: `day` drives a car through downtown at 13:00 (the City; Low
- * Key: from the spawn); `night` the same at 23:00 in the rain; `chase` at 3
+ * Key: from the spawn; --at x,z: from the road nearest there, following it,
+ * e.g. Northridge's dense forest by the ring: --world northridge --at -486,757); `night` the same at 23:00 in the rain; `chase` at 3
  * stars after 14 s of it; `crash` blows up the four nearest cars round the
  * player on foot at night; `observe` is Observe mode's widest zoom. Frames
  * are stepped (`__ub.stepFrame`) and each is waited for (a 1-pixel
@@ -29,7 +30,7 @@ import { writeFileSync } from 'node:fs';
 import { VETERAN_SAVE, args, launch, playwright } from './lib.mjs';
 
 const URL = process.env.URL ?? 'http://localhost:5173/curbside/';
-const opt = args({ world: 'city', scenario: 'day', frames: 60, seed: 7, scale: 1, gpu: false, overdraw: false, heap: false, shot: '', json: false });
+const opt = args({ world: 'city', scenario: 'day', frames: 60, seed: 7, scale: 1, gpu: false, overdraw: false, heap: false, shot: '', json: false, at: '' });
 
 const browser = await launch();
 const { devices } = await playwright();
@@ -61,7 +62,7 @@ await page.waitForFunction(() => window.__ub?.startGame, null, { timeout: 180000
 await page.waitForTimeout(1500);
 
 await page.evaluate(
-  ({ scenario, world }) => {
+  ({ scenario, world, at }) => {
     const u = window.__ub;
     u.startGame();
     if (!u.player.invulnerable) u.testTools.god();
@@ -81,7 +82,38 @@ await page.evaluate(
     u.testTools.freeze();
     u.testTools.setRain(scenario === 'night' ? 'on' : 'off');
     u.fastForward(6);
-    if (scenario === 'day' || scenario === 'night' || scenario === 'chase') {
+    if (at && (scenario === 'day' || scenario === 'night')) {
+      // A car on the road nearest `at`, driven along the roads: aim at the road point nearest 14 m ahead.
+      const [ax, az] = at.split(',').map(Number);
+      const pts = [];
+      let best = null;
+      for (const e of u.world.island.graph.edges) {
+        for (let i = 1; i < e.xs.length; i++) {
+          if (Math.abs(e.xs[i] - ax) > 500 || Math.abs(e.zs[i] - az) > 500) continue;
+          pts.push(e.xs[i], e.zs[i]);
+          const d = Math.hypot(e.xs[i] - ax, e.zs[i] - az);
+          if (!best || d < best.d) best = { d, x: e.xs[i], z: e.zs[i], h: Math.atan2(e.xs[i] - e.xs[i - 1], e.zs[i] - e.zs[i - 1]) };
+        }
+      }
+      const v = u.progress.spawnCar('sedan', 0x3366ff, best.x, best.z, best.h);
+      u.progress.board(v);
+      const ctl = { throttle: 0, steer: 0, handbrake: false, boost: false };
+      const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      u.input.readVehicle = (car) => {
+        car = car ?? u.player.driving?.sim;
+        if (!car) return ctl;
+        const lx = car.x + Math.sin(car.heading) * 14, lz = car.z + Math.cos(car.heading) * 14;
+        let tx = lx, tz = lz, bd = Infinity;
+        for (let i = 0; i < pts.length; i += 2) {
+          const d = (pts[i] - lx) ** 2 + (pts[i + 1] - lz) ** 2;
+          if (d < bd) (bd = d), (tx = pts[i]), (tz = pts[i + 1]);
+        }
+        const err = wrap(Math.atan2(tx - car.x, tz - car.z) - car.heading);
+        ctl.steer = Math.max(-1, Math.min(1, -err * 2.2));
+        ctl.throttle = Math.hypot(car.vx, car.vz) > 13 ? 0.3 : 1;
+        return ctl;
+      };
+    } else if (scenario === 'day' || scenario === 'night' || scenario === 'chase') {
       const me = u.player.position;
       const near = u.vehicles
         .filter((v) => !v.damage.wrecked && !v.pursuit)
@@ -130,7 +162,7 @@ await page.evaluate(
     }
     if (scenario === 'observe') u.observe.enterFromRun();
   },
-  { scenario: opt.scenario, world: opt.world },
+  { scenario: opt.scenario, world: opt.world, at: String(opt.at || '') },
 );
 // Warm: programs, uploads, particles under way.
 await page.evaluate((observe) => {

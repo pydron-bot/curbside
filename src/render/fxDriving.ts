@@ -16,7 +16,8 @@ import { damageStage } from '../systems/damage';
 import type { Effects } from './effects';
 import { RAMP_HEIGHT, RAMP_LENGTH } from '../world/ramps';
 import { CarBody, applyBody } from './fxCarBody';
-import { DECAL, type GroundDecals } from './fxDecals';
+import { DECAL, type DecalKind, type GroundDecals } from './fxDecals';
+import { SURFACE, isLoose, type Surface } from '../world/looseGround';
 import { len2 } from '../core/len';
 
 /** Rear axle (m behind the root, along the car) and half the track width, per model. */
@@ -128,8 +129,8 @@ export class SkidTrail {
   private bz = 0;
   private along = 0;
 
-  /** Feed the wheel's position and skid amount (0 ends the ribbon). */
-  step(x: number, z: number, amount: number, decals: Pick<GroundDecals, 'segment'>): void {
+  /** Feed the wheel's position and skid amount (0 ends the ribbon); `kind`: rubber, or a rut on loose ground. */
+  step(x: number, z: number, amount: number, decals: Pick<GroundDecals, 'segment'>, kind: DecalKind = DECAL.skid): void {
     if (amount <= 0.02) {
       this.active = false;
       return;
@@ -163,7 +164,7 @@ export class SkidTrail {
     const cz = z - pz;
     const ex = x + px;
     const ez = z + pz;
-    decals.segment(this.ax, this.az, this.bx, this.bz, cx, cz, ex, ez, this.along, this.along + d, 0.25 + amount * 0.55, SKID_LIFE);
+    decals.segment(this.ax, this.az, this.bx, this.bz, cx, cz, ex, ez, this.along, this.along + d, 0.25 + amount * 0.55, SKID_LIFE, kind);
     this.ax = ex;
     this.az = ez;
     this.bx = cx;
@@ -211,11 +212,39 @@ export function useWetGround(wet: ((x: number, z: number) => boolean) | null): v
   wetAt = wet;
 }
 
+/**
+ * A country map's loose ground (world/looseGround.ts surfaceSampler): what's
+ * under a wheel. Gravel and dirt throw dust when dry (capped per car and in
+ * all) and take brown ruts instead of rubber; a slide sprays them.
+ */
+let surfaceAt: ((x: number, z: number) => Surface) | null = null;
+export function useLooseGround(at: ((x: number, z: number) => Surface) | null): void {
+  surfaceAt = at;
+}
+/** Dust particles a car throws up per second on dry loose ground, at most. */
+const DUST_PER_CAR = 16;
+/** ...and all the cars together, per frame (a convoy on a gravel road stays a plume, not a fog). */
+const DUST_PER_FRAME = 4;
+/** Dry enough to raise dust below this wetness (and not raining harder than this). */
+const DUST_DRY = 0.3;
+
 /** A map's park lawns (world/cityLots.ts groundKindAt) in place of the grid's park blocks, for the dust under the wheels. */
 let lawnAt: ((x: number, z: number) => boolean) | null = null;
 export function useLawns(lawn: ((x: number, z: number) => boolean) | null): void {
   lawnAt = lawn;
 }
+
+/** Dust off gravel (grey-tan), dirt (brown), the forest floor (dark earth) or a meadow (dry grass and soil). */
+function dustTint(ground: Surface, out: { r: number; g: number; b: number }): void {
+  const c = ground === SURFACE.gravel ? GRAVEL_DUST : ground === SURFACE.dirt ? DIRT_DUST : ground === SURFACE.forest ? FOREST_DUST : MEADOW_DUST;
+  out.r = c[0];
+  out.g = c[1];
+  out.b = c[2];
+}
+const GRAVEL_DUST = [0.56, 0.52, 0.44] as const;
+const DIRT_DUST = [0.5, 0.39, 0.26] as const;
+const FOREST_DUST = [0.36, 0.28, 0.2] as const;
+const MEADOW_DUST = [0.46, 0.42, 0.3] as const;
 
 export class DrivingFx {
   readonly fires: FireGlows = {
@@ -253,6 +282,7 @@ export class DrivingFx {
   ): void {
     this.time += dt;
     this.fires.count = 0;
+    let dustLeft = DUST_PER_FRAME;
     const scale = this.fx.scale;
     const decals = this.fx.decals;
     for (let i = 0; i < vehicles.length; i++) {
@@ -312,13 +342,18 @@ export class DrivingFx {
       const lz = rz - sin * w.track;
       const qx = rx - cos * w.track;
       const qz = rz + sin * w.track;
-      rec.left.step(lx, lz, amount, decals);
+      const ground = surfaceAt ? surfaceAt(rx, rz) : SURFACE.paved;
+      const loose = isLoose(ground);
+      // Off the tarmac the tyres churn the ground: ruts, and a slide throws its colour, not tyre smoke.
+      const kind = ground !== SURFACE.paved ? DECAL.rut : DECAL.skid;
+      rec.left.step(lx, lz, amount, decals, kind);
       // A bike has one rear wheel: one trail.
-      rec.right.step(qx, qz, w.track > 0 ? amount : 0, decals);
+      rec.right.step(qx, qz, w.track > 0 ? amount : 0, decals, kind);
 
       if (amount > 0.3) {
         const tintSmoke = isPlayer ? driftPoints : 0;
         driftTint(tintSmoke, this.tint);
+        if (ground !== SURFACE.paved) dustTint(ground, this.tint);
         const heat = isPlayer ? Math.min(1, driftPoints / 800) : 0;
         rec.smokeDebt += dt * (10 + 22 * amount + 14 * heat) * scale;
         while (rec.smokeDebt >= 1) {
@@ -327,7 +362,22 @@ export class DrivingFx {
           this.fx.tyreSmoke(side ? lx : qx, side ? lz : qz, s.vx, s.vz, Math.min(1, amount + heat * 0.5), this.tint.r, this.tint.g, this.tint.b);
         }
       }
-      if (sp > 4 && lawnAt?.(rx, rz)) {
+      if (loose && sp > 4 && dustLeft > 0 && worldUniforms.uWetness.value < DUST_DRY && worldUniforms.uRain.value < DUST_DRY) {
+        rec.dustDebt += dt * Math.min(DUST_PER_CAR, sp * 0.8) * scale;
+        while (rec.dustDebt >= 1 && dustLeft > 0) {
+          rec.dustDebt -= 1;
+          dustLeft--;
+          const side = Math.random() < 0.5;
+          const i = this.fx.puff(side ? lx : qx, 0.3, side ? lz : qz, 0.5, 0.8, 3.2 + sp * 0.08, 0.55, -s.vx * 0.12, 0.6, -s.vz * 0.12, 1.7);
+          if (i >= 0) {
+            dustTint(ground, this.tint);
+            this.fx.soft.r[i] = this.tint.r;
+            this.fx.soft.g[i] = this.tint.g;
+            this.fx.soft.b[i] = this.tint.b;
+          }
+        }
+        rec.dustDebt = Math.min(rec.dustDebt, 1);
+      } else if (sp > 4 && lawnAt?.(rx, rz)) {
         rec.dustDebt += dt * Math.min(30, sp * 1.2) * scale;
         while (rec.dustDebt >= 1) {
           rec.dustDebt -= 1;
