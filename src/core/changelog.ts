@@ -15,6 +15,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.68.0',
+    date: '2026-12-10',
+    title: 'Over the Water',
+    notes: [
+      'Low Key and the City are joined: drive west off Low Key over its causeway, or east off the City over its new bridge, into the sea mist and come out on the other side. Your car, its paint and damage, your health, weapons, cash, time of day and weather all come with you.',
+      'One wallet: cash, the shop\'s upgrades and CRED are now shared by every map. Your existing saves are combined the first time you load: their cash added up, any upgrade either bought, and the higher CRED.',
+      'Each map keeps its own packages, jobs and 100%.',
+      'The cops follow you over the bridge: the other side\'s police pick up the chase with one star fewer (one star stays one).',
+      'You can\'t cross in the middle of a job, race or fare: finish it first.',
+      'Low Key\'s islanders know the City bridge is open again. The east bridge is still out.',
+      'Fixed: cars no longer park on causeways.',
+    ],
+  },
+  {
     version: '0.67.1',
     date: '2026-12-10',
     title: 'Smoother',
