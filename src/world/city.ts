@@ -163,6 +163,8 @@ export interface City {
   hospital?: Station & { bayX: number; bayZ: number };
   /** A graph map's respray bays, which placeSprayShops takes. */
   sprayShops?: SprayShop[];
+  /** A graph map's car parks (its `carpark` grounds that are rectangles along x and z), which carParkBays fills with bays. */
+  carParks?: Rect[];
 }
 
 /**

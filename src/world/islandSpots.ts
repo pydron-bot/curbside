@@ -235,6 +235,53 @@ export function islandCarts(island: LowKeyIsland, clear: (x: number, z: number) 
   return { vendors, props, solids };
 }
 
+/** A cart in the map file serves its kerb (from the pavement) this far out from its front, or (in a park or plaza) toward the road this far, m: world/streetStops.ts's carts. */
+const SERVE_KERB = 0.45;
+const SERVE_LOT = 0.75;
+
+/**
+ * The food carts a map file stands (The City's, where the grid put them):
+ * each its vendor's spot (game/scenes/vendors.ts) as the grid laid them out,
+ * served from in front, the vendor at one end, the queue along the road
+ * toward the middle of the block, and its solid.
+ */
+export function mapCarts(island: LowKeyIsland): { vendors: VendorSpot[]; solids: Rect[] } {
+  const g = island.graph;
+  const vendors: VendorSpot[] = [];
+  const solids: Rect[] = [];
+  for (const p of island.props) {
+    const size = (CART as Record<string, readonly [number, number]>)[p.kind];
+    if (!size) continue;
+    const [half, depth] = size;
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+    const hit = g.nearest(p.x, p.z, 40, HIT);
+    const kerb = hit !== null && hit.node < 0 && hit.dist < g.edges[hit.edge].width / 2 + SIDEWALK_W / 2;
+    const serve = depth + (kerb ? SERVE_KERB : SERVE_LOT);
+    // Along the road (either way), the queue toward the middle of its stretch.
+    let ax = fz, az = -fx;
+    if (hit && hit.node < 0) {
+      g.centre(hit.edge, g.edges[hit.edge].length / 2, P);
+      if ((P.x - p.x) * ax + (P.z - p.z) * az < 0) (ax = -ax), (az = -az);
+    }
+    const plaza = island.shapes.some((s) => s.kind === 'plaza' && insidePoly(s.poly, p.x, p.z));
+    vendors.push({
+      kind: p.kind as VendorKind,
+      x: p.x,
+      z: p.z,
+      heading: p.heading,
+      serveX: p.x + fx * serve,
+      serveZ: p.z + fz * serve,
+      queueX: ax,
+      queueZ: az,
+      vendorX: p.x - ax * (half + 0.55),
+      vendorZ: p.z - az * (half + 0.55),
+      setting: kerb ? 'kerb' : plaza ? 'plaza' : 'park',
+    });
+    solids.push(obbRect({ cx: p.x, cz: p.z, hx: half, hz: depth, rot: p.heading }));
+  }
+  return { vendors, solids };
+}
+
 /** Pigeons on a car park stay this far in from its edges; on a pier, this far from either end; only piers at least this wide; m. */
 const PERCH_IN = 2.5;
 const PERCH_PIER_END = 3;

@@ -4,7 +4,7 @@ import { generateLowKey } from '../src/world/lowKey';
 import { MAP_MAX_EXTENT, parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { islandFromMap, mapFromIsland } from '../src/world/mapIsland';
 import { emptyContent } from '../src/world/mapContent';
-import { LOW_KEY_MAP, TEST_LAKE_MAP } from '../src/world/shippedMaps';
+import { lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
 import { WORLDS } from '../src/world/mapChoice';
 import { shippedMap } from '../src/world/shippedMaps';
 import { buildIslandWorld } from '../src/world/islandWorld';
@@ -21,16 +21,16 @@ describe('Low Key map file', () => {
     const read = parseMapFile(committed);
     expect(read.problems).toEqual([]);
     expect(serializeMapFile(read.map!)).toBe(committed);
-    expect(LOW_KEY_MAP.id).toBe('lowkey');
+    expect(lowKeyMap().id).toBe('lowkey');
   });
 
   test('is the island: the boulevard the main road, the causeways barred, the stations', () => {
-    const island = islandFromMap(LOW_KEY_MAP);
+    const island = islandFromMap(lowKeyMap());
     expect(island.graph.edges.filter((e) => e.major).length).toBe(island.graph.edges.filter((e) => e.kind === 'boulevard').length);
     expect(island.graph.nodes.filter((n) => n.barrier).length).toBe(2);
     expect(island.police && island.fire && island.hospital).toBeTruthy();
     expect(island.hospital!.bays!.length).toBeGreaterThan(0);
-    expect(island.lots.length).toBe(LOW_KEY_MAP.lots.length);
+    expect(island.lots.length).toBe(lowKeyMap().lots.length);
   });
 });
 
@@ -80,14 +80,14 @@ describe('the other shipped maps', () => {
   });
 
   test('the test town builds as a world', () => {
-    const world = buildIslandWorld(TEST_LAKE_MAP);
-    expect(world.island.graph.edges.length).toBe(TEST_LAKE_MAP.roads.edges.length);
-    expect(world.island.lots.length).toBe(TEST_LAKE_MAP.lots.length);
+    const world = buildIslandWorld(testLakeMap());
+    expect(world.island.graph.edges.length).toBe(testLakeMap().roads.edges.length);
+    expect(world.island.lots.length).toBe(testLakeMap().lots.length);
     expect(world.parked.length).toBeGreaterThan(0);
   });
 
   test('its lake is water inside the land, with sand round it', () => {
-    const world = buildIslandWorld(TEST_LAKE_MAP);
+    const world = buildIslandWorld(testLakeMap());
     expect(landAt(world.field, 75, 75)).toBe(false);
     expect(world.water.wet(75, 75)).toBe(true);
     expect(world.water.wet(-100, -100)).toBe(false);
@@ -97,7 +97,7 @@ describe('the other shipped maps', () => {
   });
 
   test('its areas name where you are; outside them all, the nearest', () => {
-    buildIslandWorld(TEST_LAKE_MAP);
+    buildIslandWorld(testLakeMap());
     expect(areaNameAt(75, 75)).toBe('LAKESIDE');
     expect(districtAt(75, 75)).toBe('arts');
     expect(areaNameAt(-100, 0)).toBe('MAIN STREET');
@@ -164,8 +164,8 @@ describe('reading map files', () => {
     m.lots[1].id = m.lots[2].id;
     const read = parseMapFile(m);
     expect(read.map).not.toBeNull();
-    expect(read.map!.roads.edges.length).toBe(LOW_KEY_MAP.roads.edges.length - 2);
-    expect(read.map!.lots.length).toBe(LOW_KEY_MAP.lots.length - 2);
+    expect(read.map!.roads.edges.length).toBe(lowKeyMap().roads.edges.length - 2);
+    expect(read.map!.lots.length).toBe(lowKeyMap().lots.length - 2);
     expect(read.problems.length).toBe(4);
   });
 

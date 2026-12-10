@@ -67,6 +67,17 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
       ${city ? URBAN_GROUND_GLSL : 'vec3 srgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }'}
       ${ISLAND_GROUND_GLSL}`,
     );
+    // Where the paving covers the whole cell (world/cityLots.ts pavedCells), nothing to draw: not even its light.
+    if (city) {
+      shader.fragmentShader = after(
+        shader.fragmentShader,
+        '#include <clipping_planes_fragment>',
+        `{
+          vec2 pc = floor((vGroundXZ - uFieldOrigin) / FIELD_CELL);
+          if (pc.x >= 0.0 && pc.y >= 0.0 && pc.x < uFieldSize.x / FIELD_CELL && pc.y < uFieldSize.y / FIELD_CELL && texelFetch(uZones, ivec2(pc), 0).a > 0.5 / 255.0) discard;
+        }`,
+      );
+    }
     shader.fragmentShader = replace(
       shader.fragmentShader,
       '#include <color_fragment>',
@@ -92,7 +103,7 @@ export function createIslandGround(field: IslandField, urban: UrbanGroundInput |
   ground.renderOrder = 1;
   ground.name = 'island-ground';
   // The sidewalks (islandPaving.ts) read the same zones for their district paving.
-  if (city) ground.userData.urbanZones = city.zones;
+  if (city) Object.assign(ground.userData, { urbanZones: city.zones, urbanAo: city.ao, urbanAoInfo: city.aoInfo.value });
   return ground;
 }
 
@@ -101,7 +112,7 @@ function fieldTexture(f: IslandField): DataTexture {
   const data = new Uint16Array(f.cols * f.rows * 2);
   for (let i = 0; i < f.cols * f.rows; i++) {
     data[i * 2] = DataUtils.toHalfFloat(Math.max(-200, Math.min(200, f.coast[i])));
-    data[i * 2 + 1] = DataUtils.toHalfFloat(Math.max(-200, Math.min(200, f.sand[i])));
+    data[i * 2 + 1] = DataUtils.toHalfFloat(Math.max(-200, Math.min(200, f.sand.length === 1 ? f.sand[0] : f.sand[i])));
   }
   const tex = new DataTexture(data, f.cols, f.rows, RGFormat, HalfFloatType);
   tex.minFilter = tex.magFilter = LinearFilter;
@@ -176,15 +187,28 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   vec2 uv = (w - uFieldOrigin) / uFieldSize;
   bool inField = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0;
   vec2 fd = inField ? texture(uField, uv).rg : vec2(-200.0, -200.0);
+  float sand = fd.g + (ubNoise(w * 0.12) - 0.5) * 6.0;
+  vec2 dw = fwidth(w);
+  float wpx = max(dw.x, dw.y);
+#ifdef URBAN
+  vec4 zone = inField ? texelFetch(uZones, ivec2(floor((w - uFieldOrigin) / FIELD_CELL)), 0) * 255.0 : vec4(0.0);
+#endif
+  // Well inland (past the waves' reach, the shore's rim and the sand, whatever
+  // their wobble): the land alone.
+  if (fd.r > 12.0 && fd.g < -12.0) {
+#ifdef URBAN
+    return zone.r > 0.5 ? urbanGround(w, zone, wpx, glow) : islandGrass(w, sand);
+#else
+    return islandGrass(w, sand);
+#endif
+  }
   // The shore wanders a little off the field's 2 m grid.
   float coast = fd.r + (ubFbm(w * 0.09) - 0.5) * 3.0 + (ubNoise(w * 0.6) - 0.5) * 0.8;
-  float sand = fd.g + (ubNoise(w * 0.12) - 0.5) * 6.0;
-  float px = max(fwidth(coast), 0.02);
+  // (Capped: in a quad straddling the inland cut-off above, the neighbour's coast is anyone's guess.)
+  float px = clamp(fwidth(coast), 0.02, 1.0);
   // 1 along the beach's stretch of shore (the sand meets the sea), 0 on the grassy and rocky ones.
   float beachK = 1.0 - smoothstep(3.0, 20.0, coast - sand);
   float day = 1.0 - uNight;
-  vec2 dw = fwidth(w);
-  float wpx = max(dw.x, dw.y);
 
   // The swash: each wave runs up the shore fast, then slides back down,
   // the sets staggered along the shore. edge: the water's reach, m up the shore.
@@ -200,7 +224,6 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   float sheen = 0.0;
   if (seaK < 1.0) {
 #ifdef URBAN
-    vec4 zone = inField ? texelFetch(uZones, ivec2(floor((w - uFieldOrigin) / FIELD_CELL)), 0) * 255.0 : vec4(0.0);
     c = zone.r > 0.5 ? urbanGround(w, zone, wpx, glow) : islandGrass(w, sand);
 #else
     c = islandGrass(w, sand);

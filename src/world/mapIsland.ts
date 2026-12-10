@@ -49,7 +49,9 @@ export function graphFromMap(map: MapFile): RoadGraph {
     speed: e.speed,
     deck: e.deck ? { height: e.deck.height, rampA: e.deck.ramp[0], rampB: e.deck.ramp[1] } : undefined,
   }));
-  return new RoadGraph(nodes, edges);
+  const g = new RoadGraph(nodes, edges);
+  g.cityStreets = map.lots.some((l) => !!l.style);
+  return g;
 }
 
 /** The island a map file describes. Its first land outline is the coast, its first sand the beach. */
@@ -58,7 +60,7 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
   const lots: Lot[] = map.lots.map((l) => {
     const lot: Lot = { kind: l.kind, x: l.x, z: l.z, rot: l.rot, w: l.w, d: l.d, h: l.h, wall: l.wall, roof: l.roof, sign: l.sign ? (signIndex.get(l.sign) ?? -1) : -1, seed: l.seed };
     // A city building keeps to a quarter turn (its walls are drawn along x and z).
-    if (l.style) Object.assign(lot, { style: l.style, rot: Math.round(l.rot / (Math.PI / 2)) * (Math.PI / 2) });
+    if (l.style) Object.assign(lot, { style: l.style, rot: Math.round(l.rot / (Math.PI / 2)) * (Math.PI / 2) }, l.box ? { box: l.box } : {});
     return lot;
   });
   const pierIndex = new Map(map.piers.map((p, i) => [p.id, i]));
@@ -75,7 +77,7 @@ export function islandFromMap(map: MapFile): LowKeyIsland {
     piers: map.piers.map(({ id: _id, ...p }) => p),
     boats: map.boats.map((b) => ({ ...b })),
     slips: map.slips.map((s) => ({ pier: pierIndex.get(s.pier)!, side: s.side, x: s.x, z: s.z, rot: s.rot })),
-    props: map.props.map((p) => ({ kind: p.kind, x: p.x, z: p.z, heading: p.heading, scale: p.scale, phase: phase() * 10, eastWest: false })),
+    props: map.props.map((p) => ({ kind: p.kind, x: p.x, z: p.z, heading: p.heading, scale: p.scale, phase: phase() * 10, eastWest: false, ...(p.tint ? { tint: p.tint } : {}) })),
     parked: map.parking.map(spot),
     spawn: spot(map.places.spawn),
     police: police ? { ...spot(police), bays: police.bays.map(spot) } : null,

@@ -157,6 +157,8 @@ export class RoadGraph {
   readonly specs: readonly EdgeSpec[];
   /** The edges on decks. */
   readonly raised: number[] = [];
+  /** Drawn and crossed as the City's streets: square junctions with round kerbs, crossings just off them (world/junctionShape.ts). A map with city lots. */
+  cityStreets = false;
   private cells = new Map<number, number[]>();
   private distCache = new Map<number, Float64Array>();
 

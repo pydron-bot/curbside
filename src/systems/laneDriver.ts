@@ -18,7 +18,7 @@
 import { CAR_BODY, forwardSpeed, wrapAngle, type VehicleControls, type VehicleState } from '../entities/vehicle';
 import { laneBack, laneEdge, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
 import type { GraphSignals } from '../world/graphSignals';
-import { CROSSWALK_HALF, CROSSWALK_OUT, crossingBusy, stopLineBack } from '../world/crosswalks';
+import { crossingBusy, crossingNearBack, stopLineBack } from '../world/crosswalks';
 import { len2 } from '../core/len';
 import { REACT_HELD, REACT_MIN, REACT_SPREAD, TURN_SPEED, clearDistance, createDriver, lastBlocker, offLevel, stripClear, type AiDriver, type LaneHooks, type Obstacle } from './traffic';
 
@@ -530,7 +530,7 @@ export function driveLanes(
         }
       }
     } else {
-      const toCrossing = (1 - r.u) * r.turnLen + CROSSWALK_OUT - CROSSWALK_HALF - STOP_BEHIND_LINE;
+      const toCrossing = (1 - r.u) * r.turnLen + crossingNearBack(g, laneEdge(r.next), g.laneFrom(r.next)) - STOP_BEHIND_LINE;
       if (toCrossing > -1 && crossingBusy(g, laneEdge(r.next), g.laneFrom(r.next), right(r.next), obstacles)) {
         want = Math.min(want, Math.sqrt(2 * FOLLOW_DECEL * Math.max(0, toCrossing)));
       }

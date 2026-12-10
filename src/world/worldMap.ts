@@ -8,7 +8,7 @@
 import { customMapId, readCustomMapText } from './customMaps';
 import { WORLD, WORLD_ENTRY, worldEntry } from './mapChoice';
 import { parseMapFile, type MapFile } from './mapFile';
-import { LOW_KEY_MAP, shippedMap } from './shippedMaps';
+import { lowKeyMap, shippedMap } from './shippedMaps';
 
 let read: MapFile | null | undefined;
 
@@ -25,7 +25,7 @@ export function mapForWorld(world: string): MapFile | null {
 /** The map file this page plays (null on the grid city). */
 export function worldMap(): MapFile | null {
   if (read === undefined) {
-    read = WORLD_ENTRY.kind === 'graph' ? (mapForWorld(WORLD) ?? LOW_KEY_MAP) : null;
+    read = WORLD_ENTRY.kind === 'graph' ? (mapForWorld(WORLD) ?? lowKeyMap()) : null;
   }
   return read;
 }

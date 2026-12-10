@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { cityBuildings, lotRect, sideOf, urbanZones } from '../src/world/cityLots';
 import { islandFromMap } from '../src/world/mapIsland';
-import { CITY_MAP } from '../src/world/shippedMaps';
+import { cityMap } from '../src/world/shippedMaps';
 import type { Lot } from '../src/world/lowKey';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { mapContent } from '../src/game/content';
 
 describe('a map city', () => {
-  const island = islandFromMap(CITY_MAP);
+  const island = islandFromMap(cityMap());
   const buildings = cityBuildings(island);
 
   test('a quarter-turned lot swaps its frontage and depth, and faces its turn', () => {
@@ -42,8 +42,8 @@ describe('a map city', () => {
   });
 
   test('the City as a world: its content\'s shelters, landmarks and road works stand on its streets', () => {
-    const world = buildIslandWorld(CITY_MAP);
-    const play = mapContent(CITY_MAP);
+    const world = buildIslandWorld(cityMap());
+    const play = mapContent(cityMap());
     const stops = world.dressing.street.busStops;
     for (const sh of play.shelters) expect(stops.some((s) => Math.hypot(s.x - sh.x, s.z - sh.z) < 6), `shelter ${sh.id}`).toBe(true);
     expect(stops.length).toBeGreaterThan(30);

@@ -5,7 +5,7 @@ import { BLOCK_SIZE, generateCity, lotBytes, ROAD_WIDTH, SIDEWALK, type Rect } f
 import { CLUTTER_KINDS, onParkGrass } from '../src/world/clutter';
 import { dressCity } from '../src/world/dressing';
 import { buildIslandWorld } from '../src/world/islandWorld';
-import { LOW_KEY_MAP } from '../src/world/shippedMaps';
+import { lowKeyMap } from '../src/world/shippedMaps';
 import { generatePickups } from '../src/world/pickups';
 import { placeKickers, placeRamps } from '../src/world/ramps';
 import { hasSignals } from '../src/world/signals';
@@ -166,7 +166,7 @@ describe('the lived-in clutter', () => {
       // A mattress or fridge put out at the kerb is a rare roll (a couple an island): over a few seeds, both turn up.
       const rare: Record<string, number> = {};
       for (const seed of [1337, 1, 2]) {
-        for (const p of buildIslandWorld({ ...LOW_KEY_MAP, seed }).dressing.street.props) if (p.kind === 'old_fridge' || p.kind === 'mattress') rare[p.kind] = (rare[p.kind] ?? 0) + 1;
+        for (const p of buildIslandWorld({ ...lowKeyMap(), seed }).dressing.street.props) if (p.kind === 'old_fridge' || p.kind === 'mattress') rare[p.kind] = (rare[p.kind] ?? 0) + 1;
       }
       for (const kind of ['old_fridge', 'mattress']) expect(rare[kind] ?? 0, kind).toBeGreaterThan(0);
       // The tyres mostly by the trailers.

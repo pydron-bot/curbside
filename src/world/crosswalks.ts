@@ -9,12 +9,16 @@
  * while the arms across it have the green and its own lanes the red.
  */
 import type { Pose, RoadGraph } from './roadGraph';
+import { armOf } from './junctionShape';
 
 /** The crossing's middle line, this far out from the junction disc, m; its stripes this far either side of it, m. */
 export const CROSSWALK_OUT = 2;
 export const CROSSWALK_HALF = 1.6;
-/** Where an arm's stop line is, back from the disc, m: behind its crossing, or just short of the disc without one. */
-const STOP_LINE_CROSSWALK = CROSSWALK_OUT + CROSSWALK_HALF + 0.6;
+/** City streets (RoadGraph.cityStreets): the stripes start this far past the junction's box, m, and reach this far either side of the middle (the grid City's 8.8–11.3 m off a 16 m road's centre). */
+const CITY_CROSSWALK_IN = 0.8;
+export const CITY_CROSSWALK_HALF = 1.25;
+/** The stop line is this far behind its crossing's stripes, m; just short of the disc without one. */
+const STOP_LINE_GAP = 0.6;
 const STOP_LINE_PLAIN = 0.6;
 /** An arm needs this much road between the two junction discs for a crossing at each end, m; this much for one, at its busier end. */
 const MIN_CLEAR = 20;
@@ -48,6 +52,10 @@ export interface Crossing {
   /** The lane arriving at the junction on this arm (its light is the arm's), and the junction disc's radius, m. */
   lane: number;
   radius: number;
+  /** How far the stripes reach either side of the middle line, m. */
+  band: number;
+  /** The middle line's distance out from the node, m. */
+  out: number;
 }
 
 export interface Crosswalks {
@@ -76,17 +84,34 @@ export function hasCrosswalk(g: RoadGraph, e: number, n: number): boolean {
   return n === (db > da ? E.b : E.a);
 }
 
+/** Half the width of a crossing's stripes on graph `g`, m. */
+export const crosswalkHalf = (g: RoadGraph): number => (g.cityStreets ? CITY_CROSSWALK_HALF : CROSSWALK_HALF);
+
+/** How far the middle of a crossing over edge `e` at node `n` is from the node, m (whether or not there is one). */
+function crossingOut(g: RoadGraph, e: number, n: number): number {
+  const arm = g.cityStreets ? armOf(g, e, n) : null;
+  return arm ? arm.reach + CITY_CROSSWALK_IN + CITY_CROSSWALK_HALF : g.nodes[n].radius + CROSSWALK_OUT;
+}
+
 /** Distance along edge `e` (a→b) of the crossing's middle line at node `n`'s end, or -1 for none. */
 export function crosswalkS(g: RoadGraph, e: number, n: number): number {
   if (!hasCrosswalk(g, e, n)) return -1;
   const E = g.edges[e];
-  const d = g.nodes[n].radius + CROSSWALK_OUT;
+  const d = crossingOut(g, e, n);
   return E.a === n ? d : E.length - d;
 }
 
 /** How far back from the junction disc the stop line is at the end of `lane`, m. */
 export function stopLineBack(g: RoadGraph, lane: number): number {
-  return hasCrosswalk(g, lane >> 1, g.laneTo(lane)) ? STOP_LINE_CROSSWALK : STOP_LINE_PLAIN;
+  const e = lane >> 1;
+  const n = g.laneTo(lane);
+  if (!hasCrosswalk(g, e, n)) return STOP_LINE_PLAIN;
+  return Math.max(STOP_LINE_PLAIN, crossingOut(g, e, n) + crosswalkHalf(g) + STOP_LINE_GAP - g.nodes[n].radius);
+}
+
+/** How far the near edge of the crossing over `e` at `n` is past the junction disc, m (negative: it starts inside the disc). */
+export function crossingNearBack(g: RoadGraph, e: number, n: number): number {
+  return crossingOut(g, e, n) - crosswalkHalf(g) - g.nodes[n].radius;
 }
 
 /**
@@ -101,6 +126,7 @@ export function crossingBusy(g: RoadGraph, e: number, n: number, side: number, p
   const E = g.edges[e];
   g.centre(e, s, Q);
   const half = E.width / 2 + 0.3;
+  const band = crosswalkHalf(g);
   const lo = side !== 0 && E.median > 1.5 ? -1 : -half;
   for (let i = 0; i < people.length; i++) {
     const o = people[i];
@@ -108,7 +134,7 @@ export function crossingBusy(g: RoadGraph, e: number, n: number, side: number, p
     const rx = o.x - Q.x;
     const rz = o.z - Q.z;
     const along = rx * Q.tx + rz * Q.tz;
-    if (along > CROSSWALK_HALF + 0.5 || along < -CROSSWALK_HALF - 0.5) continue;
+    if (along > band + 0.5 || along < -band - 0.5) continue;
     const lat = (rz * Q.tx - rx * Q.tz) * (side < 0 ? -1 : 1);
     if (lat > lo && lat < half) return true;
   }
@@ -129,7 +155,7 @@ export function buildCrosswalks(g: RoadGraph): Crosswalks {
       const out = E.a === n ? 1 : -1;
       const lane = E.b === n ? e * 2 : e * 2 + 1;
       atLaneEnd[lane] = list.length;
-      list.push({ node: n, edge: e, x: P.x, z: P.z, ax: -P.tz, az: P.tx, ox: P.tx * out, oz: P.tz * out, half: E.width / 2, median: E.median, lane, radius: g.nodes[n].radius });
+      list.push({ node: n, edge: e, x: P.x, z: P.z, ax: -P.tz, az: P.tx, ox: P.tx * out, oz: P.tz * out, half: E.width / 2, median: E.median, lane, radius: g.nodes[n].radius, band: crosswalkHalf(g), out: crossingOut(g, e, n) });
     }
   }
   return { list, atLaneEnd };
@@ -177,8 +203,8 @@ export function crossingClear(
     const along = rx * c.ox + rz * c.oz;
     if (along > LOOK || along < -LOOK) continue;
     // In the junction and already swinging out this way: a turner (closing at its full speed).
-    const nx = rx + c.ox * (c.radius + CROSSWALK_OUT);
-    const nz = rz + c.oz * (c.radius + CROSSWALK_OUT);
+    const nx = rx + c.ox * c.out;
+    const nz = rz + c.oz * c.out;
     const inJunction = along < 0 && nx * nx + nz * nz < (c.radius + NEAR_JUNCTION) ** 2 && v.vx * c.ox + v.vz * c.oz > 0.5;
     // Across the road from the median's middle, on our half (a car can poke a little over it).
     const mine = half === 0 ? Math.abs(lat) : lat * half;

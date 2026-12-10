@@ -22,6 +22,7 @@ const OUT = 'src/world/maps/city-graph.json';
 const KEEP = new Set([
   'streetlamp', 'hydrant', 'bench', 'trash_bin', 'bollard', 'newspaper_box', 'mailbox', 'dumpster', 'tree_round', 'tree_tall', 'palm',
   'parking_meter', 'planter', 'bike_rack', 'recycling_bin', 'shopping_cart', 'cafe_table', 'vending_machine', 'atm',
+  'food_cart_hotdog', 'food_cart_coffee', 'fruit_stand',
   'shrub', 'shrub_flower', 'hedge', 'potted_plant', 'trash_bags', 'cardboard_boxes', 'tyres', 'mattress', 'milk_crates', 'old_sofa', 'loose_litter', 'old_fridge',
 ]);
 /** The land runs this far past the ring road's centreline (its far sidewalk and a quay), m. */
@@ -159,7 +160,11 @@ try {
     const rot = b.civic ? SIDE_ROT[b.front ?? 2] : 0;
     // Frontage across the facing: a quarter turn swaps the sides.
     const odd = Math.abs(Math.sin(rot)) > 0.5;
-    return { id: b.civic ? b.civic : `b${i}`, kind: b.civic ?? 'building', x: r2((b.minX + b.maxX) / 2), z: r2((b.minZ + b.maxZ) / 2), rot, w: r2(odd ? d : w), d: r2(odd ? w : d), h: r2(b.height), style: b.district, seed: b.tint };
+    // Unrounded (the file keeps a city lot's numbers whole): the buildings' plans are keyed on their exact corners.
+    const lot = { id: b.civic ? b.civic : `b${i}`, kind: b.civic ?? 'building', x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, rot, w: odd ? d : w, d: odd ? w : d, h: b.height, style: b.district, seed: b.tint };
+    const r = b.roofBox;
+    if (!b.civic) lot.box = r ? [r.minX - b.minX, r.minZ - b.minZ, r.maxX - r.minX, r.maxZ - r.minZ, r.height] : [];
+    return lot;
   });
   const fire = placeFireStation(city);
   if (fire) {
@@ -182,7 +187,7 @@ try {
   const dressing = dressCity(city, placePickups(1337, NO_EDITS), placeCityRamps(1337, NO_EDITS));
   const props = dressing.street.props
     .filter((p) => KEEP.has(p.kind))
-    .map((p) => (p.scale === 1 ? { kind: p.kind, x: r2(p.x), z: r2(p.z), heading: p.heading } : { kind: p.kind, x: r2(p.x), z: r2(p.z), heading: p.heading, scale: p.scale }));
+    .map((p) => ({ kind: p.kind, x: r2(p.x), z: r2(p.z), heading: p.heading, ...(p.scale === 1 ? {} : { scale: p.scale }), ...(p.tint ? { tint: p.tint } : {}) }));
 
   // The cars parked round the spawn (main.ts's), less who drives them.
   const parking = [

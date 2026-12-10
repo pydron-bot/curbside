@@ -14,18 +14,18 @@ import type { LowKeyIsland } from './lowKey';
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
-import { LOW_KEY_MAP } from './shippedMaps';
+import { lowKeyMap } from './shippedMaps';
 import { useAreas } from './districts';
 import { islandWater, type IslandWater } from './islandWater';
 import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
 import { placePowerLines, type PowerLines } from './islandPower';
 import { dressIsland } from './islandDressing';
 import { planSeaside, type SeasidePlan } from './seaside';
-import { islandCarts } from './islandSpots';
+import { islandCarts, mapCarts } from './islandSpots';
 import { placeIslandBusStops } from './islandStops';
 import { clutterIsland, type Taken } from './islandClutter';
 import { polesOf, type StreetProps } from './streetProps';
-import { cityBuildings, isCityLot, urbanCells, urbanZones, type UrbanZone } from './cityLots';
+import { carParkRects, cityBuildings, isCityLot, pavedCells, urbanCells, urbanZones, type UrbanZone } from './cityLots';
 import { placeGraphRoadworks } from './roadworks';
 import { placeMapLandmarks } from './landmarkProps';
 import { LANDMARK_KNOCK_ID } from './dressing';
@@ -98,7 +98,7 @@ const ARCHETYPES: VehicleArchetype[] = ['sedan', 'sedan', 'compact', 'compact', 
 const CART_CLEAR = 3.5;
 
 /** The island world a map file describes (Low Key's, shipped, by default). */
-export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
+export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
   const island = islandFromMap(map);
   const seed = map.seed;
   // The city's buildings stand in the collision grid as themselves (the breaches find their faces there).
@@ -130,7 +130,8 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   // The §16 models: pier lamps, buoys, the beach, flame trees, pennants, signal heads, boats, the lighthouse.
   const dressed = dressIsland(island, water);
   island.props.push(...dressed.props);
-  // A few food carts behind the sidewalks, by the beach and on the boulevard (game/scenes/vendors.ts staffs them).
+  // The map's own food carts (the City's), then a few behind the sidewalks, by the beach and on the boulevard (game/scenes/vendors.ts staffs them).
+  const ownCarts = mapCarts(island);
   // Out from under the palms and trees (their crowns would swallow a cart), off the poles and lamps.
   const carts = islandCarts(
     island,
@@ -144,12 +145,12 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   // Road works on the streets wide enough for them (roadworks.ts): cones, barrels and kit at the kerb.
   const works = placeGraphRoadworks(island.graph, keyedStream(island.seed, 0x60ad, 0, 0), streetPlacer(island, (x, z) => water.wet(x, z) || urbanAt(x, z)));
   const knockables: KnockableItem[] = [];
-  const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...carts.solids];
+  const solids: City['obstacles'] = [...power.solids, ...dressed.solids, ...ownCarts.solids, ...carts.solids];
   island.props.forEach((p, i) => {
     const r = KNOCKABLE[p.kind];
     if (r !== undefined) knockables.push({ id: i, kind: p.kind, x: p.x, z: p.z, radius: r });
   });
-  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), poles: island.posts, roadworks: works, vendors: carts.vendors, busStops: [], propEditProblems: [] };
+  const street: StreetProps = { props: island.props, solids, knockables: knockables.map((k) => ({ prop: k.id, x: k.x, z: k.z, radius: k.radius })), poles: island.posts, roadworks: works, vendors: [...ownCarts.vendors, ...carts.vendors], busStops: [], propEditProblems: [] };
   const extras = placeIslandExtras(island, (x, z) => water.wet(x, z));
   // Bus shelters along the boulevard and the streets (scenes/buses.ts runs the buses to them), the content's own first.
   const play = mapContent(map);
@@ -157,6 +158,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
     island,
     (x, z, r) => !water.wet(x, z) && !island.obstacles.some((o) => inRect(o, x, z, r)) && !solids.some((o) => inRect(o, x, z, r)) && extras.pickups.every((p) => Math.hypot(p.x - x, p.z - z) > r + 1.5),
     play.shelters,
+    works.map((w) => w.area),
   );
   island.props.push(...busStops.props);
   solids.push(...busStops.solids);
@@ -197,7 +199,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
 
   // The stations on the boulevard (world/lowKey.ts takeStations); the spawn stands in if a seed had no shop to spare.
   const station = island.police ?? { x: island.spawn.x, z: island.spawn.z, heading: 0 };
-  const city: City = { seed, graph: true, blocks: [], buildings, trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, hospital: island.hospital ?? undefined, sprayShops: extras.sprayShops };
+  const city: City = { seed, graph: true, blocks: [], buildings, trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, hospital: island.hospital ?? undefined, sprayShops: extras.sprayShops, carParks: carParkRects(island.shapes) };
 
   // A share of the island's parking spots get a car; the rest stay empty for the ones people drive in.
   const parked: ParkingSpot[] = [];
@@ -210,7 +212,7 @@ export function buildIslandWorld(map: MapFile = LOW_KEY_MAP): IslandWorld {
   }
   const areaOf = areaLookup(island.areas, island.bounds);
   useAreas(island.areas, areaOf);
-  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown') } : null;
+  const urban = field.urban || buildings.length ? { zones: urbanZones(island.shapes, seed), cells: urbanCells(field, (x, z) => island.areas[areaOf(x, z)]?.style ?? 'downtown', pavedCells(field, island.graph)) } : null;
   return { island, field, lamps, city, dressing, parked, water, extras, power, gulls: dressed.gulls, seaside: planSeaside(island, water), urban };
 }
 

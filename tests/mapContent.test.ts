@@ -9,7 +9,7 @@ import { SIDEWALK_W } from '../src/world/lowKey';
 import { CONTENT_LIMITS, contentEmpty, emptyContent, parseContent, serializeContent, type MapContent } from '../src/world/mapContent';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { graphFromMap } from '../src/world/mapIsland';
-import { LOW_KEY_MAP, TEST_LAKE_MAP } from '../src/world/shippedMaps';
+import { lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
 
 const CITY_FILE = readFileSync(new URL('../src/world/maps/cityContent.json', import.meta.url), 'utf8');
 
@@ -166,9 +166,9 @@ describe('map content: reading', () => {
 });
 
 describe('map content: Low Key', () => {
-  const g = graphFromMap(LOW_KEY_MAP);
+  const g = graphFromMap(lowKeyMap());
   const snap = graphSnap(g);
-  const c = mapContent(LOW_KEY_MAP);
+  const c = mapContent(lowKeyMap());
   const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1, y: 0 };
   /** Distance from the nearest road's centreline and that road's half-width. */
   const offRoad = (x: number, z: number) => {
@@ -178,10 +178,10 @@ describe('map content: Low Key', () => {
 
   it('ships a starter set: a safehouse, a tow yard, payphones, races, frenzies, packages and a few jobs, all of it read', () => {
     const problems: string[] = [];
-    const read = parseMapFile(serializeMapFile(LOW_KEY_MAP));
+    const read = parseMapFile(serializeMapFile(lowKeyMap()));
     problems.push(...read.problems);
     expect(problems).toEqual([]);
-    const lk = LOW_KEY_MAP.content;
+    const lk = lowKeyMap().content;
     expect(c.safehouse).not.toBeNull();
     expect(c.yard).not.toBeNull();
     expect(c.docks).toBeNull();
@@ -237,8 +237,8 @@ describe('map content: Low Key', () => {
 
 describe('map content: a map without any', () => {
   it('testlake has none, and resolves to nothing to play', () => {
-    expect(contentEmpty(TEST_LAKE_MAP.content)).toBe(true);
-    const c = mapContent(TEST_LAKE_MAP);
+    expect(contentEmpty(testLakeMap().content)).toBe(true);
+    const c = mapContent(testLakeMap());
     expect([c.safehouse, c.docks, c.yard, c.contracts]).toEqual([null, null, null, null]);
     expect([c.payphones, c.frenzies, c.packages, c.races, c.gangs, c.jobs].every((l) => l.length === 0)).toBe(true);
   });

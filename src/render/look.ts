@@ -149,7 +149,9 @@ export class Look {
       root.name = 'island';
       const field = islandWorld.field;
       const zones = this.ground.userData.urbanZones as DataTexture | undefined;
-      const paving = zones ? { zones, origin: [field.minX, field.minZ] as [number, number], cell: field.cell, size: [field.cols, field.rows] as [number, number] } : null;
+      const paving = zones
+        ? { zones, origin: [field.minX, field.minZ] as [number, number], cell: field.cell, size: [field.cols, field.rows] as [number, number], ao: this.ground.userData.urbanAo, aoInfo: this.ground.userData.urbanAoInfo }
+        : null;
       root.add(createIslandPaving(islandWorld.island, paving));
       // Bridges and overpasses: their decks, and their shadows on what's under them (two draws, none without).
       const decks = createIslandDecks(islandWorld.island);
@@ -305,7 +307,12 @@ export class Look {
    * the title or a pause card, never mid-play.
    */
   precompile(camera: Camera): void {
+    // The sky hides from the steep play camera (sky.ts): compile it all the same.
+    const sky = this.sky?.mesh;
+    const skyShown = sky?.visible ?? false;
+    if (sky) sky.visible = true;
     precompile(this.renderer, this.scene, camera);
+    if (sky) sky.visible = skyShown;
     this.cars.precompileDepth(this.scene, camera);
     this.lowFx.precompile(camera);
   }

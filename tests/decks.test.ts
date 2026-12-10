@@ -9,7 +9,7 @@ import { bakeIslandField } from '../src/world/islandField';
 import { islandWater } from '../src/world/islandWater';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { islandFromMap } from '../src/world/mapIsland';
-import { TEST_LAKE_MAP } from '../src/world/shippedMaps';
+import { testLakeMap } from '../src/world/shippedMaps';
 import { mulberry32 } from '../src/world/random';
 import type { RoadHit } from '../src/world/roadGraph';
 
@@ -57,7 +57,7 @@ describe('deck format', () => {
 });
 
 describe('decks on the test lake', () => {
-  const island = islandFromMap(TEST_LAKE_MAP);
+  const island = islandFromMap(testLakeMap());
   const g = island.graph;
   const over = g.edges.findIndex((E) => E.deck?.height === 6.5);
   const bridge = g.edges.findIndex((E) => E.deck?.height === 4.5);

@@ -1,35 +1,43 @@
 /**
- * The maps that ship with the game, as map files (world/mapFile.ts). Read
- * once at load; the tests fail on any problem in a committed file.
- * Bundled like `maps/city.json` (shippedMap.ts): the boot is synchronous.
+ * The maps that ship with the game, as map files (world/mapFile.ts). Kept as
+ * their text and read the first time each is asked for (most pages play one
+ * map and never open another); the tests fail on any problem in a committed
+ * file. Bundled like `maps/city.json` (shippedMap.ts): the boot is
+ * synchronous.
  */
-import lowKeyRaw from './maps/lowkey.json';
-import testLakeRaw from './maps/testlake.json';
-import cityRaw from './maps/city-graph.json';
+import lowKeyText from './maps/lowkey.json?raw';
+import testLakeText from './maps/testlake.json?raw';
+import cityText from './maps/city-graph.json?raw';
 import type { LowKeyIsland } from './lowKey';
 import { parseMapFile, type MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
 
-function shipped(raw: unknown): MapFile {
-  const { map, problems } = parseMapFile(raw);
-  if (!map) throw new Error(`a shipped map doesn't read: ${problems.join('; ')}`);
+/** Each shipped map's text by its id (the id in the file: the tests check they agree). */
+const TEXTS: Readonly<Record<string, string>> = { lowkey: lowKeyText, testlake: testLakeText, city: cityText };
+/** The shipped maps' ids, in the editor's order: Low Key, the test lake, The City. */
+export const SHIPPED_IDS: readonly string[] = Object.keys(TEXTS);
+const read = new Map<string, MapFile>();
+
+/** A shipped map file by id (a graph world's id, world/mapChoice.ts), or null. */
+export function shippedMap(id: string): MapFile | null {
+  const text = TEXTS[id];
+  if (text === undefined) return null;
+  let map = read.get(id);
+  if (!map) {
+    const r = parseMapFile(JSON.parse(text));
+    if (!r.map) throw new Error(`a shipped map doesn't read: ${r.problems.join('; ')}`);
+    map = r.map;
+    read.set(id, map);
+  }
   return map;
 }
 
 /** Low Key, the island. */
-export const LOW_KEY_MAP: MapFile = shipped(lowKeyRaw);
+export const lowKeyMap = (): MapFile => shippedMap('lowkey')!;
 /** A small hand-laid town for testing the map engine (`?world=testlake`; tools/maps/testlake.py writes it). */
-export const TEST_LAKE_MAP: MapFile = shipped(testLakeRaw);
-
+export const testLakeMap = (): MapFile => shippedMap('testlake')!;
 /** The City as a map file (tools/maps/cityExport.mjs wrote it from the grid generator). */
-export const CITY_MAP: MapFile = shipped(cityRaw);
-
-const SHIPPED: readonly MapFile[] = [LOW_KEY_MAP, TEST_LAKE_MAP, CITY_MAP];
-
-/** A shipped map file by id (a graph world's id, world/mapChoice.ts), or null. */
-export function shippedMap(id: string): MapFile | null {
-  return SHIPPED.find((m) => m.id === id) ?? null;
-}
+export const cityMap = (): MapFile => shippedMap('city')!;
 
 /** Low Key's island as the game plays it (tests use this rather than the generator). */
-export const lowKeyIsland = (): LowKeyIsland => islandFromMap(LOW_KEY_MAP);
+export const lowKeyIsland = (): LowKeyIsland => islandFromMap(lowKeyMap());

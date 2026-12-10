@@ -81,7 +81,7 @@ import { SIGNS, WALLS, ROOFS, type LotKind } from '../world/lowKey';
 import type { ContentFrenzy, ContentPlace, PlaceRole } from '../world/mapContent';
 import { MAP_MAX_EXTENT, mapExtent, parseMapFile, serializeMapFile, type MapEdge, type MapFile, type MapLot, type SurfaceKind } from '../world/mapFile';
 import type { RoadKind } from '../world/roadGraph';
-import { LOW_KEY_MAP, TEST_LAKE_MAP, shippedMap } from '../world/shippedMaps';
+import { lowKeyMap, testLakeMap, shippedMap } from '../world/shippedMaps';
 import { STREET_PROP_KINDS, type StreetPropKind } from '../world/streetProps';
 import { FRENZY_GIFTS, FRENZY_GOALS, FRENZY_LIMITS } from '../game/modes/frenzyLimits';
 import type { FrenzyGoal } from '../game/modes/frenzies';
@@ -101,7 +101,8 @@ const CHECK_MS = 250;
 const TURN = Math.PI / 8;
 /** Room round the map the view can pan into, m. */
 const PAN_ROOM = 400;
-const SHIPPED: readonly MapFile[] = [LOW_KEY_MAP, TEST_LAKE_MAP];
+/** The shipped maps the editor opens (read when it asks). */
+const editorMaps = (): readonly MapFile[] => [lowKeyMap(), testLakeMap()];
 
 type Tool = 'select' | 'road' | 'shape' | 'area' | 'race';
 type Side = 'map' | 'new' | 'open';
@@ -420,7 +421,7 @@ export class GraphEditor implements Panel {
     const shipped = shippedMap(id);
     if (kept) this.openMap(kept, { base: shipped ?? kept, shipped: shipped ? id : null });
     else if (shipped) this.openMap(shipped, { base: shipped, shipped: id });
-    else this.openMap(LOW_KEY_MAP, { base: LOW_KEY_MAP, shipped: LOW_KEY_MAP.id });
+    else this.openMap(lowKeyMap(), { base: lowKeyMap(), shipped: lowKeyMap().id });
   }
 
   /** A kept map, read (null if it isn't kept or doesn't read). */
@@ -448,7 +449,7 @@ export class GraphEditor implements Panel {
 
   /** NEW MAP: start one and keep it. */
   newMap(name: string, width: number, depth: number, start: NewMapStart): MapFile {
-    const taken = [...SHIPPED.map((m) => m.id), ...listCustomMaps()];
+    const taken = [...editorMaps().map((m) => m.id), ...listCustomMaps()];
     const id = mapIdFrom(name, taken);
     const map = newMap({ id, name: name.trim() || 'My Map', width, depth, start, seed: (Date.now() % 100000) + 1 });
     this.openMap(map, { base: map, shipped: null });
@@ -1437,7 +1438,7 @@ export class GraphEditor implements Panel {
     }
     if (this.sideMode === 'open') {
       const kept = listCustomMaps();
-      return `<h3>OPEN</h3><h4>SHIPPED</h4><ul class="me-list">${SHIPPED.map((m) => {
+      return `<h3>OPEN</h3><h4>SHIPPED</h4><ul class="me-list">${editorMaps().map((m) => {
         const has = kept.includes(m.id);
         return `<li><button type="button" class="me-item" data-act="openShipped" data-arg="${m.id}"${has ? ' data-confirm' : ''}>${esc(m.name.toUpperCase())}${has ? ' <em>replaces your edits</em>' : ''}</button></li>`;
       }).join('')}</ul>

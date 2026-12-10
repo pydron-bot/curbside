@@ -20,7 +20,12 @@ const LOT = '#2d2a3c';
 const SHOP = '#3b2f4f';
 const WOOD = '#5b4636';
 /** Each ground's fill (the city's as the grid radar's: cityMap.ts). */
-const GROUND: Readonly<Record<SurfaceKind, string>> = { land: LAND, sand: SAND, water: SHALLOW, paved: LOT, park: '#2c5a37', plaza: '#6a6153', carpark: ASPHALT, waste: '#4a4236' };
+const GROUND: Readonly<Record<SurfaceKind, string>> = { land: LAND, sand: SAND, water: SHALLOW, paved: LOT, park: '#2c5a37', plaza: '#6a6153', carpark: '#6a6153', waste: '#4a4236' };
+/** A city's trees (its map's tree props), as the grid radar drew its parks' trees. */
+const TREE = '#20442a';
+const TREE_KINDS = new Set(['tree_round', 'tree_tall', 'palm']);
+/** A tree's dot, m across (scaled with the tree). */
+const TREE_R = 1.4;
 
 /** `buildings`: the map's city buildings (world/cityLots.ts), painted as the grid radar paints the City's. */
 export function islandMapPainter(island: LowKeyIsland, buildings: readonly Building[] = []): (ctx: CanvasRenderingContext2D) => void {
@@ -87,6 +92,15 @@ export function islandMapPainter(island: LowKeyIsland, buildings: readonly Build
       fillBox(ctx, l.x, l.z, l.w / 2, l.d / 2, l.rot);
     }
     paintBuildings(ctx, buildings);
+    if (buildings.length) {
+      ctx.fillStyle = TREE;
+      for (const p of island.props) {
+        if (!TREE_KINDS.has(p.kind)) continue;
+        ctx.beginPath();
+        ctx.arc(p.x, p.z, TREE_R * p.scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.fillStyle = WOOD;
     for (const p of island.piers) {
       const fx = Math.sin(p.rot), fz = Math.cos(p.rot);

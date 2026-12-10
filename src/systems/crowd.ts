@@ -15,7 +15,7 @@
  * officers take hits the same way.
  */
 import { advanceWalk, chooseAtEnd, nextPoint, faceAlong, nearestWalk, walkAway, walkTarget, type CornerLinks, type WalkPlace, type Walks } from './sidewalks';
-import { crossingClear, crossingPoint, hasRefuge, CROSSWALK_HALF, type Crossing, type Crosswalks } from '../world/crosswalks';
+import { crossingClear, crossingPoint, hasRefuge, type Crossing, type Crosswalks } from '../world/crosswalks';
 import type { GraphSignals } from '../world/graphSignals';
 import { PLAYER_ON_FOOT, createPedState, stepPedestrian, type PedSpec, type PedState } from '../entities/pedestrian';
 import { type VehicleState } from '../entities/vehicle';
@@ -759,13 +759,13 @@ function waitToCross(p: PedAgent): void {
 }
 
 /** Their own line over a crossing, m out from its middle (from their pace: no draw). */
-const crossLine = (p: PedAgent) => (trait(p, 3301.7) - 0.5) * (CROSSWALK_HALF - 0.4) * 2;
+const crossLine = (p: PedAgent, c: Crossing) => (trait(p, 3301.7) - 0.5) * (c.band - 0.4) * 2;
 
 /** Where this leg of a crossing ends: the median their side of it, or the far kerb. */
 function legEnd(p: PedAgent, c: Crossing, out: { x: number; z: number }): void {
   const w = p.walk!;
-  if (hasRefuge(c) && w.leg === 0) crossingPoint(c, w.from!, crossLine(p), true, out);
-  else crossingPoint(c, -w.from!, crossLine(p), false, out);
+  if (hasRefuge(c) && w.leg === 0) crossingPoint(c, w.from!, crossLine(p, c), true, out);
+  else crossingPoint(c, -w.from!, crossLine(p, c), false, out);
 }
 
 /**
@@ -778,7 +778,7 @@ function atCrossing(p: PedAgent, c: Crossing, vehicles: VehicleState[], dt: numb
   const w = p.walk!;
   const from = w.from!;
   const onMedian = w.leg === 1;
-  crossingPoint(c, from, crossLine(p), onMedian, kerbFrom);
+  crossingPoint(c, from, crossLine(p, c), onMedian, kerbFrom);
   const dx = kerbFrom.x - p.s.x;
   const dz = kerbFrom.z - p.s.z;
   const d = Math.sqrt(dx * dx + dz * dz);

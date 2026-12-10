@@ -15,13 +15,15 @@ export interface IslandField {
   rows: number;
   /** Signed distance to the coast, m: + on land, − at sea. */
   coast: Float32Array;
-  /** Signed distance to the beach's edge, m: + on the sand. */
+  /** Signed distance to the beach's edge, m: + on the sand (one value for all cells on a map with none). */
   sand: Float32Array;
   /** Per cell, the city ground on top there (index into the shapes + 1; 0 for grass, sand or water), or null with none. */
   urban: Uint8Array | null;
 }
 
 const INF = 1e20;
+/** The sand field of a map with no sand (a one-value field), m. */
+const NO_SAND = -1000;
 
 export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: number; minZ: number; maxX: number; maxZ: number }, cell = 2): IslandField {
   const cols = Math.ceil((bounds.maxX - bounds.minX) / cell);
@@ -47,7 +49,9 @@ export function bakeIslandField(shapes: readonly GroundShape[], bounds: { minX: 
       }
     }
   });
-  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand: signedDistance(sandMask, cols, rows, cell), urban };
+  // No sand anywhere (a city): one value for every cell, not a field of them.
+  const sand = sandMask.includes(1) ? signedDistance(sandMask, cols, rows, cell) : new Float32Array([NO_SAND]);
+  return { minX: bounds.minX, minZ: bounds.minZ, cell, cols, rows, coast: signedDistance(land, cols, rows, cell), sand, urban };
 }
 
 /** Bilinear sample of a field at world (x, z); far outside the grid reads `outside`. */
@@ -55,6 +59,7 @@ function sample(f: IslandField, data: Float32Array, x: number, z: number, outsid
   const gx = (x - f.minX) / f.cell - 0.5;
   const gz = (z - f.minZ) / f.cell - 0.5;
   if (gx < 0 || gz < 0 || gx >= f.cols - 1 || gz >= f.rows - 1) return outside;
+  if (data.length === 1) return data[0];
   const x0 = Math.floor(gx), z0 = Math.floor(gz);
   const tx = gx - x0, tz = gz - z0;
   const i = z0 * f.cols + x0;

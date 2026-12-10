@@ -40,7 +40,7 @@ import { mapForWorld } from '../src/world/worldMap';
 import { parseMapFile, serializeMapFile, type MapFile } from '../src/world/mapFile';
 import { islandFromMap } from '../src/world/mapIsland';
 import { buildIslandWorld } from '../src/world/islandWorld';
-import { LOW_KEY_MAP, TEST_LAKE_MAP } from '../src/world/shippedMaps';
+import { lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
 
 const ok = <T extends object>(r: T | { error: string }): T => {
   if ('error' in r) throw new Error(r.error);
@@ -166,9 +166,9 @@ describe('shapes, items, places and races', () => {
     expect(m.content.places.filter((p) => p.role === 'safehouse').map((p) => p.z)).toEqual([110]);
     canonical(m);
     // Low Key's jobs use its payphones.
-    const used = LOW_KEY_MAP.content.payphones.findIndex((_, i) => usersOf(LOW_KEY_MAP, 'payphones', i).length > 0);
+    const used = lowKeyMap().content.payphones.findIndex((_, i) => usersOf(lowKeyMap(), 'payphones', i).length > 0);
     expect(used).toBeGreaterThanOrEqual(0);
-    expect(deleteItem(LOW_KEY_MAP, 'payphones', used)).toHaveProperty('error');
+    expect(deleteItem(lowKeyMap(), 'payphones', used)).toHaveProperty('error');
     expect(deleteSelection(m, ph.sel)).not.toHaveProperty('error');
   });
 
@@ -218,8 +218,8 @@ describe('checks', () => {
   const texts = (m: MapFile) => checkMap(m).map((c) => c.text);
 
   test('the shipped maps pass', () => {
-    expect(checkMap(LOW_KEY_MAP)).toEqual([]);
-    expect(checkMap(TEST_LAKE_MAP)).toEqual([]);
+    expect(checkMap(lowKeyMap())).toEqual([]);
+    expect(checkMap(testLakeMap())).toEqual([]);
     expect(checkMap(square())).toEqual([]);
   });
 
@@ -288,8 +288,8 @@ describe('changes', () => {
   });
 
   test('the shipped maps round-trip', () => {
-    expect(roundTrips(serializeMapFile(LOW_KEY_MAP))).toBe(true);
-    expect(roundTrips(serializeMapFile(TEST_LAKE_MAP).replace('\n', '\n\n'))).toBe(false);
+    expect(roundTrips(serializeMapFile(lowKeyMap()))).toBe(true);
+    expect(roundTrips(serializeMapFile(testLakeMap()).replace('\n', '\n\n'))).toBe(false);
   });
 });
 
@@ -335,7 +335,7 @@ describe('maps kept on this device', () => {
     expect(worldEntry('custom:loop')).toMatchObject({ name: 'LOOP TOWN', kind: 'graph', custom: true });
     expect(worldSaveKey('custom:loop')).toBe('curbside.save.custom:loop');
     expect(serializeMapFile(mapForWorld('custom:loop')!)).toBe(serializeMapFile(m));
-    expect(mapForWorld('lowkey')).toBe(LOW_KEY_MAP);
+    expect(mapForWorld('lowkey')).toBe(lowKeyMap());
     expect(mapForWorld('city')?.id).toBe('city');
   });
 });

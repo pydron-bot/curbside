@@ -127,7 +127,12 @@ export interface MapLot {
    * footprint keeps to a quarter turn. A `building` always has one.
    */
   style?: District;
+  /** A city building's stair hut or plant box on the roof: [x, z] from its footprint's north-west corner, [w, d] and height, m; [] for none. Left out, a seeded one or none (world/cityLots.ts). */
+  box?: RoofBoxSpec;
 }
+
+/** A city lot's roof box: x and z in from the footprint's −x −z corner, its size along x and z, its height, m; or none. */
+export type RoofBoxSpec = [x: number, z: number, w: number, d: number, h: number] | [];
 
 export interface MapPad {
   x: number;
@@ -170,6 +175,8 @@ export interface MapProp {
   z: number;
   heading: number;
   scale: number;
+  /** Colour of the model's `paint` surfaces ('#rrggbb': a café umbrella's stripes, a vending machine's body), or the model's own. */
+  tint?: string;
 }
 
 export interface MapSpot {
@@ -403,6 +410,9 @@ export function parseMapFile(input: unknown): MapRead {
     const l: MapLot = { id: lid, kind: o.kind as LotKind, x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, h: o.h as number, wall: num(o.wall) ? o.wall : 0, roof: num(o.roof) ? o.roof : 0, seed: o.seed as number };
     if (typeof o.sign === 'string' && o.sign.length > 0) l.sign = o.sign.slice(0, 24);
     if (style) l.style = style;
+    const box = o.box;
+    if (style && Array.isArray(box) && box.length === 0) l.box = [];
+    else if (style && Array.isArray(box) && box.length === 5 && box.every((v) => num(v)) && box[2] > 0 && box[3] > 0 && box[4] > 0) l.box = box.slice() as RoofBoxSpec;
     return l;
   });
   const pads = list<MapPad>('pads', MAP_LIMITS.pads, (o) => nums(o, ['x', 'z', 'rot', 'w', 'd']) ?? { x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, bays: o.bays === true });
@@ -420,7 +430,9 @@ export function parseMapFile(input: unknown): MapRead {
   });
   const props = list<MapProp>('props', MAP_LIMITS.props, (o) => {
     if (!(STREET_PROP_KINDS as readonly string[]).includes(o.kind as string)) return `unknown kind ${String(o.kind)}`;
-    return nums(o, ['x', 'z', 'heading']) ?? { kind: o.kind as StreetPropKind, x: o.x as number, z: o.z as number, heading: o.heading as number, scale: num(o.scale) && o.scale > 0 ? o.scale : 1 };
+    const prop: MapProp = { kind: o.kind as StreetPropKind, x: o.x as number, z: o.z as number, heading: o.heading as number, scale: num(o.scale) && o.scale > 0 ? o.scale : 1 };
+    if (typeof o.tint === 'string' && /^#[0-9a-f]{6}$/i.test(o.tint)) prop.tint = o.tint.toLowerCase();
+    return nums(o, ['x', 'z', 'heading']) ?? prop;
   });
   const parking = list<MapSpot>('parking', MAP_LIMITS.pads, (o) => spot(o) ?? 'x, z, heading must be numbers');
 
@@ -530,6 +542,7 @@ export function mapExtent(map: MapFile): { minX: number; minZ: number; maxX: num
 /** Positions and sizes to the centimetre, angles to a ten-thousandth of a radian. */
 const cm = (v: number) => Math.round(v * 100) / 100;
 const rad = (v: number) => Math.round(v * 1e4) / 1e4;
+const fine = (v: number) => Math.round(v * 1e9) / 1e9;
 const pt2 = ([x, z]: Pt): Pt => [cm(x), cm(z)];
 /** Keys in this order, each value as written (rounded already). */
 const line = (o: Obj): string => JSON.stringify(o);
@@ -583,11 +596,15 @@ export function serializeMapFile(map: MapFile): string {
       'lots',
       block(
         map.lots.map((l) => {
-          const o: Obj = { id: l.id, kind: l.kind, x: cm(l.x), z: cm(l.z), rot: rad(l.rot), w: cm(l.w), d: cm(l.d), h: cm(l.h) };
+          // A city building's own numbers whole: the City's buildings' plans, signs and people come from
+          // streams keyed on their exact corners (world/buildingPlans.ts), as the grid City generated them.
+          const m = l.style ? fine : cm;
+          const o: Obj = { id: l.id, kind: l.kind, x: m(l.x), z: m(l.z), rot: rad(l.rot), w: m(l.w), d: m(l.d), h: m(l.h) };
           if (l.style) o.style = l.style;
           else Object.assign(o, { wall: l.wall, roof: l.roof });
           if (l.sign) o.sign = l.sign;
-          o.seed = rad(l.seed);
+          o.seed = l.style ? fine(l.seed) : rad(l.seed);
+          if (l.style && l.box) o.box = l.box.map(fine);
           return line(o);
         }),
         '  ',
@@ -598,7 +615,7 @@ export function serializeMapFile(map: MapFile): string {
     ['boats', block(map.boats.map((b) => line({ x: cm(b.x), z: cm(b.z), rot: rad(b.rot), length: cm(b.length), paint: b.paint })), '  ')],
     ['slips', block(map.slips.map((s) => line({ pier: s.pier, side: s.side, x: cm(s.x), z: cm(s.z), rot: rad(s.rot) })), '  ')],
     ['parking', block(map.parking.map((s) => line(spotOut(s))), '  ')],
-    ['props', block(map.props.map((p) => line(p.scale === 1 ? { kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading) } : { kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading), scale: rad(p.scale) })), '  ')],
+    ['props', block(map.props.map((p) => line({ kind: p.kind, x: cm(p.x), z: cm(p.z), heading: rad(p.heading), ...(p.scale === 1 ? {} : { scale: rad(p.scale) }), ...(p.tint ? { tint: p.tint } : {}) })), '  ')],
   ];
   if (!contentEmpty(map.content)) sections.push(['content', serializeContent(map.content, '  ')]);
   return `{\n${sections.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`;

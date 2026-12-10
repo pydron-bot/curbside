@@ -19,6 +19,10 @@ import { len2 } from '../core/len';
 const SHELTER_OUT = 2.5;
 const WAIT_OUT = 2.0;
 const BUS_OUT = -1.7;
+/** A bus's bay runs this far back from the stop and this far ahead of it, kept this far from road works, m. */
+const BAY_BACK = 18;
+const BAY_AHEAD = 9;
+const BAY_CLEAR = 2;
 /** Stops at least this far apart, m, and this far from a junction; this many at most. */
 const APART = 140;
 const CLEAR = 20;
@@ -51,7 +55,13 @@ export interface IslandStops {
  * a point (no sea, building, crate); the island's own street props are
  * checked here.
  */
-export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: number, r: number) => boolean, fixed: ReadonlyArray<{ x: number; z: number }> = []): IslandStops {
+export function placeIslandBusStops(
+  island: LowKeyIsland,
+  free: (x: number, z: number, r: number) => boolean,
+  fixed: ReadonlyArray<{ x: number; z: number }> = [],
+  /** Kept out of: the road works' closed strips (a bus pulling in there would drive into the cones). */
+  closed: readonly Rect[] = [],
+): IslandStops {
   const g = island.graph;
   const out: IslandStops = { stops: [], props: [], solids: [] };
   // Longest stretches first: the boulevard's and the streets' (not the causeways', nor the lanes').
@@ -64,7 +74,10 @@ export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: n
     for (const lane of [laneOf(e, 0), laneOf(e, 1)]) if (g.drivable(lane)) lanes.push(lane);
   }
   const room = (lane: number) => g.laneEnd(lane) - g.laneStart(lane);
-  lanes.sort((a, b) => room(b) - room(a) || a - b);
+  // On a city's grid of equal blocks every lane ties: a shuffle, not the edges' order (all one way along every street,
+  // every shelter on the same side of its road).
+  const tie = g.cityStreets ? (lane: number) => Math.sin(lane * 12.9898 + 4.1414) * 43758.5453 % 1 : (lane: number) => lane;
+  lanes.sort((a, b) => room(b) - room(a) || tie(a) - tie(b));
   const stations = [island.police, island.fire].filter((s) => s !== null);
   const K = newKerb();
   const at = (lane: number, s: number, out1: number, along = 0) => kerbPose(g, lane, s + along, out1, K);
@@ -85,6 +98,11 @@ export function placeIslandBusStops(island: LowKeyIsland, free: (x: number, z: n
     if (!ok || !free(w.x, w.z, 0.4)) return 'skip';
     const wx = w.x;
     const wz = w.z;
+    // The bus's bay, from where it pulls in to past its nose, clear of the road works (a content shelter stays put).
+    for (let back = -BAY_BACK; !own && back <= BAY_AHEAD; back += 3) {
+      const q = at(lane, s, BUS_OUT, back);
+      if (closed.some((r) => q.x > r.minX - BAY_CLEAR && q.x < r.maxX + BAY_CLEAR && q.z > r.minZ - BAY_CLEAR && q.z < r.maxZ + BAY_CLEAR)) return 'no';
+    }
     const bus = at(lane, s, BUS_OUT);
     const toRoad = bus.heading + Math.PI / 2;
     const facing = Math.atan2(Math.sin(toRoad), Math.cos(toRoad));

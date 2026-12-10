@@ -8,7 +8,7 @@ import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { islandFromMap, mapFromIsland } from '../src/world/mapIsland';
 import { mulberry32 } from '../src/world/random';
 import { RoadGraph, laneEdge, type EdgeSpec } from '../src/world/roadGraph';
-import { TEST_LAKE_MAP } from '../src/world/shippedMaps';
+import { testLakeMap } from '../src/world/shippedMaps';
 
 const DT = 1 / 60;
 
@@ -101,9 +101,9 @@ describe('stop junctions', () => {
 });
 
 describe('the test town', () => {
-  const island = islandFromMap(TEST_LAKE_MAP);
+  const island = islandFromMap(testLakeMap());
   const g = island.graph;
-  const id = (name: string) => TEST_LAKE_MAP.roads.edges.findIndex((e) => e.id === name);
+  const id = (name: string) => testLakeMap().roads.edges.findIndex((e) => e.id === name);
 
   it('has a one-way pair, stop junctions on Main Street, a closed and a pedestrian street', () => {
     expect(g.edges.filter((e) => e.oneway === 1).length).toBeGreaterThan(0);
@@ -165,9 +165,9 @@ describe('the test town', () => {
   it('writes back out as the same roads', () => {
     const again = parseMapFile(serializeMapFile(mapFromIsland(island, { id: 'testlake', name: 'Test Lake' })));
     expect(again.problems).toEqual([]);
-    const strip = (m: typeof TEST_LAKE_MAP) => m.roads.edges.map((e) => [e.lanes, e.access, e.major]);
-    expect(strip(again.map!)).toEqual(strip(TEST_LAKE_MAP));
-    expect(again.map!.roads.nodes.map((n) => [n.control, n.barrier])).toEqual(TEST_LAKE_MAP.roads.nodes.map((n) => [n.control, n.barrier]));
+    const strip = (m: ReturnType<typeof testLakeMap>) => m.roads.edges.map((e) => [e.lanes, e.access, e.major]);
+    expect(strip(again.map!)).toEqual(strip(testLakeMap()));
+    expect(again.map!.roads.nodes.map((n) => [n.control, n.barrier])).toEqual(testLakeMap().roads.nodes.map((n) => [n.control, n.barrier]));
   });
 });
 

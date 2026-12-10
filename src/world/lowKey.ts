@@ -48,6 +48,8 @@ export interface Lot {
   seed: number;
   /** Drawn as a city building in this district's look (world/cityLots.ts), not as the island's. */
   style?: District;
+  /** A city building's roof box, from its map file (mapFile.ts RoofBoxSpec). */
+  box?: readonly [number, number, number, number, number] | readonly [];
 }
 
 /** A flat paved area: car parks in front of shops, driveways. */

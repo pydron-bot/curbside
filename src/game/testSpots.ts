@@ -12,7 +12,7 @@ import { kerbGraph } from '../world/kerbside';
 import { SIDEWALK_W } from '../world/lowKey';
 import { laneOf, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
 import { activeWalks } from '../systems/crowd';
-import { walkSpot } from '../systems/sidewalks';
+import type { Walks } from '../systems/sidewalks';
 
 export interface Spot {
   x: number;
@@ -76,7 +76,7 @@ export function snapOnFoot(x: number, z: number, free: Free, out: Spot = { x: 0,
   let pz = walks ? z : clamp(z, -EDGE, EDGE);
   if (walks && !walkable(px, pz)) {
     // On a map's roads: out to the nearest sidewalk.
-    const w = walkSpot(walks, px, pz, 400);
+    const w = nearestWalk(walks, px, pz, 400);
     if (!w) return null;
     px = w.x;
     pz = w.z;
@@ -106,6 +106,36 @@ export function snapOnFoot(x: number, z: number, free: Free, out: Spot = { x: 0,
     }
   }
   return null;
+}
+
+/**
+ * The point on the sidewalks' lines nearest (x, z) within `reach`. Between
+ * two as near (the middle of a city block), as the grid City chose: the
+ * one along a north–south street, the further east (or south).
+ */
+function nearestWalk(w: Walks, x: number, z: number, reach: number): { x: number; z: number } | null {
+  let best = reach * reach;
+  let bestNS = false;
+  let out: { x: number; z: number } | null = null;
+  for (const k of w.walks) {
+    for (let i = 0; i + 1 < k.xs.length; i++) {
+      const ax = k.xs[i], az = k.zs[i];
+      const dx = k.xs[i + 1] - ax, dz = k.zs[i + 1] - az;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+      const qx = ax + dx * t, qz = az + dz * t;
+      const d = (qx - x) ** 2 + (qz - z) ** 2;
+      const ns = Math.abs(dz) > Math.abs(dx);
+      // A tie: the north–south street, then the one further east (or south): the grid's rounding.
+      const tie = d < best + 0.01 && ((ns && !bestNS) || (ns === bestNS && out !== null && (ns ? qx > out.x + 0.01 : qz > out.z + 0.01)));
+      if (d < best - 0.01 || tie) {
+        best = d;
+        bestNS = ns;
+        out = { x: qx, z: qz };
+      }
+    }
+  }
+  return out;
 }
 
 /** Along a lane: tried in this order from the wanted spot, m. */

@@ -208,30 +208,42 @@ export interface Bay {
 
 /**
  * Every bay of every car park, its middle and the way a car parked
- * nose-in faces. Rows that the painted area cuts short are left out.
+ * nose-in faces. Rows that the painted area cuts short are left out. On a
+ * graph map, its car park grounds (city.carParks), painted the same way
+ * (render/island/cityLotGlsl.ts).
  */
 export function carParkBays(city: City): Bay[] {
-  const rolls = lotRolls(city);
   const out: Bay[] = [];
+  if (city.carParks) {
+    for (const r of city.carParks) baysIn((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2, (r.maxX - r.minX) / 2 - 1.5, (r.maxZ - r.minZ) / 2 - 1.5, out);
+    // Not under a building that stands on the car park (a fire station's).
+    return out.filter((b) => !city.obstacles.some((o) => b.x > o.minX - 1.5 && b.x < o.maxX + 1.5 && b.z > o.minZ - 3 && b.z < o.maxZ + 3));
+  }
+  const rolls = lotRolls(city);
   city.blocks.forEach((b, i) => {
     if (!isCarPark(b, rolls[i])) return;
     const cx = -HALF_EXTENT + (b.bx + 0.5) * BLOCK_SIZE;
     const cz = -HALF_EXTENT + (b.bz + 0.5) * BLOCK_SIZE;
-    for (let row = 0; row * BAY_ROWS < 2 * BAY_SPAN; row++) {
-      // [bays 5][aisle 6][bays 5] from the span's edge; cars face the aisle.
-      for (const [from, heading] of [
-        [2.5, 0],
-        [13.5, Math.PI],
-      ] as const) {
-        const v = row * BAY_ROWS + from;
-        if (v + 2.5 > 2 * BAY_SPAN) continue;
-        for (let k = 0; (k + 1) * BAY_PITCH <= 2 * BAY_SPAN; k++) {
-          out.push({ x: cx - BAY_SPAN + (k + 0.5) * BAY_PITCH, z: cz - BAY_SPAN + v, heading });
-        }
-      }
-    }
+    baysIn(cx, cz, BAY_SPAN, BAY_SPAN, out);
   });
   return out;
+}
+
+/** The bays of a car park round (cx, cz), its painted area `spanX` by `spanZ` m from the middle each way. */
+function baysIn(cx: number, cz: number, spanX: number, spanZ: number, out: Bay[]): void {
+  for (let row = 0; row * BAY_ROWS < 2 * spanZ; row++) {
+    // [bays 5][aisle 6][bays 5] from the span's edge; cars face the aisle.
+    for (const [from, heading] of [
+      [2.5, 0],
+      [13.5, Math.PI],
+    ] as const) {
+      const v = row * BAY_ROWS + from;
+      if (v + 2.5 > 2 * spanZ) continue;
+      for (let k = 0; (k + 1) * BAY_PITCH <= 2 * spanX; k++) {
+        out.push({ x: cx - spanX + (k + 0.5) * BAY_PITCH, z: cz - spanZ + v, heading });
+      }
+    }
+  }
 }
 
 /**

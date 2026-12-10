@@ -5,7 +5,7 @@
  * it with no seam. Only seen from low views (the title's cruise, Observe):
  * play's steep camera looks down past it. One draw, no depth writes.
  */
-import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, type Camera, type Fog } from 'three';
+import { BackSide, Color, Mesh, PerspectiveCamera, ShaderMaterial, SphereGeometry, Vector3, type Camera, type Fog } from 'three';
 import { UB_COMMON, useWorldUniforms } from '../shaderLib';
 
 export interface Sky {
@@ -75,9 +75,38 @@ export function createSky(radius = 380): Sky {
   return {
     mesh,
     update(camera, fog) {
+      // Looking down so steeply that every corner of the view meets the ground well short of the horizon: not drawn
+      // (it's a full-screen pass, all of it hidden under the ground).
+      mesh.visible = !(camera instanceof PerspectiveCamera) || topOfView(camera) > HIDDEN_BELOW;
       camera.getWorldPosition(mesh.position);
       // The fog colour is sRGB-set on a linear Color; the shader writes linear and converts on output.
       horizon.value.copy(fog.color);
     },
   };
+}
+
+/** The view's highest ray points down at least this steeply (y of a unit ray): the sky can't show. */
+const HIDDEN_BELOW = -0.1;
+const FWD = new Vector3();
+const UP = new Vector3();
+const RIGHT = new Vector3();
+
+/** The y of the highest of the view's corner rays (unit length). */
+function topOfView(camera: PerspectiveCamera): number {
+  const e = camera.matrixWorld.elements;
+  RIGHT.set(e[0], e[1], e[2]).normalize();
+  UP.set(e[4], e[5], e[6]).normalize();
+  FWD.set(-e[8], -e[9], -e[10]).normalize();
+  const ty = Math.tan(((camera.fov / camera.zoom) * Math.PI) / 360);
+  const tx = ty * camera.aspect;
+  let top = -1;
+  for (const sy of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      const x = FWD.x + UP.x * ty * sy + RIGHT.x * tx * sx;
+      const y = FWD.y + UP.y * ty * sy + RIGHT.y * tx * sx;
+      const z = FWD.z + UP.z * ty * sy + RIGHT.z * tx * sx;
+      top = Math.max(top, y / Math.hypot(x, y, z));
+    }
+  }
+  return top;
 }
