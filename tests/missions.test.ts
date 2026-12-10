@@ -48,7 +48,7 @@ import { COMPLETION_WEIGHTS, completion, completionParts, passedOf } from '../sr
 import { badgeFor } from '../src/ui/progressScreens';
 import { buildMissions } from '../src/systems/missionsData';
 import { districtAt, type District } from '../src/world/districts';
-import { CITY_CONTENT } from '../src/game/content';
+import { cityMap } from '../src/world/shippedMaps';
 
 /** The City's ring road, in 64 m blocks from the middle. */
 const MAX_NODE = 8;
@@ -899,7 +899,7 @@ describe('the story', () => {
   });
 
   it('the Night Shift rings from the docks-yard phone only, the main story never from it; two main jobs in a row never share a phone', () => {
-    const NIGHT_PHONE = CITY_CONTENT.arcs.find((a) => a.id === 'night')!.phone;
+    const NIGHT_PHONE = cityMap().content.arcs.find((a) => a.id === 'night')!.phone;
     expect(NIGHT_PHONE).toBe('phone-docks');
     for (const m of night) expect(m.phone, m.id).toBe(NIGHT_PHONE);
     for (const m of main) expect(m.phone, m.id).not.toBe(NIGHT_PHONE);

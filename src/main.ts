@@ -242,7 +242,7 @@ const CAMERA_ATTRACT = [34, 46] as const;
 const NEAR_MISS_DIST = 3.4;
 const NEAR_MISS_SPEED = 10;
 /** The map this page plays (The City, Low Key, a map file: docs/MAP_FORMAT.md), built into its world. */
-const world = buildIslandWorld(worldMap()!);
+const world = buildIslandWorld(worldMap());
 /** Its traffic lights: its drivers, walkers and scenes run on its road graph (game/graphWorldHooks.ts). */
 const signals = useGraphWorld(world);
 /** Low Key's share of the city's traffic (a small town, but a busy one). */

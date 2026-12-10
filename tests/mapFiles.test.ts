@@ -65,8 +65,8 @@ const LAKE_FILE = new URL('../src/world/maps/testlake.json', import.meta.url);
 if (process.env.CURBSIDE_WRITE_MAPS) writeFileSync(LAKE_FILE, serializeMapFile(parseMapFile(readFileSync(LAKE_FILE, 'utf8')).map!));
 
 describe('the other shipped maps', () => {
-  test('every graph world has a shipped map file that reads cleanly and canonically', () => {
-    for (const w of WORLDS.filter((w) => w.kind === 'graph')) {
+  test('every world has a shipped map file that reads cleanly and canonically', () => {
+    for (const w of WORLDS) {
       const id = w.id;
       const m = shippedMap(id);
       expect(m?.id, w.id).toBe(id);

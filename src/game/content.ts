@@ -1,12 +1,10 @@
 /**
  * The content this page plays (world/mapContent.ts, as data), resolved:
- * snapped to the map's roads (world/contentSnap.ts; the grid City's is
- * written in place), named places worked out, and in the shapes the
+ * snapped to the map's roads (world/contentSnap.ts), named places worked out, and in the shapes the
  * activities read (payphones, frenzies with their rules, packages, races
  * with their start and legs, gangs and hangouts, the story jobs).
  *
- * The City's content is maps/cityContent.json; a map file carries its own.
- * `content()` is the active world's, resolved on first use (any module may
+ * Each map file carries its own. `content()` is the active world's, resolved on first use (any module may
  * ask at load: it only reads the bundled files). A feature runs on a map
  * when its content is there: no payphones, no jobs; no export bay, no
  * exports (game/progressDirector.ts).
@@ -14,9 +12,8 @@
  * Imports only leaves (never a module that reads content() at its own
  * load), so it can't be caught half-built in an import cycle.
  */
-import cityRaw from '../world/maps/cityContent.json';
 import type { DialogueLine, MissionDef, Snap } from '../systems/missions';
-import { parseContent, type ContentArc, type MapContent, type PackageWhere, type PlaceRole, type Pt } from '../world/mapContent';
+import { type ContentArc, type MapContent, type PackageWhere, type PlaceRole, type Pt } from '../world/mapContent';
 import type { ContentSnap } from '../world/contentSnap';
 import { graphSnap } from '../world/contentSnap';
 import { LANE_OFFSET } from '../world/city';
@@ -244,12 +241,6 @@ export function placeJobs(c: PlayContent, moved: { docks?: { x: number; z: numbe
   return c.jobs.map((j) => walk(j) as MissionDef);
 }
 
-const cityProblems: string[] = [];
-/** The City's content as read (maps/cityContent.json). */
-export const CITY_CONTENT: MapContent = parseContent(cityRaw, cityProblems);
-/** What reading it dropped (tests require none). */
-export const CITY_CONTENT_PROBLEMS: readonly string[] = cityProblems;
-
 /** A map file's content as played on its own roads. */
 export function mapContent(map: MapFile): PlayContent {
   return resolveContent(map.content, graphSnap(graphFromMap(map)));
@@ -260,8 +251,7 @@ let active: PlayContent | null = null;
 /** The content of the world this page plays. */
 export function content(): PlayContent {
   if (!active) {
-    const map = worldMap();
-    active = map ? mapContent(map) : resolveContent(CITY_CONTENT, null);
+    active = mapContent(worldMap());
   }
   return active;
 }

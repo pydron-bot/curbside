@@ -60,7 +60,7 @@ import { OpeningMode } from './modes/openingMode';
 import { len2 } from '../core/len';
 import { settings } from '../core/settings';
 import { content } from './content';
-import { GRAPH_WORLD, WORLD_ENTRY } from '../world/mapChoice';
+import { WORLD_ENTRY } from '../world/mapChoice';
 import { worldMap } from '../world/worldMap';
 
 /** Stand on the safehouse door this long to open the shop, s. */
@@ -106,7 +106,7 @@ export class ProgressDirector implements ModeCtx {
   readonly cred: CredKeeper;
   private readonly modes: Mode[];
   /** Taxi fares and the Chaos Run: on any map with roads, and then they count toward its 100% (its own save). */
-  private readonly roadModes = roadParts(GRAPH_WORLD ? worldMap() : null);
+  private readonly roadModes = roadParts(worldMap());
   private readonly props: ProgressProps;
   private readonly bank = new ChainBank();
   private readonly results: ResultsCard;

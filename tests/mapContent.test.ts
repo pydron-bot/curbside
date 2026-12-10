@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CITY_CONTENT, CITY_CONTENT_PROBLEMS, mapContent, placeJobs, resolveContent } from '../src/game/content';
+import { mapContent, placeJobs, resolveContent } from '../src/game/content';
 import { SHOP_ITEMS } from '../src/game/modes/shop';
 import { SCENE_KINDS } from '../src/game/sceneStarter';
 import { MISSION_SCENES, type MissionDef } from '../src/systems/missions';
@@ -9,9 +8,10 @@ import { SIDEWALK_W } from '../src/world/lowKey';
 import { CONTENT_LIMITS, contentEmpty, emptyContent, parseContent, serializeContent, type MapContent } from '../src/world/mapContent';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
 import { graphFromMap } from '../src/world/mapIsland';
-import { lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
+import { cityMap, lowKeyMap, testLakeMap } from '../src/world/shippedMaps';
 
-const CITY_FILE = readFileSync(new URL('../src/world/maps/cityContent.json', import.meta.url), 'utf8');
+/** The City's content as its map file carries it (mapFiles.test checks the file reads cleanly and canonically). */
+const CITY_CONTENT = cityMap().content;
 
 /** Every `at` a job's steps and actions name. */
 function placesNamed(j: MissionDef): string[] {
@@ -53,14 +53,6 @@ function expectWired(c: MapContent): void {
 }
 
 describe('map content: the City', () => {
-  it('reads without problems and writes back as the file, byte for byte', () => {
-    expect(CITY_CONTENT_PROBLEMS).toEqual([]);
-    expect(`${serializeContent(CITY_CONTENT)}\n`).toBe(CITY_FILE);
-    const again: string[] = [];
-    expect(parseContent(JSON.parse(serializeContent(CITY_CONTENT)), again)).toEqual(CITY_CONTENT);
-    expect(again).toEqual([]);
-  });
-
   it('keeps the story jobs, ids and order', () => {
     expect(CITY_CONTENT.jobs.map((j) => j.id)).toEqual([
       's1-wrongstop', 's2-noise', 's3-quiet', 's4-problems', 's5-ribbon', 's6-quietest', 's7-nokerb', 's8-doner', 's9-openmic', 's10-permission', 's11-alarmcall', 's12-loudest',
@@ -85,7 +77,7 @@ describe('map content: the City', () => {
     expect([...MISSION_SCENES].sort()).toEqual(Object.keys(SCENE_KINDS).sort());
   });
 
-  it("resolves on the grid as written, with each job's places filled in", () => {
+  it("resolves as written (no snap), with each job's places filled in", () => {
     const c = resolveContent(CITY_CONTENT, null);
     expect(c.safehouse).toMatchObject({ x: 26, z: 9.5 });
     expect(c.docks).toMatchObject({ id: 'docks', halfWidth: 3.6, halfLength: 4.6 });

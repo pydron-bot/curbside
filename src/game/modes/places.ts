@@ -1,8 +1,8 @@
 /**
  * Where the free-roam activities live: the safehouse (the shop), the
  * export garage's bay, the payphones that ring with story missions and
- * the frenzy tokens. The map's content says where (game/content.ts: the
- * City's from maps/cityContent.json, a map file's its own), so the
+ * the frenzy tokens. The map's content says where (its map file:
+ * game/content.ts), so the
  * markers, the radar and the rules agree; a map without one has none.
  */
 import type { City } from '../../world/city';

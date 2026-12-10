@@ -199,7 +199,7 @@ export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
 
   // The stations on the boulevard (world/lowKey.ts takeStations); the spawn stands in if a seed had no shop to spare.
   const station = island.police ?? { x: island.spawn.x, z: island.spawn.z, heading: 0 };
-  const city: City = { seed, graph: true, buildings, trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, hospital: island.hospital ?? undefined, sprayShops: extras.sprayShops, carParks: carParkRects(island.shapes) };
+  const city: City = { seed, buildings, trees: [], obstacles: island.obstacles, station, fireStation: island.fire ?? undefined, hospital: island.hospital ?? undefined, sprayShops: extras.sprayShops, carParks: carParkRects(island.shapes) };
 
   // A share of the island's parking spots get a car; the rest stay empty for the ones people drive in.
   const parked: ParkingSpot[] = [];

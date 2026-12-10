@@ -332,7 +332,7 @@ describe('maps kept on this device', () => {
     expect(worldEntry('custom:loop')).toBeNull();
     const m = newMap({ id: 'loop', name: 'Loop Town', width: 400, depth: 400, start: 'land' });
     writeCustomMapText('loop', serializeMapFile(m), s);
-    expect(worldEntry('custom:loop')).toMatchObject({ name: 'LOOP TOWN', kind: 'graph', custom: true });
+    expect(worldEntry('custom:loop')).toMatchObject({ name: 'LOOP TOWN', custom: true });
     expect(worldSaveKey('custom:loop')).toBe('curbside.save.custom:loop');
     expect(serializeMapFile(mapForWorld('custom:loop')!)).toBe(serializeMapFile(m));
     expect(mapForWorld('lowkey')).toBe(lowKeyMap());

@@ -6,7 +6,7 @@
  * yards and pastel suburbs — so the map has landmarks and you can tell where
  * you are from a glance at the roofs and pavements.
  */
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, CORE_BLOCKS, CORE_OFFSET } from './city';
+import { BLOCKS_PER_SIDE, BLOCK_SIZE } from './city';
 import { len2 } from '../core/len';
 import type { Area } from './areas';
 
@@ -150,13 +150,10 @@ const DOWNTOWN_RADIUS = 3.1;
  * with gently wavy borders so they don't read as a ruled grid.
  */
 export function districtOf(bx: number, bz: number): District {
-  // In core blocks, so the core keeps its districts at any city size; a bigger
-  // city's ring carries the quarters on outward until it gets districts of its
-  // own (W3-A). (Read at call time: city.ts imports this module, so its
-  // constants aren't ready at load.)
-  const cx = bx - CORE_OFFSET;
-  const cz = bz - CORE_OFFSET;
-  const centre = (CORE_BLOCKS - 1) / 2;
+  // (Read at call time: city.ts imports this module, so its constants aren't ready at load.)
+  const cx = bx;
+  const cz = bz;
+  const centre = (BLOCKS_PER_SIDE - 1) / 2;
   const dx = cx - centre;
   const dz = cz - centre;
   if (len2(dx, dz) < DOWNTOWN_RADIUS) return 'downtown';

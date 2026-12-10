@@ -1,7 +1,6 @@
 /**
- * Which map this page plays: the grid city, or a road-graph map read from a
- * map file (Low Key, the island, is one: docs/systems/map-files.md). Fixed
- * at boot, like the city size: shaders, the save key and the whole world
+ * Which map this page plays: a map file on the road graph (The City, Low
+ * Key: docs/systems/map-files.md). Fixed at boot: shaders, the save key and the whole world
  * are built from it, so the title screen's choice stores it and reloads
  * the page.
  *
@@ -17,19 +16,17 @@ export type WorldId = string;
 export interface WorldEntry {
   id: WorldId;
   name: string;
-  /** The grid city or a map file on the road graph. */
-  kind: 'grid' | 'graph';
   /** Reachable by `?world=` only, not offered on the title screen (test maps). */
   hidden?: boolean;
   /** A player's map kept on this device (world/customMaps.ts). */
   custom?: true;
 }
 
-/** The shipped worlds; a graph world's id is its map file's id (world/shippedMaps.ts). */
+/** The shipped worlds; a world's id is its map file's id (world/shippedMaps.ts). */
 export const WORLDS: readonly WorldEntry[] = [
-  { id: 'city', name: 'THE CITY', kind: 'graph' },
-  { id: 'lowkey', name: 'LOW KEY', kind: 'graph' },
-  { id: 'testlake', name: 'TEST LAKE', kind: 'graph', hidden: true },
+  { id: 'city', name: 'THE CITY' },
+  { id: 'lowkey', name: 'LOW KEY' },
+  { id: 'testlake', name: 'TEST LAKE', hidden: true },
 ];
 
 /** Where the title screen's choice is kept. */
@@ -37,8 +34,6 @@ export const WORLD_KEY = 'curbside.world';
 
 export const WORLD: WorldId = chosenWorld();
 export const WORLD_ENTRY: WorldEntry = worldEntry(WORLD)!;
-/** Playing a map file on the road graph (Low Key or another) rather than the grid city. */
-export const GRAPH_WORLD = WORLD_ENTRY.kind === 'graph';
 
 /** A shipped world, or a player's map that's kept here; null if neither. */
 export function worldEntry(id: WorldId): WorldEntry | null {
@@ -46,7 +41,7 @@ export function worldEntry(id: WorldId): WorldEntry | null {
   if (shipped) return shipped;
   const mapId = customMapId(id);
   if (!mapId || readCustomMapText(mapId) === null) return null;
-  return { id, name: (customMapName(mapId) ?? mapId).toUpperCase(), kind: 'graph', hidden: true, custom: true };
+  return { id, name: (customMapName(mapId) ?? mapId).toUpperCase(), hidden: true, custom: true };
 }
 
 function valid(v: unknown): v is WorldId {

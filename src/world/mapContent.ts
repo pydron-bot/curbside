@@ -3,8 +3,7 @@
  * activities and story use (the safehouse, the export bay, the tow yard,
  * anyone's spot a job names), payphones, frenzies, hidden packages,
  * checkpoint races, gangs, story arcs and the jobs with their steps. The
- * `content` section of a map file (world/mapFile.ts), and the City's own
- * file (maps/cityContent.json) while the City is still the grid.
+ * `content` section of a map file (world/mapFile.ts).
  *
  * A point is world (x, z) with an optional snap hint (`kerb`, `lane`,
  * `pavement`: world/contentSnap.ts puts it on the roads at load), or `at` a

@@ -1,17 +1,12 @@
 /**
- * Procedural city layout. Pure data (no three.js) so it's testable and the
- * renderer, collision and later AI all read the same description.
+ * A world's city as the systems read it: its buildings, trees, obstacles and
+ * stations (built from its map file by world/islandWorld.ts). Pure data (no
+ * three.js).
  *
- * Layout: a square grid of BLOCK_SIZE blocks. Road centrelines run along the
- * block edges (multiples of BLOCK_SIZE from the origin), so (0,0) is an
- * intersection. Each block is a road band, a sidewalk ring, then a buildable
- * interior that becomes buildings, a park or a plaza.
- *
- * Size (W3-A): the shipped city is the 16 × 16 core. A bigger one (`?city=24`
- * in the URL, CURBSIDE_CITY=24 under Node) adds a ring of blocks round it and
- * leaves the core exactly as it was, block for block: the core is generated
- * first from the same stream, the ring after from its own. Hand-placed spots
- * are written in core blocks (`core()`) so they stay put.
+ * Also the City's street measures: its map file was laid out on a 64 m
+ * lattice (roads along multiples of BLOCK_SIZE, so (0, 0) is a crossing,
+ * 16 m wide with 3 m pavements), and a few looks and lookups still use it
+ * (steam vents, neon on wet roads, building interiors, districts).
  */
 import { type District } from './districts';
 import type { FireStation, SprayShop, Station } from './landmarks';
@@ -21,31 +16,9 @@ export const ROAD_WIDTH = 16;
 /** A street's lane centre from its centreline, m. */
 export const LANE_OFFSET = ROAD_WIDTH / 4;
 export const SIDEWALK = 3;
-/** Today's city, kept in the middle of any bigger one. */
-export const CORE_BLOCKS = 16;
-/** Sizes the city can be built at: the core plus whole 256 m chunks (4 blocks) of ring. */
-export const CITY_SIZES: readonly number[] = [16, 24, 32];
-export const BLOCKS_PER_SIDE = chosenSize();
-/** Ring blocks on each side of the core (0 for the shipped city). */
-export const CORE_OFFSET = (BLOCKS_PER_SIDE - CORE_BLOCKS) / 2;
-/** Block index of core block `b`: hand-placed spots are written in core blocks. */
-export const core = (b: number): number => b + CORE_OFFSET;
-/** Is block (bx, bz) part of the core? */
-export const inCoreBlock = (bx: number, bz: number): boolean =>
-  bx >= CORE_OFFSET && bz >= CORE_OFFSET && bx < CORE_OFFSET + CORE_BLOCKS && bz < CORE_OFFSET + CORE_BLOCKS;
+/** The City's 64 m street lattice is 16 blocks a side (its map file was laid out on it). */
+export const BLOCKS_PER_SIDE = 16;
 
-/** The size asked for: `?city=N` in the page's URL, or CURBSIDE_CITY under Node (tests, tools); else the core. */
-function chosenSize(): number {
-  let asked: string | null | undefined;
-  try {
-    asked = new URLSearchParams(globalThis.location?.search ?? '').get('city');
-  } catch {
-    asked = null;
-  }
-  asked ??= (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.CURBSIDE_CITY;
-  const n = Number(asked);
-  return CITY_SIZES.includes(n) ? n : CORE_BLOCKS;
-}
 /** Half the city's extent; roads at ±HALF_EXTENT are the outer ring road. */
 export const HALF_EXTENT = (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2;
 /** Boundary walls sit just outside the outer ring road. */
@@ -80,7 +53,7 @@ export interface Building extends Rect {
   /** The police station or the hospital (the map file's), and the side its doors face (0 -z, 1 +x, 2 +z, 3 -x). */
   civic?: 'police' | 'hospital';
   front?: number;
-  /** Which faces front a street (a bit per side, as `front`): a map file's (world/cityLots.ts); else the grid's block says. */
+  /** Which faces front a street (a bit per side, as `front`): from the map file (world/cityLots.ts). */
   street?: number;
 }
 
@@ -97,8 +70,6 @@ export interface City {
   trees: Tree[];
   /** Static obstacles for collision: buildings, tree trunks, boundary walls. */
   obstacles: Rect[];
-  /** A map file on the road graph (Low Key): no grid blocks; its stations and shops are stored here, not found on the grid. */
-  graph?: true;
   /** A graph map's police station, which placeStation takes. */
   station?: Station;
   /** A graph map's fire station, which placeFireStation takes. */
