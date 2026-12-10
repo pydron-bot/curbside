@@ -1401,3 +1401,278 @@ Added with the owner's picks (same contracts):
 The water-bomber is code (a shadow and a sound), and hunters are crowd
 looks (orange vests and caps in the people batch).
 
+
+### §17 notes (Northridge's models; branch `blender/northridge`)
+
+Landing in the priority order. New generator `blender/generators/forest.py`
+(in `GENERATORS`, so `npm run assets` builds `forest.glb`);
+`python3 blender/check_assets.py` checks the `NORTHRIDGE` table's budgets and
+requires every root in it (roots join the table as they land).
+
+**Priority 1, the evergreens (2026-12-10): done.**
+
+| root | tris | budget | footprint W × H (m) |
+|---|---|---|---|
+| `fir` | 130 | 160 | 4.5 × 9.5 |
+| `spruce` | 98 | 100 | 2.8 × 8 |
+| `pine` | 138 | 160 | 4.9 × 10 |
+| `fir_young` | 44 | 50 | 2 × 3.5 |
+| `fir_stand` | 468 | 480 | 13 × 6.2–10 |
+| `fir_far` | 22 | 30 | 4.5 × 9.5 |
+| `pine_far` | 22 | 30 | 4.8 × 10 |
+| `stand_far` | 96 | 120 | 13 × 6.2–10 |
+
+Things the code side needs to know:
+
+- **One mesh per root**, so each tree is a single node under its root (the
+  family can merge it straight in).
+- **Leaf colours.** Crowns use `fir_crown` (38, 92, 70), `fir_crown_light`
+  (72, 134, 92), `fir_crown_dark` (22, 60, 50), `spruce_crown` (40, 88, 80),
+  `spruce_crown_light` (80, 136, 112), `pine_crown` (58, 102, 52) and
+  `pine_crown_light` (92, 134, 64): all green-dominant (G > R × 1.1 in sRGB
+  and in linear). Trunks are `bark` (82, 58, 44) and `bark_pine`
+  (158, 92, 54), neither green-dominant.
+- **No undersides.** The tiers and tufts are open below and the trunks are
+  open tubes (no caps), so draw them front-side only from above. From below
+  you'd see through them; the camera never goes there.
+- **Fir from above** is a ten-point star (long and short tips), lighter in
+  the middle where the top two tiers show; the stand's six firs are
+  eight-point stars whose crowns overlap into one mass, ~13 m across.
+  `fir_stand` and `stand_far` share their six trunk spots, so the swap
+  doesn't move anything.
+- **Trunks for the solid circle:** `fir` 0.27 m radius at the foot, `pine`
+  0.28 m, `spruce` 0.13 m; the stand's six trunks are at
+  (0, 0), (3.6, −1.8), (−3.4, −2.4), (−2.6, 3.0), (2.8, 3.2) and (4.8, 0.4)
+  in game X/Z (Blender's Y flips to game −Z). A 0.8 m solid on each is as
+  the brief says.
+- **The pine's crown** is six tufts on three limbs, bare below ~4.6 m; the
+  limbs are bark (they sway with the crown, which is harmless at 0.09 m).
+
+**Priority 2, rocks, logs, stumps and undergrowth (2026-12-10): done.**
+All in forest.glb.
+
+| root | tris | budget | family (per §17.2/17.3) |
+|---|---|---|---|
+| `fern` | 40 | 40 | `street`, drawn only |
+| `salal` | 42 | 50 | `street`, drawn only |
+| `tall_grass` | 24 | 24 | `street`, drawn only |
+| `wildflowers` | 39 | 40 | `street`, drawn only |
+| `log_fallen` | 48 | 80 | `street`, solid |
+| `log_short` | 42 | 50 | `street`, solid |
+| `stump` | 35 | 40 | `street` |
+| `stump_cut` | 28 | 30 | `street` |
+| `boulder_s` | 16 | 24 | `street`, drawn only |
+| `boulder_m` | 36 | 40 | `street`, solid |
+| `boulder_l` | 65 | 80 | `landmarks`, solid |
+| `rock_cluster` | 76 | 100 | `landmarks`, solid |
+| `rock_slab` | 33 | 60 | `landmarks`, drawn only |
+
+- **Logs lie along game Z**, origin at their middle. `log_fallen`'s root wad
+  (2 m across, `root_wad`) stands up at its −Z end (game Z −3.9 to −3.25);
+  the cut end is at +Z 4.0. Solid boxes: `log_fallen` 0.75 × 8 (plus the
+  wad, 2 × 0.6), `log_short` 0.5 × 4. The side touching the ground is left
+  out.
+- **Moss, lichen and the lit granite** are their own materials (`moss`,
+  `lichen`, `granite_light` on faces looking up; `granite` on the sides), so
+  the tops read lighter against the forest floor, as asked. Rocks sit 8% of
+  their height into the ground.
+- **Cut ends** (`log_short`, `log_fallen`'s top end, `stump_cut`) are
+  `wood_end` (pale) with a `wood_ring` band.
+- `wildflowers` are `lupine` (purple) spikes and `paintbrush` (red) heads
+  over a `grass_tuft`; `tall_grass` is `grass_straw` blades over the tuft.
+
+**Priority 3, deer (2026-12-10): done.** `deer`, `deer_stride`,
+`deer_graze` (126 tris each, budget 150) and `buck`, `buck_stride`,
+`buck_graze` (162 each, budget 170), in forest.glb.
+
+- **Contract as the dog's.** One rigid mesh per root, life size: ~1.55 m
+  nose to tail, 1.6 m to the ear tips (the buck's rack to ~1.85 m), origin
+  on the ground between the four feet, nose to game +Z. The stride swings
+  FL + RR forward and FR + RL back, 15° each (30° apart); the feet stay on
+  the ground. `_graze` has the neck down and the muzzle ~0.1 m off the
+  ground, the rack turned with the skull.
+- **Materials.** Coat `paint` (tint it tan, ~(150, 110, 70)); `deer_white`
+  on the rump, belly, throat and the raised tail (fixed); `animal_dark` for
+  the nose and hooves; `antler` (198, 178, 140). **`eye_glow`** is one small
+  face either side of the head, facing out and forward, dark until lit.
+  `check_assets.py` requires `paint` and `eye_glow` on each pose.
+- The ears splay out ~57° so they show from straight above.
+- The generator's `quadruped()` takes a spec (torso rings, legs, neck,
+  head, ears, tail, antlers), so elk, moose and the bear will reuse it.
+
+**Priority 4, the junkyard (2026-12-10): done.** In forest.glb.
+
+| root | tris | budget | family |
+|---|---|---|---|
+| `car_stack` | 70 | 120 | `landmarks` |
+| `car_wreck` | 88 | 150 | `landmarks` |
+| `car_crusher` | 106 | 200 | `landmarks` |
+| `scrap_pile` | 106 | 120 | `landmarks` |
+| `chainlink_fence` | 20 | 30 | `street` |
+| `yard_gate` | 112 | 120 | `street` |
+
+- **`car_stack`**: three 0.62 m slabs (faded blue, red, cream), each with
+  its `window_dark` band and a `rust` patch on top, turned a few degrees
+  off each other; a crumpled green roof on top. 2.2 m tall.
+- **`car_wreck`**: body `paint` (tint it a faded colour), no doors, no
+  bonnet, no tyres: bare hexagonal `steel` rims, the engine bay and cabin
+  open (a rusty block, one seat). Nose at game +Z. Its solid box is the
+  body, 1.8 × 4.5.
+- **`car_crusher`**: bed along X with the lid hinged on the back wall
+  (game −Z side) and raised 65° on two rams, a `hazard` stripe on the bed's
+  front lip, the control cab and tank at +X.
+- **`chainlink_fence`**: one post, at −X only, so sections laid end to end
+  every 4 m share posts (put one extra post at the last +X end, or end on a
+  `yard_gate`). The mesh panel is `chainlink`, both sides; two
+  `steel_light` barbed strands over the top, on the outside (game +Z).
+- **`yard_gate`**: posts at X ±4, two chainlink leaves, and SALVAGE in
+  `sign_letter` strokes on a `sign_wood` board across the top, leant back
+  30° so it reads from above as well as from the angled view.
+- **Stroke lettering** is now a helper in forest.py (`word()`, a small
+  stroke font), ready for NORTHRIDGE, WELCOME TO NORTHRIDGE and CHAINSAW
+  ART.
+
+**Priority 5, kerbside (2026-12-10): done.** In forest.glb, all `street`.
+
+| root | tris | budget |
+|---|---|---|
+| `delineator` | 12 | 12 |
+| `split_rail_fence` | 22 | 30 |
+| `guard_rail` | 32 | 40 |
+| `mailbox_rural` | 36 | 40 |
+| `mailbox_row` | 94 | 100 |
+| `deer_sign` | 30 | 40 |
+| `wood_sign` | 36 | 40 |
+| `log_pile` | 46 | 50 |
+| `bear_bin` | 28 | 40 |
+| `picnic_table` | 38 | 40 |
+| `tent` | 24 | 40 |
+| `campfire` | 37 | 40 |
+| `outhouse` | 28 | 40 |
+| `chainsaw_bear` | 71 | 80 |
+
+- **Fences and rails tile along X** with a post at one end only, like
+  `chainlink_fence`: `split_rail_fence` every 3 m (post at −X),
+  `guard_rail` every 4 m (posts at X −1.9 and +0.1, the galvanised beam on
+  the road side). Put one extra post at a run's +X end.
+- **Paint:** `mailbox_rural` and `mailbox_row` boxes (tint each box, or the
+  row as one), the `tent`'s fly. The mailbox flags are `flag_red`, up.
+- **Lit:** `campfire` has `fire_glow` embers and a small flame cone (the
+  code's flicker); `check_assets.py` requires it. `delineator`'s reflector
+  is `hazard`.
+- **Signs:** `deer_sign`'s board is leant back 55° on a 1.75 m post (a
+  leaping deer in `sign_black` strokes); `wood_sign`'s board is leant back
+  40°, with two pale `sign_letter` bands standing in for the routed text
+  (the budget doesn't allow real lettering).
+- `log_pile`'s road face (+Z) is a wall of pale log ends; `outhouse` has its
+  door and a crescent moon at +Z under a rusty tin roof.
+
+**Priority 6, the mountains' foot (2026-12-10): done.** In forest.glb, all
+`landmarks`.
+
+| root | tris | budget | size W × D × H (m) |
+|---|---|---|---|
+| `cliff_face` | 182 | 300 | 22 × 6 × 6–7.4 |
+| `cliff_face_b` | 168 | 300 | 22 × 6 × 4–5.4 |
+| `talus` | 124 | 160 | 9.6 × 7.6 × 1.5 |
+| `crag` | 104 | 160 | 6 × 6 × 12 |
+
+- **Cliffs** run along X with the face toward the valley (game +Z) and the
+  foot at game Z +3 (0.3 m sunk). The face leans back as it rises. A
+  `moss` ledge runs along a third of the way up (both cliffs), and the top
+  runs back 3 m to game Z −3 over a broken skyline. Back, bottom and ends
+  are open. X runs −11…+11, so cliffs placed 18 m apart overlap by about
+  4 m, as asked. The solid wall is the code's (along the ring's foot).
+- **`talus`**: the fan's wide end is at game −Z (the cliff's foot), with
+  the big boulders there, smaller toward +Z; a low `scree` apron under them
+  (at most 0.35 m), open below. Eight boulders, separate meshes under the
+  root.
+- **`crag`**: an octagonal spire narrowing in steps (lit ledges at 2.5 m,
+  6 m and 9.5 m), its top at 12 m.
+- Up-facing rock is `granite_light` (or `moss`), the rest `granite`, with a
+  few `lichen` faces.
+
+**Priority 7, town, mill and farm pieces (2026-12-10): done.** In
+forest.glb, `landmarks` except `hay_bale` (`street`).
+
+| root | tris | budget |
+|---|---|---|
+| `gas_canopy` | 52 | 160 |
+| `gas_pump` | 34 | 40 |
+| `church_steeple` | 68 | 160 |
+| `water_tower` | 208 | 240 |
+| `welcome_sign` | 194 | 200 |
+| `sawmill` | 188 | 400 |
+| `wigwam_burner` | 118 | 160 |
+| `log_deck` | 154 | 160 |
+| `lumber_stack` | 22 | 40 |
+| `barn` | 70 | 300 |
+| `silo` | 74 | 120 |
+| `hay_bale` | 26 | 40 |
+
+- **Lit and named surfaces** (`check_assets.py` requires the first three):
+  `gas_canopy` has a `stripe_gas` fascia (green; any `stripe_*` is
+  self-lit signage) and a `lamp_glow` underside at 4.4 m; `wigwam_burner`
+  has a `fire_glow` band from 0.8 to 1.8 m all round; `sawmill`'s roof is
+  `booth_roof` (rusty here), both sides, so it can be cut while you're
+  inside. `gas_pump` has a `screen` at +Z. `water_tower`'s letters and the
+  welcome sign's are `sign_letter`.
+- **`gas_canopy`**: posts at X ±4.5, Z ±2 (0.4 m square), roof 14 × 8 from
+  4.4 to 5 m. Pumps go between the posts.
+- **`church_steeple`**: a 4 m square tower; its back face (game −Z) is at
+  −2, to stand against the church lot's front.
+- **`water_tower`**: tank 6.6 m across from 9 to 13 m, roof to 15.6 m,
+  NORTHRIDGE round the front (game +Z) in 1 m strokes; legs splay to X/Z
+  ±3.4 at the ground.
+- **`welcome_sign`**: WELCOME TO over NORTHRIDGE on a board leant back
+  40°, two fieldstone piers (solid, 0.7 m square at X ±2.7).
+- **`sawmill`**: ridge along X at 8 m, eaves at 5.7, open sides; posts at
+  X −14.5…+14.5 every 7.25 m, Z ±6.8. The saw line runs along X down the
+  middle (a carriage table, the yellow head rig with a blade, a log); the
+  conveyor rises out past the −X end to X −20.
+- **`barn`**: gambrel 12 wide (X) by 18 deep, the ridge at 9 m along game Z;
+  white-framed X-braced double doors (6 × 3.8 m) and a hay-loft door on the
+  +Z gable.
+- **`log_deck`**: 11 logs (5 + 4 + 2) along X, pale `wood_end` at both
+  ends; `hay_bale` lies along X with darker `hay_end` faces.
+
+**Priority 8, the other animals and the crow (2026-12-10): done.**
+In forest.glb (`things`), and the new crow.glb (new generator
+`blender/generators/crow.py`, in `GENERATORS`).
+
+| roots | tris each | budget |
+|---|---|---|
+| `elk`, `elk_stride`, `elk_graze` | 174 | 180 |
+| `moose`, `moose_stride` | 150 | 200 |
+| `bear`, `bear_stride`, `bear_up` | 126 | 180 |
+| `raccoon`, `raccoon_stride` | 78 | 80 |
+| `rabbit`, `rabbit_hop` | 48 | 50 |
+| `owl`, `owl_fly` | 50, 58 | 60 |
+| `crow` (crow.glb) | 42 | 50 |
+
+- **Same contract as the deer**: one rigid mesh per root, coat `paint`
+  (tints: elk ~(150, 110, 70), moose ~(50, 36, 28), bear ~(28, 24, 22),
+  raccoon ~(130, 128, 124), rabbit ~(130, 112, 92), owl ~(120, 90, 60)),
+  `eye_glow` either side of the head, `animal_dark` nose and hooves.
+  `check_assets.py` requires `paint` and `eye_glow` on every pose.
+- **Fixed colours** (not tinted): `elk_mane` (the elk's dark neck and chest)
+  and `elk_rump` (pale rump and tail); `bear_muzzle` (tan); `raccoon_mask`,
+  `raccoon_dark` (legs and the tail's dark ring); `owl_pale` (the owl's
+  front); `antler` (the elk's rack, the moose's palms).
+- **Sizes**: elk 2.4 m long, 2.85 m to the rack; moose 2.9 m, the hump at
+  2.1 m and the palms to ~2.6 m, with a bell under the chin; bear 1.75 m
+  long, 1.1 m at the shoulder; raccoon 0.75 m with its tail up; rabbit 0.45 m.
+- **`bear_up`**: everything forward of the hind hips swung up 72° about
+  them, so the head is at ~2 m and the forepaws reach forward. The origin is
+  still between the hind feet.
+- **`rabbit_hop`**: front legs reaching forward, hind legs pushed back, the
+  body lifted 8 cm (it's mid-air; keep it on the ground's height and the
+  legs won't touch).
+- **`owl`**: perched, its origin at its feet, 0.55 m to the ear tufts.
+  **`owl_fly`**: the body leant into level flight and the wings spread
+  1.1 m flat, both sides shown. Its eyes are the shared `eye_glow` (the
+  owl's yellow is the code's lit colour to pick).
+- **crow.glb**: the pigeon's contract. Armature `crow`, bones `wing.L` /
+  `wing.R` with one wing each, folded at rest, and a `Flap` clip of 0.25 s.
+  Glossy blue-black, a heavy beak, 0.57 m beak to tail. `check_assets.py`
+  checks both birds for `Flap` (0.25 s) and the two wing bones now.
