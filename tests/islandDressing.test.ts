@@ -1,4 +1,5 @@
-import { lowKeyIsland } from '../src/world/shippedMaps';
+import { lowKeyIsland, lowKeyMap } from '../src/world/shippedMaps';
+import { islandFromMap } from '../src/world/mapIsland';
 import { describe, expect, it } from 'vitest';
 import { GraphSignals } from '../src/world/graphSignals';
 import { bakeIslandField } from '../src/world/islandField';
@@ -66,18 +67,27 @@ describe("Low Key's set dressing (the §16 models)", () => {
     expect(of('flag_string').length).toBeGreaterThan(0);
   });
 
-  it("closes the east causeway's end with a row of barriers right across the road, solid (the west one, to the City, runs on)", () => {
-    expect(island.roadEnds).toHaveLength(1);
-    for (const end of island.roadEnds) {
-      const row = d.landmarks.filter((p) => p.kind === 'road_barrier_long' && Math.hypot(p.x - end.x, p.z - end.z) < end.width);
+  it('runs both causeways on (to the City and to Northridge): no barrier at either end', () => {
+    expect(island.roadEnds).toHaveLength(0);
+  });
+
+  it("closes a causeway whose link goes nowhere with a row of barriers right across the road, solid", () => {
+    // Low Key with the east causeway's link dropped: a barrier dead end, as before Northridge.
+    const map = lowKeyMap();
+    const closed = islandFromMap({ ...map, roads: { ...map.roads, nodes: map.roads.nodes.map((n) => (n.id === 'n11' ? { ...n, link: undefined } : n)) } });
+    const w = islandWater(closed, bakeIslandField(closed.shapes, closed.bounds));
+    const dc = dressIsland(closed, w);
+    expect(closed.roadEnds).toHaveLength(1);
+    for (const end of closed.roadEnds) {
+      const row = dc.landmarks.filter((p) => p.kind === 'road_barrier_long' && Math.hypot(p.x - end.x, p.z - end.z) < end.width);
       // Spanning the road and a little past either edge.
       expect(row.length * 4).toBeGreaterThanOrEqual(end.width + 2);
       // A car on the road's middle, at the line, hits the barrier's solid.
-      expect(island.obstacles.some((o) => o.obb && Math.hypot(o.obb.cx - end.x, o.obb.cz - end.z) < 0.01 && o.obb.hx >= end.width / 2)).toBe(true);
+      expect(closed.obstacles.some((o) => o.obb && Math.hypot(o.obb.cx - end.x, o.obb.cz - end.z) < 0.01 && o.obb.hx >= end.width / 2)).toBe(true);
       // Flashing barrels in front, on the road (not in the water).
-      const barrels = of('traffic_barrel').filter((p) => Math.hypot(p.x - end.x, p.z - end.z) < end.width);
+      const barrels = dc.props.filter((p) => p.kind === 'traffic_barrel' && Math.hypot(p.x - end.x, p.z - end.z) < end.width);
       expect(barrels.length).toBe(5);
-      for (const b of barrels) expect(water.wet(b.x, b.z)).toBe(false);
+      for (const b of barrels) expect(w.wet(b.x, b.z)).toBe(false);
     }
   });
 

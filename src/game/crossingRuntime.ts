@@ -184,7 +184,7 @@ export class Crossing {
       const free = d.progress.freeRoam && !d.progress.busy;
       if (!free && s.d < BUSY_NOTICE_AT && !this.told) {
         this.told = true;
-        d.notice(`THE BRIDGE TO ${d.name(road.to)} CAN WAIT · FINISH THIS FIRST`);
+        d.notice(`THE ${road.bridge ? 'BRIDGE' : 'ROAD'} TO ${d.name(road.to)} CAN WAIT · FINISH THIS FIRST`);
       }
       if (s.d <= CROSS_AT && this.phase === 'roam') {
         if (free) this.cross(road, s);

@@ -107,7 +107,7 @@ export const TALK_LINES: TalkBank = {
     { text: 'The gulls run this place. We just rent from them.' },
     { text: 'Sunset at Sunset Beach is the best thing here. Free, too.' },
     { text: 'Roosters crow all day here. Nobody knows why. Don\'t ask.' },
-    { text: 'The east bridge will be fixed any day now. Said every day.' },
+    { text: 'The east bridge is open again. It runs up into the mountains, to Northridge. Bring a jumper.' },
     { text: 'Sunrise out by the marina is worth getting up for. Barely.' },
     { text: 'Old-timers say the lighthouse hides pirate treasure. It doesn\'t.' },
     { text: 'There\'s only one road, so everyone knows your car. Behave.' },

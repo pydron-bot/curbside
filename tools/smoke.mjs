@@ -18,7 +18,8 @@
  * menu and from the title: no HUD, under the budget at the widest zoom, and
  * back out to the paused run or the title. On desktop, the map editor:
  * open on the City's file, EXPORT, close, and the crossing: over the bridge
- * to Low Key in a car and back on foot. The best-moment picture: a
+ * to Low Key in a car and back on foot, then NORTHRIDGE from the title and
+ * its pass to Low Key and back (offline too, in the PWA check). The best-moment picture: a
  * stamp, then WASTED shows its photo and caption clear of WASTED and the
  * controls, and SHARE hands the (mocked) share sheet a JPEG. Catches the wiring crashes
  * `npm test` can't.
@@ -566,15 +567,15 @@ async function mapEditorCheck(page, label) {
  * reloads into Low Key with the same car and 2 stars, in play (no title);
  * then back again on foot. Reloads the page: the last check of a profile.
  */
-async function crossingCheck(page, label) {
-  /** Put the player near the linked road's end, heading out (in a car, or on foot), and let the frames run. */
-  const setOff = (car) =>
-    page.evaluate((car) => {
+/** Put the player near the end of the road linked to `toward` (the first, if left out), heading out (in a car, or on foot), and let the frames run. */
+const setOff = (page, car, toward) =>
+  page.evaluate(
+    ({ car, toward }) => {
       const u = window.__ub;
       if (u.observe?.active) u.observe.exit();
       if (u.paused) u.setPaused(false);
       u.startGame();
-      const r = u.crossing.d.roads[0];
+      const r = u.crossing.d.roads.find((q) => q.to === toward) ?? u.crossing.d.roads[0];
       let k = 0;
       // In a car rolling in from 33 m; on foot (they stop without input) already inside the 30 m it takes.
       while (r.ds[k] < (car ? 33 : 26)) k++;
@@ -594,31 +595,66 @@ async function crossingCheck(page, label) {
         u.player.ped.vz = Math.cos(h) * 4;
       }
       return r.to;
-    }, car);
-  const arrived = async (to) => {
-    await page.waitForFunction((to) => window.__ub?.crossing?.d.world === to && window.__ub.progress.frozen === false, to, { timeout: 180000 });
-    return page.evaluate(() => {
-      const u = window.__ub;
-      const v = u.player.driving;
-      return { world: u.crossing.d.world, title: u.frontDoor.inTitle, car: v ? v.archetype : null, health: v ? v.damage.health / v.damage.maxHealth : null, stars: u.heat.wanted.level };
-    });
-  };
+    },
+    { car, toward },
+  );
+
+/** Wait for the page to come up in `to` after a crossing, in play; what came across. */
+async function arrived(page, to) {
+  await page.waitForFunction((to) => window.__ub?.crossing?.d.world === to && window.__ub.progress.frozen === false, to, { timeout: 180000 });
+  return page.evaluate(() => {
+    const u = window.__ub;
+    const v = u.player.driving;
+    return { world: u.crossing.d.world, title: u.frontDoor.inTitle, car: v ? v.archetype : null, health: v ? v.damage.health / v.damage.maxHealth : null, stars: u.heat.wanted.level };
+  });
+}
+
+async function crossingCheck(page, label) {
   // Waiting for the reload before setting off: on foot it can come before setOff returns.
   let nav = page.waitForNavigation({ timeout: 120000 });
-  let to = await setOff(true);
+  let to = await setOff(page, true);
   await nav;
-  let a = await arrived(to);
+  let a = await arrived(page, to);
   check(a.world === 'lowkey' && !a.title && a.car === 'van' && Math.abs(a.health - 0.5) < 0.05 && a.stars === 2, `${label}: over the bridge to Low Key in the same car, a star down (${JSON.stringify(a)})`);
   await page.screenshot({ path: path.join(opt.out, `${label}-crossed.png`), timeout: 120000 });
   nav = page.waitForNavigation({ timeout: 120000 });
-  to = await setOff(false);
+  to = await setOff(page, false);
   await nav;
-  a = await arrived(to);
+  a = await arrived(page, to);
   check(a.world === 'city' && !a.title && a.car === null, `${label}: and back to the City on foot (${JSON.stringify(a)})`);
 }
 
 /**
- * Northridge (docs/systems/northridge.md), the hidden third map: it boots
+ * Northridge from the title, and the road between it and Low Key: NORTHRIDGE
+ * on the City's title reloads into it; a car out through the south pass
+ * (wanted at 3 stars) comes out on Low Key's east causeway with 2; back on
+ * foot into Northridge. Reloads the page: the last check of a profile.
+ */
+async function ridgeCrossingCheck(page, label) {
+  await page.goto(URL);
+  await page.waitForFunction(() => window.__ub?.frontDoor?.inTitle, null, { timeout: 120000 });
+  let nav = page.waitForNavigation({ timeout: 120000 });
+  await page.locator('.title-world', { hasText: 'NORTHRIDGE' }).click();
+  await nav;
+  await page.waitForFunction(() => window.__ub?.startGame && window.__ub.look.props.loaded && window.__ub.crossing?.d.world === 'northridge', null, { timeout: 180000 });
+  const titled = await page.evaluate(() => ({ title: window.__ub.frontDoor.inTitle, roads: window.__ub.crossing.d.roads.map((r) => r.to) }));
+  check(titled.title && titled.roads.join() === 'lowkey', `${label}: NORTHRIDGE on the title loads it, at its title, its pass linked to Low Key (${JSON.stringify(titled)})`);
+  nav = page.waitForNavigation({ timeout: 120000 });
+  let to = await setOff(page, true, 'lowkey');
+  await nav;
+  let a = await arrived(page, to);
+  check(a.world === 'lowkey' && !a.title && a.car === 'van' && Math.abs(a.health - 0.5) < 0.05 && a.stars === 2, `${label}: down the pass to Low Key's east causeway in the same car, a star down (${JSON.stringify(a)})`);
+  await page.screenshot({ path: path.join(opt.out, `${label}-to-lowkey.png`), timeout: 120000 });
+  nav = page.waitForNavigation({ timeout: 120000 });
+  to = await setOff(page, false, 'northridge');
+  await nav;
+  a = await arrived(page, to);
+  check(a.world === 'northridge' && !a.title && a.car === null, `${label}: and up the causeway to Northridge on foot (${JSON.stringify(a)})`);
+  await page.screenshot({ path: path.join(opt.out, `${label}-to-northridge.png`), timeout: 120000 });
+}
+
+/**
+ * Northridge (docs/systems/northridge.md), the third map: it boots
  * from ?world=northridge, and a drive down a gravel road through the dense
  * forest draws under the budget with no tree dropped for want of room.
  * Reloads the page: the last check of a profile.
@@ -837,7 +873,8 @@ try {
       if (label.startsWith('desktop')) await mapEditorCheck(page, label);
       await momentCheck(page, label);
       if (label.startsWith('desktop')) await crossingCheck(page, label);
-      // The phone with Test tools: the hidden third map too (a page of its own: last).
+      if (label.startsWith('desktop')) await ridgeCrossingCheck(page, label);
+      // The phone with Test tools: the third map too (a page of its own: last).
       if (saved?.testTools) await northridgeCheck(page, label);
     } catch (e) {
       check(false, `${label}: ${e.message.split('\n')[0]}`);
@@ -886,8 +923,9 @@ async function pwaCheck() {
   await ctx.setOffline(true);
   try {
     await play(page, 'pwa-offline', false);
-    // Both worlds offline: over the bridge to Low Key and back.
+    // Every world offline: over the bridge to Low Key and back, then Northridge from the title, to Low Key and back.
     await crossingCheck(page, 'pwa-offline');
+    await ridgeCrossingCheck(page, 'pwa-offline');
   } catch (e) {
     check(false, `pwa-offline: ${e.message.split('\n')[0]}`);
   }

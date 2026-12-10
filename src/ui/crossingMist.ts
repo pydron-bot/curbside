@@ -13,9 +13,12 @@
 import './crossingMist.css';
 
 const ID = 'crossing-mist';
-/** Day and night mist (sRGB), mixed by the night level. */
-const DAY = [214, 224, 230] as const;
-const NIGHT = [44, 54, 70] as const;
+/** Day and night mist (sRGB), mixed by the night level: the sea's, and a mountain fog's (greener, Northridge's side). */
+const FOG = {
+  sea: { day: [214, 224, 230], night: [44, 54, 70] },
+  mountain: { day: [206, 216, 210], night: [40, 52, 54] },
+} as const;
+export type MistKind = keyof typeof FOG;
 
 export class CrossingMist {
   private readonly el: HTMLElement;
@@ -24,7 +27,10 @@ export class CrossingMist {
   private level = -1;
   private tint = -1;
 
-  constructor(parent: HTMLElement) {
+  constructor(
+    parent: HTMLElement,
+    private readonly kind: MistKind = 'sea',
+  ) {
     let el = document.getElementById(ID);
     if (!el) {
       el = document.createElement('div');
@@ -61,7 +67,8 @@ export class CrossingMist {
     const n = Math.round(Math.max(0, Math.min(1, night)) * 20) / 20;
     if (n === this.tint) return;
     this.tint = n;
-    const c = DAY.map((d, i) => Math.round(d + (NIGHT[i] - d) * n));
+    const { day, night: dark } = FOG[this.kind];
+    const c = day.map((d, i) => Math.round(d + (dark[i] - d) * n));
     this.el.style.setProperty('--mist-rgb', c.join(' '));
     this.el.classList.toggle('night', n > 0.5);
   }

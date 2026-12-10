@@ -2190,7 +2190,7 @@ const crossing = new Crossing({
   weather: fx.weather,
   night: () => worldUniforms.uNight.value,
   progress,
-  mist: new CrossingMist(document.body),
+  mist: new CrossingMist(document.body, ridgeWays ? 'mountain' : 'sea'),
   playing: () => !attract.active && !paused && !(observe?.active ?? false),
   swimming: () => playerSwimming(),
   view: () => rig.visibleGround(crossingView),

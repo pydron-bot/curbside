@@ -219,7 +219,8 @@ def valley_room(x, z):
 
 
 # --- Route 9: the spine, south to north ---
-node("pass-end", -40, 978, barrier=True)
+# Low Key's east causeway comes in here (the crossing, docs/systems/crossing.md).
+node("pass-end", -40, 978, barrier=True, link="lowkey")
 node("pass-mouth", 70, 790)
 node("r9-a", 38, 672)
 node("r9-b", -18, 540)
@@ -1167,6 +1168,17 @@ jobs = [
                {"kind": "loseHeat", "text": "LOSE THE HEAT"}]},
 ]
 
+
+# The crossing's road (game/crossing.ts) is the one edge into its linked end: the pass road and the stretch below
+# it are written as one, from the last junction out, long enough for the mist and the run-on (the cut 250 m in from
+# the end, the mist from 140 m before that). Laid out as two above, so nothing else moves.
+_mouth = next(n for n in nodes if n["id"] == "pass-mouth")
+_low = next(e for e in edges if e["id"] == "r9-0")
+_pass = next(e for e in edges if e["id"] == "r9-pass")
+_pass["a"] = "r9-a"
+_pass["via"] = _low["via"] + [[_mouth["x"], _mouth["z"]]] + _pass["via"]
+nodes.remove(_mouth)
+edges.remove(_low)
 
 m = {
     "format": "curbside-map", "version": 1, "id": "northridge", "name": "Northridge", "author": "Curbside", "seed": 4711,

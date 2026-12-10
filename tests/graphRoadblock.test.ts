@@ -44,7 +44,8 @@ describe('roadblocks on Low Key', () => {
       const g = graphFromMap(map);
       const linked = (e: number) => g.nodes[g.edges[e].a].linked || g.nodes[g.edges[e].b].linked;
       const bridges = g.edges.map((_, e) => e).filter(linked);
-      expect(bridges.length).toBe(1);
+      // Low Key's two causeways (to the City, to Northridge), the City's one bridge.
+      expect(bridges.length).toBe(map.id === 'lowkey' ? 2 : 1);
       const p = { x: 0, z: 0, tx: 0, tz: 1 };
       const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
       let tried = 0;

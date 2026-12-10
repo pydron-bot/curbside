@@ -68,11 +68,11 @@ export const BARK_LINES: BarkBank = {
   ],
 
   smalltalk: [
-    // Bridges (the city's is open again; the east one's still out)
-    { text: 'East bridge still out. Never thought I\'d say "good riddance" to cars.', role: 'local' },
+    // Bridges (the city's is open again; the east one goes up into the mountains now, to Northridge)
+    { text: 'East bridge is open. Now the mountain folk come down for the beach.', role: 'local' },
     { text: 'Missed my flight. Have you SEEN the fog on that bridge?', role: 'tourist' },
-    { text: 'Do you know when the east bridge reopens? Anyone? Anyone?', role: 'tourist', temper: 'nervous' },
-    { text: 'East bridge repairs? Give it a month. Or a hurricane.', role: 'local', temper: 'grumpy' },
+    { text: 'The east bridge goes to the mountains? In these shoes?', role: 'tourist', temper: 'nervous' },
+    { text: 'East bridge reopened. Now it\'s logging trucks at breakfast.', role: 'local', temper: 'grumpy' },
     { text: 'Stuck on an island. Could be worse. Could be Ohio.', temper: 'laidback' },
     { text: 'The city drives over since the bridge reopened. Fast gossip.' },
     // Weather

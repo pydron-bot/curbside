@@ -39,7 +39,7 @@ export const HANDOFF_VERSION = 1;
 export interface CrossingGraph {
   /** `linked`: the world it goes to is in this build (mapIsland.ts graphFromMap); left out, taken as linked. */
   nodes: ReadonlyArray<{ x: number; z: number; edges: readonly number[]; linked?: boolean }>;
-  edges: ReadonlyArray<{ a: number; b: number; width: number; xs: ArrayLike<number>; zs: ArrayLike<number>; cum: ArrayLike<number>; length: number }>;
+  edges: ReadonlyArray<{ a: number; b: number; width: number; xs: ArrayLike<number>; zs: ArrayLike<number>; cum: ArrayLike<number>; length: number; kind?: string }>;
 }
 
 /** How far a linked road of `length` m runs on past its cut: LINK_RUN_ON, less on a road too short for that and the mist. */
@@ -56,6 +56,8 @@ export interface CrossingRoad {
   edge: number;
   /** Kerb to kerb, m. */
   width: number;
+  /** Over the water (a causeway) or a road through a pass (Northridge's), for the words: THE BRIDGE / THE ROAD TO... */
+  bridge: boolean;
   /** How far it runs on past the cut to its end, m. */
   runOn: number;
   /** Centreline points from the end inward, and each one's distance from the cut, m (negative past it, out on the run-on). */
@@ -86,7 +88,7 @@ export function crossingRoads(map: Pick<MapFile, 'id' | 'roads'>, graph: Crossin
       zs[k] = E.zs[j];
       ds[k] = (atA ? E.cum[j] : E.length - E.cum[j]) - runOn;
     }
-    out.push({ to: n.link, node: i, edge, width: E.width, runOn, xs, zs, ds });
+    out.push({ to: n.link, node: i, edge, width: E.width, bridge: E.kind === undefined || E.kind === 'causeway', runOn, xs, zs, ds });
   });
   return out;
 }

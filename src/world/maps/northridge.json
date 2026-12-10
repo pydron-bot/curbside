@@ -69,8 +69,7 @@
   ],
   "roads": {
     "nodes": [
-      {"id":"pass-end","x":-40,"z":978,"barrier":true},
-      {"id":"pass-mouth","x":70,"z":790},
+      {"id":"pass-end","x":-40,"z":978,"barrier":true,"link":"lowkey"},
       {"id":"r9-a","x":38,"z":672},
       {"id":"r9-b","x":-18,"z":540},
       {"id":"r9-c","x":-8,"z":405},
@@ -246,8 +245,7 @@
       {"id":"g132","x":686.14,"z":19.71}
     ],
     "edges": [
-      {"id":"r9-pass","a":"pass-mouth","b":"pass-end","style":"highway","width":14,"lanes":[1,1],"major":true,"speed":22,"via":[[108,858],[48,918],[-48,952]]},
-      {"id":"r9-0","a":"r9-a","b":"pass-mouth","style":"highway","width":14,"lanes":[1,1],"major":true,"speed":22,"via":[[62,735]]},
+      {"id":"r9-pass","a":"r9-a","b":"pass-end","style":"highway","width":14,"lanes":[1,1],"major":true,"speed":22,"via":[[62,735],[70,790],[108,858],[48,918],[-48,952]]},
       {"id":"r9-1","a":"r9-b","b":"r9-a","style":"highway","width":14,"lanes":[1,1],"major":true,"speed":22,"via":[[6,610]]},
       {"id":"r9-2","a":"r9-c","b":"r9-b","style":"highway","width":14,"lanes":[1,1],"major":true,"speed":22,"via":[[-22,470]]},
       {"id":"r9-3","a":"r9-d","b":"r9-c","style":"highway","width":14,"lanes":[1,1],"major":true,"speed":22,"via":[[12,350]]},

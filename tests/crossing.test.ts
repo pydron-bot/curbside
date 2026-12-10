@@ -22,7 +22,7 @@ import {
 } from '../src/game/crossing';
 import { graphFromMap, islandFromMap } from '../src/world/mapIsland';
 import { parseMapFile, serializeMapFile } from '../src/world/mapFile';
-import { cityMap, lowKeyMap } from '../src/world/shippedMaps';
+import { cityMap, lowKeyMap, shippedMap } from '../src/world/shippedMaps';
 
 /**
  * The farthest the camera sees along a bridge, m: the angled view at 852×340
@@ -38,7 +38,7 @@ describe('the crossing roads', () => {
   const city = roadsOf(cityMap());
 
   it('link Low Key\'s west causeway and the City\'s east bridge, both ways', () => {
-    expect(lk.map((r) => r.to)).toEqual(['city']);
+    expect(lk.map((r) => r.to)).toEqual(['city', 'northridge']);
     expect(city.map((r) => r.to)).toEqual(['lowkey']);
     // The far ends are the dead ends, the same width (one road with a cut), each running on past its cut.
     expect(lk[0].width).toBe(city[0].width);
@@ -72,13 +72,13 @@ describe('the crossing roads', () => {
     expect(end.d).toBeCloseTo(-LINK_RUN_ON, 0);
   });
 
-  it('draw no barrier at a linked end (the island\'s east causeway keeps its own), and the bounds stop at the cut', () => {
+  it('draw no barrier at a linked end, and the bounds stop at the cut', () => {
     const map = lowKeyMap();
     const island = islandFromMap(map);
     const node = (id: string) => map.roads.nodes.find((n) => n.id === id)!;
     const near = (n: { x: number; z: number }) => island.roadEnds.some((e) => Math.hypot(e.x - n.x, e.z - n.z) < 5);
     expect(near(node('n10'))).toBe(false);
-    expect(near(node('n11'))).toBe(true);
+    expect(near(node('n11'))).toBe(false);
     const cut = pointIn(lk[0], 0, 0);
     expect(island.bounds.minX).toBeCloseTo(cut.x - 60, 0);
     const cm = cityMap();
@@ -222,5 +222,33 @@ describe('the hand-off', () => {
     expect(takeHandoff({ session: blocked, local })).toBe(JSON.stringify(h));
     expect(takeHandoff({ session: blocked, local })).toBeNull();
     expect(storeHandoff(h, { session: blocked, local: null })).toBe(false);
+  });
+});
+
+describe('the road from Low Key to Northridge', () => {
+  const lk = roadsOf(lowKeyMap()).find((r) => r.to === 'northridge')!;
+  const nr = roadsOf(shippedMap('northridge')!);
+
+  it('links the east causeway and the south pass both ways, each running on its full run-on', () => {
+    expect(lk).toBeDefined();
+    expect(nr.map((r) => r.to)).toEqual(['lowkey']);
+    for (const r of [lk, nr[0]]) {
+      expect(r.runOn).toBe(LINK_RUN_ON);
+      expect(r.ds[r.ds.length - 1]).toBeGreaterThan(MIST_FROM);
+    }
+    // A causeway over the sea on the island's side, a road through a pass on the mountains'.
+    expect(lk.bridge).toBe(true);
+    expect(nr[0].bridge).toBe(false);
+    // The east causeway's cut is where its bridge was out before (0.69.0), so the mist starts where the barrier stood.
+    const cut = pointIn(lk, 0, 0);
+    expect(Math.hypot(cut.x - 791.24, cut.z + 379.29)).toBeLessThan(1);
+  });
+
+  it('draws no barrier at either end; the north road stays closed (a link to a map this build lacks)', () => {
+    const map = shippedMap('northridge')!;
+    const island = islandFromMap(map);
+    const end = map.roads.nodes.find((n) => n.id === 'pass-end')!;
+    expect(island.roadEnds.some((e) => Math.hypot(e.x - end.x, e.z - end.z) < 5)).toBe(false);
+    expect(nr.some((r) => r.to === 'northpass')).toBe(false);
   });
 });
