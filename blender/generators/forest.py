@@ -90,6 +90,22 @@ def mats():
         "carved_wood": material("carved_wood", (172, 122, 78), 0.9),
         "fire_glow": material("fire_glow", (255, 140, 40), 0.5),
         "scree": material("scree", (140, 136, 128), 0.95),
+        # Town, mill and farm.
+        "stripe_gas": material("stripe_gas", (40, 132, 72), 0.4),
+        "canopy_white": material("canopy_white", (236, 236, 230), 0.6),
+        "lamp_glow": material("lamp_glow", (255, 236, 180), 0.3),
+        "pump_red": material("pump_red", (196, 44, 40), 0.5),
+        "screen": material("screen", (89, 198, 255), 0.2),
+        "tin_dark": material("tin_dark", (54, 78, 66), 0.6),
+        "tank_steel": material("tank_steel", (168, 174, 178), 0.4),
+        "fieldstone": material("fieldstone", (128, 118, 104), 0.95),
+        "booth_roof": material("booth_roof", (134, 82, 52), 0.7),
+        "mesh_cap": material("mesh_cap", (70, 66, 62), 0.8),
+        "lumber": material("lumber", (226, 200, 140), 0.85),
+        "barn_red": material("barn_red", (156, 40, 34), 0.8),
+        "barn_red_dark": material("barn_red_dark", (112, 30, 28), 0.8),
+        "hay": material("hay", (214, 182, 104), 0.95),
+        "hay_end": material("hay_end", (190, 156, 84), 0.95),
     }
 
 
@@ -1315,6 +1331,267 @@ def crag(m):
     return [mb.done()]
 
 
+# ---------------------------------------------------------------- 17.5 town, mill and farm pieces
+
+def drum(mb, cx, cy, rings, sides, mats, spin=0.0, cap_mat=None, cap_z=None):
+    """An upright drum: rings [(z, r)], mats[i] colours band i; optional cap to a point at cap_z."""
+    loops = [ring(mb, cx, cy, z, [r] * sides, spin) for z, r in rings]
+    for i, (lo, hi) in enumerate(zip(loops, loops[1:])):
+        band(mb, lo, hi, mats[i])
+    if cap_mat is not None:
+        if cap_z is None:
+            mb.face(loops[-1], cap_mat)
+        else:
+            cap(mb, loops[-1], (cx, cy, cap_z), cap_mat)
+    return loops
+
+
+def word_round(mb, text, radius, z, height, mat, centre_angle=-math.pi / 2, thick=None):
+    """`text` in strokes wrapped round an upright cylinder of `radius`, centred at centre_angle."""
+    from mathutils import Vector
+
+    t = thick or height * 0.14
+    adv = height * 0.85
+    width = adv * len(text) - height * 0.25
+    for i, ch in enumerate(text.upper()):
+        for (x0, y0), (x1, y1) in GLYPHS[ch]:
+            p = Vector((x0 * height + i * adv - width / 2, y0 * height))
+            q = Vector((x1 * height + i * adv - width / 2, y1 * height))
+            d = (q - p).normalized()
+            n = Vector((-d.y, d.x)) * t / 2
+            p, q = p - d * t / 2, q + d * t / 2
+            pts = []
+            for c in (p - n, q - n, q + n, p + n):
+                a = centre_angle + c.x / radius  # arc length -> angle (letters read left to right)
+                pts.append((radius * math.cos(a), radius * math.sin(a), z + c.y))
+            vs = [mb.v(pp) for pp in pts]
+            mb.face(vs, mat)
+
+
+def gas_canopy(m):
+    # A flat canopy 14 x 8 at 5 m on four posts: white top, a stripe_gas fascia, lit underside.
+    mb = Mesh("gas_canopy_mesh")
+    bx(mb, (14.0, 8.0, 0.6), (0, 0, 4.7), m["stripe_gas"], skip=("top",))
+    quad(mb, (-7, -4, 5.0), (7, -4, 5.0), (7, 4, 5.0), (-7, 4, 5.0), m["canopy_white"])
+    quad(mb, (-7, -4, 4.4), (-7, 4, 4.4), (7, 4, 4.4), (7, -4, 4.4), m["lamp_glow"])
+    for x in (-4.5, 4.5):
+        for y in (-2.0, 2.0):
+            bx(mb, (0.4, 0.4, 4.4), (x, y, 2.2), m["canopy_white"])
+    return [mb.done()]
+
+
+def gas_pump(m):
+    mb = Mesh("gas_pump_mesh")
+    bx(mb, (0.7, 0.45, 1.6), (0, 0, 0.9), m["pump_red"])
+    bx(mb, (0.74, 0.5, 0.16), (0, 0, 1.78), m["canopy_white"])
+    quad(mb, (-0.22, -0.226, 1.2), (0.22, -0.226, 1.2), (0.22, -0.226, 1.5), (-0.22, -0.226, 1.5), m["screen"])
+    limb(mb, 0.36, -0.1, 1.2, 0.5, -0.25, 0.4, 0.03, m["tyre_dark"])
+    limb(mb, 0.5, -0.25, 0.4, 0.37, -0.15, 0.9, 0.03, m["tyre_dark"])
+    return [mb.done()]
+
+
+def church_steeple(m):
+    # White board tower, a louvred belfry, a spire with a cross; stands against a church's front.
+    mb = Mesh("church_steeple_mesh")
+    w = m["canopy_white"]
+    bx(mb, (4.0, 4.0, 7.0), (0, 0, 3.5), w)
+    bx(mb, (4.3, 4.3, 0.3), (0, 0, 7.15), w, bottom=True)
+    bx(mb, (3.0, 3.0, 2.6), (0, 0, 8.6), w)
+    for ax in range(4):  # a dark louvre panel on each face of the belfry
+        a = ax * math.pi / 2
+        cx, cy = 1.51 * math.cos(a), 1.51 * math.sin(a)
+        tx, ty = -math.sin(a) * 0.9, math.cos(a) * 0.9
+        quad(mb, (cx - tx, cy - ty, 7.9), (cx + tx, cy + ty, 7.9), (cx + tx, cy + ty, 9.5), (cx - tx, cy - ty, 9.5),
+             m["window_dark"])
+    bx(mb, (3.3, 3.3, 0.25), (0, 0, 10.0), w, bottom=True)
+    cap(mb, ring(mb, 0, 0, 10.1, [1.4] * 4, math.pi / 4), (0, 0, 13.2), m["tin_dark"])
+    limb(mb, 0, 0, 13.1, 0, 0, 14.0, 0.05, m["steel_light"])
+    limb(mb, -0.25, 0, 13.7, 0.25, 0, 13.7, 0.05, m["steel_light"])
+    return [mb.done()]
+
+
+def water_tower(m):
+    # A tank on four braced legs at 9 m, a conical roof, NORTHRIDGE round the tank's front.
+    mb = Mesh("water_tower_mesh")
+    r = 3.3
+    drum(mb, 0, 0, [(9.0, r * 0.75), (9.6, r), (13.0, r)], 12, [m["tank_steel"], m["tank_steel"]],
+         spin=math.pi / 12, cap_mat=m["tin_dark"], cap_z=15.6)
+    word_round(mb, "NORTHRIDGE", r * 1.005, 10.7, 1.0, m["sign_letter"], thick=0.15)
+    legs = [(2.6, 2.6), (-2.6, 2.6), (-2.6, -2.6), (2.6, -2.6)]
+    for x, y in legs:
+        limb(mb, x * 1.3, y * 1.3, 0.0, x * 0.85, y * 0.85, 9.2, 0.16, m["steel"])
+    for i in range(4):  # one X-brace per side
+        (x0, y0), (x1, y1) = legs[i], legs[(i + 1) % 4]
+        limb(mb, x0 * 1.18, y0 * 1.18, 2.5, x1 * 0.98, y1 * 0.98, 6.5, 0.06, m["steel"])
+        limb(mb, x1 * 1.18, y1 * 1.18, 2.5, x0 * 0.98, y0 * 0.98, 6.5, 0.06, m["steel"])
+    return [mb.done()]
+
+
+def welcome_sign(m):
+    # WELCOME TO NORTHRIDGE routed into a board on two stone piers, leant back 40 deg (as yard_sign).
+    mb = Mesh("welcome_sign_mesh")
+    for x in (-2.7, 2.7):
+        bx(mb, (0.7, 0.7, 1.6), (x, 0.1, 0.8), m["fieldstone"])
+        bx(mb, (0.8, 0.8, 0.12), (x, 0.1, 1.66), m["granite_light"], bottom=True)
+    lean = 40
+    bx(mb, (5.2, 0.12, 1.5), (0, 0, 1.75), m["sign_wood"], rot=(-lean, 0, 0), bottom=True)
+    a = math.radians(lean)
+    up = (0.0, math.sin(a), math.cos(a))
+    face = (0.0, -0.065 * math.cos(a), 1.75 + 0.065 * math.sin(a))
+
+    def on_face(v):
+        return tuple(f + u * v for f, u in zip(face, up))
+    word(mb, "WELCOME TO", on_face(0.12), (1, 0, 0), up, 0.42, m["sign_letter"], thick=0.07)
+    word(mb, "NORTHRIDGE", on_face(-0.55), (1, 0, 0), up, 0.5, m["sign_letter"], thick=0.08)
+    return [mb.done()]
+
+
+def sawmill(m):
+    # Open-sided shed 30 x 14, rusty tin gable roof (booth_roof, so the code cuts it while you're
+    # inside), a saw line down the middle and a conveyor out the -X end.
+    mb = Mesh("sawmill_mesh")
+    eave, ridge = 6.0, 8.0
+    for s in (-1, 1):  # the two roof slopes, a little overhang, both sides shown
+        quad(mb, (-15.5, s * 7.5, eave - 0.3), (15.5, s * 7.5, eave - 0.3), (15.5, 0, ridge), (-15.5, 0, ridge),
+             m["booth_roof"], both=True) if s < 0 else \
+            quad(mb, (15.5, s * 7.5, eave - 0.3), (-15.5, s * 7.5, eave - 0.3), (-15.5, 0, ridge), (15.5, 0, ridge),
+                 m["booth_roof"], both=True)
+    for x in (-14.5, -7.25, 0.0, 7.25, 14.5):
+        for y in (-6.8, 6.8):
+            bx(mb, (0.3, 0.3, eave), (x, y, eave / 2), m["weathered"])
+    for x in (-14.5, 14.5):  # gable ends' tie beams
+        limb(mb, x, -6.8, eave - 0.2, x, 6.8, eave - 0.2, 0.12, m["weathered"])
+    # The saw line: a long carriage table, the head rig with its blade, a log on the carriage.
+    bx(mb, (22.0, 1.6, 0.9), (1.0, 0, 0.45), m["steel"])
+    bx(mb, (2.0, 3.0, 2.6), (2.0, 1.6, 1.3), m["crusher_yellow"])
+    blade = [mb.v((2.0 + 0.9 * math.cos(t), 0.1, 1.6 + 0.9 * math.sin(t))) for t in (2 * math.pi * i / 6 for i in range(6))]
+    mb.face(blade, m["steel_light"])
+    mb.face([mb.v(v.co.copy()) for v in blade[::-1]], m["steel_light"])
+    limb(mb, -7.0, 0, 1.3, 6.0, 0, 1.3, 0.38, m["bark"])
+    bx(mb, (2.5, 1.6, 2.0), (-11.0, -4.0, 1.0), m["tin_dark"])  # the edger shack
+    # Conveyor out the -X end, rising to a chip bin.
+    bx(mb, (10.0, 1.2, 0.25), (-15.0, 0, 1.6), m["steel"], rot=(0, -9, 0), bottom=True)
+    for x in (-12.0, -16.5):
+        limb(mb, x, 0, 0.0, x, 0, 1.3 + (x + 11.0) * -0.15, 0.08, m["steel"])
+    return [mb.done()]
+
+
+def wigwam_burner(m):
+    # A rusted steel cone, a mesh dome cap, a fire_glow grille band near the foot.
+    mb = Mesh("wigwam_burner_mesh")
+    drum(mb, 0, 0, [(0.0, 4.5), (0.8, 4.35), (1.8, 4.15), (11.0, 1.6), (11.8, 1.5)], 12,
+         [m["rust"], m["fire_glow"], m["rust"], m["rust_dark"]], cap_mat=m["mesh_cap"], cap_z=13.6)
+    bx(mb, (1.6, 0.6, 2.4), (0, -4.1, 1.2), m["rust_dark"], rot=(0, 0, 0))  # the stoking door
+    return [mb.done()]
+
+
+def log_tube_x(mb, x0, x1, cy, cz, r, m, sides=5):
+    """A log along X at (cy, cz): its open-bottom bark sides and pale end discs."""
+    def loop(x):
+        return [mb.v((x, cy + r * math.cos(a), cz + r * math.sin(a)))
+                for a in (-math.pi / 2 + 2 * math.pi * (i + 0.5) / sides for i in range(sides))]
+    lo, hi = loop(x0), loop(x1)
+    for i in range(sides):
+        j = (i + 1) % sides
+        mid = -math.pi / 2 + 2 * math.pi * (i + 1) / sides
+        if math.sin(mid) < -0.95:
+            continue
+        mb.face((lo[i], hi[i], hi[j], lo[j]), m["bark"])
+    mb.face(lo[::-1], m["wood_end"])
+    mb.face(hi, m["wood_end"])
+
+
+def log_deck(m):
+    # Logs stacked along X in a pyramid, 5 + 4 + 2, ends as pale discs.
+    mb = Mesh("log_deck_mesh")
+    r = 0.58
+    for layer, count in enumerate((5, 4, 2)):
+        for k in range(count):
+            y = (k - (count - 1) / 2) * 2 * r * 1.02
+            log_tube_x(mb, -6.0 + 0.2 * (k % 2), 6.0 - 0.15 * (layer % 2), y, r + layer * r * 1.75, r, m)
+    return [mb.done()]
+
+
+def lumber_stack(m):
+    # Sawn planks in layers with stickers between: a pale block with dark sticker lines.
+    mb = Mesh("lumber_stack_mesh")
+    bx(mb, (6.0, 2.4, 2.0), (0, 0, 1.0), m["lumber"])
+    for z in (0.55, 1.05, 1.55):
+        for y, flip in ((-1.205, False), (1.205, True)):
+            pts = [(-3.0, y, z - 0.04), (3.0, y, z - 0.04), (3.0, y, z + 0.04), (-3.0, y, z + 0.04)]
+            quad(mb, *(pts[::-1] if flip else pts), m["wood_ring"])
+    return [mb.done()]
+
+
+def barn(m):
+    # A red gambrel barn 12 wide x 18 deep, white trim, X-braced doors at +Z (Blender -Y),
+    # a hay-loft door over them, a dark tin roof.
+    mb = Mesh("barn_mesh")
+    W, D = 6.0, 9.0
+    prof = [(-W, 0.0), (W, 0.0), (W, 4.5), (4.4, 7.2), (0.0, 9.0), (-4.4, 7.2), (-W, 4.5)]
+    front = [mb.v((x, -D, z)) for x, z in prof]
+    back = [mb.v((x, D, z)) for x, z in prof]
+    mb.face(front, m["barn_red"])
+    mb.face(back[::-1], m["barn_red"])
+    # side walls
+    quad(mb, (W, -D, 0), (W, D, 0), (W, D, 4.5), (W, -D, 4.5), m["barn_red"])
+    quad(mb, (-W, D, 0), (-W, -D, 0), (-W, -D, 4.5), (-W, D, 4.5), m["barn_red"])
+    roof = [(W + 0.3, 4.3), (4.5, 7.25), (0.0, 9.1), (-4.5, 7.25), (-W - 0.3, 4.3)]
+    for (xa, za), (xb, zb) in zip(roof, roof[1:]):
+        quad(mb, (xa, -D - 0.3, za), (xa, D + 0.3, za), (xb, D + 0.3, zb), (xb, -D - 0.3, zb), m["tin_dark"])
+    # Trim and doors on the front face (y = -D), drawn as strokes just proud of it.
+    from mathutils import Vector
+    def stroke(p, q, t=0.18, mat=None):
+        p, q = Vector((p[0], p[1])), Vector((q[0], q[1]))
+        d = (q - p).normalized()
+        n = Vector((-d.y, d.x)) * t / 2
+        cs = [p - n, q - n, q + n, p + n]
+        quad(mb, *((c.x, -D - 0.02, c.y) for c in cs), mat or m["canopy_white"])
+    quad(mb, (-3.0, -D - 0.01, 0.0), (3.0, -D - 0.01, 0.0), (3.0, -D - 0.01, 3.8), (-3.0, -D - 0.01, 3.8), m["barn_red_dark"])
+    for x0, x1 in ((-3.0, 0.0), (0.0, 3.0)):
+        stroke((x0, 0.1), (x0, 3.8)); stroke((x1, 0.1), (x1, 3.8))
+        stroke((x0, 3.8), (x1, 3.8)); stroke((x0, 0.1), (x1, 0.1))
+        stroke((x0, 0.1), (x1, 3.8)); stroke((x0, 3.8), (x1, 0.1))
+    quad(mb, (-1.1, -D - 0.01, 5.0), (1.1, -D - 0.01, 5.0), (1.1, -D - 0.01, 6.8), (-1.1, -D - 0.01, 6.8), m["window_dark"])
+    for p, q in (((-1.2, 4.9), (1.2, 4.9)), ((-1.2, 6.9), (1.2, 6.9)), ((-1.2, 4.9), (-1.2, 6.9)), ((1.2, 4.9), (1.2, 6.9))):
+        stroke(p, q, 0.15)
+    for p, q in (((-W, 0.0), (-W, 4.5)), ((W, 0.0), (W, 4.5)), ((-W, 4.5), (-4.4, 7.2)), ((-4.4, 7.2), (0.0, 9.0)),
+                 ((0.0, 9.0), (4.4, 7.2)), ((4.4, 7.2), (W, 4.5))):
+        stroke(p, q, 0.25)
+    return [mb.done()]
+
+
+def silo(m):
+    # Galvanised, 4 m across and 13 m with its domed cap, a ladder in a cage up the front.
+    mb = Mesh("silo_mesh")
+    drum(mb, 0, 0, [(0.0, 2.0), (11.0, 2.0), (12.2, 1.5)], 10, [m["tank_steel"], m["steel_light"]],
+         cap_mat=m["steel_light"], cap_z=13.0)
+    for x in (-0.25, 0.25):
+        limb(mb, x, -2.05, 0.0, x, -2.05, 11.6, 0.03, m["steel"])
+    for x in (-0.4, 0.4):  # the cage's sides from 2.5 m up
+        limb(mb, x, -2.5, 2.5, x, -2.5, 11.6, 0.03, m["steel"])
+    return [mb.done()]
+
+
+def hay_bale(m):
+    # A round bale 1.6 across lying along X, pale gold, its ends showing the roll.
+    mb = Mesh("hay_bale_mesh")
+    sides, r = 8, 0.75
+
+    def loop(x):
+        return [mb.v((x, r * math.cos(a), r + r * math.sin(a) - 0.05))
+                for a in (-math.pi / 2 + 2 * math.pi * (i + 0.5) / sides for i in range(sides))]
+    lo, hi = loop(-0.7), loop(0.7)
+    for i in range(sides):
+        j = (i + 1) % sides
+        if math.sin(-math.pi / 2 + 2 * math.pi * (i + 1) / sides) < -0.95:
+            continue
+        mb.face((lo[i], hi[i], hi[j], lo[j]), m["hay"])
+    mb.face(lo[::-1], m["hay_end"])
+    mb.face(hi, m["hay_end"])
+    return [mb.done()]
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
@@ -1332,6 +1609,9 @@ MODELS = {
     "log_pile": log_pile, "bear_bin": bear_bin, "picnic_table": picnic_table, "tent": tent, "campfire": campfire,
     "outhouse": outhouse, "chainsaw_bear": chainsaw_bear,
     "cliff_face": cliff_face, "cliff_face_b": cliff_face_b, "talus": talus, "crag": crag,
+    "gas_canopy": gas_canopy, "gas_pump": gas_pump, "church_steeple": church_steeple, "water_tower": water_tower,
+    "welcome_sign": welcome_sign, "sawmill": sawmill, "wigwam_burner": wigwam_burner, "log_deck": log_deck,
+    "lumber_stack": lumber_stack, "barn": barn, "silo": silo, "hay_bale": hay_bale,
 }
 
 

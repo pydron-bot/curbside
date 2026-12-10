@@ -1591,3 +1591,47 @@ All in forest.glb.
   6 m and 9.5 m), its top at 12 m.
 - Up-facing rock is `granite_light` (or `moss`), the rest `granite`, with a
   few `lichen` faces.
+
+**Priority 7, town, mill and farm pieces (2026-12-10): done.** In
+forest.glb, `landmarks` except `hay_bale` (`street`).
+
+| root | tris | budget |
+|---|---|---|
+| `gas_canopy` | 52 | 160 |
+| `gas_pump` | 34 | 40 |
+| `church_steeple` | 68 | 160 |
+| `water_tower` | 208 | 240 |
+| `welcome_sign` | 194 | 200 |
+| `sawmill` | 188 | 400 |
+| `wigwam_burner` | 118 | 160 |
+| `log_deck` | 154 | 160 |
+| `lumber_stack` | 22 | 40 |
+| `barn` | 70 | 300 |
+| `silo` | 74 | 120 |
+| `hay_bale` | 26 | 40 |
+
+- **Lit and named surfaces** (`check_assets.py` requires the first three):
+  `gas_canopy` has a `stripe_gas` fascia (green; any `stripe_*` is
+  self-lit signage) and a `lamp_glow` underside at 4.4 m; `wigwam_burner`
+  has a `fire_glow` band from 0.8 to 1.8 m all round; `sawmill`'s roof is
+  `booth_roof` (rusty here), both sides, so it can be cut while you're
+  inside. `gas_pump` has a `screen` at +Z. `water_tower`'s letters and the
+  welcome sign's are `sign_letter`.
+- **`gas_canopy`**: posts at X ±4.5, Z ±2 (0.4 m square), roof 14 × 8 from
+  4.4 to 5 m. Pumps go between the posts.
+- **`church_steeple`**: a 4 m square tower; its back face (game −Z) is at
+  −2, to stand against the church lot's front.
+- **`water_tower`**: tank 6.6 m across from 9 to 13 m, roof to 15.6 m,
+  NORTHRIDGE round the front (game +Z) in 1 m strokes; legs splay to X/Z
+  ±3.4 at the ground.
+- **`welcome_sign`**: WELCOME TO over NORTHRIDGE on a board leant back
+  40°, two fieldstone piers (solid, 0.7 m square at X ±2.7).
+- **`sawmill`**: ridge along X at 8 m, eaves at 5.7, open sides; posts at
+  X −14.5…+14.5 every 7.25 m, Z ±6.8. The saw line runs along X down the
+  middle (a carriage table, the yellow head rig with a blade, a log); the
+  conveyor rises out past the −X end to X −20.
+- **`barn`**: gambrel 12 wide (X) by 18 deep, the ridge at 9 m along game Z;
+  white-framed X-braced double doors (6 × 3.8 m) and a hay-loft door on the
+  +Z gable.
+- **`log_deck`**: 11 logs (5 + 4 + 2) along X, pale `wood_end` at both
+  ends; `hay_bale` lies along X with darker `hay_end` faces.
