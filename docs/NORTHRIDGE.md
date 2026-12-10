@@ -253,8 +253,7 @@ map arrives.
 - **The loader treats a link to a world this build doesn't have as
   closed**: `linked` only if the id is a shipped world (`WORLDS`) or a kept
   map. Until then it's a barrier at the end with flashing barrels and a
-  ROAD CLOSED sign in the notch (as Low Key's east causeway, whose bridge is
-  out), and the islanders say the road north isn't open yet. The editor's
+  ROAD CLOSED sign in the notch, and the islanders say the road north isn't open yet. The editor's
   CHECKS says so. The day the next map ships with a road linking back,
   the bridge opens with no change to this file.
 
@@ -282,11 +281,10 @@ map arrives.
 
 ## Build plan
 
-Stages 1–5 need no models (stand-ins: §17's list). **Stages 1–3 are
-done** (branch `claude/northridge`; how they work:
-[northridge.md](systems/northridge.md)). Left from them for stage 4: the
-town still wears Low Key's look and welcome sign, walkers use every road's
-verges, and the junkyard is a gravel yard with tyres and wrecks only.
+Stages 1–5 need no models (stand-ins: §17's list). **Stages 1–4 are
+done**, with §17 priorities 1–8 in, the title entry and the road from Low
+Key (branch `claude/northridge-town`; how they work:
+[northridge.md](systems/northridge.md)).
 
 1. ✓ **The valley**: mountain grounds, the rural grounds and road styles,
    the closed link, the generator and `maps/northridge.json`, a hidden
@@ -296,11 +294,12 @@ verges, and the junkyard is a gravel yard with tyres and wrecks only.
    swap, trunk grid, tiers. Measure with `tools/tune/framecost.mjs` on the
    iPhone profile at the worst spots.
 3. ✓ **Loose ground**: grip, dust, scuffs, the crunch, mud in the rain.
-4. **The town**: signs and building looks (log siding, chimneys, porches,
+4. ✓ **The town**: signs and building looks (log siding, chimneys, porches,
    false fronts), the line bank, welcome sign, traffic mix, scenes,
    ambience, the starter content. Then on the title screen.
 5. **Wildlife**: deer first, then the rest.
-6. **Models** swapped in as §17 lands, in its priority order.
+6. **Models** swapped in as §17 lands, in its priority order (1–8 in;
+   the animals and crow.glb wait for stage 5).
 7. **Weather**: valley fog; snow if wanted.
 8. **The owner's picks** from the ideas.
 
@@ -369,3 +368,8 @@ verges, and the junkyard is a gravel yard with tyres and wrecks only.
 8. **Pacific Northwest signage** (DEER XING, MILE 12, general store).
 9. A **starter set** of content, like Low Key's.
 10. **All of the ideas** (the rangers excepted, per 6).
+
+Later (2026-12-10): the dark forest floor is **fine**; AI drivers' grip
+off the tarmac **equals the player's** (checked: every vehicle's ground
+comes from the same `gripOf(surface…)` in main.ts); Northridge's heap
+(53 MB then, 60 MB with forest.glb's models) is **fine**.

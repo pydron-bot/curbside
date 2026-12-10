@@ -4,18 +4,26 @@ The third map: a mountain valley about 2 × 2 km, evergreen forest with
 homes and businesses along gravel and dirt roads, a small town on the
 highway, a ring of mountains and a gorge in the north. The design and the
 owner's answers are in [NORTHRIDGE.md](../NORTHRIDGE.md); the models it
-wants in [BLENDER_TODO.md](../BLENDER_TODO.md) §17. Hidden for now: play it
-with `?world=northridge` (`world/mapChoice.ts` WORLDS, `hidden: true`); not
-on the title.
+wants in [BLENDER_TODO.md](../BLENDER_TODO.md) §17. On the title as
+NORTHRIDGE, "To the mountains" (`world/mapChoice.ts titleWorlds`, a
+`peak` icon), or `?world=northridge`.
+
+Which look a map gets: main.ts's `ridgeWays` (no city blocks, and a forest
+or rural ground) picks the line bank, welcome sign, traffic mix, scenes,
+forest calls and the mountain fog of the crossing.
 
 ## The map file
 
 `tools/maps/northridge.py` (seed 4711) writes `src/world/maps/northridge.json`
-(~112 KB): 175 nodes, 226 edges, 28 km of road, 307 lots (houses, trailers,
-shops on Main Street, police, hospital, fire station), 47 surfaces. Route 9
-(`highway`) runs north–south through town from the south pass (`pass-end`, a
-barrier: Low Key's east causeway will link here) to the gorge; Ridge Road
-crosses it; gravel and dirt roads reach the rest. Regenerate with
+: 174 nodes, 225 edges, 28 km of road, 307 lots (houses, trailers,
+shops on Main Street, police, hospital, fire station), 47 surfaces, ~900
+props, and the starter content. Route 9 (`highway`) runs north–south
+through town from the south pass (`pass-end`, linked to `lowkey`:
+[crossing.md](crossing.md)) to the gorge; Ridge Road crosses it; gravel
+and dirt roads reach the rest. The generator merges the pass's last two
+edges into one, `r9-pass` (`r9-a` → `pass-end`, the old mouth a `via`),
+after laying out, so the 250 m run-on is one edge and the random stream
+is untouched. Regenerate with
 `python3 tools/maps/northridge.py` then
 `CURBSIDE_WRITE_MAPS=1 npx vitest run tests/mapFiles.test.ts` (canonical form).
 
@@ -103,9 +111,51 @@ crosses it; gravel and dirt roads reach the rest. Regenerate with
   `PropBatch.dropped` counts statics left out of the last
   refill for want of room (any family). The smoke test checks it's 0 on a
   forest drive.
-- **forest.glb** isn't loaded yet: when it lands, add
-  `publicUrl('assets/forest.glb')` to the files Look hands WorldProps on
-  this map only (`PropModels.load` fails all if one file fails).
+- **forest.glb** loads on a map with a forest or placing its pieces
+  (`look.ts`); the others never fetch it. `PropModels.load` keeps going
+  when a file other than props.glb fails (its roots stay stand-ins;
+  forest.glb's solid pieces as boxes).
+
+## Models
+
+forest.glb (§17 priorities 1–7, 77 roots) is in; the animals and
+`crow.glb` (priority 8) are precached but not drawn until stage 5.
+`world/countryProps.ts` (pure) says which family draws each placed piece
+(street: fences, rails, mailboxes, signs, campsite, hay, pumps; landmarks:
+junkyard, gas canopy, church, water tower, mill, barn, silo, big rocks),
+its solid boxes and what a car knocks flying; `countryFootprint` keeps the
+scatter off them. The generator places the junkyard, mill, farms, gas
+station, church, water tower, welcome signs, campground, kerbside and 8
+trailhead boards (`wood_sign`) where a dirt road leaves gravel or the
+highway. `world/mountainFoot.ts` (pure) dresses the foot in code: a cliff
+face every ~15 m facing the valley, talus fans (solid) and crags. A
+stand's six trunks are solid. `fire_glow` lights like a lamp at night.
+
+## The town
+
+- **Buildings** (`render/island/islandBuildings.ts`, `country` flag, the
+  shaders' `UB_COUNTRY` define): a country palette, log siding on about
+  half the houses (gable ends too), board-and-batten and false fronts on
+  signed shops, fieldstone footings, stone chimneys on 70% of houses,
+  porches (the wall steps back 1.8 m over a plank deck with posts), no
+  solar panels. Shop names appended to `SIGNS`.
+- **Welcome sign** (`ui/welcomeSign.ts`, style `mountain`): peaks, a fir,
+  FIRS · FOG · NO QUESTIONS ASKED.
+- **Lines** (`game/ridgeLines.ts`, `tests/ridgeLines.test.ts`): its own
+  barks and talk, plus Low Key's with anything seaside dropped and
+  British spellings (holiday, Mum, petrol). A line with `country: true`
+  is said only out of town, a `TOWN_TALK` one only in it (`barks.ts`
+  `where`). Prompts: `playerLines.ts` voice `ridge`.
+- **Traffic** (`population.ts COUNTRY_TRAFFIC_MIX`): pickup-heavy, few
+  taxis. **Scenes**: those with `mountain = false` (buskers, conga,
+  seaside, kebab, film shoot) don't run. **Ambience**: birdsong by day,
+  an owl at night, out of town and dry (`GameAudio.forestCall`, the
+  `forestCalls` frame system). **Radar** (`ui/islandMap.ts`): gravel and
+  dirt in their own colours, no lane line.
+- **Starter content** (in the generator): fixer MAVIS, payphones at the
+  store, diner, gas station and lodge; three jobs (PIE IN THE SKY,
+  PICK-UP, SAW POINT), three frenzies, 10 packages, the GRAVEL RALLY and
+  ROUTE 9 RUN (`tests/mapContent.test.ts`).
 
 ## Loose ground
 
@@ -131,24 +181,26 @@ neighbourhood, read bilinear); null on maps with no rural roads. main.ts
 scales `crowdScale` and the crowd's `spawnWeight` by it: ~30–40 walkers
 within 90 m in town, 2–3 out in the country. `Barks.country` (set where
 the share is under 0.5) keeps lines matching `TOWN_TALK` (crosswalks,
-kids, the city, the island…) and the town news out of country mouths;
-`say` takes the speaker's x, z. Stage 4 writes country lines.
+kids, the city, the island…) and the town news out of country mouths,
+and `country` lines out of town ones; `say` takes the speaker's x, z.
 
 ## Measured
 
 Build, iPhone 852×393, SwiftShader (`framecost --heap`, boot = first
-frame after load, two runs):
+frame after load; main 0.69.0 boots each within 0.2 s):
 
 | | calls | tris | JS ms | boot s | heap MB |
 |---|---|---|---|---|---|
-| Northridge, forest by the ring (`--at -486,757`) | 17 (max 17) | 112k | 3.9 | | |
-| Northridge, spawn | 41 (max 43) | 94k | 5.8 | 8.7–9.6 | 53 |
-| Low Key | 40 (max 44) | 93k | 5.3 | 6.6–7.1 | 40 |
-| City | 49 (max 51) | 219k | 6.1 | 9.1–9.4 | 64 |
+| Northridge, spawn | 35 | 84k | 4.7 | 8.3 | 60 |
+| Low Key | 40 (max 44) | 88k | 5.7 | 6.1 | 42 |
+| City | 49 (max 51) | 218k | 6.1 | 8.7 | 64–68 |
 
-Northridge's extra heap over Low Key (~13 MB): the relief mesh 2.2 MB,
-the field (4 m, coast and rural codes) ~1.4 MB, the relief's samples
-1.1 MB, the paving 1.0 MB (Low Key 0.55), the forest batch ~1.9 MB and
+On dev: the town (0, 60) 39 calls (max 41), 101k tris; the forest by the
+ring (`--at -486,757`) 21 calls, 133k tris; the junkyard 22, 76k. Low Key
+and the City match main. forest.glb's models took the heap from 53 to 60
+MB (the owner: fine). Before them, Northridge's extra heap over Low Key
+(~13 MB): the relief mesh 2.2 MB, the field (4 m, coast and rural
+codes) ~1.4 MB, the relief's samples 1.1 MB, the paving 1.0 MB (Low Key 0.55), the forest batch ~1.9 MB and
 its scatter/trunk arrays ~1.4 MB, and the extra programs. The arrays are
 kept after upload: a lost GL context rebuilds from them.
 
@@ -160,6 +212,8 @@ road through dense forest, driving). `PropBatch.dropped` stayed 0.
 `tests/ruralFormat.test.ts` (format, relief extent, closed links, field
 codes), `tests/northridgeWorld.test.ts` (relief, ground, the scatter's
 counts, clearances and keyed streams, TrunkGrid), `tests/looseGround.test.ts`,
-`tests/countryWalkers.test.ts` (walker share, town talk kept in town);
-the smoke test's 852×393 profile boots Northridge and drives a gravel road
-through the forest (`northridgeCheck`).
+`tests/countryWalkers.test.ts` (walker share, town talk kept in town),
+`tests/ridgeLines.test.ts`, `tests/mapContent.test.ts`; the smoke test's
+852×393 profile boots Northridge and drives a gravel road through the
+forest (`northridgeCheck`); desktop and the offline PWA pick NORTHRIDGE
+on the title and cross to Low Key and back (`ridgeCrossingCheck`).

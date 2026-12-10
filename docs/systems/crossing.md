@@ -15,7 +15,9 @@ everything you had. Open from the start, both ways.
   `display: none` when clear). On a linked road it thickens from
   `MIST_FROM` (140 m from the crossing point, the cut) to solid at
   `CROSS_AT` (30 m), as the square of how far in (`mistAt`), pale by day
-  and blue-grey at night (`uNight`).
+  and blue-grey at night (`uNight`); on Northridge's side mountain fog,
+grey-green (`CrossingMist` kind `mountain`, and index.html's boot veil
+when the record goes `to` northridge).
 - **The bridge runs on** (the owner: "it should just keep going"): no
   barrier; the road carries on `LINK_RUN_ON` (250 m) past the cut to its
   end. The widest view along it (Angled at 852×340, top speed, camera at
@@ -99,7 +101,14 @@ CRED aren't in it: they're the shared save ([progression.md](progression.md)
   cut, and the mist, are where they were. The two far ends point the same way
   (tested), 18 m wide, one lane each way, the island's markings (a
   causeway in a city map isn't drawn as a city street), buoys down both
-  sides. Low Key's east causeway stays out (a barrier, no link).
+  sides.
+- **Low Key ↔ Northridge**: Low Key's east causeway end `n11` (934.2,
+  −584.4) links to `northridge`; its 250 m run-on starts at the old
+  barrier (791.2, −379.3, a `via` now, the cut). Northridge's `pass-end`
+  (−40, 978) links to `lowkey` down `r9-pass`, the south pass, 250 m on
+  from the cut. The notice reads THE ROAD TO… where the linked edge isn't
+  a causeway (`CrossingRoad.bridge`). Low Key's lines say the east bridge
+  is open to the mountains.
 - The map editor keeps a link through edits; removing the barrier drops it.
 
 ## Code

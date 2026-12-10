@@ -39,9 +39,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   lanes each way), a street either side, cross streets (some lined up into
   crossroads with lights), loops round both tips, and a causeway off each
   end over the water (the far nodes are `barrier` dead ends; the west
-  one links to the City, the crossing: [crossing.md](crossing.md); the
-  east bridge is still out), so `roadEnds`, a solid line across each far end, drawn as jersey barriers with flashing barrels
-  in front, islandDressing.ts). Lots are offered along every road side and kept if they're on
+  one links to the City, the east one to Northridge, the crossing:
+  [crossing.md](crossing.md); a barrier end with no shipped link gets
+  `roadEnds`, a solid line across it, drawn as jersey barriers with
+  flashing barrels in front, islandDressing.ts). Lots are offered along every road side and kept if they're on
   land, off the sand, clear of every road and every other lot (oriented
   boxes, separating axes): shops behind car parks on the boulevard, a
   motel, houses and trailers with driveways on the streets, a boathouse at

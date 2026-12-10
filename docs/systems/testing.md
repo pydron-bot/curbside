@@ -19,7 +19,9 @@ caption inside the view, clear of WASTED's title, numbers and timer, the
 pause button, corners and thumbs; SHARE gives the mocked share sheet a
 JPEG, a refused share saves it, the respawn frees it); at 852×393 (Test
 tools on) Northridge too: `?world=northridge`, a drive down a gravel road
-in the forest under the budget with no tree dropped for want of room; then
+in the forest under the budget with no tree dropped for want of room; on
+desktop and offline, NORTHRIDGE from the title and over the pass to Low
+Key and back, by car and on foot (`ridgeCrossingCheck`); then
 installability and an offline boot from the service worker. About 6 min
 locally: the canvas is drawn at 0.35× its pixel ratio (`--scale`, the
 page's `?renderScale=`), since software rendering costs by the pixel and
