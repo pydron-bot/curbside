@@ -9,7 +9,7 @@
  * the getaway within 20 s, then again with chases forced off (the fallback),
  * and a second PLAY must not replay it. Then the PWA: the
  * manifest is installable, and once the service worker has the game cached,
- * it boots and plays offline. On the 852×393 profile, REPORT BUG too: the
+ * it boots, plays and crosses the bridge both ways offline. On the 852×393 profile, REPORT BUG too: the
  * screenshot, the report and the share sheet (mocked: shared, cancelled,
  * refused). On every profile, a named-mayhem stamp (and on the phones one
  * in a Chaos Run) must stay clear of the stars, radar, activity card and
@@ -17,7 +17,8 @@
  * radio's card and the thumbs, on foot and in a car. OBSERVE, from the pause
  * menu and from the title: no HUD, under the budget at the widest zoom, and
  * back out to the paused run or the title. On desktop, the map editor:
- * open on the City's file, EXPORT, close. The best-moment picture: a
+ * open on the City's file, EXPORT, close, and the crossing: over the bridge
+ * to Low Key in a car and back on foot. The best-moment picture: a
  * stamp, then WASTED shows its photo and caption clear of WASTED and the
  * controls, and SHARE hands the (mocked) share sheet a JPEG. Catches the wiring crashes
  * `npm test` can't.
@@ -559,6 +560,63 @@ async function mapEditorCheck(page, label) {
   check(!after.open && after.paused, `${label}: Esc closes the editor to the paused run (${JSON.stringify(after)})`);
 }
 
+/**
+ * The crossing (docs/systems/crossing.md): put in a car on the City's bridge
+ * to Low Key just short of the mist's middle, wanted at 3 stars; the page
+ * reloads into Low Key with the same car and 2 stars, in play (no title);
+ * then back again on foot. Reloads the page: the last check of a profile.
+ */
+async function crossingCheck(page, label) {
+  /** Put the player near the linked road's end, heading out (in a car, or on foot), and let the frames run. */
+  const setOff = (car) =>
+    page.evaluate((car) => {
+      const u = window.__ub;
+      if (u.observe?.active) u.observe.exit();
+      if (u.paused) u.setPaused(false);
+      u.startGame();
+      const r = u.crossing.d.roads[0];
+      let k = 0;
+      // In a car rolling in from 33 m; on foot (they stop without input) already inside the 30 m it takes.
+      while (r.ds[k] < (car ? 33 : 26)) k++;
+      const x = r.xs[k], z = r.zs[k];
+      const h = Math.atan2(r.xs[k - 1] - x, r.zs[k - 1] - z);
+      if (car) {
+        const v = u.progress.spawnCar('van', 0x3366ff, x, z, h);
+        v.damage.health = v.damage.maxHealth * 0.5;
+        u.progress.board(v);
+        u.progress.unpin(v);
+        v.sim.vx = Math.sin(h) * 10;
+        v.sim.vz = Math.cos(h) * 10;
+        u.heat.wanted.force(3);
+      } else {
+        u.player.respawn(x, z, h);
+        u.player.ped.vx = Math.sin(h) * 4;
+        u.player.ped.vz = Math.cos(h) * 4;
+      }
+      return r.to;
+    }, car);
+  const arrived = async (to) => {
+    await page.waitForFunction((to) => window.__ub?.crossing?.d.world === to && window.__ub.progress.frozen === false, to, { timeout: 180000 });
+    return page.evaluate(() => {
+      const u = window.__ub;
+      const v = u.player.driving;
+      return { world: u.crossing.d.world, title: u.frontDoor.inTitle, car: v ? v.archetype : null, health: v ? v.damage.health / v.damage.maxHealth : null, stars: u.heat.wanted.level };
+    });
+  };
+  // Waiting for the reload before setting off: on foot it can come before setOff returns.
+  let nav = page.waitForNavigation({ timeout: 120000 });
+  let to = await setOff(true);
+  await nav;
+  let a = await arrived(to);
+  check(a.world === 'lowkey' && !a.title && a.car === 'van' && Math.abs(a.health - 0.5) < 0.05 && a.stars === 2, `${label}: over the bridge to Low Key in the same car, a star down (${JSON.stringify(a)})`);
+  await page.screenshot({ path: path.join(opt.out, `${label}-crossed.png`), timeout: 120000 });
+  nav = page.waitForNavigation({ timeout: 120000 });
+  to = await setOff(false);
+  await nav;
+  a = await arrived(to);
+  check(a.world === 'city' && !a.title && a.car === null, `${label}: and back to the City on foot (${JSON.stringify(a)})`);
+}
+
 /** What the best-moment card must stay clear of on WASTED: its title, numbers and timer, the pause button, the corners' HUD and the thumbs. */
 const MOMENT_CLEAR_OF = ['.wasted-title', '.wasted-stats', '.wasted-timer', '.hud-pause', '#radar', '#score', '#wanted', '.tbtn', '.stick-base', '.aim-base', '.pedal-pad'];
 
@@ -739,6 +797,7 @@ try {
       await observeCheck(page, label);
       if (label.startsWith('desktop')) await mapEditorCheck(page, label);
       await momentCheck(page, label);
+      if (label.startsWith('desktop')) await crossingCheck(page, label);
     } catch (e) {
       check(false, `${label}: ${e.message.split('\n')[0]}`);
     }
@@ -767,7 +826,7 @@ function stopServer() {
   }
 }
 
-/** Installable, then offline once the service worker has precached: the cold open still plays. */
+/** Installable, then offline once the service worker has precached: the cold open still plays, and the bridge crosses both ways. */
 async function pwaCheck() {
   console.log('pwa');
   const t0 = Date.now();
@@ -786,6 +845,8 @@ async function pwaCheck() {
   await ctx.setOffline(true);
   try {
     await play(page, 'pwa-offline', false);
+    // Both worlds offline: over the bridge to Low Key and back.
+    await crossingCheck(page, 'pwa-offline');
   } catch (e) {
     check(false, `pwa-offline: ${e.message.split('\n')[0]}`);
   }

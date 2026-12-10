@@ -258,8 +258,10 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   (cash added up; [progression.md](systems/progression.md) *One wallet*).
   Low Key's bridges-out lines rewritten (the east bridge is still out).
   **Ask the owner** how long the reload feels on the phone, whether the
-  mist bank (140 m) is the right length, whether 1★ should drop to 0, and
-  whether CRED should be shared (it is) or per map.
+  mist bank (140 m) is the right length, whether 1★ should drop to 0,
+  whether CRED should be shared (it is) or per map, and whether the first
+  unit off the bridge (about a second after the mist lifts, ~30 m behind)
+  is too soon.
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro
