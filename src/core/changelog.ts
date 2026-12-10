@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.67.1',
+    date: '2026-12-10',
+    title: 'Smoother',
+    notes: [
+      'Smoother frame rate on the iPhone, most of all on Low Key and in the City at night: the streets were being drawn twice over since 0.65.0, now once, with no change to how they look.',
+      'A few fewer draw calls everywhere: things with nothing to show no longer cost a draw.',
+      'Diagnostics → GPU BREAKDOWN now counts the streets and pavements as "ground and roads".',
+    ],
+  },
+  {
     version: '0.67.0',
     date: '2026-12-10',
     title: 'Road Manners',
