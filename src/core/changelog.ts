@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.67.0',
+    date: '2026-12-10',
+    title: 'Road Manners',
+    notes: [
+      'Drivers have their personalities back, on every map: speeders tailgate, run ambers and overtake on long roads; Sunday drivers dawdle and pull away late at a green; hotheads lean on the horn; phone drivers weave and miss the light changing.',
+      'Queues at a green light now pull away one car after another instead of all at once.',
+      'Blast a driver with the air horn and they honk back. Panicking drivers sound their horns again.',
+    ],
+  },
+  {
     version: '0.66.2',
     date: '2026-12-10',
     title: 'Spring Clean',
