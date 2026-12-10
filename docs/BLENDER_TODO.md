@@ -1499,3 +1499,35 @@ All in forest.glb.
 - The ears splay out ~57° so they show from straight above.
 - The generator's `quadruped()` takes a spec (torso rings, legs, neck,
   head, ears, tail, antlers), so elk, moose and the bear will reuse it.
+
+**Priority 4, the junkyard (2026-12-10): done.** In forest.glb.
+
+| root | tris | budget | family |
+|---|---|---|---|
+| `car_stack` | 70 | 120 | `landmarks` |
+| `car_wreck` | 88 | 150 | `landmarks` |
+| `car_crusher` | 106 | 200 | `landmarks` |
+| `scrap_pile` | 106 | 120 | `landmarks` |
+| `chainlink_fence` | 20 | 30 | `street` |
+| `yard_gate` | 112 | 120 | `street` |
+
+- **`car_stack`**: three 0.62 m slabs (faded blue, red, cream), each with
+  its `window_dark` band and a `rust` patch on top, turned a few degrees
+  off each other; a crumpled green roof on top. 2.2 m tall.
+- **`car_wreck`**: body `paint` (tint it a faded colour), no doors, no
+  bonnet, no tyres: bare hexagonal `steel` rims, the engine bay and cabin
+  open (a rusty block, one seat). Nose at game +Z. Its solid box is the
+  body, 1.8 × 4.5.
+- **`car_crusher`**: bed along X with the lid hinged on the back wall
+  (game −Z side) and raised 65° on two rams, a `hazard` stripe on the bed's
+  front lip, the control cab and tank at +X.
+- **`chainlink_fence`**: one post, at −X only, so sections laid end to end
+  every 4 m share posts (put one extra post at the last +X end, or end on a
+  `yard_gate`). The mesh panel is `chainlink`, both sides; two
+  `steel_light` barbed strands over the top, on the outside (game +Z).
+- **`yard_gate`**: posts at X ±4, two chainlink leaves, and SALVAGE in
+  `sign_letter` strokes on a `sign_wood` board across the top, leant back
+  30° so it reads from above as well as from the angled view.
+- **Stroke lettering** is now a helper in forest.py (`word()`, a small
+  stroke font), ready for NORTHRIDGE, WELCOME TO NORTHRIDGE and CHAINSAW
+  ART.

@@ -85,6 +85,9 @@ NORTHRIDGE = {
     "rock_slab": 60,
     # 17.8 wildlife (the dog's contract: rigid poses, `paint` coat, `eye_glow` eyes)
     "deer": 150, "deer_stride": 150, "deer_graze": 150, "buck": 170, "buck_stride": 170, "buck_graze": 170,
+    # 17.6 the junkyard
+    "car_stack": 120, "car_wreck": 150, "car_crusher": 200, "scrap_pile": 120, "chainlink_fence": 30,
+    "yard_gate": 120,
 }
 PROP_BUDGET_OVERRIDE.update(NORTHRIDGE)
 REQUIRED_ROOTS["forest.glb"] = set(NORTHRIDGE)

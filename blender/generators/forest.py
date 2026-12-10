@@ -63,6 +63,22 @@ def mats():
         "eye_glow": material("eye_glow", (30, 34, 26), 0.2),
         "deer_white": material("deer_white", (236, 230, 216), 0.85),
         "antler": material("antler", (198, 178, 140), 0.8),
+        # The junkyard: faded paint, rust, galvanised steel.
+        "rust": material("rust", (140, 74, 40), 0.95),
+        "rust_dark": material("rust_dark", (90, 52, 34), 0.95),
+        "faded_blue": material("faded_blue", (104, 128, 148), 0.8),
+        "faded_red": material("faded_red", (156, 84, 72), 0.8),
+        "faded_green": material("faded_green", (112, 132, 100), 0.8),
+        "faded_cream": material("faded_cream", (196, 186, 156), 0.8),
+        "window_dark": material("window_dark", (36, 40, 46), 0.3),
+        "tyre_dark": material("tyre_dark", (30, 30, 32), 0.9),
+        "crusher_yellow": material("crusher_yellow", (230, 180, 40), 0.6),
+        "hazard": material("hazard", (240, 196, 40), 0.4),
+        "steel": material("steel", (118, 122, 126), 0.5),
+        "steel_light": material("steel_light", (180, 184, 188), 0.4),
+        "chainlink": material("chainlink", (130, 134, 136), 0.7),
+        "sign_wood": material("sign_wood", (142, 102, 66), 0.9),
+        "sign_letter": material("sign_letter", (238, 232, 214), 0.7),
     }
 
 
@@ -712,6 +728,244 @@ def deer_pose(pose, antlers=False):
     return make
 
 
+# ---------------------------------------------------------------- shared: boxes and stroke lettering
+
+def bx(mb, size, centre, mat, rot=(0, 0, 0), bottom=False, skip=()):
+    """
+    A box into mb: size (x, y, z), centred at `centre`, rotated by Euler degrees `rot` about it.
+    No bottom face unless asked; `skip` drops faces by name ("top", "-x", "+x", "-y", "+y").
+    10 tris (12 with the bottom).
+    """
+    from mathutils import Euler, Vector
+
+    R = Euler(tuple(math.radians(a) for a in rot)).to_matrix()
+    c = Vector(centre)
+    hx, hy, hz = (s / 2 for s in size)
+
+    def p(x, y, z):
+        return mb.v(c + R @ Vector((x * hx, y * hy, z * hz)))
+
+    v = {(x, y, z): p(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)}
+    faces = {
+        "top": [(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)],
+        "bottom": [(-1, -1, -1), (-1, 1, -1), (1, 1, -1), (1, -1, -1)],
+        "-x": [(-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)],
+        "+x": [(1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)],
+        "-y": [(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)],
+        "+y": [(-1, 1, -1), (-1, 1, 1), (1, 1, 1), (1, 1, -1)],
+    }
+    for name, corners in faces.items():
+        if name in skip or (name == "bottom" and not bottom):
+            continue
+        mb.face([v[k] for k in corners], mat)
+
+
+def quad(mb, a, b, c, d, mat, both=False):
+    vs = [mb.v(p) for p in (a, b, c, d)]
+    mb.face(vs, mat)
+    if both:
+        mb.face([mb.v(p) for p in (d, c, b, a)], mat)
+
+
+# Stroke font: segments in a 0.6 x 1 cell, y up the letter.
+GLYPHS = {
+    "A": [((0, 0), (0.3, 1)), ((0.3, 1), (0.6, 0)), ((0.13, 0.4), (0.47, 0.4))],
+    "C": [((0.6, 1), (0, 1)), ((0, 1), (0, 0)), ((0, 0), (0.6, 0))],
+    "D": [((0, 0), (0, 1)), ((0, 1), (0.4, 1)), ((0.4, 1), (0.6, 0.7)), ((0.6, 0.7), (0.6, 0.3)),
+          ((0.6, 0.3), (0.4, 0)), ((0.4, 0), (0, 0))],
+    "E": [((0, 0), (0, 1)), ((0, 1), (0.6, 1)), ((0, 0.5), (0.45, 0.5)), ((0, 0), (0.6, 0))],
+    "G": [((0.6, 1), (0, 1)), ((0, 1), (0, 0)), ((0, 0), (0.6, 0)), ((0.6, 0), (0.6, 0.45)),
+          ((0.6, 0.45), (0.3, 0.45))],
+    "H": [((0, 0), (0, 1)), ((0.6, 0), (0.6, 1)), ((0, 0.5), (0.6, 0.5))],
+    "I": [((0.3, 0), (0.3, 1))],
+    "L": [((0, 1), (0, 0)), ((0, 0), (0.6, 0))],
+    "M": [((0, 0), (0, 1)), ((0, 1), (0.3, 0.5)), ((0.3, 0.5), (0.6, 1)), ((0.6, 1), (0.6, 0))],
+    "N": [((0, 0), (0, 1)), ((0, 1), (0.6, 0)), ((0.6, 0), (0.6, 1))],
+    "O": [((0, 0), (0, 1)), ((0, 1), (0.6, 1)), ((0.6, 1), (0.6, 0)), ((0.6, 0), (0, 0))],
+    "R": [((0, 0), (0, 1)), ((0, 1), (0.6, 1)), ((0.6, 1), (0.6, 0.5)), ((0.6, 0.5), (0, 0.5)),
+          ((0.2, 0.5), (0.6, 0))],
+    "S": [((0.6, 1), (0, 1)), ((0, 1), (0, 0.5)), ((0, 0.5), (0.6, 0.5)), ((0.6, 0.5), (0.6, 0)),
+          ((0.6, 0), (0, 0))],
+    "T": [((0, 1), (0.6, 1)), ((0.3, 1), (0.3, 0))],
+    "V": [((0, 1), (0.3, 0)), ((0.3, 0), (0.6, 1))],
+    "W": [((0, 1), (0.15, 0)), ((0.15, 0), (0.3, 0.6)), ((0.3, 0.6), (0.45, 0)), ((0.45, 0), (0.6, 1))],
+    " ": [],
+}
+
+
+def word(mb, text, origin, right, up, height, mat, thick=None, centred=True):
+    """
+    `text` in strokes on the plane through `origin` spanned by unit vectors right and up (the
+    letters face right x up). 2 tris a stroke. Returns the word's width.
+    """
+    from mathutils import Vector
+
+    right, up = Vector(right).normalized(), Vector(up).normalized()
+    normal = right.cross(up)
+    t = thick or height * 0.14
+    adv = height * 0.85
+    width = adv * len(text) - height * 0.25
+    o = Vector(origin) + normal * 0.01 - (right * width / 2 if centred else Vector())
+    for i, ch in enumerate(text.upper()):
+        for (x0, y0), (x1, y1) in GLYPHS[ch]:
+            p = Vector((x0 * height + i * adv, y0 * height))
+            q = Vector((x1 * height + i * adv, y1 * height))
+            d = (q - p).normalized()
+            n = Vector((-d.y, d.x)) * t / 2
+            p, q = p - d * t / 2, q + d * t / 2
+            pts = [p - n, q - n, q + n, p + n]
+            quad(mb, *(o + right * v.x + up * v.y for v in pts), mat)
+    return width
+
+
+# ---------------------------------------------------------------- 17.6 the junkyard
+
+def flat_car(mb, z, colour, rust, dark, rot=0.0, dx=0.0, dy=0.0):
+    """A crushed car: a 0.7 m slab with its window band, a rust patch on top."""
+    bx(mb, (1.9, 4.4, 0.62), (dx, dy, z + 0.31), colour, rot=(0, 0, rot))
+    bx(mb, (1.94, 2.0, 0.2), (dx, dy + 0.1, z + 0.5), dark, rot=(0, 0, rot), skip=("top",))
+    a = math.radians(rot)
+
+    def r(x, y):
+        return (dx + x * math.cos(a) - y * math.sin(a), dy + x * math.sin(a) + y * math.cos(a), z + 0.625)
+    quad(mb, r(-0.5, 0.6), r(0.6, 0.8), r(0.4, 1.9), r(-0.6, 1.6), rust)
+
+
+def car_stack(m):
+    mb = Mesh("car_stack_mesh")
+    flat_car(mb, 0.0, m["faded_blue"], m["rust"], m["window_dark"], rot=0)
+    flat_car(mb, 0.64, m["faded_red"], m["rust"], m["window_dark"], rot=4, dx=0.05, dy=-0.08)
+    flat_car(mb, 1.28, m["faded_cream"], m["rust"], m["window_dark"], rot=-6, dx=-0.06, dy=0.1)
+    # A crumpled roof on top, pushed down at an angle.
+    bx(mb, (1.5, 1.8, 0.3), (0.0, 0.2, 2.07), m["faded_green"], rot=(6, -8, 10))
+    return [mb.done()]
+
+
+def car_wreck(m):
+    # A rusted shell on its rims: doors and bonnet gone, the engine bay and cabin open.
+    mb = Mesh("car_wreck_mesh")
+    paint, rust, dark = m["paint"], m["rust"], m["window_dark"]
+    W, z0, z1 = 0.9, 0.22, 0.72
+    Y = (-2.25, -1.25, 0.55, 2.25)  # nose, door line front, door line back, tail
+    for s in (-1, 1):
+        # front wing and rear quarter (paint), the sill under the door gap (rust)
+        quad(mb, *[(s * W, y, z) for y, z in ((Y[0], z0), (Y[1], z0), (Y[1], z1), (Y[0], z1))][::s], paint)
+        quad(mb, *[(s * W, y, z) for y, z in ((Y[2], z0), (Y[3], z0), (Y[3], z1), (Y[2], z1))][::s], paint)
+        quad(mb, *[(s * W, y, z) for y, z in ((Y[1], z0), (Y[2], z0), (Y[2], 0.36), (Y[1], 0.36))][::s], rust)
+    quad(mb, (W, Y[0], z0), (-W, Y[0], z0), (-W, Y[0], z1), (W, Y[0], z1), paint)  # nose
+    quad(mb, (-W, Y[3], z0), (W, Y[3], z0), (W, Y[3], z1), (-W, Y[3], z1), paint)  # tail
+    quad(mb, (-W, 1.25, z1), (W, 1.25, z1), (W, Y[3], z1), (-W, Y[3], z1), paint)  # boot lid
+    quad(mb, (-W, 1.25, z1), (-W, 1.1, z1 + 0.1), (W, 1.1, z1 + 0.1), (W, 1.25, z1), rust)
+    # Engine bay (dark floor, a rusty block) and the cabin floor with one seat left.
+    quad(mb, (-W, Y[0], 0.42), (W, Y[0], 0.42), (W, Y[1], 0.42), (-W, Y[1], 0.42), dark)
+    bx(mb, (0.9, 0.7, 0.35), (0, -1.7, 0.6), m["rust_dark"])
+    quad(mb, (-W, Y[1], 0.36), (W, Y[1], 0.36), (W, 1.25, 0.36), (-W, 1.25, 0.36), m["rust_dark"])
+    bx(mb, (0.55, 0.5, 0.45), (-0.4, 0.2, 0.58), dark)
+    # Roof on four pillars.
+    quad(mb, (-0.78, -0.5, 1.3), (0.78, -0.5, 1.3), (0.78, 0.55, 1.3), (-0.78, 0.55, 1.3), paint)
+    quad(mb, (-0.6, -0.1, 1.31), (0.2, -0.3, 1.31), (0.5, 0.4, 1.31), (-0.3, 0.45, 1.31), rust)
+    for s in (-1, 1):
+        limb(mb, s * 0.85, -1.15, z1, s * 0.76, -0.5, 1.3, 0.04, paint)
+        limb(mb, s * 0.85, 1.15, z1, s * 0.76, 0.55, 1.3, 0.05, paint)
+    # Bare rims, sitting on the ground (an outward hexagon each).
+    for s in (-1, 1):
+        for y in (-1.45, 1.45):
+            pts = [(s * (W - 0.02), y + 0.26 * math.cos(a), 0.26 + 0.26 * math.sin(a))
+                   for a in (2 * math.pi * i / 6 for i in range(6))]
+            vs = [mb.v(p) for p in pts]
+            mb.face(vs if s > 0 else vs[::-1], m["steel"])
+    return [mb.done()]
+
+
+def car_crusher(m):
+    # A yellow press 8 m along X: the bed, its lid raised on two rams, a control cab at +X.
+    mb = Mesh("car_crusher_mesh")
+    y, h, s = m["crusher_yellow"], m["hazard"], m["steel"]
+    bx(mb, (6.0, 2.8, 0.5), (-0.9, 0, 0.25), s)                       # base
+    bx(mb, (6.0, 0.35, 1.3), (-0.9, 1.22, 1.15), y)                   # back wall
+    bx(mb, (6.0, 0.35, 1.0), (-0.9, -1.22, 1.0), y)                   # front wall (lower)
+    bx(mb, (0.35, 2.8, 1.3), (-3.72, 0, 1.15), y)                     # end wall
+    quad(mb, (-3.6, -1.38, 1.5), (1.8, -1.38, 1.5), (1.8, -1.38, 1.3), (-3.6, -1.38, 1.3), h)  # stripe
+    # The lid hinged along the back wall's top, raised 65 degrees.
+    a = math.radians(65)
+    hinge_y, hinge_z, L = 1.3, 1.8, 2.6
+    tip = (hinge_y - L * math.cos(a), hinge_z + L * math.sin(a))
+    bx(mb, (5.8, L, 0.25), (-0.9, (hinge_y + tip[0]) / 2, (hinge_z + tip[1]) / 2), y, rot=(-65, 0, 0), bottom=True)
+    for x in (-3.0, 1.2):
+        limb(mb, x, 1.45, 0.5, x, 0.5, 3.4, 0.12, s)   # ram barrel
+        limb(mb, x, 0.9, 2.2, x, 0.35, 3.75, 0.07, m["steel_light"])  # rod
+    # Control cab with a window band, the hydraulic tank beside it.
+    bx(mb, (1.6, 1.8, 2.3), (3.05, 0.4, 1.15), y)
+    bx(mb, (1.64, 1.84, 0.6), (3.05, 0.4, 1.75), m["window_dark"], skip=("top",))
+    bx(mb, (1.2, 0.9, 0.9), (3.0, -0.95, 0.45), s)
+    return [mb.done()]
+
+
+def scrap_pile(m):
+    rnd = random.Random(1761)
+    mb = Mesh("scrap_pile_mesh")
+    # The heap: a low rusty mound, open below.
+    pts = []
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        pts.append((2.9 * rnd.uniform(0.8, 1.0) * math.cos(a), 2.4 * rnd.uniform(0.8, 1.0) * math.sin(a), 0.0))
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + 0.3
+        pts.append((1.5 * math.cos(a), 1.2 * math.sin(a), rnd.uniform(1.2, 1.8)))
+    pts.append((0.3, -0.2, 2.2))
+    add_hull(mb, pts, lambda c, n: m["rust"] if rnd.random() < 0.6 else m["rust_dark"])
+    bm = mb.bm  # drop the heap's underside
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.3], context="FACES")
+    # Panels sticking out, in faded colours; a wheel; pipes.
+    for (x, yy, z, rx, ry, rz, k) in ((1.2, 0.8, 1.5, 30, 10, 40, "faded_blue"), (-1.4, -0.4, 1.3, -25, 15, 110, "faded_red"),
+                                      (0.2, -1.3, 1.2, 35, -10, 10, "faded_cream"), (-0.6, 1.2, 1.6, -20, -30, 70, "faded_green")):
+        bx(mb, (1.4, 1.0, 0.06), (x, yy, z), m[k], rot=(rx, ry, rz), bottom=True)
+    for x, yy, z, tilt in ((1.9, -0.6, 0.9, 50), (-2.0, 0.8, 0.8, -40)):
+        c = [mb.v((x + 0.38 * math.cos(math.radians(tilt)) * math.cos(a), yy + 0.38 * math.sin(a),
+                   z + 0.38 * math.sin(math.radians(tilt)) * math.cos(a))) for a in (2 * math.pi * i / 6 for i in range(6))]
+        mb.face(c, m["tyre_dark"])
+        mb.face([mb.v(v.co.copy()) for v in c[::-1]], m["tyre_dark"])
+    limb(mb, -2.2, -1.2, 0.3, 0.4, 0.3, 1.9, 0.09, m["steel"])
+    limb(mb, 2.4, 1.0, 0.2, 0.6, -0.4, 1.7, 0.07, m["steel"])
+    return [mb.done()]
+
+
+def chainlink_fence(m):
+    # A 4 m section along X: a post at -X (the next section's post closes the +X end), a top rail,
+    # the mesh as a mid-grey panel (both sides), two barbed strands over it.
+    mb = Mesh("chainlink_fence_mesh")
+    limb(mb, -2.0, 0, 0.0, -2.0, 0, 2.2, 0.04, m["steel"])
+    limb(mb, -2.0, 0, 1.95, 2.0, 0, 1.95, 0.025, m["steel"])
+    quad(mb, (-2.0, 0, 0.05), (2.0, 0, 0.05), (2.0, 0, 1.95), (-2.0, 0, 1.95), m["chainlink"], both=True)
+    for z, dy in ((2.08, -0.06), (2.2, -0.1)):
+        quad(mb, (-2.0, dy - 0.01, z), (2.0, dy - 0.01, z), (2.0, dy + 0.01, z + 0.01), (-2.0, dy + 0.01, z + 0.01),
+             m["steel_light"])
+    return [mb.done()]
+
+
+def yard_gate(m):
+    # Double gate 8 m along X between two posts, chainlink leaves in steel frames, SALVAGE on a
+    # board along the top, leant back 30 degrees so it reads from above as well.
+    mb = Mesh("yard_gate_mesh")
+    st = m["steel"]
+    for x in (-4.0, 4.0):
+        bx(mb, (0.22, 0.22, 2.6), (x, 0, 1.3), st)
+    for x0, x1 in ((-3.9, -0.03), (0.03, 3.9)):
+        limb(mb, x0, 0, 1.95, x1, 0, 1.95, 0.03, st)
+        limb(mb, x0, 0, 0.1, x1, 0, 0.1, 0.03, st)
+        quad(mb, (x0, 0, 0.1), (x1, 0, 0.1), (x1, 0, 1.95), (x0, 0, 1.95), m["chainlink"], both=True)
+    # The board: 4.4 x 0.6 on the gate's top rail, front (game +Z, Blender -Y) leant back.
+    lean = math.radians(30)
+    up = (0, math.sin(lean), math.cos(lean))
+    cz, cy = 2.3, 0.0
+    bx(mb, (4.4, 0.08, 0.7), (0, cy, cz), m["sign_wood"], rot=(-30, 0, 0), bottom=True)
+    # The board's front face centre, then the baseline half a letter down the (leant) face.
+    face = (0, cy - 0.04 * math.cos(lean), cz + 0.04 * math.sin(lean))
+    base = tuple(f - u * 0.22 for f, u in zip(face, up))
+    word(mb, "SALVAGE", base, (1, 0, 0), up, 0.44, m["sign_letter"], thick=0.07)
+    return [mb.done()]
+
+
 MODELS = {
     "fir": fir, "spruce": spruce, "pine": pine, "fir_young": fir_young, "fir_stand": fir_stand,
     "fir_far": fir_far, "pine_far": pine_far, "stand_far": stand_far,
@@ -722,6 +976,8 @@ MODELS = {
     "deer": deer_pose("stand"), "deer_stride": deer_pose("stride"), "deer_graze": deer_pose("graze"),
     "buck": deer_pose("stand", True), "buck_stride": deer_pose("stride", True),
     "buck_graze": deer_pose("graze", True),
+    "car_stack": car_stack, "car_wreck": car_wreck, "car_crusher": car_crusher, "scrap_pile": scrap_pile,
+    "chainlink_fence": chainlink_fence, "yard_gate": yard_gate,
 }
 
 
