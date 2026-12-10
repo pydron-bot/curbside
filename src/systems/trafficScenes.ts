@@ -8,10 +8,9 @@
  */
 import type { VehicleState } from '../entities/vehicle';
 import type { AiDriver } from './traffic';
-import { BLOCK_SIZE } from '../world/city';
 import { kerbGraph } from '../world/kerbside';
 import type { Pose as GraphPose, RoadGraph, RoadHit } from '../world/roadGraph';
-import { DIR_VEC, LANE_OFFSET, canLeave, entryPoint, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
+import { DIR_VEC, LANE_OFFSET, canLeave, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
 import { len2 } from '../core/len';
 
 /** The bits of a vehicle these rules read. */
@@ -19,23 +18,17 @@ export type Pose = Pick<VehicleState, 'x' | 'z' | 'vx' | 'vz' | 'heading'>;
 
 // --- Lanes ---------------------------------------------------------------------
 
-/** Do `a` and `b` drive the same lane: the grid's segment, or a road graph's lane (neither turning through a junction)? */
+/** Do `a` and `b` drive the same lane (neither turning through a junction)? */
 export function sameLane(a: AiDriver, b: AiDriver): boolean {
   const la = a.lanes;
   const lb = b.lanes;
-  if (la || lb) return !!la && !!lb && la.lane === lb.lane && !la.turning && !lb.turning;
-  return a.ix === b.ix && a.iz === b.iz && a.dir === b.dir;
+  return !!la && !!lb && la.lane === lb.lane && !la.turning && !lb.turning;
 }
 
-const END = { x: 0, z: 0 };
-
-/** Metres from (x, z), `ai`'s car, to the junction it's driving to: the lane's end (on a road graph: along it; 0 while turning). */
-export function toJunction(ai: AiDriver, x: number, z: number): number {
-  const g = kerbGraph();
+/** Metres along its lane to the junction `ai` is driving to (0 while turning, or with no route). */
+export function toJunction(ai: AiDriver): number {
   const r = ai.lanes;
-  if (g && r) return r.turning ? 0 : Math.max(0, g.laneEnd(r.lane) - r.s);
-  const e = entryPoint(ai.ix, ai.iz, ai.dir, END);
-  return len2(e.x - x, e.z - z);
+  return !r || r.turning ? 0 : Math.max(0, kerbGraph().laneEnd(r.lane) - r.s);
 }
 
 // --- Chases -------------------------------------------------------------------
@@ -77,31 +70,22 @@ export function stepGrip(grip: number, gap: number, suspectSpeed: number, down: 
 export const TACKLE_RANGE = 1.1;
 
 /**
- * Which way a suspect on foot runs: along the street (the road axis that
- * takes them furthest from the nearest cop), so they keep to the pavement
+ * Which way a suspect on foot runs: along the street (the nearest road's
+ * way that takes them furthest from the nearest cop; through a junction,
+ * or nowhere near a road, straight away), so they keep to the pavement
  * rather than into a wall. Writes a unit vector into `out`.
  */
-export function fleeAxis(x: number, z: number, fromX: number, fromZ: number, out: { x: number; z: number }, g: RoadGraph | null = null): { x: number; z: number } {
+export function fleeAxis(x: number, z: number, fromX: number, fromZ: number, out: { x: number; z: number }, g: RoadGraph): { x: number; z: number } {
   const dx = x - fromX;
   const dz = z - fromZ;
-  const hit = g ? g.nearest(x, z, 40, FLEE_HIT) : null;
-  if (g && hit) {
-    // On a map's roads: along the nearest one (through a junction, the way that's most away).
-    const p = hit.node < 0 ? g.centre(hit.edge, hit.s, FLEE_POSE) : null;
-    const tx = p ? p.tx : dx;
-    const tz = p ? p.tz : dz;
-    const l = Math.hypot(tx, tz) || 1;
-    const sign = tx * dx + tz * dz >= 0 ? 1 : -1;
-    out.x = (sign * tx) / l;
-    out.z = (sign * tz) / l;
-    return out;
-  }
-  // Which road is this nearer: a north-south one (x on the grid) or an east-west one?
-  const offX = Math.abs(x - Math.round(x / BLOCK_SIZE) * BLOCK_SIZE);
-  const offZ = Math.abs(z - Math.round(z / BLOCK_SIZE) * BLOCK_SIZE);
-  const alongZ = offX < offZ;
-  out.x = alongZ ? 0 : dx >= 0 ? 1 : -1;
-  out.z = alongZ ? (dz >= 0 ? 1 : -1) : 0;
+  const hit = g.nearest(x, z, 40, FLEE_HIT);
+  const p = hit && hit.node < 0 ? g.centre(hit.edge, hit.s, FLEE_POSE) : null;
+  const tx = p ? p.tx : dx;
+  const tz = p ? p.tz : dz;
+  const l = Math.hypot(tx, tz) || 1;
+  const sign = tx * dx + tz * dz >= 0 ? 1 : -1;
+  out.x = (sign * tx) / l;
+  out.z = (sign * tz) / l;
   return out;
 }
 

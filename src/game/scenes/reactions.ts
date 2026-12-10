@@ -26,7 +26,7 @@ import type { Scene, SceneCtx } from '../cityLife';
 import type { LabelSink } from '../debugLabels';
 import type { Fights } from './fights';
 import { ambientRoom } from './people';
-import { passer, route, saveRoute, standAt, walkOff, type Route } from './passersBy';
+import { passer, standAt, walkOff } from './passersBy';
 import { len2 } from '../../core/len';
 
 /** Reactions going at once (fists, shouts, shoves). */
@@ -62,7 +62,6 @@ type ActKind = 'fist' | 'shout' | 'shove';
 
 interface Act {
   c: CrowdPed;
-  r: Route;
   kind: ActKind;
   timer: number;
   until: number;
@@ -74,7 +73,6 @@ interface Act {
 /** Someone photographing a car. */
 export interface Snap {
   c: CrowdPed;
-  r: Route;
   car: Vehicle;
   timer: number;
   until: number;
@@ -130,7 +128,7 @@ export class Reactions implements Scene {
     for (let i = this.acts.length - 1; i >= 0; i--) {
       const a = this.acts[i];
       if (this.stepAct(a, dt)) continue;
-      walkOff(this.life, a.c, a.r);
+      walkOff(this.life, a.c);
       a.car = null;
       this.acts.splice(i, 1);
       this.actPool.push(a);
@@ -138,7 +136,7 @@ export class Reactions implements Scene {
     for (let i = this.snaps.length - 1; i >= 0; i--) {
       const s = this.snaps[i];
       if (this.stepSnap(s, dt)) continue;
-      walkOff(this.life, s.c, s.r);
+      walkOff(this.life, s.c);
       this.snaps.splice(i, 1);
       this.snapPool.push(s);
     }
@@ -154,12 +152,12 @@ export class Reactions implements Scene {
 
   reset(): void {
     for (const a of this.acts) {
-      walkOff(this.life, a.c, null);
+      walkOff(this.life, a.c);
       a.car = null;
       this.actPool.push(a);
     }
     for (const s of this.snaps) {
-      walkOff(this.life, s.c, null);
+      walkOff(this.life, s.c);
       this.snapPool.push(s);
     }
     this.acts.length = 0;
@@ -250,14 +248,13 @@ export class Reactions implements Scene {
   private act(c: CrowdPed, kind: ActKind, car: VehicleState | null): void {
     const life = this.life;
     life.clock.start('react', life.now);
-    const a = this.actPool.pop() ?? { c, r: route(), kind, timer: 0, until: 0, car: null, shakeIn: 0 };
+    const a = this.actPool.pop() ?? { c, kind, timer: 0, until: 0, car: null, shakeIn: 0 };
     a.c = c;
     a.kind = kind;
     a.timer = 0;
     a.car = car;
     a.shakeIn = 0.35;
     a.until = kind === 'fist' ? FIST_SECONDS[0] + life.d.rand() * (FIST_SECONDS[1] - FIST_SECONDS[0]) : kind === 'shove' ? SHOVE_SECONDS : SHOUT_SECONDS;
-    saveRoute(c.agent, a.r);
     life.borrow(c);
     c.agent.march = true;
     this.acts.push(a);
@@ -316,7 +313,7 @@ export class Reactions implements Scene {
         if (d < bestD) (best = c), (bestD = d);
       }
       if (!best) break;
-      const s = this.snapPool.pop() ?? { c: best, r: route(), car, timer: 0, until: 0, shotIn: 0, flash: 0, there: false };
+      const s = this.snapPool.pop() ?? { c: best, car, timer: 0, until: 0, shotIn: 0, flash: 0, there: false };
       s.c = best;
       s.car = car;
       s.timer = 0;
@@ -324,7 +321,6 @@ export class Reactions implements Scene {
       s.shotIn = 0.4;
       s.flash = 0;
       s.there = false;
-      saveRoute(best.agent, s.r);
       life.borrow(best);
       best.agent.march = true;
       this.snaps.push(s);

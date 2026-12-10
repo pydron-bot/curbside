@@ -173,8 +173,7 @@ export class Gathering {
     if (s.place) return s.place(i, this.spot);
     if (this.queue) return queueSpot(this.x, this.z, this.heading, s.side ?? 2, i, this.spot);
     crowdSpot(this.x, this.z, s.radius ?? 3, i, this.spot, this.heading, s.arc ?? Math.PI * 2);
-    const g = kerbGraph();
-    if (g) offRoad(g, this.x, this.z, this.spot);
+    offRoad(kerbGraph(), this.x, this.z, this.spot);
     return this.spot;
   }
 
@@ -192,7 +191,7 @@ const AT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
 const KERB_BACK = 0.6;
 
 /**
- * On a road graph (Low Key's 3 m sidewalks), a ring round (x, z) that's
+ * A ring round (x, z) that's
  * off the road keeps off it too: a place out in the road is pulled back
  * across to the kerb on the ring's side, so the crowd lines the kerb
  * there instead. Still facing the middle. A ring in the road (a fight in

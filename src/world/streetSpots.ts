@@ -151,24 +151,7 @@ export function placeHospital(city: City): Hospital {
 export function pickParkingSpot(x: number, z: number, lo: number, hi: number, rand: () => number, avoid: readonly Avoid[], out: RoadSpot): RoadSpot | null {
   const a = rand() * Math.PI * 2;
   const r = lo + rand() * (hi - lo);
-  const g = kerbGraph();
-  if (g) return graphParking(g, x + Math.cos(a) * r, z + Math.sin(a) * r, x, z, lo, hi, rand, avoid, out);
-  const ix = Math.round((x + Math.cos(a) * r) / BLOCK_SIZE);
-  const iz = Math.round((z + Math.sin(a) * r) / BLOCK_SIZE);
-  const dir = Math.floor(rand() * 4) as Dir;
-  if (!segmentValid(ix, iz, dir)) return null;
-  const bays = Math.floor((PARK_ALONG[1] - PARK_ALONG[0]) / PARK_PITCH) + 1;
-  const along = PARK_ALONG[0] + Math.floor(rand() * bays) * PARK_PITCH;
-  roadPoint(ix, iz, dir, along, PARK_OFFSET, out);
-  if (!clear(out.x, out.z, avoid)) return null;
-  const d = len2(out.x - x, out.z - z);
-  if (d < lo || d > hi) return null;
-  out.ix = ix;
-  out.iz = iz;
-  out.dir = dir;
-  out.along = along;
-  out.heading = dirHeading(dir);
-  return out;
+  return graphParking(kerbGraph(), x + Math.cos(a) * r, z + Math.sin(a) * r, x, z, lo, hi, rand, avoid, out);
 }
 
 /**

@@ -1,4 +1,3 @@
-import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { GANGS } from '../src/game/gangs';
 import {
@@ -13,10 +12,7 @@ import {
   over,
   playerStrikes,
   runsFor,
-  turfBorders,
 } from '../src/systems/turfWar';
-import { districtAt } from '../src/world/districts';
-import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK } from '../src/world/city';
 
 describe('turf war: crews and borders', () => {
   it('every district round the gangs\' turf has a crew; the gangs own theirs', () => {
@@ -28,31 +24,6 @@ describe('turf war: crews and borders', () => {
       expect(GANGS.some((g) => g.turf === r.turf)).toBe(false);
     }
     expect(crewOn('residential')).toBe(null);
-  });
-
-  it('borders lie on the pavement where a gang\'s turf faces a rival\'s across the road', () => {
-    const borders = turfBorders();
-    expect(borders.length).toBeGreaterThan(6);
-    const city = theCity();
-    for (const b of borders) {
-      expect(isGang(b.home) || isGang(b.away)).toBe(true);
-      expect(b.home.id).not.toBe(b.away.id);
-      expect(districtAt(b.x, b.z)).toBe(b.home.turf);
-      // Over the road (a pavement and a road's width) toward `out` is the other crew's.
-      const across = SIDEWALK + ROAD_WIDTH;
-      expect(districtAt(b.x + b.outX * across, b.z + b.outZ * across)).toBe(b.away.turf);
-      expect(Math.hypot(b.alongX, b.alongZ)).toBeCloseTo(1);
-      expect(b.alongX * b.outX + b.alongZ * b.outZ).toBeCloseTo(0);
-      // Toward the kerb: a step that way is still off the buildings.
-      expect(city.buildings.some((r) => b.x + b.outX > r.minX && b.x + b.outX < r.maxX && b.z + b.outZ > r.minZ && b.z + b.outZ < r.maxZ)).toBe(false);
-      // On the pavement: inside no building, and mid-block.
-      expect(city.buildings.some((r) => b.x > r.minX && b.x < r.maxX && b.z > r.minZ && b.z < r.maxZ)).toBe(false);
-      const off = (v: number) => (((v % BLOCK_SIZE) + BLOCK_SIZE) % BLOCK_SIZE);
-      expect(Math.min(off(b.x), off(b.z))).toBeGreaterThan(ROAD_WIDTH / 2);
-    }
-    // Both ways round: the VIPERS defend theirs, and go over to the rivals'.
-    expect(borders.some((b) => b.home.id === 'vipers')).toBe(true);
-    expect(borders.some((b) => b.away.id === 'vipers')).toBe(true);
   });
 });
 

@@ -123,7 +123,7 @@ describe('decks on the test lake', () => {
     const P = { x: 0, z: 0, tx: 0, tz: 1 };
     g.lanePose(over * 2, g.nodes[E.a].radius + 2, g.laneOffset(over), P);
     const rand = mulberry32(3);
-    const ai = createDriver(0, 0, 0, rand);
+    const ai = createDriver(rand);
     ai.lanes = newRoute();
     const heading = Math.atan2(P.tx, P.tz);
     expect(routeFrom(g, P.x, P.z, heading, rand, ai.lanes)).toBe(true);

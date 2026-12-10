@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { EventBus, type GameEvent } from '../src/core/events';
 import { VEHICLE_HEALTH, createVehicleState, type VehicleArchetype } from '../src/entities/vehicle';
@@ -6,7 +7,7 @@ import { Player } from '../src/game/player';
 import type { CrowdPed, Vehicle } from '../src/game/population';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { KO_SECONDS, PED_HP, STAGGER_SECONDS, hurtPed, spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { KO_SECONDS, PED_HP, STAGGER_SECONDS, hurtPed, stepCrowdPed } from '../src/systems/crowd';
 import { createDamage, damageStage, stepDamage } from '../src/systems/damage';
 import { Score } from '../src/systems/score';
 import { WEAPONS, type WeaponKind } from '../src/systems/weapons';
@@ -14,12 +15,12 @@ import { HORN_STALL } from '../src/systems/airHorn';
 import { SMOKE_FADE, SMOKE_FUSE, SMOKE_POUR, SMOKE_THICK } from '../src/systems/smoke';
 import { driverFor } from '../src/systems/traffic';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
 function ped(x: number, z: number, rand = random(3)): CrowdPed {
-  const agent = spawnPed(8, 8, 0, 0.5, rand);
+  const agent = pedOnBlock(8, 8, 0, 0.5, rand);
   agent.s.x = x;
   agent.s.z = z;
   agent.temper = 'calm';
@@ -95,6 +96,9 @@ function shootUntil(w: ReturnType<typeof setup>, kind: WeaponKind, done: () => b
   }
   return shots;
 }
+
+// Drivers drive the City's lanes.
+theCity();
 
 describe('ped hit points', () => {
   it('a hit staggers, the last one knocks out; KO is down for long, then they run', () => {

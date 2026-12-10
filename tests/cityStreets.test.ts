@@ -1,3 +1,4 @@
+import { restoreCity, useGraphWalks } from './cityWorld';
 import { afterAll, describe, expect, it } from 'vitest';
 import { RoadGraph, type EdgeSpec } from '../src/world/roadGraph';
 import { armOf, junctionArms, roundPoint, walkFrom } from '../src/world/junctionShape';
@@ -12,10 +13,7 @@ import { SHIPPED_IDS, cityMap, shippedMap } from '../src/world/shippedMaps';
 import { islandFromMap } from '../src/world/mapIsland';
 import { mapCarts } from '../src/world/islandSpots';
 import { snapOnFoot } from '../src/game/testSpots';
-import { useWalks } from '../src/systems/crowd';
-import { buildWalks } from '../src/systems/sidewalks';
 import { useKerbs } from '../src/world/kerbside';
-import { SIDEWALK_W } from '../src/world/lowKey';
 
 /** A plus of 16 m streets round a node at the origin, 64 m arms (the grid City's), as city streets. */
 function plus(): RoadGraph {
@@ -135,10 +133,9 @@ describe('The City’s map file', () => {
 describe('TEST teleports on the City', () => {
   const g = plus();
   useKerbs({ graph: g, doors: [] });
-  useWalks(buildWalks(g, SIDEWALK_W / 2));
+  useGraphWalks(g);
   afterAll(() => {
-    useKerbs(null);
-    useWalks(null);
+    restoreCity();
   });
 
   it('a spot mid-block lands on the nearest pavement; between two as near, the north–south street’s, as the grid did', () => {

@@ -38,10 +38,9 @@ import {
   type TakePhase,
 } from '../../systems/incidents';
 import { clearOf } from '../../systems/trafficScenes';
-import { BLOCK_SIZE, ROAD_WIDTH } from '../../world/city';
+import { ROAD_WIDTH } from '../../world/city';
 import { districtAt } from '../../world/districts';
-import { dirHeading, type Dir } from '../../world/roads';
-import { PARK_OFFSET, roadPoint, segmentValid } from '../../world/streetSpots';
+import { PARK_OFFSET } from '../../world/streetSpots';
 import { copyKerb, kerbGraph, kerbPose, newKerb, pickKerb, type KerbSpot } from '../../world/kerbside';
 import type { CrowdPed, Vehicle } from '../population';
 import { watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
@@ -54,8 +53,6 @@ import { len2 } from '../../core/len';
 const HOLD: readonly SceneHold[] = IN_PLAY;
 /** The set goes up this far from the player (out of view), m. */
 const PICK = [30, 110] as const;
-/** Where on its block the set sits (metres before the junction ahead). */
-const SET_ALONG = 32;
 const DIRECTOR = { shirt: '#1f1f22', pants: '#c9b48a', hair: '#c43b3b' };
 const CLAPPER = { shirt: '#f2f2ee', pants: '#2b2b2b' };
 /** The extras: police blue, but a shade too bright, and the cap the wrong blue entirely. */
@@ -182,15 +179,9 @@ export class FilmShoots implements Scene {
   force(): boolean {
     if (this.shoots.length > 0) return false;
     const k = this.findKerb(true);
-    if (k) {
-      this.start(0, 0, 0, 0, k).take = TAKE.action - 3;
-      return true;
-    }
-    const spot = kerbGraph() ? null : this.findSpot(true);
-    if (!spot) return false;
-    const s = this.start(spot[0], spot[1], spot[2], spot[3]);
+    if (!k) return false;
     // Straight to a take.
-    s.take = TAKE.action - 3;
+    this.start(k).take = TAKE.action - 3;
     return true;
   }
 
@@ -205,57 +196,24 @@ export class FilmShoots implements Scene {
       return;
     }
     const k = this.findKerb(false);
-    const spot = kerbGraph() ? null : this.findSpot(false);
-    if (!spot && !k) {
+    if (!k) {
       life.clock.defer('filmShoot', life.now, 6);
       return;
     }
-    if (k) this.start(0, 0, 0, 0, k);
-    else this.start(spot![0], spot![1], spot![2], spot![3]);
-  }
-
-  /** A kerb mid-block round the player with nothing parked there and nothing to keep clear of. `forced`: nearest, anywhere, in view or not. */
-  private findSpot(forced: boolean): [number, number, Dir, number] | null {
-    const life = this.life;
-    const at = life.d.focus();
-    const cx = Math.round(at.x / BLOCK_SIZE);
-    const cz = Math.round(at.z / BLOCK_SIZE);
-    let best: [number, number, Dir, number] | null = null;
-    let bestD = Infinity;
-    const r = forced ? 1 : 2;
-    for (let ix = cx - r; ix <= cx + r; ix++)
-      for (let iz = cz - r; iz <= cz + r; iz++)
-        for (let dir = 0 as Dir; dir < 4; dir++) {
-          if (!segmentValid(ix, iz, dir)) continue;
-          const p = roadPoint(ix, iz, dir, SET_ALONG, SET_OFFSET, this.p);
-          const d = life.distance(p.x, p.z);
-          if (forced ? d < 12 || d > 80 || life.inSight(p.x, p.z, 16) : d < PICK[0] || d > PICK[1] || life.inView(p.x, p.z, 12) || districtAt(p.x, p.z) !== FILM_DISTRICT) continue;
-          if (life.crowded(p.x, p.z, SET_HALF[0] + 1) || !clearOf(p.x, p.z, life.d.avoid)) continue;
-          let stop = false;
-          for (const b of life.stops) if (len2(b.x - p.x, b.z - p.z) < 22) stop = true;
-          if (stop) continue;
-          // Forced: the nearest; else a random one of those that'll do.
-          const score = forced ? d : life.d.rand();
-          if (score < bestD) {
-            bestD = score;
-            best = [ix, iz, dir, SET_ALONG];
-          }
-        }
-    return best;
+    this.start(k);
   }
 
   /**
-   * On a road graph: a kerb round the player as findSpot's (null on the
-   * grid, or none will do), clear of the junctions, scored the same way.
+   * A kerb mid-block round the player, clear of the junctions, with nothing
+   * parked there and nothing to keep clear of (null if none will do).
+   * `forced`: nearest, anywhere, in view or not.
    */
   private findKerb(forced: boolean): KerbSpot | null {
     const life = this.life;
-    const g = kerbGraph();
-    if (!g) return null;
     const at = life.d.focus();
     const [lo, hi] = forced ? [12, 80] : PICK;
     return pickKerb(
-      g,
+      kerbGraph(),
       at.x,
       at.z,
       lo,
@@ -274,24 +232,22 @@ export class FilmShoots implements Scene {
   }
 
   /**
-   * Set up at (ix, iz, dir) `along` (the grid), or at `kerb` on a road
-   * graph: there the grid's offsets from the centreline become offsets from
-   * the kerb, and `along + k` (back down the road) becomes `s − k`.
+   * Set up at `kerb`: offsets are written from a City street's centreline
+   * (ROAD_WIDTH wide), measured from the kerb; `k` m back down the road.
    */
-  private start(ix: number, iz: number, dir: Dir, along: number, kerb: KerbSpot | null = null): Shoot {
+  private start(kerb: KerbSpot): Shoot {
     const life = this.life;
     life.clock.start('filmShoot', life.now);
     const rand = life.d.rand;
     const g = kerbGraph();
-    const k0 = kerb ? copyKerb(kerb, newKerb()) : null;
+    const k0 = copyKerb(kerb, newKerb());
     const at = (k: number, off: number, out: { x: number; z: number }): { x: number; z: number } => {
-      if (!k0 || !g) return roadPoint(ix, iz, dir, along + k, off, out);
       const p = kerbPose(g, k0.lane, k0.s - k, off - ROAD_WIDTH / 2, this.kerb);
       out.x = p.x;
       out.z = p.z;
       return out;
     };
-    const heading = k0 ? k0.heading : dirHeading(dir);
+    const heading = k0.heading;
     const c = at(0, SET_OFFSET, { x: 0, z: 0 });
     const car = (k: number, archetype: 'sports' | 'sedan', paint: string): Vehicle => {
       const p = at(k, PARK_OFFSET, this.p);

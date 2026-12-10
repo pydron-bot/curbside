@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import type { Award, ScoreKind } from '../src/systems/score';
 import type { GameEvent } from '../src/core/events';
@@ -36,9 +37,8 @@ import {
   type DeliverySense,
 } from '../src/systems/deliveries';
 import { DogPack, type DogWorld } from '../src/systems/dogs';
-import { cornerPoint } from '../src/systems/crowd';
 import { STAMPS, StampDetector } from '../src/systems/stamps';
-import { random } from './helpers';
+import { random, cityCorner } from './helpers';
 
 describe('shoplifters', () => {
   it('are a daytime thing: the shops hours in full, half either side, next to none at night', () => {
@@ -139,9 +139,10 @@ describe('dog walkers', () => {
   });
 
   it("a led dog walks to its goal at the goal's pace and spots no runners", () => {
+    theCity();
     const pack = new DogPack(random(3), { bark: () => {}, yelp: () => {} });
-    const a = cornerPoint(8, 8, 0);
-    const d = pack.add(a.x, a.z, 8, 8, 1, 0);
+    const a = cityCorner(8, 8, 0);
+    const d = pack.add(a.x, a.z, 0);
     d.walked = true;
     d.mode = 'led';
     d.goalX = a.x + 5;

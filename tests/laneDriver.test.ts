@@ -26,7 +26,7 @@ function cross(): RoadGraph {
 
 function carOn(g: RoadGraph, x: number, z: number, heading: number, seed = 1) {
   const rand = mulberry32(seed);
-  const ai = createDriver(0, 0, 0, rand);
+  const ai = createDriver(rand);
   ai.lanes = newRoute();
   routeFrom(g, x, z, heading, rand, ai.lanes);
   const sim = createVehicleState(x, z, heading);

@@ -175,19 +175,19 @@ export class Tows implements Scene, SceneDriver {
 
   /**
    * Can a truck take `v` at all: not a bike or a big model, nothing an
-   * activity or a statement needs, not already on a hook, and (on a road
-   * graph) on the carriageway: the truck would wedge itself on the pavement
+   * activity or a statement needs, not already on a hook, and on the
+   * carriageway: the truck would wedge itself on the pavement
    * getting into a car park or a driveway, and couldn't back out with a
    * car on the hook. (A townsfolk's tow call: scenes/townsfolkActs.ts.)
    */
-  canTow(v: Vehicle, g: RoadGraph | null = kerbGraph()): boolean {
+  canTow(v: Vehicle, g: RoadGraph = kerbGraph()): boolean {
     const life = this.life;
     if (isBike(v.archetype) || v.police || (v.sim.body?.reach ?? 2.4) > MAX_REACH || life.keeps(v) || this.towing(v)) return false;
     // The player's mess (V2-10) waits for its statement: then it asks for its own tow.
     if (life.accidents.waiting(v)) return false;
-    // On a road graph, a car off the carriageway (a car park, a driveway, a verge it was dumped on) only if the
+    // A car off the carriageway (a car park, a driveway, a verge it was dumped on) only if the
     // truck can winch it out from the kerb: it would wedge itself on the pavement getting in, and couldn't back out.
-    return !g || onCarriageway(g, v.sim.x, v.sim.z) || this.kerbFor(v) !== null;
+    return onCarriageway(g, v.sim.x, v.sim.z) || this.kerbFor(v) !== null;
   }
 
   /** Pick the car to tow and send a truck for it. */
@@ -338,16 +338,16 @@ export class Tows implements Scene, SceneDriver {
   }
 
   /**
-   * A car off the carriageway on a road graph: the point in the kerb lane
+   * A car off the carriageway: the point in the kerb lane
    * of the road nearest it, facing the way that lane runs, if it's within
    * WINCH_REACH mid-block and the winch line there is clear (no wall,
    * no street furniture, no other car); else null. Null for a car on the
-   * road, or on the grid.
+   * road.
    */
   private kerbFor(car: Vehicle): Pose | null {
     const g = kerbGraph();
     const cs = car.sim;
-    if (!g || onCarriageway(g, cs.x, cs.z)) return null;
+    if (onCarriageway(g, cs.x, cs.z)) return null;
     const h = g.nearest(cs.x, cs.z, WINCH_REACH + 8, HIT);
     if (!h || h.node >= 0) return null;
     const E = g.edges[h.edge];
@@ -406,10 +406,9 @@ export class Tows implements Scene, SceneDriver {
     const fx = Math.sin(h);
     const fz = Math.cos(h);
     let side = (truck.sim.x - cs.x) * fz - (truck.sim.z - cs.z) * fx >= 0 ? LINE_SIDE : -LINE_SIDE;
-    // A road graph's roads are narrower than the grid's: the side that keeps the truck clearest of the kerb (the
-    // pavement's lamps) and the median (its palms).
+    // The side that keeps the truck clearest of the kerb (the pavement's lamps) and the median (its palms).
     const g = kerbGraph();
-    if (g && laneRoom(g, cs.x + fx * d - fz * side, cs.z + fz * d + fx * side) > laneRoom(g, cs.x + fx * d + fz * side, cs.z + fz * d - fx * side)) side = -side;
+    if (laneRoom(g, cs.x + fx * d - fz * side, cs.z + fz * d + fx * side) > laneRoom(g, cs.x + fx * d + fz * side, cs.z + fz * d - fx * side)) side = -side;
     t.spot.heading = h;
     t.spot.x = cs.x + fx * d + fz * side;
     t.spot.z = cs.z + fz * d - fx * side;

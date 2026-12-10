@@ -13,7 +13,6 @@
  */
 import type { VehicleControls } from '../../entities/vehicle';
 import { IN_PLAY } from '../../systems/cityScenes';
-import { routeToward } from '../../systems/pursuit';
 import { busDoor, shelterSpot, type Stand } from '../../systems/streetPeople';
 import { aimLanes, driveAi, type AiDriver, type Obstacle } from '../../systems/traffic';
 import { inLane, kerbGraph, newKerb } from '../../world/kerbside';
@@ -127,7 +126,7 @@ export class Buses implements Scene {
   /** Its places on the city. */
   private place(): void {
     this.byLane.clear();
-    for (const s of this.life.stops) if (!this.byLane.has(stopKey(s))) this.byLane.set(stopKey(s), s);
+    for (const s of this.life.stops) if (s.lane !== undefined && !this.byLane.has(s.lane)) this.byLane.set(s.lane, s);
   }
 
   reset(): void {
@@ -192,8 +191,8 @@ export class Buses implements Scene {
     out.z = stop.stopZ - Math.cos(stop.stopHeading) * back;
     out.heading = stop.stopHeading;
     const g = kerbGraph();
-    if (g && stop.lane !== undefined && stop.laneS !== undefined) {
-      // On a road graph: back down its lane, round any bend (no nearer the junction than its start).
+    if (stop.lane !== undefined && stop.laneS !== undefined) {
+      // Back down its lane, round any bend (no nearer the junction than its start).
       const p = inLane(g, stop.lane, Math.max(g.laneStart(stop.lane) + 4, stop.laneS - back), 1, this.kerb);
       out.x = p.x;
       out.z = p.z;
@@ -219,12 +218,11 @@ export class Buses implements Scene {
     }
     const life = this.life;
     const ai = v.ai;
-    const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+    const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt);
     if (ai.honk > 0) {
       life.d.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;
     }
-    if (ai.phase !== 'approach') return c;
     // A shelter on this block, ahead: pull in if anyone's waiting (and now and then if not).
     const key = driverKey(ai);
     const stop = this.byLane.get(key);
@@ -243,7 +241,7 @@ export class Buses implements Scene {
     }
     // Otherwise turn toward the nearest shelter with people waiting.
     const goal = this.goalFor(r);
-    if (goal && !aimLanes(ai, goal.stopX, goal.stopZ)) ai.next = routeToward(ai.ix, ai.iz, ai.dir, goal.stopX, goal.stopZ);
+    if (goal) aimLanes(ai, goal.stopX, goal.stopZ);
     return c;
   }
 
@@ -423,22 +421,8 @@ export class Buses implements Scene {
   }
 }
 
-/** A number for the lane arriving at (ix, iz) heading `dir` (no string per step). */
-function laneKey(ix: number, iz: number, dir: number): number {
-  return ((ix + 32) * 64 + (iz + 32)) * 4 + dir;
-}
-
-/** On a road graph, lanes are numbered past the grid's keys. */
-const GRAPH_KEYS = 1 << 20;
-
-/** A stop's lane's key: the grid's, or its road graph lane's. */
-function stopKey(s: BusStop): number {
-  return s.lane !== undefined ? GRAPH_KEYS + s.lane : laneKey(s.ix, s.iz, s.dir);
-}
-
-/** The lane a driver's in: the grid's, or its road graph lane's (none while turning through a junction). */
+/** The lane a driver's in (none while turning through a junction). */
 function driverKey(ai: AiDriver): number {
   const r = ai.lanes;
-  if (r) return r.turning ? -2 : GRAPH_KEYS + r.lane;
-  return laneKey(ai.ix, ai.iz, ai.dir);
+  return !r ? -1 : r.turning ? -2 : r.lane;
 }

@@ -1,4 +1,5 @@
 import { mulberry32 } from '../src/world/random';
+import { activeWalks, newPed, resumeWalking, type PedAgent } from '../src/systems/crowd';
 
 export const random = (seed: number) => mulberry32(seed);
 
@@ -27,3 +28,30 @@ export function cityLane(ix: number, iz: number, d: 0 | 1 | 2 | 3, along: number
 
 /** The heading (nose along (sin h, cos h)) of travel `d`. */
 export const cityHeading = (d: 0 | 1 | 2 | 3): number => Math.atan2(STEP[d][0], STEP[d][1]);
+
+/**
+ * The City's pavement corner `c` (0 NW, 1 NE, 2 SE, 3 SW) of the block
+ * whose north-west corner is crossing (bx − 8, bz − 8): the middle of its
+ * 3 m pavements (the grid's block corners, 9.5 m in from the crossings).
+ */
+export function cityCorner(bx: number, bz: number, c: number, out = { x: 0, z: 0 }): { x: number; z: number } {
+  const k = c & 3;
+  const x0 = (bx - 8) * CITY_BLOCK;
+  const z0 = (bz - 8) * CITY_BLOCK;
+  out.x = k === 1 || k === 2 ? x0 + CITY_BLOCK - 9.5 : x0 + 9.5;
+  out.z = k >= 2 ? z0 + CITY_BLOCK - 9.5 : z0 + 9.5;
+  return out;
+}
+
+/**
+ * Someone on foot on the City's pavement round block (bx, bz): `t` of the
+ * way along its edge `edge` from that corner, walking the nearest sidewalk
+ * once there are sidewalks (theCity()).
+ */
+export function pedOnBlock(bx: number, bz: number, edge: number, t: number, rand: () => number): PedAgent {
+  const a = cityCorner(bx, bz, edge);
+  const b = cityCorner(bx, bz, edge + 1);
+  const p = newPed(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, rand);
+  if (activeWalks()) resumeWalking(p);
+  return p;
+}

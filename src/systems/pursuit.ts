@@ -223,7 +223,7 @@ export function drivePursuit(
     d.road.urgent = true;
     const c = driveAi(d.road, car, obstacles, rand, dt);
     // driveAi picks turns at random as it passes a junction: steer it toward the goal instead.
-    if (!aimLanes(d.road, t.x, t.z, t.floor) && d.road.phase === 'approach') d.road.next = routeToward(d.road.ix, d.road.iz, d.road.dir, t.x, t.z);
+    aimLanes(d.road, t.x, t.z, t.floor);
     return c;
   }
 

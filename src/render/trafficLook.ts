@@ -23,14 +23,11 @@ import type { Effects } from './effects';
 import { GLOW, type GlowSprites } from './glowSprites';
 import type { WorldProps } from './worldProps';
 import { beacon, chequer, MARK } from './progressLook';
-import { BLOCK_SIZE } from '../world/city';
-import { dirHeading } from '../world/roads';
-import { routeTurn } from '../systems/trafficScenes';
 
 /** Nitro: flame flares per second out of each tailpipe. */
 const FLARE_RATE = 60;
 
-/** Street racers' nitro: exhaust flame while it burns; the race crasher's next junction and prize. */
+/** Street racers' nitro: exhaust flame while it burns; the finish lines and the race crasher's prize. */
 export class RaceLook implements CityLookPart {
   private debt = 0;
   private time = 0;
@@ -40,24 +37,10 @@ export class RaceLook implements CityLookPart {
   draw(glows: GlowSprites, view: Rect): void {
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
     const r = this.races.crashing;
-    const c = r?.crasher;
-    if (r && c && c.next < r.route.length) {
-      const n = r.route[c.next];
-      const x = n.ix * BLOCK_SIZE;
-      const z = n.iz * BLOCK_SIZE;
-      if (near(view, x, z, 8)) {
-        const last = c.next === r.route.length - 1;
-        const k = 0.8 + 0.6 * pulse;
-        // The way out of it (the finish: straight on), in the racers' magenta; the finish brighter and gold.
-        const out = dirHeading(routeTurn(r.route, c.next) ?? n.dir);
-        glows.addFlat(x, 0.07, z, out, 4.5, 4.5, (last ? 2 : 1.9) * k, (last ? 1.5 : 0.3) * k, (last ? 0.3 : 1.2) * k, GLOW.chevron);
-        glows.addFlat(x, 0.06, z, this.time, 10, 10, 0.9 * k, (last ? 0.7 : 0.15) * k, (last ? 0.15 : 0.6) * k, GLOW.ring);
-      }
-    }
-    // On a road graph: each race's finish line across the road, chequered, posts of light at its ends (brighter when the player's in it).
+    // Each race's finish line across the road, chequered, posts of light at its ends (brighter when the player's in it).
     for (const race of this.races.races) {
       const f = race.finish;
-      if (f && near(view, f.x, f.z, f.half + 2)) finishLine(glows, f, race === r ? 0.9 + 0.3 * pulse : 0.6);
+      if (near(view, f.x, f.z, f.half + 2)) finishLine(glows, f, race === r ? 0.9 + 0.3 * pulse : 0.6);
     }
     const pz = this.races.prize;
     if (pz && pz.handed) {

@@ -8,11 +8,10 @@
  * family.
  */
 import { DogPack, type Dog, type DogCar, type DogRunner, type DogWorld } from '../../systems/dogs';
-import { activeWalks, cornerPoint, scare } from '../../systems/crowd';
-import { walkSpot, type Walks } from '../../systems/sidewalks';
+import { activeWalks, scare } from '../../systems/crowd';
+import { walkSpot } from '../../systems/sidewalks';
 import { newSimClock } from '../../systems/simLod';
 import { StaticGrid } from '../../world/collision';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE, HALF_EXTENT } from '../../world/city';
 import { districtAt, type District } from '../../world/districts';
 import type { Scene, SceneCtx, Subject } from '../cityLife';
 import type { CrowdPed } from '../population';
@@ -47,7 +46,6 @@ export class StrayDogs implements Scene {
   private readonly cars: DogCar[] = [];
   private readonly runnerPool: DogRunner[] = [];
   private readonly carPool: DogCar[] = [];
-  private readonly corner = { x: 0, z: 0 };
   private readonly world: DogWorld;
   /** Someone chaseRunner() set running. */
   private chased: CrowdPed | null = null;
@@ -200,41 +198,9 @@ export class StrayDogs implements Scene {
     for (const d of this.pack.dogs) if (!d.walked) out.spot(d, dogText(d.mode), 'people');
   }
 
-  /** A dog on the pavement of the block at (x, z), as near `want` m from it as can be (within `slack`). */
+  /** A dog on the sidewalk point as near `want` m from (x, z) as can be (within `slack`). */
   private putNear(x: number, z: number, want: number, slack: number): Dog | null {
-    const walks = activeWalks();
-    if (walks) return this.putNearOnWalks(walks, x, z, want, slack);
-    const clamp = (v: number) => Math.max(0, Math.min(BLOCKS_PER_SIDE - 1, Math.floor((v + HALF_EXTENT) / BLOCK_SIZE)));
-    const bx = clamp(x);
-    const bz = clamp(z);
-    let best = Infinity;
-    let edge = -1;
-    let sx = 0;
-    let sz = 0;
-    // Along the block's four pavement edges.
-    for (let e = 0; e < 4; e++) {
-      for (let t = 0.1; t < 0.95; t += 0.1) {
-        const p = cornerPoint(bx, bz, e, this.corner);
-        const px = p.x;
-        const pz = p.z;
-        const q = cornerPoint(bx, bz, e + 1, this.corner);
-        const ex = px + (q.x - px) * t;
-        const ez = pz + (q.z - pz) * t;
-        const d = Math.abs(len2(ex - x, ez - z) - want);
-        if (d < best && d < slack && !this.world.blocked(ex, ez, 0.5)) {
-          best = d;
-          edge = e;
-          sx = ex;
-          sz = ez;
-        }
-      }
-    }
-    if (edge < 0) return null;
-    return this.pack.add(sx, sz, bx, bz, edge + 1, Math.floor(this.life.d.rand() * DOG_COATS));
-  }
-
-  /** On the island: on the sidewalk point as near `want` m from (x, z) as can be (within `slack`). */
-  private putNearOnWalks(w: Walks, x: number, z: number, want: number, slack: number): Dog | null {
+    const w = activeWalks();
     let best = slack;
     let sx = 0;
     let sz = 0;
@@ -249,7 +215,7 @@ export class StrayDogs implements Scene {
       }
     }
     if (best === slack) return null;
-    return this.pack.add(sx, sz, 0, 0, 0, Math.floor(this.life.d.rand() * DOG_COATS));
+    return this.pack.add(sx, sz, Math.floor(this.life.d.rand() * DOG_COATS));
   }
 
   /** Take off the dog furthest from (x, z) that's out of view. */
@@ -274,38 +240,13 @@ export class StrayDogs implements Scene {
     const dist = DOG_RING[0] + r() * (DOG_RING[1] - DOG_RING[0]);
     const tx = x + Math.sin(a) * dist;
     const tz = z + Math.cos(a) * dist;
-    const walks = activeWalks();
-    if (walks) {
-      // On the island: the sidewalk nearest that point.
-      const p = r() > AREA[districtAt(tx, tz)] ? null : walkSpot(walks, tx, tz, 25);
-      if (!p || life.inView(p.x, p.z, 5) || this.world.blocked(p.x, p.z, 0.5)) {
-        life.clock.defer('dog', life.now, 0.5);
-        return;
-      }
-      this.pack.add(p.x, p.z, 0, 0, 0, Math.floor(r() * DOG_COATS));
-      life.clock.start('dog', life.now);
-      return;
-    }
-    const bx = Math.floor((tx + HALF_EXTENT) / BLOCK_SIZE);
-    const bz = Math.floor((tz + HALF_EXTENT) / BLOCK_SIZE);
-    if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE || r() > AREA[districtAt(tx, tz)]) {
+    // The sidewalk nearest that point.
+    const p = r() > AREA[districtAt(tx, tz)] ? null : walkSpot(activeWalks(), tx, tz, 25);
+    if (!p || life.inView(p.x, p.z, 5) || this.world.blocked(p.x, p.z, 0.5)) {
       life.clock.defer('dog', life.now, 0.5);
       return;
     }
-    // Somewhere along one of the block's four pavement edges.
-    const edge = Math.floor(r() * 4);
-    const t = 0.1 + r() * 0.8;
-    const p = cornerPoint(bx, bz, edge, this.corner);
-    const px = p.x;
-    const pz = p.z;
-    const q = cornerPoint(bx, bz, edge + 1, this.corner);
-    const sx = px + (q.x - px) * t;
-    const sz = pz + (q.z - pz) * t;
-    if (life.inView(sx, sz, 5) || this.world.blocked(sx, sz, 0.5)) {
-      life.clock.defer('dog', life.now, 0.5);
-      return;
-    }
-    this.pack.add(sx, sz, bx, bz, edge + 1, Math.floor(r() * DOG_COATS));
+    this.pack.add(p.x, p.z, Math.floor(r() * DOG_COATS));
     life.clock.start('dog', life.now);
   }
 

@@ -606,8 +606,8 @@ export class Accidents implements Scene {
         const gap = laneGapAhead(a.sim, b.sim, PAIR_GAP[1]);
         if (gap < PAIR_GAP[0]) continue;
         const ai = b.ai!;
-        if (ai.phase !== 'approach' || !sameLane(ai, a.ai!)) continue;
-        if (toJunction(ai, b.sim.x, b.sim.z) < MID_BLOCK) continue;
+        if (!sameLane(ai, a.ai!)) continue;
+        if (toJunction(ai) < MID_BLOCK) continue;
         return [a, b];
       }
     }
@@ -621,7 +621,6 @@ export class Accidents implements Scene {
     return (
       ai !== null &&
       ai.mood === 'calm' &&
-      ai.phase === 'approach' &&
       !v.scene &&
       !v.police &&
       !v.pursuit &&
@@ -643,7 +642,7 @@ export class Accidents implements Scene {
       const c = this.of(v);
       if (!c || !v.ai) return null;
       if (c.phase !== 'closing') return holdStill(v.sim);
-      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
+      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt);
       const vF = forwardSpeed(v.sim);
       out.throttle = c.phone ? (vF < 10 ? 0.7 : 0.1) : vF < 13 ? 1 : 0.2;
       return out;

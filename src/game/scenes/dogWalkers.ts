@@ -1,7 +1,7 @@
 /**
  * Dog walkers and the runaway dog (rules in systems/dogWalks.ts). Some
  * passers-by walk a dog on a lead: borrowed out of view 25–90 m off, more
- * in the suburbs and by the parks, mornings and evenings (walkersWanted),
+ * in the suburbs, mornings and evenings (walkersWanted),
  * the dog trotting at heel in the stray dogs' pack (systems/dogs.ts, the
  * 'led' mode: drawn by render/atmosphereLook.ts, knocked over by cars as
  * the strays are) and the lead a thin line in the props' `things` family
@@ -19,7 +19,7 @@
  * and gets up as the strays do.
  */
 import { BUSY } from '../../systems/cityScenes';
-import { blockAt, resumeWalking } from '../../systems/crowd';
+import { resumeWalking } from '../../systems/crowd';
 import type { Dog } from '../../systems/dogs';
 import {
   BOLT_CLOCK,
@@ -40,7 +40,6 @@ import {
   walkersWanted,
   type RunawayState,
 } from '../../systems/dogWalks';
-import { BLOCKS_PER_SIDE } from '../../world/city';
 import { districtAt } from '../../world/districts';
 import { DOG_COATS } from './strayDogs';
 import type { CrowdPed } from '../population';
@@ -89,19 +88,10 @@ export class DogWalkers implements Scene {
   private maintainIn = 1;
   private scan = 0;
   private readonly heel = { x: 0, z: 0 };
-  /** Per block (bx * BLOCKS_PER_SIDE + bz): a park (more walkers by it). */
-  private parks = new Uint8Array(0);
 
   constructor(private readonly life: SceneCtx) {
     life.clock.define('dogWalk', { ...WALK_CLOCK });
     life.clock.define('dogBolt', { ...BOLT_CLOCK, hold: BUSY });
-    this.place();
-  }
-
-  /** Its places on the city. */
-  private place(): void {
-    this.parks = new Uint8Array(BLOCKS_PER_SIDE * BLOCKS_PER_SIDE);
-    for (const b of this.life.d.city.blocks) if (b.kind === 'park') this.parks[b.bx * BLOCKS_PER_SIDE + b.bz] = 1;
   }
 
   get running(): number {
@@ -203,17 +193,11 @@ export class DogWalkers implements Scene {
     if (!life.lively('dogWalk')) return;
     const at = life.d.focus();
     const hour = life.d.hour?.() ?? life.d.mood?.hour ?? 13;
-    const want = walkersWanted(districtAt(at.x, at.z), hour, this.byPark(at.x, at.z));
+    const want = walkersWanted(districtAt(at.x, at.z), hour, false);
     if (this.walkers.length >= want || this.life.dogs.pack.dogs.length >= DOGS_TOTAL) return;
     if (!life.due('dogWalk', this.walkers.length) || !ambientRoom(life, 1)) return;
     if (this.recruit(WALK_RING[0], WALK_RING[1], false)) life.clock.start('dogWalk', life.now);
     else life.clock.defer('dogWalk', life.now, 3);
-  }
-
-  /** Is (x, z) beside a park block (or in one)? */
-  private byPark(x: number, z: number): boolean {
-    const { bx, bz } = blockAt(x, z);
-    return this.parks[bx * BLOCKS_PER_SIDE + bz] === 1;
   }
 
   /** A passer-by `lo`–`hi` m off (out of view unless `seen`) takes a dog out. */
@@ -244,8 +228,7 @@ export class DogWalkers implements Scene {
     const s = pick.agent.s;
     const side = life.d.rand() < 0.5 ? 1 : -1;
     const h = heelSpot(s.x, s.z, s.heading, side, this.heel);
-    const { bx, bz } = blockAt(h.x, h.z);
-    const dog = pack.add(h.x, h.z, bx, bz, 0, Math.floor(life.d.rand() * DOG_COATS));
+    const dog = pack.add(h.x, h.z, Math.floor(life.d.rand() * DOG_COATS));
     dog.walked = true;
     dog.mode = 'led';
     dog.heading = s.heading;

@@ -362,7 +362,7 @@ export class Chases implements Scene {
       const life = this.life;
       v.ai.mood = 'panic';
       v.ai.moodTimer = 10;
-      const out = driveAi(v.ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+      const out = driveAi(v.ai, v.sim, obstacles, life.d.rand, dt);
       if (v.ai.honk > 0) {
         life.d.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: v.ai.honk });
         v.ai.honk = 0;

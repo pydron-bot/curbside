@@ -1,9 +1,8 @@
-import { theCity } from './cityWorld';
+import { cityWorld, theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { SAFEHOUSE, placeDocks, placeFrenzyTokens, placePayphones } from '../src/game/modes/places';
 import { RACES } from '../src/game/modes/races';
 import { placeSprayShops, placeStation, shopRect } from '../src/world/landmarks';
-import { generatePickups } from '../src/world/pickups';
 
 const city = theCity();
 const inside = (x: number, z: number, margin = 0) =>
@@ -36,7 +35,7 @@ describe('activity places', () => {
         expect(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z), `${spots[i].id}/${spots[j].id}`).toBeGreaterThan(40);
       }
       for (const o of others) expect(Math.hypot(spots[i].x - o.x, spots[i].z - o.z), `${spots[i].id}/${o.id}`).toBeGreaterThan(14);
-      for (const p of generatePickups(1337)) expect(Math.hypot(spots[i].x - p.x, spots[i].z - p.z), `${spots[i].id}/crate`).toBeGreaterThan(3);
+      for (const p of cityWorld().extras.pickups) expect(Math.hypot(spots[i].x - p.x, spots[i].z - p.z), `${spots[i].id}/crate`).toBeGreaterThan(3);
     }
   });
 

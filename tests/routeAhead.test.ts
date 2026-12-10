@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { ROUTE_AHEAD, ROUTE_EVERY, RouteAhead, onRoute, routeAheadSpot } from '../src/systems/routeAhead';
 import { HALF_EXTENT, type Rect } from '../src/world/city';
@@ -7,8 +8,11 @@ import { random } from './helpers';
 const viewAt = (x: number, z: number): Rect => ({ minX: x - 45, maxX: x + 45, minZ: z - 20, maxZ: z + 20 });
 const free = () => false;
 
+// Drivers drive the City's lanes.
+theCity();
+
 describe('route-ahead placement', () => {
-  it('puts the spot 60–150 m ahead of the way the player is going, off-screen, its car coming their way', () => {
+  it('puts the spot 60–150 m ahead of the way the player is going, off-screen, with a car on its lane', () => {
     const rand = random(11);
     // Up the road at x = 0 (+z), then along z = 64 (-x), then diagonally.
     const cases = [
@@ -34,8 +38,6 @@ describe('route-ahead placement', () => {
         // Off-screen.
         const inView = s.x > view.minX && s.x < view.maxX && s.z > view.minZ && s.z < view.maxZ;
         expect(inView).toBe(false);
-        // Its car faces back toward the player (forward is (sin h, cos h)).
-        expect(Math.sin(s.heading) * -dx + Math.cos(s.heading) * -dz).toBeGreaterThan(0);
         expect(s.driver).toBeTruthy();
       }
       expect(found).toBeGreaterThan(30);

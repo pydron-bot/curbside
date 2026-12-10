@@ -7,18 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { placePackages } from '../src/game/modes/packages';
 import { placeFrenzyTokens, placePayphones, placeSafehouse } from '../src/game/modes/places';
 import { GANGS, placeHangouts } from '../src/game/gangs';
-import { createVehicleState } from '../src/entities/vehicle';
-import { routeToward } from '../src/systems/pursuit';
-import { rerouteAi, spawnAi, createDriver } from '../src/systems/traffic';
 import { CORE_OFFSET, generateCity } from '../src/world/city';
 import { dressCity } from '../src/world/dressing';
 import { NO_EDITS, type MapEdits, type PropEdit, type RoadEdit, type SpotEdit } from '../src/world/mapEdits';
-import { generatePickups } from '../src/world/pickups';
 import { placeCityRamps } from '../src/world/ramps';
-import { roadRules } from '../src/world/roadRules';
-import { DIRS, DIR_VEC, canLeave, chooseTurn, roadExists } from '../src/world/roads';
-import { segmentValid } from '../src/world/streetSpots';
-import { mulberry32 } from '../src/world/random';
+import { DIR_VEC } from '../src/world/roads';
 
 afterEach(() => void generateCity(1337));
 
@@ -28,67 +21,9 @@ const road = (a: [number, number], b: [number, number], rule: 'closed' | 'oneWay
 function dressed(map: MapEdits) {
   const city = generateCity(1337, map);
   const ramps = placeCityRamps(1337, map);
-  const d = dressCity(city, generatePickups(1337), ramps);
+  const d = dressCity(city, [], ramps);
   return { city, ramps, d };
 }
-
-describe('road rules in the road graph', () => {
-  it('a closed road takes no traffic either way, a one-way only a → b', () => {
-    generateCity(1337, edits({ roads: [road([2, 1], [3, 1], 'closed'), road([0, 4], [0, 5], 'oneWay')] }));
-    expect(canLeave(2, 1, 1)).toBe(false);
-    expect(canLeave(3, 1, 3)).toBe(false);
-    expect(roadExists(2, 1, 1)).toBe(true);
-    expect(canLeave(0, 4, 2)).toBe(true);
-    expect(canLeave(0, 5, 0)).toBe(false);
-    expect(roadRules().isClosed(3, 1, 2, 1)).toBe(true);
-    // Spawns and kerb spots: none on the closed road, none in the one-way's empty lane.
-    expect(spawnAi(3, 1, 1, 0.5, mulberry32(1))).toBeNull();
-    expect(spawnAi(0, 4, 0, 0.5, mulberry32(1))).toBeNull();
-    expect(spawnAi(0, 5, 2, 0.5, mulberry32(1))).not.toBeNull();
-    expect(segmentValid(3, 1, 1)).toBe(false);
-    // Generated again unedited: the rules go.
-    generateCity(1337);
-    expect(canLeave(2, 1, 1)).toBe(true);
-  });
-
-  it('traffic never drives onto a closed road or the wrong way, and turns back at a dead end', () => {
-    const closed = [road([1, 0], [1, 1], 'closed'), road([-2, -2], [-1, -2], 'closed'), road([0, 2], [1, 2], 'closed')];
-    const oneWays = [road([0, 0], [0, 1], 'oneWay'), road([2, 2], [2, 3], 'oneWay')];
-    // A dead end: (5, 5) has one way out, closed.
-    const deadEnd = [road([5, 5], [6, 5], 'closed'), road([5, 5], [5, 6], 'closed'), road([5, 5], [5, 4], 'closed')];
-    generateCity(1337, edits({ roads: [...closed, ...oneWays, ...deadEnd] }));
-    const rand = mulberry32(7);
-    const shut = new Set<string>();
-    for (const r of [...closed, ...deadEnd]) shut.add(`${r.a}>${r.b}`).add(`${r.b}>${r.a}`);
-    for (const r of oneWays) shut.add(`${r.b}>${r.a}`);
-    let legs = 0;
-    for (let car = 0; car < 60; car++) {
-      let ix = Math.floor(rand() * 13) - 6;
-      let iz = Math.floor(rand() * 13) - 6;
-      let d = DIRS[Math.floor(rand() * 4)];
-      for (let step = 0; step < 300; step++) {
-        const next = step % 3 === 0 ? routeToward(ix, iz, d, 0, 0) : chooseTurn(ix, iz, d, rand);
-        const v = DIR_VEC[next];
-        expect(shut.has(`${ix},${iz}>${ix + v.x},${iz + v.z}`), `${ix},${iz} heading ${next}`).toBe(false);
-        ix += v.x;
-        iz += v.z;
-        d = next;
-        legs++;
-      }
-    }
-    expect(legs).toBe(60 * 300);
-    // Arriving at the dead end heading east: the only way on is back.
-    expect(chooseTurn(5, 5, 1, rand)).toBe(3);
-  });
-
-  it('a car knocked onto a closed road drives off it', () => {
-    generateCity(1337, edits({ roads: [road([0, 1], [0, 2], 'closed')] }));
-    const ai = createDriver(0, 0, 0, mulberry32(3));
-    // Mid-block on the closed road, nose north.
-    rerouteAi(ai, createVehicleState(2, 96, Math.PI), mulberry32(3));
-    expect([ai.ix, ai.iz, ai.dir]).toEqual([0, 1, 0]);
-  });
-});
 
 describe('the dressing with road and prop edits', () => {
   const plain = dressed(NO_EDITS);

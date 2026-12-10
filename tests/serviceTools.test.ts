@@ -1,4 +1,4 @@
-import { theCity } from './cityWorld';
+import { citySignals, theCity } from './cityWorld';
 /**
  * Borrowed Blues (V2-09): the tools' pure rules (systems/serviceTools.ts),
  * then the hose, chime and winch end to end on the real city through the
@@ -21,7 +21,6 @@ import { ServiceRun } from '../src/game/scenes/service';
 import { Tows } from '../src/game/scenes/tows';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { spawnPed } from '../src/systems/crowd';
 import { FIRE_AT, createDamage } from '../src/systems/damage';
 import { type Pose } from '../src/systems/emergency';
 import {
@@ -59,7 +58,7 @@ import {
 } from '../src/systems/serviceTools';
 import { driverFor } from '../src/systems/traffic';
 import { type Rect } from '../src/world/city';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
@@ -294,7 +293,7 @@ function world(x = 9.5, z = 40) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: (out: Rect) => Object.assign(out, { minX: x - 30, maxX: x + 30, minZ: z - 15, maxZ: z + 15 }),
@@ -321,7 +320,7 @@ function world(x = 9.5, z = 40) {
   };
   /** Someone walking calmly at (px, pz). */
   const ped = (px: number, pz: number) => {
-    const a = spawnPed(0, 0, 0, 0, rand);
+    const a = pedOnBlock(0, 0, 0, 0, rand);
     Object.assign(a.s, { x: px, z: pz, vx: 0, vz: 0 });
     a.street = true;
     a.temper = 'calm';

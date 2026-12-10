@@ -17,14 +17,11 @@
  */
 import { BUSY, WANTED_PACE } from '../../systems/cityScenes';
 import { TOW_AFTER, breakdownStyle, driverBeat, type BreakdownStyle } from '../../systems/breakdowns';
-import { DOUBLE_PARK_OFFSET, clearOf } from '../../systems/trafficScenes';
+import { clearOf } from '../../systems/trafficScenes';
 import type { Obstacle } from '../../systems/traffic';
 import type { Cause } from '../../systems/mess';
 import { FIRE_AT } from '../../systems/damage';
 import { forwardSpeed, isBike, isPoliceArchetype, type VehicleControls } from '../../entities/vehicle';
-import { BLOCK_SIZE } from '../../world/city';
-import { DIR_VEC, dirHeading, entryPoint } from '../../world/roads';
-import { roadPoint } from '../../world/streetSpots';
 import { KERB_CAR, kerbAhead, kerbGraph, newKerb } from '../../world/kerbside';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_DROP, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
@@ -97,7 +94,6 @@ export class Breakdowns implements Scene {
   /** How many started, were towed (tests, __ub). */
   readonly counts = { started: 0, towed: 0 };
   private scan = 0;
-  private readonly wp = { x: 0, z: 0 };
   private readonly p = { x: 0, z: 0 };
   private readonly kerb = newKerb();
 
@@ -176,13 +172,8 @@ export class Breakdowns implements Scene {
       const d = life.distance(s.x, s.z);
       if (d < RANGE[0] || d > RANGE[1] || !life.onRoute(s.x, s.z)) continue;
       const ai = v.ai!;
-      if (g) {
-        // On the graph: its lane, mid-block where it would stop.
-        if (!kerbAhead(g, ai.lanes, LIMP_AHEAD, MID_BLOCK, KERB_CAR, this.kerb)) continue;
-      } else {
-        const e = entryPoint(ai.ix, ai.iz, ai.dir, this.wp);
-        if (len2(e.x - s.x, e.z - s.z) < MID_BLOCK + LIMP_AHEAD) continue;
-      }
+      // Its lane, mid-block where it would stop.
+      if (!kerbAhead(g, ai.lanes, LIMP_AHEAD, MID_BLOCK, KERB_CAR, this.kerb)) continue;
       if (this.sitesNear(s.x, s.z)) continue;
       // On screen (or just off it) first, so it's seen.
       const score = (life.inView(s.x, s.z, 20) ? 3 : 1) * (0.5 + life.d.rand());
@@ -196,20 +187,10 @@ export class Breakdowns implements Scene {
     const v = best;
     const ai = v.ai!;
     let style = breakdownStyle(rand());
-    // Limping in: against the parked cars LIMP_AHEAD on (on the graph, the kerb), if that's a fit place to stop.
-    let p: { x: number; z: number };
-    let heading: number;
-    if (g) {
-      p = kerbAhead(g, ai.lanes, LIMP_AHEAD, MID_BLOCK, KERB_CAR, this.kerb)!;
-      heading = this.kerb.heading;
-      if (style === 'kerb' && !clearOf(p.x, p.z, life.d.avoid)) style = 'dead';
-    } else {
-      const dv = DIR_VEC[ai.dir];
-      const before = (ai.ix * BLOCK_SIZE - v.sim.x) * dv.x + (ai.iz * BLOCK_SIZE - v.sim.z) * dv.z;
-      p = roadPoint(ai.ix, ai.iz, ai.dir, before - LIMP_AHEAD, DOUBLE_PARK_OFFSET, this.p);
-      heading = dirHeading(ai.dir);
-      if (style === 'kerb' && (life.d.signals.kerbWorks?.(ai.ix, ai.iz, ai.dir) || !clearOf(p.x, p.z, life.d.avoid))) style = 'dead';
-    }
+    // Limping in: against the kerb LIMP_AHEAD on, if that's a fit place to stop.
+    const p = kerbAhead(g, ai.lanes, LIMP_AHEAD, MID_BLOCK, KERB_CAR, this.kerb)!;
+    const heading = this.kerb.heading;
+    if (style === 'kerb' && !clearOf(p.x, p.z, life.d.avoid)) style = 'dead';
     v.scene = this.driverOf;
     this.counts.started++;
     this.list.push({
@@ -243,7 +224,6 @@ export class Breakdowns implements Scene {
     return (
       ai !== null &&
       ai.mood === 'calm' &&
-      ai.phase === 'approach' &&
       !ai.urgent &&
       ai.overtaking <= 0 &&
       !v.scene &&

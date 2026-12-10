@@ -1,4 +1,4 @@
-import { theCity } from './cityWorld';
+import { citySignals, theCity } from './cityWorld';
 /**
  * Your Mess, Their Problem (V2-10): the pure rules (adopting a crash, the
  * domino chain and its cap, the patrol on arrival, the shots' call), then
@@ -18,7 +18,7 @@ import { CarAlarms } from '../src/game/scenes/alarms';
 import { Tows } from '../src/game/scenes/tows';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { stepCrowdPed } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
 import {
   ADOPT_IMPACT,
@@ -46,7 +46,7 @@ import { Score } from '../src/systems/score';
 import { driverFor, type Obstacle } from '../src/systems/traffic';
 import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
@@ -199,7 +199,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: viewInto,
@@ -231,7 +231,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     return v;
   };
   const ped = (px: number, pz: number) => {
-    const a = spawnPed(0, 0, 0, 0, rand);
+    const a = pedOnBlock(0, 0, 0, 0, rand);
     Object.assign(a.s, { x: px, z: pz, vx: 0, vz: 0 });
     a.street = true;
     a.temper = 'calm';

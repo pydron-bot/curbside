@@ -7,7 +7,6 @@ import { dressCity } from '../src/world/dressing';
 import { buildIslandWorld } from '../src/world/islandWorld';
 import { cityWorld } from './cityWorld';
 import { lowKeyMap } from '../src/world/shippedMaps';
-import { generatePickups } from '../src/world/pickups';
 import { placeKickers, placeRamps } from '../src/world/ramps';
 import { hasSignals } from '../src/world/signals';
 import { STREET_PROP_KINDS, type StreetProp } from '../src/world/streetProps';
@@ -38,7 +37,7 @@ describe('the lived-in clutter', () => {
   describe('in the City', () => {
     const city = generateCity(1337);
     const big = placeRamps(1337);
-    const street = dressCity(city, generatePickups(1337), [...big, ...placeKickers(1337, big)]).street;
+    const street = dressCity(city, [], [...big, ...placeKickers(1337, big)]).street;
     const clutter = street.props.filter((p) => CLUTTER_KINDS.has(p.kind));
     const bytes = lotBytes(city);
     const blockAt = (x: number, z: number) => city.blocks.findIndex((b) => within(b.interior, x, z));

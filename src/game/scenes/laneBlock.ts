@@ -69,7 +69,7 @@ export class LaneBlock {
     const reach = head.sim.body?.reach ?? CAR_BODY.reach;
     for (let i = this.passing.length - 1; i >= 0; i--) {
       const v = this.passing[i];
-      if (!v.ai || v.scene || !v.mesh.root.visible || pastBlocker(v.sim, head.sim, reach, 3) || v.ai.phase !== 'approach') {
+      if (!v.ai || v.scene || !v.mesh.root.visible || pastBlocker(v.sim, head.sim, reach, 3)) {
         this.passing.splice(i, 1);
         continue;
       }
@@ -115,13 +115,12 @@ export class LaneBlock {
       if (life.d.rand() >= this.passShare) this.stay.add(front);
     }
     if (this.stay.has(front)) return;
-    if (front.ai!.phase === 'approach' && canPassAround(front.sim, tail.sim, poses, length, LANE)) {
-      // On a road graph there's no pulling out into the oncoming lane (its drivers keep their lane): where the road
-      // has two lanes each way, the front moves over to the inner one; on a single lane they wait it out.
+    if (canPassAround(front.sim, tail.sim, poses, length, LANE)) {
+      // No pulling out into the oncoming lane (drivers keep their lane): where the road has two lanes each way,
+      // the front moves over to the inner one; on a single lane they wait it out.
       const r = front.ai!.lanes;
-      const g = kerbGraph();
-      if (r && g) {
-        if (r.turning || g.edges[laneEdge(r.lane)].lanes < 2) return;
+      if (r) {
+        if (r.turning || kerbGraph().edges[laneEdge(r.lane)].lanes < 2) return;
         r.k = 0;
       }
       this.passing.push(front);

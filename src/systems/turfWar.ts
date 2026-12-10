@@ -10,10 +10,8 @@
  * only starts on a border where one of GANGS' turfs meets a rival's.
  */
 import { GANGS, gangOn, type GangDef } from '../game/gangs';
-import { BLOCKS_PER_SIDE } from '../world/city';
-import { districtOf, type District } from '../world/districts';
+import type { District } from '../world/districts';
 import type { RoadGraph } from '../world/roadGraph';
-import { cornerPoint } from './crowd';
 
 /** A crew in a turf war: a gang with respect (GANGS) or a rival crew. */
 export type Crew = Pick<GangDef, 'id' | 'name' | 'turf' | 'shirt' | 'pants' | 'bodies'>;
@@ -36,8 +34,8 @@ export function isGang(crew: Crew): boolean {
 }
 
 /**
- * A place two crews' turfs meet: the middle of the pavement of a `home`
- * block's edge that faces the `away` crew's block across the road.
+ * A place two crews' turfs meet: on a pavement of the `home` crew's area
+ * where the `away` crew's begins along it.
  */
 export interface TurfBorder {
   x: number;
@@ -45,50 +43,18 @@ export interface TurfBorder {
   /** Along that pavement, unit (the two sides square up along it). */
   alongX: number;
   alongZ: number;
-  /** Toward the road (and the other crew's block across it), unit: the kerb side of the pavement, clear of the awnings. */
+  /** Toward the road, unit: the kerb side of the pavement, clear of the awnings. */
   outX: number;
   outZ: number;
   home: Crew;
   away: Crew;
 }
 
-/** Every border between a gang's turf and a rival's, both ways round (each block edge facing the other's). */
-export function turfBorders(district: (bx: number, bz: number) => District = districtOf): TurfBorder[] {
-  const out: TurfBorder[] = [];
-  const a = { x: 0, z: 0 };
-  const b = { x: 0, z: 0 };
-  // Edge facing each neighbour (edges run clockwise: 0 north, 1 east, 2 south, 3 west).
-  const sides: ReadonlyArray<readonly [number, number, number]> = [
-    [0, -1, 0],
-    [1, 0, 1],
-    [0, 1, 2],
-    [-1, 0, 3],
-  ];
-  for (let bx = 0; bx < BLOCKS_PER_SIDE; bx++) {
-    for (let bz = 0; bz < BLOCKS_PER_SIDE; bz++) {
-      const home = crewOn(district(bx, bz));
-      if (!home) continue;
-      for (const [dx, dz, edge] of sides) {
-        const nx = bx + dx;
-        const nz = bz + dz;
-        if (nx < 0 || nz < 0 || nx >= BLOCKS_PER_SIDE || nz >= BLOCKS_PER_SIDE) continue;
-        const away = crewOn(district(nx, nz));
-        if (!away || away.id === home.id || (!isGang(home) && !isGang(away))) continue;
-        cornerPoint(bx, bz, edge, a);
-        cornerPoint(bx, bz, edge + 1, b);
-        const len = Math.hypot(b.x - a.x, b.z - a.z);
-        out.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, alongX: (b.x - a.x) / len, alongZ: (b.z - a.z) / len, outX: dx, outZ: dz, home, away });
-      }
-    }
-  }
-  return out;
-}
-
 /** Down a graph's pavements, the line is looked at this often, m. */
 const BORDER_STEP = 4;
 
 /**
- * A road graph's borders (Low Key: areas, not blocks, are the turfs):
+ * A road graph's borders (its areas are the turfs):
  * down the middle of each pavement (`inset` m out from the kerb) of every
  * road but the causeways, wherever the area changes from one crew's to a
  * rival's (one of them a gang's): the point between, along the pavement,

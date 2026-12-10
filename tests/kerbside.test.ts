@@ -143,12 +143,10 @@ describe('kerbside places on a road graph', () => {
 });
 
 describe('drivers on a road graph', () => {
-  it('share a lane only on the same lane, neither turning; the grid by its segment', () => {
+  it('share a lane only on the same lane, neither turning', () => {
     const r = () => 0.5;
-    const a = createDriver(1, 2, 0, r);
-    const b = createDriver(1, 2, 0, r);
-    expect(sameLane(a, b)).toBe(true);
-    b.dir = 1;
+    const a = createDriver(r);
+    const b = createDriver(r);
     expect(sameLane(a, b)).toBe(false);
     a.lanes = newRoute();
     b.lanes = newRoute();

@@ -9,7 +9,6 @@
  * safehouse, and the frenzies count toward 100%); `edits` defaults to the
  * map this page plays.
  */
-import { cornerPoint } from '../../systems/crowd';
 import { core, type City } from '../../world/city';
 import { bayFor, placeSprayShops, type SprayShop } from '../../world/landmarks';
 import { landmarkEdit, type MapEdits } from '../../world/mapEdits';
@@ -18,17 +17,6 @@ import { addedSpots, editSpot } from '../../world/spotEdits';
 import { content, type Spot } from '../content';
 
 export type { Spot } from '../content';
-
-/**
- * A point on the pavement path round block (bx, bz): along edge `edge`
- * (0 north, 1 east, 2 south, 3 west, clockwise from the NW corner), `t` of
- * the way from its start corner.
- */
-export function pavement(bx: number, bz: number, edge: number, t: number): { x: number; z: number } {
-  const a = cornerPoint(bx, bz, edge);
-  const b = cornerPoint(bx, bz, edge + 1);
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
-}
 
 /** The safehouse door (where the map edits moved it), or null on a map without one. */
 export function placeSafehouse(edits: MapEdits = ACTIVE_MAP): Spot | null {

@@ -270,7 +270,6 @@ export class RoadRage implements Scene {
     return (
       ai !== null &&
       ai.mood === 'calm' &&
-      ai.phase === 'approach' &&
       !ai.urgent &&
       !v.scene &&
       !v.police &&
@@ -309,11 +308,8 @@ export class RoadRage implements Scene {
       // Its turns are the other's: it follows it through the junction.
       const ai = v.ai;
       const bi = r.b.ai;
-      if (bi && sameLane(ai, bi)) {
-        if (ai.lanes && bi.lanes) ai.lanes.next = bi.lanes.next;
-        else ai.next = bi.next;
-      }
-      const out = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+      if (bi && sameLane(ai, bi)) ai.lanes!.next = bi.lanes!.next;
+      const out = driveAi(ai, v.sim, obstacles, life.d.rand, dt);
       const gap = laneGapAhead(v.sim, r.b.sim, 40, 2.5);
       const vF = forwardSpeed(v.sim);
       // Lost it round a corner: steer the lanes at the speed traffic would (driveAi's), until it's back ahead.
@@ -331,7 +327,7 @@ export class RoadRage implements Scene {
     drive: (v: Vehicle, obstacles: Obstacle[], dt: number): VehicleControls | null => {
       const r = this.of(v);
       if (!r || !v.ai) return null;
-      if (r.phase === 'tailgate') return driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
+      if (r.phase === 'tailgate') return driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt);
       if (r.phase === 'chase') return null;
       const c = holdStill(v.sim);
       // The brake-check: hard, but not so hard the one on its bumper can't stop.
@@ -388,7 +384,7 @@ export class RoadRage implements Scene {
     this.honk(r, dt);
     if (r.timer < r.tail) return true;
     const b = r.b.ai!;
-    const room = toJunction(b, r.b.sim.x, r.b.sim.z);
+    const room = toJunction(b);
     const close = laneGapAhead(r.a.sim, r.b.sim, 12, 2.5) >= 0;
     if (r.outcome === 'chase') {
       if (!close) return true;
@@ -401,7 +397,7 @@ export class RoadRage implements Scene {
       this.phase(r, 'chase');
       return true;
     }
-    if (close && b.phase === 'approach' && room > BRAKE_ROOM) this.phase(r, 'brake');
+    if (close && room > BRAKE_ROOM) this.phase(r, 'brake');
     return true;
   }
 

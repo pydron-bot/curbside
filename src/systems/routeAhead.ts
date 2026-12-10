@@ -1,17 +1,15 @@
 /**
  * Route-ahead placement (V2-02): while the player is wanted, now and then a
  * busy scene that arrives by car (a police chase, a street race) is put on
- * a lane 60–150 m ahead of where they're driving, off-screen, coming their
- * way, so the pursuit runs into it instead of it starting somewhere behind.
+ * a lane 60–150 m ahead of where they're driving, off-screen,
+ * so the pursuit runs into it instead of it starting somewhere behind.
  * At most once per ROUTE_EVERY s so it never feels scripted. Scenes that
  * pick among spots already there (a traffic pair for an accident, a turf
  * border) take only ones on the way (onRoute). Pure: tested in
  * tests/routeAhead.test.ts.
  */
 import type { Rect } from '../world/city';
-import { BLOCK_SIZE } from '../world/city';
-import { DIR_VEC, MAX_NODE, type Dir } from '../world/roads';
-import { spawnAi, type AiDriver } from './traffic';
+import { spawnAiAt, type AiDriver } from './traffic';
 import { len2 } from '../core/len';
 
 /** How far ahead of the player, m. */
@@ -27,12 +25,19 @@ const AHEAD_COS = Math.SQRT1_2;
 /** Clear of the screen's edge by this, m (a car length). */
 const VIEW_MARGIN = 6;
 const TRIES = 24;
+/**
+ * Picks snap to a 64 m lattice, at most LATTICE_MAX steps from the middle
+ * each way, one step on toward the player, before the lane snap (the old
+ * grid's nodes: Low Key's placements are tuned to them).
+ */
+const LATTICE = 64;
+const LATTICE_MAX = 8;
 
 export interface RouteSpot {
   x: number;
   z: number;
   heading: number;
-  /** A traffic driver on that lane, heading toward the player. */
+  /** A traffic driver on that lane. */
   driver: AiDriver;
 }
 
@@ -62,15 +67,16 @@ export function routeAheadSpot(
     const r = lo + rand() * (hi - lo);
     const sx = px + Math.cos(a) * r;
     const sz = pz + Math.sin(a) * r;
-    // Drive toward the player along whichever axis has further to go (as the police arrive).
+    // A step toward the player along whichever axis has further to go.
     const tx = px - sx;
     const tz = pz - sz;
-    const dir: Dir = Math.abs(tx) > Math.abs(tz) ? (tx > 0 ? 1 : 3) : tz > 0 ? 2 : 0;
-    const v = DIR_VEC[dir];
-    const ix = Math.round(sx / BLOCK_SIZE) + v.x;
-    const iz = Math.round(sz / BLOCK_SIZE) + v.z;
-    if (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE) continue;
-    const spot = spawnAi(ix, iz, dir, 0.2 + rand() * 0.6, rand);
+    const alongX = Math.abs(tx) > Math.abs(tz);
+    const ix = Math.round(sx / LATTICE) + (alongX ? (tx > 0 ? 1 : -1) : 0);
+    const iz = Math.round(sz / LATTICE) + (alongX ? 0 : tz > 0 ? 1 : -1);
+    if (Math.abs(ix) > LATTICE_MAX || Math.abs(iz) > LATTICE_MAX) continue;
+    // (The grid's place along the block: drawn still, so a seed picks what it did.)
+    rand();
+    const spot = spawnAiAt(ix * LATTICE, iz * LATTICE, undefined, rand);
     if (!spot) continue;
     const dx = spot.x - px;
     const dz = spot.z - pz;

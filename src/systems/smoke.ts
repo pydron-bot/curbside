@@ -22,9 +22,8 @@
  *   shunts welcome) and sit there until it clears.
  */
 import { forwardSpeed, type VehicleControls, type VehicleState } from '../entities/vehicle';
-import { canLeave, reverse, turnLeft, turnRight, type Dir } from '../world/roads';
 import type { PedAgent } from './crowd';
-import { routeToward, type PursuitDriver, type PursuitTarget } from './pursuit';
+import { type PursuitDriver, type PursuitTarget } from './pursuit';
 import { driveAi, misrouteLanes, rerouteAi, startleDriver, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 
@@ -202,14 +201,12 @@ export interface Daze {
   confused: Confusion;
   /** Seconds left (crawl, hazards: after leaving the cloud; a wrong turn: to take it). */
   left: number;
-  /** A wrong turn: the junction it goes wrong at (NaN until picked) and the way it goes. */
-  wrongIx: number;
-  wrongIz: number;
-  wrongDir: Dir;
+  /** A wrong turn: the lane it goes wrong onto (NaN until picked). */
+  wrongLane: number;
 }
 
 export function createDaze(): Daze {
-  return { confused: 'none', left: 0, wrongIx: NaN, wrongIz: NaN, wrongDir: 0 };
+  return { confused: 'none', left: 0, wrongLane: NaN };
 }
 
 /** What a car entering the smoke does: crawl to a stop, stop dead with hazards on, or a wrong turn, a third each. */
@@ -230,7 +227,7 @@ export function stepDaze(z: Daze, inSmoke: boolean, d: PursuitDriver, car: Vehic
     z.confused = pickConfusion(rand);
     if (z.confused === 'wrongTurn') {
       z.left = WRONG_TURN_MAX;
-      z.wrongIx = z.wrongIz = NaN;
+      z.wrongLane = NaN;
       rerouteAi(d.road, car, rand);
       d.mode = 'route';
     } else z.left = SMOKE_LINGER;
@@ -242,26 +239,6 @@ export function stepDaze(z: Daze, inSmoke: boolean, d: PursuitDriver, car: Vehic
   }
   if (inSmoke) z.left = SMOKE_LINGER;
   else if ((z.left -= dt) <= 0) z.confused = 'none';
-}
-
-/**
- * The way a lost driver goes at junction (ix, iz), arriving heading `dir`:
- * anything but the way to (tx, tz) (routeToward), never a U-turn unless
- * there's nothing else.
- */
-export function wrongWay(ix: number, iz: number, dir: Dir, tx: number, tz: number, rand: () => number): Dir {
-  const right = routeToward(ix, iz, dir, tx, tz);
-  let n = 0;
-  let pick: Dir = right;
-  // Straight, left, right: a uniform pick among the wrong ones.
-  for (let k = 0; k < 3; k++) {
-    const d = k === 0 ? dir : k === 1 ? turnLeft(dir) : turnRight(dir);
-    if (d === right || !canLeave(ix, iz, d)) continue;
-    n++;
-    if (rand() * n < 1) pick = d;
-  }
-  if (n === 0 && right !== reverse(dir) && canLeave(ix, iz, reverse(dir))) return reverse(dir);
-  return pick;
 }
 
 /** Reused output (consume it before the next call), as in traffic.ts and pursuit.ts. */
@@ -281,26 +258,11 @@ export function driveDazed(z: Daze, d: PursuitDriver, car: VehicleState, t: Purs
     road.cruise = WRONG_TURN_CRUISE;
     road.urgent = false;
     const c = driveAi(road, car, obstacles, rand, dt);
-    if (road.lanes) {
-      // On a road graph: the wrong lane out of the coming junction (wrongIx holds it), and snap out once on it.
-      if (Number.isNaN(z.wrongIx)) {
-        const lane = misrouteLanes(road, t.x, t.z, rand);
-        if (lane >= 0) z.wrongIx = lane;
-      } else if (road.lanes.lane === z.wrongIx) z.confused = 'none';
-      return c;
-    }
-    if (road.phase === 'approach') {
-      if (Number.isNaN(z.wrongIx)) {
-        z.wrongIx = road.ix;
-        z.wrongIz = road.iz;
-        z.wrongDir = wrongWay(road.ix, road.iz, road.dir, t.x, t.z, rand);
-      } else if (road.ix !== z.wrongIx || road.iz !== z.wrongIz) {
-        // Through it the wrong way: snap out of it (the chase routes back from here).
-        z.confused = 'none';
-        return c;
-      }
-      road.next = z.wrongDir;
-    }
+    // The wrong lane out of the coming junction, and snap out once on it.
+    if (Number.isNaN(z.wrongLane)) {
+      const lane = misrouteLanes(road, t.x, t.z, rand);
+      if (lane >= 0) z.wrongLane = lane;
+    } else if (road.lanes?.lane === z.wrongLane) z.confused = 'none';
     return c;
   }
   controls.steer = 0;

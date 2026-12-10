@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import { len2 } from '../src/core/len';
@@ -9,8 +10,7 @@ import type { Vehicle } from '../src/game/population';
 import { Progress } from '../src/game/progress';
 import { defaultSave } from '../src/game/progressSave';
 import { createDamage } from '../src/systems/damage';
-import { CATCH_HOLD, routeLeg } from '../src/systems/missions';
-import { routeToward } from '../src/systems/pursuit';
+import { CATCH_HOLD } from '../src/systems/missions';
 import type { DialogueCard } from '../src/ui/progressScreens';
 import { random } from './helpers';
 
@@ -99,6 +99,9 @@ function setupCar(cars: Vehicle[]): Vehicle {
 function stand(player: Player, x: number, z: number): void {
   Object.assign(player.ped, { x, z, vx: 0, vz: 0 });
 }
+
+// The story's cars drive the City's lanes; its people walk its sidewalks.
+theCity();
 
 describe('NINETY-NINE PROBLEMS: the van on the hook', () => {
   it('waits on the hook behind its parked truck, rides behind it once it pulls out, and stays on while it drives', () => {
@@ -211,11 +214,11 @@ describe("RIBBON CUTTING and QUIETEST CITY: the Mayor's limo and the judges' coa
     expect(limo.ai).toBeNull();
   });
 
-  it("the coach waits for the player, then tours at its own pace, steered for the route's next crossing; the radar follows it", () => {
+  it("the coach waits for the player, then tours at its own pace; the radar follows it", () => {
     const { cars, player, blips, step, begin, bus, progress, shown } = setup();
     // The rest of the story done, so this is its last job.
     progress.data.missions.push('s1-wrongstop', 's2-noise', 's3-quiet', 's4-problems', 's5-ribbon');
-    const job = begin('s6-quietest');
+    begin('s6-quietest');
     const coach = cars.find((c) => c.archetype === 'bus')!;
     step(0.5);
     expect(coach.ai).toBeNull();
@@ -225,13 +228,6 @@ describe("RIBBON CUTTING and QUIETEST CITY: the Mayor's limo and the judges' coa
     step(DT);
     const ai = coach.ai!;
     expect(ai.cruise).toBe(8);
-    const spawn = job.steps[0].start?.find((a) => a.do === 'spawnCar');
-    if (spawn?.do !== 'spawnCar' || !spawn.route) throw new Error('no route');
-    // Steered for its leg's crossing (heading into the tour's first, already for the one after it).
-    expect(ai.phase).toBe('approach');
-    const leg = routeLeg(spawn.route, 0, ai.ix, ai.iz);
-    const [wx, wz] = spawn.route[leg];
-    expect(ai.next).toBe(routeToward(ai.ix, ai.iz, ai.dir, wx * 64, wz * 64));
     // It moves on; the blip goes with it.
     coach.sim.x += 50;
     step(DT);

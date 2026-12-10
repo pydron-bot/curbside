@@ -150,7 +150,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: viewInto,

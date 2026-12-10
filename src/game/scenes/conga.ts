@@ -2,8 +2,8 @@
  * A hen or stag do's conga. Late on (CONGA_HOURS) where there's nightlife
  * (the Neon Mile, Cobble Row, Glass Heights: the district's NIGHTLIFE at
  * least 0.3), six to nine in matching tops (the hens in pink, the stags
- * in green: PARTY_OUTFITS, colours only) conga round a block's pavement,
- * a pace apart, the leader walking the corners and the rest on the exact
+ * in green: PARTY_OUTFITS, colours only) conga along the sidewalks,
+ * a pace apart, the leader leading the way and the rest on the exact
  * line behind (systems/incidents.ts Trail), a lurch to the side on every
  * fourth beat and the chant (`conga`) as they go.
  *
@@ -14,10 +14,9 @@
  * those knocked flat drop out. Holds: HOLD below.
  */
 import { BUSY, WANTED_PACE, type SceneHold } from '../../systems/cityScenes';
-import { activeWalks, cornerPoint } from '../../systems/crowd';
+import { activeWalks } from '../../systems/crowd';
 import { walkOnward, type WalkPlace, type Walks } from '../../systems/sidewalks';
 import { CONGA_CHEER, CONGA_CLOCK, CONGA_JOIN, CONGA_PITCH, CONGA_SECONDS, CONGA_SIZE, PARTY_OUTFITS, Trail, congaJoiners, congaTime } from '../../systems/incidents';
-import { BLOCKS_PER_SIDE, BLOCK_SIZE } from '../../world/city';
 import { NIGHTLIFE } from '../cityMood';
 import { districtAt } from '../../world/districts';
 import type { CrowdPed } from '../population';
@@ -29,7 +28,7 @@ import { len2 } from '../../core/len';
 
 /** It piles into fights: busy (the city doesn't stop for you; fewer while you're wanted). */
 const HOLD: readonly SceneHold[] = BUSY;
-/** It starts round a corner this far from the player (out of view), m. */
+/** It starts this far from the player (out of view), m. */
 const PICK = [28, 85] as const;
 /** The leader aims this far ahead (under a sprint's 2.5 m: a walk), m. */
 const LEAD = 1.6;
@@ -48,12 +47,8 @@ export interface Conga {
   /** Off piling into a fight. */
   brawlers: CrowdPed[];
   readonly trail: Trail;
-  bx: number;
-  bz: number;
-  corner: number;
-  clockwise: boolean;
-  /** On Low Key: the leader goes along the sidewalks (systems/sidewalks.ts), over at the junctions. */
-  walk: WalkPlace | null;
+  /** The leader goes along the sidewalks (systems/sidewalks.ts), over at the junctions. */
+  walk: WalkPlace;
   age: number;
   length: number;
   beat: number;
@@ -133,26 +128,7 @@ export class Congas implements Scene {
   /** Debug (TEST menu) and the title's show: a conga at the pavement corner nearest the player, now. */
   force(): boolean {
     if (this.list.length > 0) return false;
-    const at = this.life.d.focus();
-    const walks = activeWalks();
-    if (walks) return this.startOnWalks(walks, false);
-    let best = Infinity;
-    let pick: [number, number, number] | null = null;
-    const cbx = Math.floor((at.x + (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2) / BLOCK_SIZE);
-    const cbz = Math.floor((at.z + (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2) / BLOCK_SIZE);
-    for (let bx = cbx - 1; bx <= cbx + 1; bx++)
-      for (let bz = cbz - 1; bz <= cbz + 1; bz++)
-        for (let k = 0; k < 4; k++) {
-          if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) continue;
-          const p = cornerPoint(bx, bz, k, this.p);
-          const d = len2(p.x - at.x, p.z - at.z);
-          if (d < 10 || d > best || this.life.inSight(p.x, p.z, 12)) continue;
-          best = d;
-          pick = [bx, bz, k];
-        }
-    if (!pick) return false;
-    this.start(pick[0], pick[1], pick[2]);
-    return true;
+    return this.startOnWalks(activeWalks(), false);
   }
 
   // --- Internals ---
@@ -165,35 +141,11 @@ export class Congas implements Scene {
       life.clock.defer('conga', life.now, 12);
       return;
     }
-    const walks = activeWalks();
-    if (walks) {
-      if (!this.startOnWalks(walks, true)) life.clock.defer('conga', life.now, 6);
-      return;
-    }
-    // A pavement corner in the ring round the player, out of view, where the nightlife is.
-    const rand = life.d.rand;
-    const cbx = Math.floor((at.x + (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2) / BLOCK_SIZE);
-    const cbz = Math.floor((at.z + (BLOCKS_PER_SIDE * BLOCK_SIZE) / 2) / BLOCK_SIZE);
-    let pick: [number, number, number] | null = null;
-    let seen = 0;
-    for (let bx = cbx - 2; bx <= cbx + 2; bx++)
-      for (let bz = cbz - 2; bz <= cbz + 2; bz++)
-        for (let k = 0; k < 4; k++) {
-          if (bx < 0 || bz < 0 || bx >= BLOCKS_PER_SIDE || bz >= BLOCKS_PER_SIDE) continue;
-          const p = cornerPoint(bx, bz, k, this.p);
-          const d = life.distance(p.x, p.z);
-          if (d < PICK[0] || d > PICK[1] || life.inView(p.x, p.z, 8) || NIGHTLIFE[districtAt(p.x, p.z)] < 0.3) continue;
-          if (rand() * ++seen < 1) pick = [bx, bz, k];
-        }
-    if (!pick) {
-      life.clock.defer('conga', life.now, 6);
-      return;
-    }
-    this.start(pick[0], pick[1], pick[2]);
+    if (!this.startOnWalks(activeWalks(), true)) life.clock.defer('conga', life.now, 6);
   }
 
   /**
-   * On the island: from a sidewalk point (in the ring round the player, out
+   * From a sidewalk point (in the ring round the player, out
    * of view, where the nightlife is; forced: the nearest 10 m off), the
    * line strung out behind it.
    */
@@ -224,19 +176,16 @@ export class Congas implements Scene {
     const k = w.walks[pick];
     const dir = at + 1 < k.xs.length ? 1 : -1;
     const walk: WalkPlace = { walk: pick, i: at + dir, dir };
-    this.start(0, 0, 0, { x: k.xs[at], z: k.zs[at] }, { x: k.xs[at + dir], z: k.zs[at + dir] }, walk);
+    this.start({ x: k.xs[at], z: k.zs[at] }, { x: k.xs[at + dir], z: k.zs[at + dir] }, walk);
     return true;
   }
 
-  private start(bx: number, bz: number, corner: number, fromAt?: { x: number; z: number }, toAt?: { x: number; z: number }, walk: WalkPlace | null = null): Conga {
+  private start(from: { x: number; z: number }, to: { x: number; z: number }, walk: WalkPlace): Conga {
     const life = this.life;
     life.clock.start('conga', life.now);
     const rand = life.d.rand;
     const party = rand() < 0.5 ? 'hen' : 'stag';
-    const clockwise = rand() < 0.5;
-    // From this corner toward the next: the line strung out behind it, back toward the one before.
-    const from = fromAt ?? cornerPoint(bx, bz, corner, { x: 0, z: 0 });
-    const to = toAt ?? cornerPoint(bx, bz, (corner + (clockwise ? 1 : 3)) & 3, this.p);
+    // From this point toward the next: the line strung out behind it, back the way it came.
     const heading = Math.atan2(to.x - from.x, to.z - from.z);
     // As long a line as there's room for (the shortest regardless: the TEST menu's).
     const n = Math.max(CONGA_SIZE[0], Math.min(CONGA_SIZE[0] + Math.floor(rand() * (CONGA_SIZE[1] - CONGA_SIZE[0] + 1)), PEOPLE_CAP - life.people.length));
@@ -245,10 +194,6 @@ export class Congas implements Scene {
       dancers: [],
       brawlers: [],
       trail: new Trail(48, 0.4),
-      bx,
-      bz,
-      corner: (corner + (clockwise ? 1 : 3)) & 3,
-      clockwise,
       walk,
       age: 0,
       length: CONGA_SECONDS[0] + rand() * (CONGA_SECONDS[1] - CONGA_SECONDS[0]),
@@ -288,19 +233,11 @@ export class Congas implements Scene {
       for (const d of c.dancers) life.walkTo(d, d.agent.s.x, d.agent.s.z);
       return true;
     }
-    // The leader: on round the block, corner to corner (on the island, along the sidewalk).
-    const walks = activeWalks();
-    const to = walks && c.walk ? walkOnward(walks, c.walk, ls.x, ls.z, 0.8, life.d.rand, this.p) : cornerPoint(c.bx, c.bz, c.corner, this.p);
-    let dx = to.x - ls.x;
-    let dz = to.z - ls.z;
-    let d = len2(dx, dz);
-    if (d < 0.8 && !c.walk) {
-      c.corner = (c.corner + (c.clockwise ? 1 : 3)) & 3;
-      cornerPoint(c.bx, c.bz, c.corner, this.p);
-      dx = this.p.x - ls.x;
-      dz = this.p.z - ls.z;
-      d = len2(dx, dz);
-    }
+    // The leader: on along the sidewalk.
+    const to = walkOnward(activeWalks(), c.walk, ls.x, ls.z, 0.8, life.d.rand, this.p);
+    const dx = to.x - ls.x;
+    const dz = to.z - ls.z;
+    const d = len2(dx, dz);
     const k = Math.min(LEAD, d) / (d || 1);
     life.walkTo(lead, ls.x + dx * k, ls.z + dz * k);
     c.trail.push(ls.x, ls.z);

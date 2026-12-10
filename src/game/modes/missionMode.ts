@@ -21,7 +21,7 @@
 import { driverDoorPosition, speed, type VehicleArchetype } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, gate, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { COP_SPEC, provoke, resumeWalking, spawnPed } from '../../systems/crowd';
+import { COP_SPEC, provoke, resumeWalking, newPed } from '../../systems/crowd';
 import {
   arcOf,
   arcRings,
@@ -45,14 +45,13 @@ import {
   type SpawnCar,
 } from '../../systems/missions';
 import { towPose, type Pose } from '../../systems/emergency';
-import { routeToward } from '../../systems/pursuit';
 import { holdFor } from '../../systems/scanner';
 import { buildMissions } from '../../systems/missionsData';
 import type { DialogueCard } from '../../ui/progressScreens';
 import type { BlipOptions } from '../../ui/radar';
 import { fmt } from '../../ui/scoreHud';
 import { aimLanes, driverFor } from '../../systems/traffic';
-import { BLOCK_SIZE, type Rect } from '../../world/city';
+import { type Rect } from '../../world/city';
 import { STORY_BODIES, type BodyKind } from '../bodies';
 import type { CrowdPed, Vehicle } from '../population';
 import { KeyedText, type Mode, type ModeCtx } from './context';
@@ -582,7 +581,7 @@ export class MissionMode implements Mode {
           if (m) m.aboard = false;
           if (!car) break;
           const door = driverDoorPosition(car.sim);
-          const agent = spawnPed(0, 0, 0, 0, ctx.deps.rand);
+          const agent = newPed(0, 0, ctx.deps.rand);
           agent.temper = 'calm';
           Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: car.sim.heading });
           const story = m?.body !== undefined && STORY_BODIES.includes(m.body);
@@ -633,16 +632,9 @@ export class MissionMode implements Mode {
       const ai = v.ai;
       const route = c.route;
       if (!ai || !route || route.length === 0) continue;
-      if (ai.lanes) {
-        // On a map's roads: on to the next crossing once at this one, the lanes steering for it.
-        c.leg = routeLeg(route, c.leg, v.sim.x, v.sim.z, LANE_ROUTE_AT);
-        aimLanes(ai, route[c.leg][0], route[c.leg][1]);
-        continue;
-      }
-      if (ai.phase !== 'approach') continue;
-      c.leg = routeLeg(route, c.leg, ai.ix * BLOCK_SIZE, ai.iz * BLOCK_SIZE);
-      const wp = route[c.leg];
-      ai.next = routeToward(ai.ix, ai.iz, ai.dir, wp[0], wp[1]);
+      // On to the next crossing once at this one, the lanes steering for it.
+      c.leg = routeLeg(route, c.leg, v.sim.x, v.sim.z, LANE_ROUTE_AT);
+      aimLanes(ai, route[c.leg][0], route[c.leg][1]);
     }
     const hook = this.hook;
     if (!hook) return;
@@ -727,7 +719,7 @@ export class MissionMode implements Mode {
       }
       if (!m.ped) {
         if (len2(at.x - m.x, at.z - m.z) > MATERIALISE) continue;
-        const agent = spawnPed(0, 0, 0, 0, ctx.deps.rand);
+        const agent = newPed(0, 0, ctx.deps.rand);
         Object.assign(agent.s, { x: m.x, z: m.z, vx: 0, vz: 0 });
         agent.temper = m.armed ? 'armed' : m.hostile ? 'fighter' : 'calm';
         agent.mode = 'arrest';

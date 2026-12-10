@@ -6,22 +6,16 @@
  * editor's REMOVE and put-back, and the checks.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { cornerPoint } from '../src/systems/crowd';
 import { blocksBeside, innerRoads, planMerges, removeRoad, restoreRoad } from '../src/world/blockMerge';
 import { BLOCK_SIZE, CORE_OFFSET, blockSpan, generateCity, mergedAway } from '../src/world/city';
 import { districtAt, districtOf } from '../src/world/districts';
 import { dressCity } from '../src/world/dressing';
 import { NO_EDITS, parseMapEdits, serializeMapEdits, type MapEdits, type RoadEdit } from '../src/world/mapEdits';
-import { generatePickups } from '../src/world/pickups';
 import { placeCityRamps } from '../src/world/ramps';
-import { RoadRules, STREET_PEDESTRIAN, STREET_REMOVED, STREET_ROAD, roadRules } from '../src/world/roadRules';
-import { MAX_NODE, canLeave } from '../src/world/roads';
-import { hasSignals, signalPoles } from '../src/world/signals';
+import { RoadRules, roadRules } from '../src/world/roadRules';
+import { MAX_NODE } from '../src/world/roads';
+import { hasSignals } from '../src/world/signals';
 import { generateStreetLamps } from '../src/world/streetLamps';
-import { segmentValid } from '../src/world/streetSpots';
-import { driveAi, spawnAi } from '../src/systems/traffic';
-import { VEHICLE_SPECS, createVehicleState, stepVehicle } from '../src/entities/vehicle';
-import { mulberry32 } from '../src/world/random';
 
 afterEach(() => void generateCity(1337));
 
@@ -55,45 +49,6 @@ describe('the file', () => {
 });
 
 describe('road rules', () => {
-  it('a car that planned its turn onto a street before it was paved over picks again (VIEW IN 3D mid-drive)', () => {
-    generateCity(1337);
-    const rand = mulberry32(3);
-    // Heading south (+z) for the crossing at (64, 64), planning to turn east onto the road about to become a pedestrian street.
-    const s = spawnAi(1, 1, 2, 0.6, rand)!;
-    s.driver.next = 1;
-    const car = createVehicleState(s.x, s.z, s.heading);
-    generateCity(1337, edits([ped([1, 1], [2, 1])]));
-    const east = { min: Infinity };
-    for (let t = 0; t < 12; t += 1 / 60) {
-      stepVehicle(car, driveAi(s.driver, car, [], rand, 1 / 60), VEHICLE_SPECS.sedan, 1 / 60);
-      if (Math.abs(car.z - 64) < 7 && car.x > 74 && car.x < 118) east.min = Math.min(east.min, car.x);
-    }
-    expect(east.min).toBe(Infinity);
-    // Through the crossing and away on a road still open.
-    expect(Math.hypot(car.x - 64, car.z - 64)).toBeGreaterThan(20);
-  });
-
-  it('a pedestrian street and a removed road take no traffic; spawns and kerb spots keep off them', () => {
-    generateCity(1337, edits([ped([1, 1], [2, 1]), gone([1, -1], [1, 0])]));
-    const r = roadRules();
-    expect(r.streets).toBe(true);
-    expect(canLeave(1, 1, 1)).toBe(false);
-    expect(canLeave(2, 1, 3)).toBe(false);
-    expect(canLeave(1, -1, 2)).toBe(false);
-    expect(r.isClosed(1, 1, 2, 1)).toBe(true);
-    expect(r.streetOf(2, 1, 1, 1)).toBe(STREET_PEDESTRIAN);
-    expect(r.streetOf(1, 0, 1, -1)).toBe(STREET_REMOVED);
-    expect(r.streetOf(0, 0, 1, 0)).toBe(STREET_ROAD);
-    expect(r.closed).toEqual([]);
-    expect(segmentValid(2, 1, 1)).toBe(false);
-    expect(spawnAi(2, 1, 1, 0.5, mulberry32(1))).toBeNull();
-    expect(spawnAi(1, 0, 2, 0.5, mulberry32(1))).toBeNull();
-    // Junctions at the ends lose that arm: no light faces it; a crossing with two roads left has none.
-    for (const p of signalPoles()) {
-      expect(Math.abs(p.z - 64) < 9 && p.x > 64 + 9 && p.x < 128 - 9).toBe(false);
-    }
-  });
-
   it('a crossing left with fewer than three roads has no lights, and one with none is no crossing', () => {
     // Crossing (3, 3): pedestrian streets north and south, so only two roads.
     generateCity(1337);
@@ -181,7 +136,7 @@ describe('merged blocks', () => {
   it('the dressing, lamps and paths see one block', () => {
     const map = edits([gone([1, -1], [1, 0]), ped([1, 1], [2, 1])]);
     const city = generateCity(1337, map);
-    const d = dressCity(city, generatePickups(1337), placeCityRamps(1337, map));
+    const d = dressCity(city, [], placeCityRamps(1337, map));
     const inside = (x: number, z: number) => x > 11 && x < 117 && z > -53 && z < -11;
     expect(generateStreetLamps().filter((l) => inside(l.x, l.z))).toEqual([]);
     expect(d.street.props.filter((p) => p.kind === 'streetlamp' && inside(p.x, p.z))).toEqual([]);
@@ -191,10 +146,6 @@ describe('merged blocks', () => {
     const onPed = d.street.props.filter((p) => Math.abs(p.z - 64) < 8 && p.x > 70 && p.x < 122);
     expect(onPed.filter((p) => p.kind === 'bollard')).toHaveLength(16);
     expect(onPed.filter((p) => p.kind !== 'bollard').length).toBeGreaterThan(2);
-    // People walk round the merge, not into the old road.
-    expect(cornerPoint(8, 7, 0)).toEqual({ x: 9.5, z: -54.5 });
-    expect(cornerPoint(9, 7, 1)).toEqual({ x: 118.5, z: -54.5 });
-    expect(cornerPoint(8, 7, 2)).toEqual({ x: 118.5, z: -9.5 });
   });
 
   it('come out the same at any size from the same file (core blocks)', () => {

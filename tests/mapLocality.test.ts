@@ -11,7 +11,6 @@ import { BLOCK_SIZE, CORE_OFFSET, HALF_EXTENT, generateCity, isCarPark, lotBytes
 import { dressCity, type Dressing } from '../src/world/dressing';
 import { placeSprayShops, placeStation } from '../src/world/landmarks';
 import { NO_EDITS, type BlockEdit, type MapEdits } from '../src/world/mapEdits';
-import { generatePickups } from '../src/world/pickups';
 import { placeKickers, placeRamps } from '../src/world/ramps';
 import { placeHospital } from '../src/world/streetSpots';
 
@@ -19,7 +18,7 @@ afterEach(() => void generateCity(1337));
 
 const big = placeRamps(1337);
 const ramps = [...big, ...placeKickers(1337, big)];
-const pickups = generatePickups(1337);
+const pickups: { x: number; z: number }[] = [];
 const dress = (city: City) => dressCity(city, pickups, ramps);
 const landmarks = (city: City) => JSON.stringify([placeSprayShops(city), placeDocks(city), placeStation(city), placeHospital(city)]);
 

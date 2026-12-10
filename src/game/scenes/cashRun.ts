@@ -42,9 +42,6 @@ import { resumeWalking } from '../../systems/crowd';
 import { blamesPlayer } from '../../systems/damage';
 import type { Obstacle } from '../../systems/traffic';
 import type { VehicleControls } from '../../entities/vehicle';
-import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK } from '../../world/city';
-import { dirHeading, type Dir } from '../../world/roads';
-import { BUS_PULL_IN, roadPoint, segmentValid } from '../../world/streetSpots';
 import { KERB_VAN, kerbAhead, kerbGraph, kerbPose, nearestDoor, newKerb, pickKerb, type KerbSpot } from '../../world/kerbside';
 import { SIDEWALK_W } from '../../world/lowKey';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
@@ -184,37 +181,11 @@ export class CashRuns implements Scene {
     const life = this.life;
     if (this.rounds.length > 0) return false;
     const at = life.d.focus();
-    const g = kerbGraph();
-    if (g) {
-      // On the graph: the nearest kerb with room for it.
-      const k = pickKerb(g, at.x, at.z, 10, 80, GRAPH_CLEAR, KERB_VAN, (c) => (life.crowded(c.x, c.z, 4) || life.inSight(c.x, c.z, 10) ? -1 : life.distance(c.x, c.z)), this.kerb);
-      if (!k) return false;
-      const r = this.track(life.placeCar('van', CASH_PAINT, k.x, k.z, k.heading));
-      this.stopAtKerb(r, k);
-      this.arrive(r);
-      life.clock.start('cashRun', life.now);
-      return true;
-    }
-    let best = Infinity;
-    let pick: [number, number, Dir] | null = null;
-    const cx = Math.round(at.x / BLOCK_SIZE);
-    const cz = Math.round(at.z / BLOCK_SIZE);
-    for (let ix = cx - 1; ix <= cx + 1; ix++)
-      for (let iz = cz - 1; iz <= cz + 1; iz++)
-        for (let dir = 0 as Dir; dir < 4; dir++) {
-          if (!segmentValid(ix, iz, dir)) continue;
-          const p = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
-          const d = len2(p.x - at.x, p.z - at.z);
-          if (d < 10 || d > best || life.crowded(p.x, p.z, 4) || life.inSight(p.x, p.z, 10)) continue;
-          best = d;
-          pick = [ix, iz, dir];
-        }
-    if (!pick) return false;
-    const [ix, iz, dir] = pick;
-    const p = roadPoint(ix, iz, dir, 30, BUS_PULL_IN, this.p);
-    const v = life.placeCar('van', CASH_PAINT, p.x, p.z, dirHeading(dir));
-    const r = this.track(v);
-    this.stopAt(r, ix, iz, dir, 30);
+    // The nearest kerb with room for it.
+    const k = pickKerb(kerbGraph(), at.x, at.z, 10, 80, GRAPH_CLEAR, KERB_VAN, (c) => (life.crowded(c.x, c.z, 4) || life.inSight(c.x, c.z, 10) ? -1 : life.distance(c.x, c.z)), this.kerb);
+    if (!k) return false;
+    const r = this.track(life.placeCar('van', CASH_PAINT, k.x, k.z, k.heading));
+    this.stopAtKerb(r, k);
     this.arrive(r);
     life.clock.start('cashRun', life.now);
     return true;
@@ -365,44 +336,21 @@ export class CashRuns implements Scene {
     const life = this.life;
     const v = r.v;
     const ai = v.ai;
-    if (!ai || ai.phase !== 'approach' || life.now < r.next || !roomFor(life, 1)) return;
-    const g = kerbGraph();
-    if (g) {
-      // On the graph: the kerb a little way on, mid-block.
-      const k = kerbAhead(g, ai.lanes, 14, GRAPH_CLEAR, KERB_VAN, this.kerb);
-      if (!k || life.crowded(k.x, k.z, 4.5)) return;
-      this.stopAtKerb(r, k);
-      r.phase = 'pull';
-      r.timer = 0;
-      return;
-    }
-    const along = Math.abs(ai.ix * BLOCK_SIZE - v.sim.x) + Math.abs(ai.iz * BLOCK_SIZE - v.sim.z);
-    if (along < 34 || along > 56) return;
-    const stopAt = along - 14;
-    const p = roadPoint(ai.ix, ai.iz, ai.dir, stopAt, BUS_PULL_IN, this.p);
-    if (life.crowded(p.x, p.z, 4.5)) return;
-    this.stopAt(r, ai.ix, ai.iz, ai.dir, stopAt);
+    if (!ai || life.now < r.next || !roomFor(life, 1)) return;
+    // The kerb a little way on, mid-block.
+    const k = kerbAhead(kerbGraph(), ai.lanes, 14, GRAPH_CLEAR, KERB_VAN, this.kerb);
+    if (!k || life.crowded(k.x, k.z, 4.5)) return;
+    this.stopAtKerb(r, k);
     r.phase = 'pull';
     r.timer = 0;
   }
 
-  private stopAt(r: Round, ix: number, iz: number, dir: Dir, along: number): void {
-    const p = roadPoint(ix, iz, dir, along, BUS_PULL_IN, this.p);
-    r.x = p.x;
-    r.z = p.z;
-    r.heading = dirHeading(dir);
-    // The shop door: across the pavement from the van's back doors.
-    const door = roadPoint(ix, iz, dir, along - 2.5, ROAD_WIDTH / 2 + SIDEWALK - 0.5, this.p);
-    r.shopX = door.x;
-    r.shopZ = door.z;
-  }
-
-  /** The stop at a graph kerb: the shop door nearest it (any door, else the back of the pavement). */
+  /** The stop at a kerb: the shop door nearest it (any door, else the back of the pavement). */
   private stopAtKerb(r: Round, k: KerbSpot): void {
     r.x = k.x;
     r.z = k.z;
     r.heading = k.heading;
-    const door = nearestDoor(k.x, k.z, DOOR_REACH, true) ?? nearestDoor(k.x, k.z, DOOR_REACH) ?? kerbPose(kerbGraph()!, k.lane, k.s + 2.5, SIDEWALK_W - 0.5, this.kerb);
+    const door = nearestDoor(k.x, k.z, DOOR_REACH, true) ?? nearestDoor(k.x, k.z, DOOR_REACH) ?? kerbPose(kerbGraph(), k.lane, k.s + 2.5, SIDEWALK_W - 0.5, this.kerb);
     r.shopX = door.x;
     r.shopZ = door.z;
   }

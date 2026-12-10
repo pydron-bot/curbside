@@ -135,14 +135,14 @@ export const JAYWALK_CORNER = 12;
 /** On the walking line: no further from it than this, m. */
 const JAYWALK_LINE = 1.5;
 
-/** Low Key's jaywalks (world/islandSpots.ts graphCrossing: over a street mid-block), in place of the blocks' loops; null on the grid. */
-let crossings: ((x: number, z: number, out: Crossing) => boolean) | null = null;
-export function useCrossings(fn: ((x: number, z: number, out: Crossing) => boolean) | null): void {
+/** The map's jaywalks (world/islandSpots.ts graphCrossing: over a street mid-block). */
+let crossings: (x: number, z: number, out: Crossing) => boolean;
+export function useCrossings(fn: (x: number, z: number, out: Crossing) => boolean): void {
   crossings = fn;
 }
-/** The island's jaywalk from (x, z) into `out` (false: not mid-block on a street), or null on the grid. */
-export function islandCrossing(x: number, z: number, out: Crossing): boolean | null {
-  return crossings ? crossings(x, z, out) : null;
+/** The jaywalk from (x, z) into `out`; false when not mid-block on a street. */
+export function islandCrossing(x: number, z: number, out: Crossing): boolean {
+  return crossings(x, z, out);
 }
 
 /**

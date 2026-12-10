@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../src/core/events';
 import type { SceneCtx } from '../src/game/cityLife';
@@ -14,7 +15,7 @@ import { SceneClock, WANTED_PACE, activityHolds, held, paceFor, type SceneWorld 
 /** The scenes' own clock specs: each constructed against a bare director that only takes their define() and listeners. */
 function specs(): SceneClock {
   const clock = new SceneClock(() => 0.5);
-  const life = { clock, d: { bus: new EventBus() } } as unknown as SceneCtx;
+  const life = { clock, d: { bus: new EventBus(), city: theCity() } } as unknown as SceneCtx;
   const chases = new Chases(life);
   new StreetRaces(life, chases);
   new Accidents(life);

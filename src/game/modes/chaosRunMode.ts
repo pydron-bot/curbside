@@ -8,7 +8,6 @@
  */
 import { VEHICLE_HEALTH } from '../../entities/vehicle';
 import { createDamage } from '../../systems/damage';
-import { DIRS, MAX_NODE, canLeave, dirHeading, lanePoint } from '../../world/roads';
 import { inLane, kerbGraph, type KerbSpot } from '../../world/kerbside';
 import { laneEdge, laneOf } from '../../world/roadGraph';
 import type { GlowSprites } from '../../render/glowSprites';
@@ -87,34 +86,22 @@ export class ChaosRunMode implements Mode {
 
   /**
    * Set up a run on top of the fresh start the title just made: a sports car
-   * at a random crossing, the player in it, 3-2-1.
+   * a few metres into a lane anywhere, the player in it, 3-2-1.
    */
   start(): void {
     const { deps } = this.ctx;
     this.reset();
     const rand = deps.rand;
-    const lim = MAX_NODE - 2;
     let spot = { x: 0, z: 0, heading: 0 };
     const g = kerbGraph();
-    for (let i = 0; g && i < 40; i++) {
-      // On a map's roads: a few metres into a lane anywhere, driving its way.
+    for (let i = 0; i < 40; i++) {
+      // A few metres into a lane anywhere, driving its way.
       const lane = laneOf(Math.floor(rand() * g.edges.length), rand() < 0.5 ? 0 : 1);
       const lo = g.laneStart(lane) + 6;
       const hi = g.laneEnd(lane) - 6;
       if (!g.drivable(lane) || hi <= lo || g.edges[laneEdge(lane)].deck) continue;
       const p = inLane(g, lane, lo + rand() * (hi - lo), 0, this.lanePos);
       spot = { x: p.x, z: p.z, heading: p.heading };
-      if (!deps.vehicles.some((v) => len2(v.sim.x - p.x, v.sim.z - p.z) < 9)) break;
-    }
-    for (let i = 0; !g && i < 20; i++) {
-      const ix = Math.floor(rand() * (2 * lim + 1)) - lim;
-      const iz = Math.floor(rand() * (2 * lim + 1)) - lim;
-      const d = DIRS[Math.floor(rand() * 4)];
-      // Not on a closed road or facing the wrong way down a one-way (map edits).
-      if (!canLeave(ix, iz, d)) continue;
-      const p = lanePoint(ix, iz, d, 12);
-      spot = { x: p.x, z: p.z, heading: dirHeading(d) };
-      // Not on top of another car.
       if (!deps.vehicles.some((v) => len2(v.sim.x - p.x, v.sim.z - p.z) < 9)) break;
     }
     const paint = PAINTS[Math.floor(rand() * PAINTS.length)];

@@ -19,7 +19,7 @@ import { Population, type Vehicle } from '../src/game/population';
 import { IceCream } from '../src/game/scenes/iceCream';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { stepCrowdPed } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
 import { JOIN_GAP, JOIN_LEGS_LEFT, JOIN_SPEED, PASS_RADIUS, PRIZE_KEEP, ahead, joinsRace, passes, routeLeg, type RaceNode } from '../src/systems/raceCrasher';
 import { CHASE_GAP, NICK_OFF, NICK_PAY_QUEUE, NICK_WAIT, chaserVerdict, nickPays, nickStarts, surroundSpot } from '../src/systems/vanNicked';
@@ -30,7 +30,7 @@ import { type Obstacle } from '../src/systems/traffic';
 import { BLOCK_SIZE, type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { LANE_OFFSET, dirHeading } from '../src/world/roads';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
@@ -180,7 +180,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: viewInto,
@@ -208,7 +208,7 @@ function world(seed = 3, x = 9.5, z = 40) {
     return v;
   };
   const ped = (px: number, pz: number) => {
-    const a = spawnPed(0, 0, 0, 0, rand);
+    const a = pedOnBlock(0, 0, 0, 0, rand);
     Object.assign(a.s, { x: px, z: pz, vx: 0, vz: 0 });
     a.street = true;
     a.temper = 'calm';

@@ -32,7 +32,7 @@ function target(over: Partial<PursuitTarget> = {}): PursuitTarget {
 function pursuer(x: number, z: number, heading: number, aggression = 0, seed = 1) {
   const rand = random(seed);
   const car = createVehicleState(x, z, heading);
-  const road = createDriver(0, 0, 0, rand);
+  const road = createDriver(rand);
   rerouteAi(road, car, rand);
   const d = createPursuit(road, aggression, 22, 36);
   return { car, d, rand };
@@ -243,7 +243,7 @@ describe('pursuit driving (real physics and city)', () => {
     const b = city.buildings.find((r) => r.maxX - r.minX > 10 && r.maxZ - r.minZ > 10)!;
     const car = createVehicleState(b.minX - 1.6, (b.minZ + b.maxZ) / 2, Math.PI / 2);
     const rand = random(2);
-    const road = createDriver(0, 0, 0, rand);
+    const road = createDriver(rand);
     const d = createPursuit(road, 0, 22, 36);
     const t = target({ x: b.maxX + 20, z: (b.minZ + b.maxZ) / 2, inCar: true, vx: 0.1 });
     let reversed = false;

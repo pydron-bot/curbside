@@ -24,7 +24,6 @@ import { CRIME_FLOOR, Wanted, WITNESS_RANGE, searchRadius, type Crime } from '..
 import { DELAYED_CRIMES } from '../systems/witnesses';
 import type { City, Rect } from '../world/city';
 import type { StaticGrid } from '../world/collision';
-import type { SignalView } from '../world/signals';
 import { inShop, placeSprayShops, placeStation, type SprayShop, type Station } from '../world/landmarks';
 import type { Player } from './player';
 import type { Population, Vehicle } from './population';
@@ -86,8 +85,6 @@ export interface HeatDeps {
   held?(): boolean;
   /** The share of the score a bust takes (default BUST_FINE). */
   bustFine?(): number;
-  /** Traffic lights: ordinary traffic stops on red. */
-  signals?: SignalView;
   /**
    * A lesser crime (systems/witnesses.ts DELAYED_CRIMES) seen only by
    * passers-by (on screen, no police near): true if a witness takes it, to
@@ -324,7 +321,7 @@ export class Heat {
       rerouteAi(ai, v.sim, rand);
     }
     // Ordinary traffic: driven the way its driver is (systems/driverTraits.ts).
-    const c = driveAi(ai, v.sim, obstacles, rand, dt, this.deps.signals, true);
+    const c = driveAi(ai, v.sim, obstacles, rand, dt);
     if (ai.honk > 0) {
       this.deps.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;

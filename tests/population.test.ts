@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it, vi } from 'vitest';
 import type { ColorRepresentation } from 'three';
 import { VEHICLE_HEALTH, createVehicleState, type VehicleArchetype } from '../src/entities/vehicle';
@@ -18,11 +19,10 @@ import {
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel, Outfit } from '../src/render/characterModel';
 import { CROWD_BODIES } from '../src/game/bodies';
-import { spawnPed } from '../src/systems/crowd';
-import { spawnAi } from '../src/systems/traffic';
+import { spawnAiAt } from '../src/systems/traffic';
 import { createDamage } from '../src/systems/damage';
 import { WORLD_LIMIT, type Rect } from '../src/world/city';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 /** Population with fake meshes/models, counting what it builds. */
 function setup(seed = 1) {
@@ -71,6 +71,8 @@ function viewAround(x: number, z: number, hw = 18, hh = 8): Rect {
 function ctx(x: number, z: number, extra: Partial<MaintainContext> = {}): MaintainContext {
   return { x, z, vx: 0, vz: 0, view: viewAround(x, z), keep: [], ...extra };
 }
+
+theCity();
 
 describe('population: recycling', () => {
   it('keeps the vehicle list bounded through endless carjacks and ejections', () => {
@@ -212,21 +214,21 @@ describe('population: recycling', () => {
     expect(seen.has('cop')).toBe(false);
     const before = created.models;
     // A story character: their own body, their own colours (no random outfit), never a pooled crowd model.
-    const tuna = pop.addPed(spawnPed(5, 5, 0, 0.5, random(3)), undefined, 'tuna');
+    const tuna = pop.addPed(pedOnBlock(5, 5, 0, 0.5, random(3)), undefined, 'tuna');
     expect(tuna.model.bodyKind).toBe('tuna');
     expect(created.models).toBe(before + 1);
     expect(created.outfits[created.outfits.length - 1]).toEqual({});
     pop.removePed(tuna);
-    const again = pop.addPed(spawnPed(5, 5, 0, 0.5, random(4)), undefined, 'tuna');
+    const again = pop.addPed(pedOnBlock(5, 5, 0, 0.5, random(4)), undefined, 'tuna');
     expect(again.model).toBe(tuna.model); // the pooled one, reset
     expect(again.model.reset).toHaveBeenCalled();
     expect(created.models).toBe(before + 1);
     // Dressed up as someone else (the Collector in white), then back as themselves:
     // every slot is set, so nothing of the white suit is left on Deacon Pike.
     pop.removePed(again);
-    const collector = pop.addPed(spawnPed(5, 5, 0, 0.5, random(5)), { shirt: '#e5e5e5' }, 'tuna');
+    const collector = pop.addPed(pedOnBlock(5, 5, 0, 0.5, random(5)), { shirt: '#e5e5e5' }, 'tuna');
     pop.removePed(collector);
-    const self = pop.addPed(spawnPed(5, 5, 0, 0.5, random(6)), undefined, 'tuna');
+    const self = pop.addPed(pedOnBlock(5, 5, 0, 0.5, random(6)), undefined, 'tuna');
     expect(self.model).toBe(tuna.model);
     const last = vi.mocked(self.model.setOutfit).mock.calls.at(-1)![0];
     expect(Object.keys(last).sort()).toEqual(['accent', 'hair', 'look', 'pants', 'shirt', 'shoes', 'skin']);
@@ -345,7 +347,7 @@ describe('population: density and placement', () => {
   it('despawn distances leave room beyond the spawn rings', () => {
     expect(TRAFFIC_DESPAWN).toBeGreaterThan(160);
     expect(CROWD_DESPAWN).toBeGreaterThan(60);
-    expect(spawnAi(0, 0, 0, 0.5, random(1))).not.toBeNull();
+    expect(spawnAiAt(4, -30, Math.PI, random(1))).not.toBeNull();
   });
 });
 
@@ -395,7 +397,7 @@ describe('population: kerbside parking and city scenes', () => {
     v.ambient = true;
     v.sim.x = 300;
     v.sim.z = 300;
-    const agent = spawnPed(0, 0, 0, 0.5, random(1));
+    const agent = pedOnBlock(0, 0, 0, 0.5, random(1));
     agent.scene = true;
     agent.s.x = 300;
     agent.s.z = 300;

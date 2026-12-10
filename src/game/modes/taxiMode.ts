@@ -9,14 +9,13 @@
 import { driverDoorPosition, speed } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { activeWalks, resumeWalking, scare, spawnPed } from '../../systems/crowd';
+import { activeWalks, resumeWalking, scare, newPed } from '../../systems/crowd';
 import { walkSpot } from '../../systems/sidewalks';
 import type { BlipOptions } from '../../ui/radar';
 import { fmt } from '../../ui/scoreHud';
-import { BLOCKS_PER_SIDE, type Rect } from '../../world/city';
+import type { Rect } from '../../world/city';
 import type { CrowdPed, Vehicle } from '../population';
 import { KeyedText, type Mode, type ModeCtx } from './context';
-import { pavement } from './places';
 import { TRIP_RANGE, TaxiDuty, fareFor, type TaxiInput } from './taxi';
 import { len2 } from '../../core/len';
 import type { LabelSink } from '../debugLabels';
@@ -151,14 +150,12 @@ export class TaxiMode implements Mode {
     let p = { x: 0, z: 0 };
     const walks = activeWalks();
     for (let i = 0; i < 60; i++) {
-      if (walks) {
-        // On a map's roads: the sidewalk nearest a point that far off, any way.
-        const a = rand() * Math.PI * 2;
-        const r = TRIP_RANGE[0] + rand() * (TRIP_RANGE[1] - TRIP_RANGE[0]);
-        const w = walkSpot(walks, x + Math.sin(a) * r, z + Math.cos(a) * r, 80);
-        if (!w) continue;
-        p = { x: w.x, z: w.z };
-      } else p = pavement(Math.floor(rand() * BLOCKS_PER_SIDE), Math.floor(rand() * BLOCKS_PER_SIDE), Math.floor(rand() * 4), 0.2 + rand() * 0.6);
+      // The sidewalk nearest a point that far off, any way.
+      const a = rand() * Math.PI * 2;
+      const r = TRIP_RANGE[0] + rand() * (TRIP_RANGE[1] - TRIP_RANGE[0]);
+      const w = walkSpot(walks, x + Math.sin(a) * r, z + Math.cos(a) * r, 80);
+      if (!w) continue;
+      p = { x: w.x, z: w.z };
       const d = len2(p.x - x, p.z - z);
       if (d >= TRIP_RANGE[0] && d <= TRIP_RANGE[1]) break;
     }
@@ -205,7 +202,7 @@ export class TaxiMode implements Mode {
     const car = this.cab;
     if (!car) return;
     const door = driverDoorPosition(car.sim);
-    const agent = spawnPed(0, 0, 0, 0, deps.rand);
+    const agent = newPed(0, 0, deps.rand);
     agent.temper = 'calm';
     Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: car.sim.heading });
     if (run) scare(agent, car.sim.x, car.sim.z, 5);

@@ -1,11 +1,8 @@
-import { theCity } from './cityWorld';
+import { restoreCity, theCity, useGraphWalks } from './cityWorld';
 import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { CHASE_LEASH, CHASE_TIME, DogPack, FLEE_TIME, type Dog, type DogCar, type DogRunner, type DogWorld } from '../src/systems/dogs';
-import { cornerPoint, useWalks } from '../src/systems/crowd';
-import { buildWalks } from '../src/systems/sidewalks';
-import { SIDEWALK_W } from '../src/world/lowKey';
-import { random } from './helpers';
+import { cityCorner, random } from './helpers';
 
 const DT = 1 / 60;
 
@@ -20,14 +17,16 @@ function world(runners: DogRunner[] = [], cars: DogCar[] = [], blocked: DogWorld
   return { runners, cars, blocked };
 }
 
-/** A dog on block (8, 8)'s pavement, a third of the way along its north edge. */
+/** A dog on the pavement of the City block south-east of the middle crossing, a third of the way along its north edge. */
 function dogOn(pack: DogPack): Dog {
-  const a = cornerPoint(8, 8, 0);
-  const b = cornerPoint(8, 8, 1);
-  return pack.add(a.x + (b.x - a.x) / 3, a.z, 8, 8, 1, 2);
+  const a = cityCorner(8, 8, 0);
+  const b = cityCorner(8, 8, 1);
+  return pack.add(a.x + (b.x - a.x) / 3, a.z, 2);
 }
 
 describe('stray dogs', () => {
+  theCity();
+
   it('trot round the pavement, stopping now and then to sniff', () => {
     const { pack } = setup();
     const d = dogOn(pack);
@@ -104,7 +103,7 @@ describe('stray dogs', () => {
   it('bolt from gunfire within earshot, yelping, and settle after', () => {
     const { pack, yelps } = setup();
     const d = dogOn(pack);
-    const far = pack.add(d.x + 200, d.z, 11, 8, 1, 0);
+    const far = pack.add(d.x + 200, d.z, 0);
     pack.startle(d.x - 6, d.z);
     expect(d.mode).toBe('flee');
     expect(far.mode).not.toBe('flee');
@@ -151,8 +150,8 @@ describe('stray dogs', () => {
     const { pack } = setup(9);
     const dogs: Dog[] = [];
     for (let k = 0; k < 6; k++) {
-      const a = cornerPoint(3 + k, 5, 0);
-      const d = pack.add(a.x + 6, a.z, 3 + k, 5, 1, k);
+      const a = cityCorner(3 + k, 5, 0);
+      const d = pack.add(a.x + 6, a.z, k);
       if (!blocked(d.x, d.z, 0.35)) dogs.push(d);
     }
     // Scared toward the block's middle (into its buildings), over and over.
@@ -177,12 +176,11 @@ describe('stray dogs', () => {
   it("on Low Key trot the sidewalks, over the roads at the junctions, and find one again after a scare", () => {
     const island = lowKeyIsland();
     const g = island.graph;
-    const walks = buildWalks(g, SIDEWALK_W / 2);
-    useWalks(walks);
+    const walks = useGraphWalks(g);
     try {
       const { pack } = setup(7);
       const k = walks.walks[6];
-      const d = pack.add(k.xs[1], k.zs[1], 0, 0, 0, 1);
+      const d = pack.add(k.xs[1], k.zs[1], 1);
       expect(d.walk).toBeDefined();
       const hit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
       let moved = 0;
@@ -202,7 +200,7 @@ describe('stray dogs', () => {
       expect(moved).toBeGreaterThan(80);
       expect(midRoad / steps).toBeLessThan(0.02);
     } finally {
-      useWalks(null);
+      restoreCity();
     }
   });
 });

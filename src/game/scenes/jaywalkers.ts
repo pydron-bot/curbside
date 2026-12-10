@@ -13,9 +13,7 @@
  * them is a knock-down like any other (the ambulance comes).
  */
 import { CAR_BODY, speed } from '../../entities/vehicle';
-import { cornerPoint } from '../../systems/crowd';
-import { hardStop, islandCrossing, jaywalkTarget, nearMiss, threatIn, type Crossing } from '../../systems/passersBy';
-import { HALF_EXTENT, ROAD_WIDTH, SIDEWALK } from '../../world/city';
+import { hardStop, islandCrossing, nearMiss, threatIn, type Crossing } from '../../systems/passersBy';
 import type { CrowdPed, Vehicle } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
 import type { LabelSink } from '../debugLabels';
@@ -23,8 +21,6 @@ import { ambientRoom } from './people';
 import { heading, passer, rejoin, standAt, walkOff } from './passersBy';
 import { len2 } from '../../core/len';
 
-/** The walking line is this far in from a road's centreline (as crowd.ts). */
-const WALK_INSET = ROAD_WIDTH / 2 + SIDEWALK / 2;
 /** Jaywalkers at once, and how far from the player they start, m. */
 export const MAX_JAYWALKERS = 2;
 const RANGE = [8, 55] as const;
@@ -95,8 +91,6 @@ export class Jaywalkers implements Scene {
   readonly walkers: Jaywalker[] = [];
   private readonly pool: Jaywalker[] = [];
   private scan = 0;
-  private readonly nw = { x: 0, z: 0 };
-  private readonly se = { x: 0, z: 0 };
   private readonly dir = { x: 0, z: 0 };
   private readonly cross: Crossing = { x: 0, z: 0, nx: 0, nz: 0 };
 
@@ -124,7 +118,7 @@ export class Jaywalkers implements Scene {
 
   reset(): void {
     for (const j of this.walkers) {
-      walkOff(this.life, j.c, null);
+      walkOff(this.life, j.c);
       j.threat = j.car = null;
       this.pool.push(j);
     }
@@ -174,14 +168,8 @@ export class Jaywalkers implements Scene {
   private crossing(c: CrowdPed): boolean {
     const a = c.agent;
     this.cross.refuge = false;
-    // On the island: over a street mid-block, to the sidewalk opposite.
-    const island = islandCrossing(a.s.x, a.s.z, this.cross);
-    if (island !== null) return island;
-    cornerPoint(a.bx, a.bz, 0, this.nw);
-    cornerPoint(a.bx, a.bz, 2, this.se);
-    if (!jaywalkTarget(a.s.x, a.s.z, this.nw.x, this.nw.z, this.se.x, this.se.z, WALK_INSET, this.cross)) return false;
-    const lim = HALF_EXTENT - WALK_INSET;
-    return Math.abs(this.cross.x) < lim && Math.abs(this.cross.z) < lim;
+    // Over a street mid-block, to the sidewalk opposite.
+    return islandCrossing(a.s.x, a.s.z, this.cross);
   }
 
   private start(c: CrowdPed, chancer: boolean): void {
@@ -241,7 +229,7 @@ export class Jaywalkers implements Scene {
     j.timer += dt;
     j.age += dt;
     if (!life.present(c) || !a.scene || a.mode === 'down' || a.mode === 'fight' || a.mode === 'shoot') {
-      walkOff(life, c, null);
+      walkOff(life, c);
       return false;
     }
     if (j.age > TIMEOUT) {

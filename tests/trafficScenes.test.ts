@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../src/world/roadGraph';
-import { VEHICLE_BODIES, VEHICLE_SPECS, createVehicleState, stepVehicle, type VehicleArchetype, type VehicleState } from '../src/entities/vehicle';
-import { collideVehicles } from '../src/systems/physics';
-import { createDriver, driveAi, vehicleObstacles, type Obstacle } from '../src/systems/traffic';
+import { VEHICLE_BODIES, createVehicleState, type VehicleArchetype, type VehicleState } from '../src/entities/vehicle';
 import {
   BOXED_GAP,
   BOXED_SECONDS,
@@ -25,7 +23,7 @@ import {
   stepGrip,
 } from '../src/systems/trafficScenes';
 import { SMOKE_AT, FIRE_AT } from '../src/systems/damage';
-import { DIR_VEC, MAX_NODE, dirHeading, lanePoint, type Dir } from '../src/world/roads';
+import { DIR_VEC, MAX_NODE, dirHeading, type Dir } from '../src/world/roads';
 import { random } from './helpers';
 
 const DT = 1 / 60;
@@ -54,14 +52,6 @@ describe('ambient police chases', () => {
     expect(stepGrip(grip, 1, 5, false, DT)).toBe(0);
     expect(stepGrip(grip, 1, 5, true, DT)).toBeGreaterThan(grip);
     expect(stepGrip(grip, 3, 0, true, DT)).toBe(0);
-  });
-
-  it('send a suspect on foot down the street, away from the cop', () => {
-    const out = { x: 0, z: 0 };
-    // On a north-south road (x = 64), the cop to the north: run south.
-    expect(fleeAxis(66, 20, 66, 10, out)).toEqual({ x: 0, z: 1 });
-    // On an east-west road (z = 0), the cop to the east: run west.
-    expect(fleeAxis(30, 3, 40, 2, out)).toEqual({ x: -1, z: 0 });
   });
 
   it('send a suspect along a map\'s road, whatever way it runs', () => {
@@ -165,47 +155,5 @@ describe('double-parked trucks', () => {
     expect(canPassAround(car('sedan', 5, 4, h), truck, [], 9)).toBe(false);
     expect(pastBlocker(car('sedan', 52, -4, h), truck, 4.5, 3)).toBe(true);
     expect(pastBlocker(car('sedan', 44, -4, h), truck, 4.5, 3)).toBe(false);
-  });
-
-  it('a driver queued behind one pulls out round it without touching it, and back into its lane', () => {
-    // Heading east toward node (2, 0): the truck mid-block, 34 m before the junction.
-    const dir: Dir = 1;
-    const h = dirHeading(dir);
-    const at = lanePoint(2, 0, dir, -34);
-    const truck = car('garbage_truck', at.x, at.z + (DOUBLE_PARK_OFFSET - 4), h);
-    const start = lanePoint(2, 0, dir, -100);
-    const me = car('sedan', start.x, start.z, h);
-    me.vx = 10;
-    const rand = random(3);
-    const ai = createDriver(2, 0, dir, rand);
-    ai.next = dir;
-    const obstacles: Obstacle[] = [];
-    const add = (x: number, z: number, halfWidth: number, player: boolean, owner: VehicleState) => obstacles.push({ x, z, halfWidth, player, owner });
-    let waited = 0;
-    let passing = false;
-    let touched = 0;
-    let passed = false;
-    for (let t = 0; t < 30 && !passed; t += DT) {
-      obstacles.length = 0;
-      vehicleObstacles(truck, false, add);
-      vehicleObstacles(me, false, add);
-      if (!passing && canPassAround(me, truck, [truck, me], 2 * VEHICLE_BODIES.garbage_truck.reach)) passing = (waited += DT) > 1.5;
-      if (passing) ai.overtaking = Math.max(ai.overtaking, 0.5);
-      if (pastBlocker(me, truck, VEHICLE_BODIES.garbage_truck.reach, 3)) passed = true;
-      const c = driveAi(ai, me, obstacles, rand, DT);
-      stepVehicle(me, c, VEHICLE_SPECS.sedan, DT);
-      if (collideVehicles(me, truck, undefined, 1, 4) > 0) touched++;
-      truck.vx = truck.vz = 0;
-    }
-    expect(passing).toBe(true);
-    expect(passed).toBe(true);
-    expect(touched).toBe(0);
-    // ...and back over into its own lane a little later.
-    for (let t = 0; t < 2.5; t += DT) {
-      obstacles.length = 0;
-      vehicleObstacles(truck, false, add);
-      stepVehicle(me, driveAi(ai, me, obstacles, rand, DT), VEHICLE_SPECS.sedan, DT);
-    }
-    expect(me.z).toBeGreaterThan(2);
   });
 });

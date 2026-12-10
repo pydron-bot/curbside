@@ -22,7 +22,7 @@ import type { CrowdPed } from '../population';
 import type { Scene, SceneCtx } from '../cityLife';
 import type { LabelSink } from '../debugLabels';
 import { ambientRoom } from './people';
-import { route, saveRoute, walkOff, type Route } from './passersBy';
+import { walkOff } from './passersBy';
 
 /** Joggers about at once (near the player), and how far out they're kept track of, m. */
 export const MAX_JOGGERS = 6;
@@ -170,7 +170,6 @@ export class Joggers implements Scene {
 
 interface Oops {
   c: CrowdPed;
-  r: Route;
   timer: number;
   /** Which way they look round first (±1), from the way they were facing. */
   side: number;
@@ -203,7 +202,7 @@ export class PhoneZombies implements Scene {
     for (let i = this.oops.length - 1; i >= 0; i--) {
       const o = this.oops[i];
       if (this.stepOops(o, dt)) continue;
-      walkOff(this.life, o.c, o.r);
+      walkOff(this.life, o.c);
       this.oops.splice(i, 1);
       this.pool.push(o);
     }
@@ -215,7 +214,7 @@ export class PhoneZombies implements Scene {
 
   reset(): void {
     for (const o of this.oops) {
-      walkOff(this.life, o.c, null);
+      walkOff(this.life, o.c);
       this.pool.push(o);
     }
     this.oops.length = 0;
@@ -308,12 +307,11 @@ export class PhoneZombies implements Scene {
     const a = c.agent;
     const s = a.s;
     life.clock.start('phone', life.now);
-    const o = this.pool.pop() ?? { c, r: route(), timer: 0, side: 1, facing: 0 };
+    const o = this.pool.pop() ?? { c, timer: 0, side: 1, facing: 0 };
     o.c = c;
     o.timer = 0;
     o.side = life.d.rand() < 0.5 ? -1 : 1;
     o.facing = s.heading;
-    saveRoute(a, o.r);
     a.stagger = REEL;
     s.vx *= -0.9;
     s.vz *= -0.9;

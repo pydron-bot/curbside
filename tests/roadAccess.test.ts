@@ -74,7 +74,7 @@ describe('stop junctions', () => {
   /** Drive up the side street toward the T: the slowest it went before the junction, and whether it got through. */
   function approach(g: RoadGraph): { slowest: number; through: boolean } {
     const rand = mulberry32(3);
-    const ai = createDriver(0, 0, 0, rand);
+    const ai = createDriver(rand);
     ai.lanes = newRoute();
     routeFrom(g, 3, 90, Math.PI, rand, ai.lanes);
     const sim = createVehicleState(3, 90, Math.PI);
@@ -126,7 +126,7 @@ describe('the test town', () => {
     const signals = new GraphSignals(g);
     for (const seed of [1, 2]) {
       const rand = mulberry32(seed);
-      const ai = createDriver(0, 0, 0, rand);
+      const ai = createDriver(rand);
       ai.lanes = newRoute();
       routeFrom(g, island.spawn.x, island.spawn.z, island.spawn.heading, rand, ai.lanes);
       const sim = createVehicleState(island.spawn.x, island.spawn.z, island.spawn.heading);

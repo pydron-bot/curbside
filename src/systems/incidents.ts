@@ -8,7 +8,6 @@
  * are each scene's own (its HOLD), the rest of its clock spec is here.
  */
 import { len2 } from '../core/len';
-import { BLOCK_SIZE, ROAD_WIDTH } from '../world/city';
 import type { District } from '../world/districts';
 import { graphKerb, kerbGraph, type Kerb } from '../world/kerbside';
 import type { Crime } from './wanted';
@@ -29,31 +28,12 @@ export function inHours(hour: number, [from, to]: readonly [number, number]): bo
 
 export type { Kerb };
 
-/** A car pulled in to the kerb stands this far from the road's centreline, m (as the ice cream van and buses). */
-const PULL_IN = ROAD_WIDTH / 4 + 1.6;
-
 /**
  * The kerb straight out from a shop at (x, z) whose front faces (outX,
- * outZ) (axis-aligned: world/shopSpots.ts ShopSpot), into `out`: the road's
- * centreline is the next block line that way (on a road graph,
- * kerbside.ts graphKerb).
+ * outZ) (world/shopSpots.ts ShopSpot), into `out` (kerbside.ts graphKerb).
  */
 export function kerbOf(x: number, z: number, outX: number, outZ: number, out: Kerb): Kerb {
-  const g = kerbGraph();
-  if (g) return graphKerb(g, x, z, outX, outZ, out);
-  const alongX = outX !== 0;
-  const o = alongX ? outX : outZ;
-  const c = alongX ? x : z;
-  const road = o > 0 ? Math.ceil(c / BLOCK_SIZE) * BLOCK_SIZE : Math.floor(c / BLOCK_SIZE) * BLOCK_SIZE;
-  const kerb = road - o * (ROAD_WIDTH / 2 + 0.7);
-  const lane = road - o * PULL_IN;
-  out.x = alongX ? kerb : x;
-  out.z = alongX ? z : kerb;
-  out.laneX = alongX ? lane : x;
-  out.laneZ = alongX ? z : lane;
-  // Right of heading h is (-cos h, sin h): pointing back at the shop.
-  out.heading = Math.atan2(-outZ, outX);
-  return out;
+  return graphKerb(kerbGraph(), x, z, outX, outZ, out);
 }
 
 // --- Cash-in-transit van ----------------------------------------------------------

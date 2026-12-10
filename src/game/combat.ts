@@ -591,11 +591,11 @@ export class Combat {
     const car = p.driving;
     if (car) {
       this.dropPoint(car);
-      stingerAcross(this.target.x, this.target.z, Math.sin(car.sim.heading), Math.cos(car.sim.heading), out);
+      stingerAcross(this.target.x, this.target.z, Math.sin(car.sim.heading), Math.cos(car.sim.heading), out, kerbGraph());
       return true;
     }
     if (!this.marker.show) return false;
-    stingerAcross(this.marker.x, this.marker.z, this.marker.x - p.ped.x, this.marker.z - p.ped.z, out);
+    stingerAcross(this.marker.x, this.marker.z, this.marker.x - p.ped.x, this.marker.z - p.ped.z, out, kerbGraph());
     return true;
   }
 

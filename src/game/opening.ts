@@ -14,8 +14,6 @@
  *
  * Pure (no three.js): modes/openingMode.ts puts it on the street.
  */
-import { BLOCK_SIZE } from '../world/city';
-import { LANE_OFFSET } from '../world/roads';
 import type { BusStop } from '../world/streetStops';
 import { kerbGraph } from '../world/kerbside';
 import type { Pose as GraphPose } from '../world/roadGraph';
@@ -81,16 +79,13 @@ export function openingPlan(s: BusStop): OpeningPlan {
   const al = Math.hypot(ax, az) || 1;
   ax /= al;
   az /= al;
-  // The road's centreline beside the stop: the stop's offset from the junction's line, across.
-  // On a map's roads, the stop's lane says where the centreline is.
-  const g = s.lane !== undefined ? kerbGraph() : null;
-  const mid = g ? g.lanePose(s.lane!, s.laneS!, 0, MID) : null;
-  const jx = mid ? mid.x : s.ix * BLOCK_SIZE;
-  const jz = mid ? mid.z : s.iz * BLOCK_SIZE;
-  const kerbSide = (s.stopX - jx) * ax + (s.stopZ - jz) * az;
+  // The road's centreline beside the stop (its lane says where).
+  const g = kerbGraph();
+  const mid = g.lanePose(s.lane!, s.laneS!, 0, MID);
+  const kerbSide = (s.stopX - mid.x) * ax + (s.stopZ - mid.z) * az;
   const cx = s.stopX - ax * kerbSide;
   const cz = s.stopZ - az * kerbSide;
-  const laneOff = g ? g.laneOffset(s.lane! >> 1) : LANE_OFFSET;
+  const laneOff = g.laneOffset(s.lane! >> 1);
   // The getaway arrives along -f on the far lane and swerves across: it ends up nose-in toward the kerb.
   const crashHeading = Math.atan2(-fx + ax * 0.6, -fz + az * 0.6);
   return {
@@ -104,11 +99,7 @@ export function openingPlan(s: BusStop): OpeningPlan {
 
 /** Road ahead of a stop to the next junction's middle, m. */
 export function roomAhead(s: BusStop): number {
-  const g = s.lane !== undefined ? kerbGraph() : null;
-  if (g) return g.laneLength(s.lane!) - s.laneS!;
-  const fx = Math.sin(s.stopHeading);
-  const fz = Math.cos(s.stopHeading);
-  return (s.ix * BLOCK_SIZE - s.stopX) * fx + (s.iz * BLOCK_SIZE - s.stopZ) * fz;
+  return kerbGraph().laneLength(s.lane!) - s.laneS!;
 }
 
 /**

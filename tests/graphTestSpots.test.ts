@@ -1,9 +1,7 @@
+import { restoreCity, useGraphWalks } from './cityWorld';
 import { afterAll, describe, expect, it } from 'vitest';
 import { snapOnFoot, snapToLane, spawnBeside, walkable } from '../src/game/testSpots';
-import { useWalks } from '../src/systems/crowd';
-import { buildWalks } from '../src/systems/sidewalks';
 import { useKerbs } from '../src/world/kerbside';
-import { SIDEWALK_W } from '../src/world/lowKey';
 import { RoadGraph, type RoadHit } from '../src/world/roadGraph';
 
 // The TEST menu's teleports on a map's roads: onto its sidewalks and lanes, not the grid's.
@@ -11,10 +9,9 @@ describe('test teleports on a graph map', () => {
   // A diagonal 12 m street far from the grid's lines.
   const g = new RoadGraph([{ x: 1000, z: 1000 }, { x: 1200, z: 1200 }], [{ a: 0, b: 1, kind: 'street', width: 12 }]);
   useKerbs({ graph: g, doors: [] });
-  useWalks(buildWalks(g, SIDEWALK_W / 2));
+  useGraphWalks(g);
   afterAll(() => {
-    useKerbs(null);
-    useWalks(null);
+    restoreCity();
   });
   const free = () => true;
   const hit: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };

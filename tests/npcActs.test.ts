@@ -1,4 +1,4 @@
-import { theCity } from './cityWorld';
+import { citySignals, theCity } from './cityWorld';
 /**
  * The townsfolk acting on what they think of the player
  * (docs/systems/npc-actions.md): the pure rules (systems/npcActs.ts), then
@@ -23,7 +23,7 @@ import type { Temper } from '../src/game/islanders';
 import type { BarkCue } from '../src/game/barkTypes';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { hurtPed, spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { hurtPed, stepCrowdPed } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
 import { createPursuit } from '../src/systems/pursuit';
 import { driverFor, type Obstacle } from '../src/systems/traffic';
@@ -56,7 +56,7 @@ import {
 } from '../src/systems/npcActs';
 import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
@@ -231,7 +231,7 @@ function world(seed = 5) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: viewInto,
@@ -278,7 +278,7 @@ function world(seed = 5) {
   let nextId = 1;
   /** A townsperson standing on block (8, 8)'s west pavement at z (or (x, z)). */
   const ped = (z: number, mood: Mood = 'neutral', temper: Temper = 'grumpy', x = WEST): CrowdPed => {
-    const a = spawnPed(8, 8, 3, 0, rand);
+    const a = pedOnBlock(8, 8, 3, 0, rand);
     Object.assign(a.s, { x, z, vx: 0, vz: 0, heading: Math.PI });
     a.street = true;
     a.temper = 'calm';

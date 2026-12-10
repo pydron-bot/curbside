@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { SEDAN, createVehicleState, forwardSpeed, stepVehicle, type VehicleState } from '../src/entities/vehicle';
 import type { CrowdPed, Vehicle } from '../src/game/population';
 import { createDamage } from '../src/systems/damage';
-import { spawnPed, stepCrowdPed, type PedAgent } from '../src/systems/crowd';
+import { stepCrowdPed, type PedAgent } from '../src/systems/crowd';
 import { PoliceForce, type PoliceContext, type Suspect } from '../src/systems/police';
 import { GRENADE_FUSE, Projectiles, type ProjectileWorld } from '../src/systems/projectiles';
-import { createPursuit, routeToward } from '../src/systems/pursuit';
+import { createPursuit } from '../src/systems/pursuit';
 import { sees } from '../src/systems/sight';
 import {
   MAX_CLOUDS,
@@ -27,11 +27,10 @@ import {
   driveDazed,
   pickConfusion,
   stepDaze,
-  wrongWay,
 } from '../src/systems/smoke';
 import { driveAi, driverFor, spawnAiAt } from '../src/systems/traffic';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 const open = new StaticGrid([]);
@@ -45,7 +44,7 @@ function cloudAt(age: number): SmokeClouds {
 }
 
 function walker(x: number, z: number): PedAgent {
-  const a = spawnPed(0, 0, 0, 0, random(2));
+  const a = pedOnBlock(0, 0, 0, 0, random(2));
   Object.assign(a.s, { x, z, vx: 0, vz: 0 });
   a.temper = 'calm';
   a.mode = 'walk';
@@ -270,18 +269,6 @@ describe('smoke: the police', () => {
       expect(s.z.confused).not.toBe('none');
       stepDaze(s.z, false, s.d, s.car, rand, 0.2);
       expect(s.z.confused).toBe('none');
-    }
-  });
-
-  it('a wrong turn goes any way but the way to you, and is over once taken', () => {
-    const rand = random(5);
-    for (let i = 0; i < 200; i++) {
-      const ix = Math.floor(rand() * 9) - 4;
-      const iz = Math.floor(rand() * 9) - 4;
-      const dir = Math.floor(rand() * 4) as 0 | 1 | 2 | 3;
-      const tx = (rand() - 0.5) * 600;
-      const tz = (rand() - 0.5) * 600;
-      expect(wrongWay(ix, iz, dir, tx, tz, rand)).not.toBe(routeToward(ix, iz, dir, tx, tz));
     }
   });
 

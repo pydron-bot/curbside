@@ -13,12 +13,11 @@
 import { driverDoorPosition, isBike, isPoliceArchetype, speed, type VehicleArchetype } from '../../entities/vehicle';
 import type { GlowSprites } from '../../render/glowSprites';
 import { MARK, beacon, groundRing, nearView, type ProgressProps } from '../../render/progressLook';
-import { resumeWalking, scare, spawnPed } from '../../systems/crowd';
+import { resumeWalking, scare, newPed } from '../../systems/crowd';
 import type { BlipOptions } from '../../ui/radar';
 import { fmt } from '../../ui/scoreHud';
 import type { Rect } from '../../world/city';
-import { kerbGraph, nearestDoor } from '../../world/kerbside';
-import { snapOnFoot } from '../testSpots';
+import { nearestDoor } from '../../world/kerbside';
 import type { CrowdPed, Vehicle } from '../population';
 import { KeyedText, type Mode, type ModeCtx } from './context';
 import { LIFT_FOND, LIFT_SOUR, LIFT_TRIP, LiftDuty, asksForLift, liftTip, type LiftInput } from './lift';
@@ -186,7 +185,7 @@ export class LiftMode implements Mode {
     ctx.unblip('lift');
     if (!car) return deps.population.letOut(this.rider);
     const door = driverDoorPosition(car.sim);
-    const agent = spawnPed(0, 0, 0, 0, deps.rand);
+    const agent = newPed(0, 0, deps.rand);
     agent.temper = 'calm';
     agent.street = true;
     Object.assign(agent.s, { x: door.x, z: door.z, vx: 0, vz: 0, heading: car.sim.heading });
@@ -258,14 +257,7 @@ function canLift(v: Vehicle): boolean {
   return !isBike(v.archetype) && !v.police && !isPoliceArchetype(v.archetype) && !NO_LIFTS.includes(v.archetype) && !v.damage.wrecked;
 }
 
-const doorSpot = { x: 0, z: 0, heading: 0 };
-/** The pavement outside the building at (x, z): the island's lot door, or the city's nearest pavement. */
+/** The pavement outside the building at (x, z): its lot's door (else the spot itself). */
 function doorOf(x: number, z: number): { x: number; z: number } {
-  if (kerbGraph()) {
-    const d = nearestDoor(x, z, 40);
-    if (d) return d;
-    return { x, z };
-  }
-  const s = snapOnFoot(x, z, () => true, doorSpot);
-  return s ? { x: s.x, z: s.z } : { x, z };
+  return nearestDoor(x, z, 40) ?? { x, z };
 }

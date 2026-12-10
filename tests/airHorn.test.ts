@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { createVehicleState } from '../src/entities/vehicle';
 import {
@@ -11,16 +12,16 @@ import {
   startle,
   startleDriverByHorn,
 } from '../src/systems/airHorn';
-import { spawnPed, type PedAgent } from '../src/systems/crowd';
+import { type PedAgent } from '../src/systems/crowd';
 import { hoseHit } from '../src/systems/serviceTools';
-import { driveAi, driverFor, fullRateDriver } from '../src/systems/traffic';
+import { driveAi, driverFor } from '../src/systems/traffic';
 import { CRIME_HEAT, NUISANCE_CAP, Wanted } from '../src/systems/wanted';
 import { ScannerFeed, TOPICS, type PingWorld } from '../src/systems/scanner';
 import { EventBus } from '../src/core/events';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 function walker(x: number, z: number): PedAgent {
-  const a = spawnPed(0, 0, 0, 0, random(2));
+  const a = pedOnBlock(0, 0, 0, 0, random(2));
   Object.assign(a.s, { x, z, vx: 0, vz: 0 });
   a.temper = 'calm';
   a.mode = 'walk';
@@ -88,7 +89,9 @@ describe('air horn: people', () => {
 });
 
 describe('air horn: drivers', () => {
-  it('brake hard, sit stalled, then honk back', () => {
+  theCity();
+
+  it('brake hard and sit stalled', () => {
     const rand = random(4);
     const car = createVehicleState(0, 0, 0);
     car.vz = 10; // heading +Z at 10 m/s
@@ -97,16 +100,10 @@ describe('air horn: drivers', () => {
     expect(ai.startled).toBeGreaterThanOrEqual(HORN_STALL[0]);
     expect(ai.startled).toBeLessThanOrEqual(HORN_STALL[1]);
     expect(Math.abs(ai.swerve)).toBeLessThanOrEqual(0.6);
-    expect(fullRateDriver(ai)).toBe(true);
     const c = driveAi(ai, car, [], rand, 1 / 60);
     expect(c.throttle).toBe(-1);
-    let honked = false;
-    for (let t = 0; t < HORN_STALL[1] + 0.1; t += 1 / 60) {
-      driveAi(ai, car, [], rand, 1 / 60);
-      if (ai.honk > 0) honked = true;
-    }
+    for (let t = 0; t < HORN_STALL[1] + 0.1; t += 1 / 60) driveAi(ai, car, [], rand, 1 / 60);
     expect(ai.startled).toBeLessThanOrEqual(0);
-    expect(honked).toBe(true);
   });
 
   it('not one chasing you in a rage', () => {

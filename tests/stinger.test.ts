@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../src/world/roadGraph';
 import { EventBus, type GameEvent } from '../src/core/events';
@@ -37,7 +38,6 @@ import {
 } from '../src/systems/stinger';
 import { driverFor } from '../src/systems/traffic';
 import { WEAPONS } from '../src/systems/weapons';
-import { BLOCK_SIZE, ROAD_WIDTH } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
 import { random } from './helpers';
 
@@ -67,26 +67,11 @@ function drivesOver(st: Stinger, s: VehicleState, seconds: number): boolean {
   return false;
 }
 
+// Drivers drive the City's lanes.
+theCity();
+
 describe('stinger: laying it', () => {
   const at = { x: 0, z: 0, ax: 0, az: 0 };
-
-  it('on a north-south road it lies east-west across it, kept on the tarmac', () => {
-    // x = 0 is a road centreline; z = 20 is between junctions.
-    stingerAcross(1, 20, 0, 1, at);
-    expect(at).toMatchObject({ x: 1, z: 20, ax: 1, az: 0 });
-    // Landing near the kerb: the strip's pulled in so its end is at the kerb, not on the pavement.
-    stingerAcross(7, 20, 0, 1, at);
-    expect(at.x + STINGER_LENGTH / 2).toBeCloseTo(ROAD_WIDTH / 2);
-    // Thrown at an angle makes no difference: across the road it goes.
-    stingerAcross(BLOCK_SIZE - 6.5, -BLOCK_SIZE - 25, 0.7, 0.7, at);
-    expect(at).toMatchObject({ ax: 1, az: 0 });
-    expect(at.x).toBeCloseTo(BLOCK_SIZE - (ROAD_WIDTH - STINGER_LENGTH) / 2);
-  });
-
-  it('on an east-west road it lies north-south', () => {
-    stingerAcross(30, BLOCK_SIZE + 2, 1, 0, at);
-    expect(at).toMatchObject({ x: 30, z: BLOCK_SIZE + 2, ax: 0, az: 1 });
-  });
 
   it('on a map\'s road it lies square across it wherever it runs, kept on the tarmac', () => {
     // A diagonal road from (0, 0) to (100, 100), 12 m wide.
@@ -101,16 +86,6 @@ describe('stinger: laying it', () => {
     // Off the road: square to the throw.
     stingerAcross(80, 10, 0, 1, at, g);
     expect(at).toMatchObject({ x: 80, z: 10, ax: -1 });
-  });
-
-  it('in a junction or off the road, square to the way it was thrown', () => {
-    stingerAcross(2, -3, 0, 5, at); // the junction at the origin, thrown north... south (+Z)
-    expect(at.x).toBe(2);
-    expect(Math.abs(at.ax)).toBeCloseTo(1);
-    expect(at.az).toBeCloseTo(0);
-    stingerAcross(30, 30, 3, 4, at); // in a block
-    expect(at.ax * 3 + at.az * 4).toBeCloseTo(0);
-    expect(Math.hypot(at.ax, at.az)).toBeCloseTo(1);
   });
 });
 
@@ -300,7 +275,9 @@ describe('stinger: in play', () => {
     w.step(1.2);
     const laid = w.events('stinger');
     expect(laid).toHaveLength(1);
-    expect(laid[0]).toMatchObject({ ax: 1, az: 0, byPlayer: true, dropped: false });
+    // Across the road (either way round: a strip has no front).
+    expect(laid[0]).toMatchObject({ byPlayer: true, dropped: false });
+    expect([Math.abs(laid[0].ax), laid[0].az]).toEqual([1, 0]);
     expect(laid[0].z).toBeCloseTo(30, 0);
     // Northbound traffic and a police car in the other lane, both heading over it.
     const sedan = car(-2, 50, Math.PI);
@@ -341,7 +318,8 @@ describe('stinger: in play', () => {
     expect(w.combat.driveBy(null)).toBe(true);
     const laid = w.events('stinger');
     expect(laid).toHaveLength(1);
-    expect(laid[0]).toMatchObject({ dropped: true, ax: 1, az: 0 });
+    expect(laid[0]).toMatchObject({ dropped: true });
+    expect([Math.abs(laid[0].ax), laid[0].az]).toEqual([1, 0]);
     // Behind: north of the car, past its back bumper.
     expect(laid[0].z).toBeCloseTo(30 + CAR_BODY.reach + DROP_BEHIND);
     expect(w.events('shot')).toHaveLength(0);
@@ -389,7 +367,8 @@ describe('stinger: in play', () => {
     w.player.arsenal.pickUp('stinger');
     w.combat.updateAim(false, noAim);
     expect(w.combat.stingerAim(at)).toBe(true);
-    expect(at).toMatchObject({ x: w.combat.marker.x, z: w.combat.marker.z, ax: 1 });
+    expect(at).toMatchObject({ x: w.combat.marker.x, z: w.combat.marker.z });
+    expect(Math.abs(at.ax)).toBe(1);
   });
 });
 

@@ -11,18 +11,18 @@ import { Player } from '../src/game/player';
 import type { CrowdPed, Vehicle } from '../src/game/population';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { PED_HP, spawnPed, stepCrowdPed, type PedAgent } from '../src/systems/crowd';
+import { PED_HP, stepCrowdPed, type PedAgent } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
 import { Score } from '../src/systems/score';
 import { TASER_RANGE, TASER_STUN, stun } from '../src/systems/taser';
 import { WEAPONS } from '../src/systems/weapons';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
 function walker(x: number, z: number): PedAgent {
-  const a = spawnPed(0, 0, 0, 0, random(2));
+  const a = pedOnBlock(0, 0, 0, 0, random(2));
   Object.assign(a.s, { x, z, vx: 0, vz: 0 });
   a.temper = 'calm';
   a.mode = 'walk';

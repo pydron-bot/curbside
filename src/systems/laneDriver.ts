@@ -672,7 +672,7 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
       // Not onto a causeway heading for its barrier.
       if (r.deadEnd) return null;
       g.lanePose(r.lane, r.s, offsetOf(g, r.lane, r.k), P);
-      const driver = createDriver(0, 0, 0, rand);
+      const driver = createDriver(rand);
       driver.lanes = r;
       driver.bestProgress = 0;
       return { driver, x: P.x, z: P.z, heading: Math.atan2(P.tx, P.tz) };

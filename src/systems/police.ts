@@ -24,15 +24,14 @@ import { VEHICLE_HEALTH, speed, type VehicleArchetype, type VehicleControls, typ
 import type { CrowdPed, Vehicle } from '../game/population';
 import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, type Rect } from '../world/city';
 import type { StaticGrid } from '../world/collision';
-import { DIR_VEC, MAX_NODE, type Dir } from '../world/roads';
 import { carsTouching } from './arrest';
 import { HELI_FROM, HELI_GONE, HELI_REFUEL, HELI_SHIFT, HELI_SPAWN, stepHelicopter, type Helicopter } from './helicopter';
 import { GUNNER_FROM, createGunner, resetGunner, stepGunner, type GunnerView, type HeliGunner } from './heliGunner';
 import { lineOfSight, sees } from './sight';
 import { createDaze, driveDazed, stepDaze, type Daze, type SmokeView } from './smoke';
-import { knockDown, resumeWalking, spawnPed, type PedRole } from './crowd';
+import { knockDown, resumeWalking, newPed, type PedRole } from './crowd';
 import { createPursuit, drivePursuit, isPursuitHopeless, type PursuitDriver, type PursuitTarget } from './pursuit';
-import { CRUISE_SPEED, TURN_SPEED, createDriver, onLanes, rerouteAi, spawnAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
+import { CRUISE_SPEED, TURN_SPEED, createDriver, rerouteAi, spawnAiAt, type AiDriver, type Obstacle } from './traffic';
 import { len2 } from '../core/len';
 import { searchRadius } from './wanted';
 
@@ -710,7 +709,7 @@ export class PoliceForce {
       const side = i === 0 ? 1 : -1;
       const lx = Math.cos(v.sim.heading) * side;
       const lz = -Math.sin(v.sim.heading) * side;
-      const agent = spawnPed(0, 0, 0, 0, rand);
+      const agent = newPed(0, 0, rand);
       agent.role = 'cop';
       agent.temper = 'armed';
       agent.mode = 'arrest';
@@ -900,7 +899,7 @@ export class PoliceForce {
       const c = spot.cars[i];
       if (this.crowded(c.x, c.z)) continue;
       const v = this.borrowCar('patrol', c.x, c.z, c.heading, 0, ctx.rand);
-      const road = createDriver(0, 0, 0, ctx.rand);
+      const road = createDriver(ctx.rand);
       rerouteAi(road, v.sim, ctx.rand);
       const u = this.addUnit(v, 'patrol', 'roadblock', road);
       // The crew stands behind the cars, guns out.
@@ -1037,16 +1036,8 @@ export function policeSpawnPoint(
     const r = lo + rand() * (hi - lo);
     const sx = px + Math.cos(a) * r;
     const sz = pz + Math.sin(a) * r;
-    // Drive toward the player along whichever axis has further to go.
-    const dx = px - sx;
-    const dz = pz - sz;
-    const dir: Dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
-    const v = DIR_VEC[dir];
-    const ix = Math.round(sx / BLOCK_SIZE) + v.x;
-    const iz = Math.round(sz / BLOCK_SIZE) + v.z;
-    // A road graph: the lane nearest the point itself (anywhere on the map), heading the player's way.
-    if (!onLanes() && (Math.abs(ix) > MAX_NODE || Math.abs(iz) > MAX_NODE)) continue;
-    const spawned = onLanes() ? spawnAiAt(sx, sz, Math.atan2(dx, dz), rand) : spawnAi(ix, iz, dir, 0.2 + rand() * 0.6, rand);
+    // The lane nearest the point itself (anywhere on the map), heading the player's way.
+    const spawned = spawnAiAt(sx, sz, Math.atan2(px - sx, pz - sz), rand);
     if (!spawned) continue;
     const d = len2(spawned.x - px, spawned.z - pz);
     if (d < lo * 0.85 || d > hi * 1.15) continue;

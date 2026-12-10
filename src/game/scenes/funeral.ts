@@ -31,9 +31,6 @@ import {
 } from '../../systems/incidents';
 import { clearDistance, driveAi, type Obstacle } from '../../systems/traffic';
 import { forwardSpeed, speed, wrapAngle, type VehicleControls } from '../../entities/vehicle';
-import { BLOCK_SIZE, ROAD_WIDTH } from '../../world/city';
-import { dirHeading, type Dir } from '../../world/roads';
-import { roadPoint, segmentValid } from '../../world/streetSpots';
 import { inLane, kerbGraph, newKerb, pickKerb } from '../../world/kerbside';
 import type { CrowdPed, SceneDriver, Vehicle } from '../population';
 import { SCENE_RANGE, watch, type Scene, type SceneCtx, type Subject } from '../cityLife';
@@ -148,44 +145,17 @@ export class Funerals implements Scene {
     const life = this.life;
     if (this.list.length > 0) return false;
     const at = life.d.focus();
-    const cx = Math.round(at.x / BLOCK_SIZE);
-    const cz = Math.round(at.z / BLOCK_SIZE);
-    let best = Infinity;
-    let pick: [number, number, Dir] | null = null;
     const n = FUNERAL_CARS[1];
     const g = kerbGraph();
-    if (g) {
-      // On the graph: the nearest stretch of lane with room for the line (k is the middle of it), nose to tail along it.
-      const half = (FUNERAL_GAP * (n - 1)) / 2;
-      const k = pickKerb(g, at.x, at.z, 8, 80, half + 6, 0, (p) => (life.crowded(p.x, p.z, FUNERAL_GAP * 1.6) || life.inSight(p.x, p.z, half + 8) ? -1 : life.distance(p.x, p.z)), this.kerb);
-      if (!k) return false;
-      const { lane, s } = k;
-      const cars: Vehicle[] = [];
-      for (let i = 0; i < n; i++) {
-        const p = inLane(g, lane, s + half - i * FUNERAL_GAP, 0, this.kerb);
-        cars.push(life.placeCar(i === 0 ? 'limo' : 'sedan', i === 0 ? HEARSE_PAINT : CAR_PAINT, p.x, p.z, p.heading));
-      }
-      this.start(cars);
-      return true;
-    }
-    for (let ix = cx - 1; ix <= cx + 1; ix++)
-      for (let iz = cz - 1; iz <= cz + 1; iz++)
-        for (let dir = 0 as Dir; dir < 4; dir++) {
-          if (!segmentValid(ix, iz, dir)) continue;
-          // The middle of the line, in its lane.
-          const p = roadPoint(ix, iz, dir, 12 + (FUNERAL_GAP * (n - 1)) / 2, ROAD_WIDTH / 4, this.p);
-          const d = len2(p.x - at.x, p.z - at.z);
-          if (d < 8 || d > best || life.crowded(p.x, p.z, FUNERAL_GAP * 1.6) || life.inSight(p.x, p.z, (FUNERAL_GAP * (n - 1)) / 2 + 8)) continue;
-          best = d;
-          pick = [ix, iz, dir];
-        }
-    if (!pick) return false;
-    const [ix, iz, dir] = pick;
-    const h = dirHeading(dir);
+    // The nearest stretch of lane with room for the line (k is the middle of it), nose to tail along it.
+    const half = (FUNERAL_GAP * (n - 1)) / 2;
+    const k = pickKerb(g, at.x, at.z, 8, 80, half + 6, 0, (p) => (life.crowded(p.x, p.z, FUNERAL_GAP * 1.6) || life.inSight(p.x, p.z, half + 8) ? -1 : life.distance(p.x, p.z)), this.kerb);
+    if (!k) return false;
+    const { lane, s } = k;
     const cars: Vehicle[] = [];
     for (let i = 0; i < n; i++) {
-      const p = roadPoint(ix, iz, dir, 12 + i * FUNERAL_GAP, ROAD_WIDTH / 4, this.p);
-      cars.push(life.placeCar(i === 0 ? 'limo' : 'sedan', i === 0 ? HEARSE_PAINT : CAR_PAINT, p.x, p.z, h));
+      const p = inLane(g, lane, s + half - i * FUNERAL_GAP, 0, this.kerb);
+      cars.push(life.placeCar(i === 0 ? 'limo' : 'sedan', i === 0 ? HEARSE_PAINT : CAR_PAINT, p.x, p.z, p.heading));
     }
     this.start(cars);
     return true;
@@ -209,14 +179,14 @@ export class Funerals implements Scene {
     const s = lead.sim;
     const n = FUNERAL_CARS[0] + Math.floor(life.d.rand() * (FUNERAL_CARS[1] - FUNERAL_CARS[0] + 1));
     const cars = [lead];
-    // On a road graph the line follows the lane back round its bends (and stops short of the junction behind).
+    // The line follows the lane back round its bends (and stops short of the junction behind).
     const g = kerbGraph();
     const r = lead.ai?.lanes;
     for (let i = 1; i < n; i++) {
       let x = s.x - Math.sin(s.heading) * FUNERAL_GAP * i;
       let z = s.z - Math.cos(s.heading) * FUNERAL_GAP * i;
       let h = s.heading;
-      if (g && r && !r.turning) {
+      if (r && !r.turning) {
         const back = r.s - FUNERAL_GAP * i;
         if (back < g.laneStart(r.lane)) break;
         const p = inLane(g, r.lane, back, r.k, this.kerb);
@@ -259,7 +229,7 @@ export class Funerals implements Scene {
       const c = this.of(v);
       if (!c || !v.ai) return null;
       if (c.phase !== 'procession') return holdStill(v.sim);
-      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt, this.life.d.signals);
+      const out = driveAi(v.ai, v.sim, obstacles, this.life.d.rand, dt);
       const next = c.cars[1];
       if (next && len2(next.sim.x - v.sim.x, next.sim.z - v.sim.z) > WAIT_GAP) return holdStill(v.sim);
       // Never above the cortege's pace (driveAi eases toward cruise; keep it there).

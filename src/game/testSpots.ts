@@ -5,9 +5,8 @@
  * (beside the player, on the road when one is close) and the quick-teleport
  * landmarks. Pure: the caller says what's blocked (`Free`).
  */
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, inCoreBlock, type City } from '../world/city';
+import type { City } from '../world/city';
 import type { District } from '../world/districts';
-import { LANE_OFFSET } from '../world/roads';
 import { kerbGraph } from '../world/kerbside';
 import { SIDEWALK_W } from '../world/lowKey';
 import { laneOf, type Pose, type RoadGraph, type RoadHit } from '../world/roadGraph';
@@ -28,37 +27,16 @@ export type Free = (x: number, z: number, r: number) => boolean;
 export const FOOT_R = 0.6;
 /** A car's clearance (a sedan's body circles and a little), m. */
 export const CAR_R = 2.6;
-/** Road plus pavement either side of a centreline, m. */
-const WALK_BAND = ROAD_WIDTH / 2 + SIDEWALK;
-/** The outer ring road's far kerb: nothing beyond it is the city. */
-const EDGE = HALF_EXTENT + ROAD_WIDTH / 2 - 1;
-/** A car teleported or spawned this far from a crossing's middle at least (clear of the junction box), m. */
-const CLEAR_OF_JUNCTION = ROAD_WIDTH / 2 + 4;
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-/** The nearest road centreline to coordinate `v` (x for the north–south roads, z for east–west). */
-export function nearestLine(v: number): number {
-  return clamp(Math.round(v / BLOCK_SIZE) * BLOCK_SIZE, -HALF_EXTENT, HALF_EXTENT);
-}
-
 /** Is (x, z) on a road or a pavement (anywhere a person can stand in the street)? */
 export function walkable(x: number, z: number): boolean {
   const g = kerbGraph();
-  if (g) {
-    const h = g.nearest(x, z, 60, HIT);
-    return h !== null && h.dist <= (h.node >= 0 ? g.nodes[h.node].radius : g.edges[h.edge].width / 2) + SIDEWALK_W;
-  }
-  if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return false;
-  return Math.abs(x - nearestLine(x)) <= WALK_BAND || Math.abs(z - nearestLine(z)) <= WALK_BAND;
+  const h = g.nearest(x, z, 60, HIT);
+  return h !== null && h.dist <= (h.node >= 0 ? g.nodes[h.node].radius : g.edges[h.edge].width / 2) + SIDEWALK_W;
 }
 
 /** Is (x, z) on the carriageway (between the kerbs)? */
 export function onRoad(x: number, z: number): boolean {
-  const g = kerbGraph();
-  if (g) return g.onRoad(x, z);
-  if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return false;
-  return Math.abs(x - nearestLine(x)) <= ROAD_WIDTH / 2 || Math.abs(z - nearestLine(z)) <= ROAD_WIDTH / 2;
+  return kerbGraph().onRoad(x, z);
 }
 
 /** Rings searched round a blocked spot: radii (m) and points per ring. */
@@ -67,26 +45,17 @@ const RING_POINTS = 12;
 
 /**
  * On foot: the nearest road or pavement point to (x, z), clear for a person.
- * Inside a block (a building, a park) it steps out to the middle of the
- * nearest pavement. Null if nothing near is clear.
+ * Off the street (a building, a park) it steps out to the nearest
+ * sidewalk. Null if nothing near is clear.
  */
 export function snapOnFoot(x: number, z: number, free: Free, out: Spot = { x: 0, z: 0, heading: 0 }): Spot | null {
-  const walks = kerbGraph() && activeWalks();
-  let px = walks ? x : clamp(x, -EDGE, EDGE);
-  let pz = walks ? z : clamp(z, -EDGE, EDGE);
-  if (walks && !walkable(px, pz)) {
-    // On a map's roads: out to the nearest sidewalk.
-    const w = nearestWalk(walks, px, pz, 400);
+  let px = x;
+  let pz = z;
+  if (!walkable(px, pz)) {
+    const w = nearestWalk(activeWalks(), px, pz, 400);
     if (!w) return null;
     px = w.x;
     pz = w.z;
-  } else if (!walkable(px, pz)) {
-    // In a block's interior: out to the pavement of the nearer side.
-    const dx = px - nearestLine(px);
-    const dz = pz - nearestLine(pz);
-    const mid = ROAD_WIDTH / 2 + SIDEWALK / 2;
-    if (Math.abs(dx) <= Math.abs(dz)) px = nearestLine(px) + Math.sign(dx || 1) * mid;
-    else pz = nearestLine(pz) + Math.sign(dz || 1) * mid;
   }
   out.heading = Math.PI;
   if (free(px, pz, FOOT_R)) {
@@ -142,60 +111,12 @@ function nearestWalk(w: Walks, x: number, z: number, reach: number): { x: number
 const LANE_STEPS = [0, 6, -6, 12, -12, 18, -18, 24, -24, 32, -32, 40, -40];
 
 /**
- * The lane point on road `line` (x = line for a north–south road, z = line
- * for east–west), `along` the road, on `side` (+1 / −1) of the centreline.
- * Traffic keeps right: a car east of a north–south road's centreline heads
- * north. Writes `out`; false if it's off the map or in a junction box.
- */
-function lanePoint(northSouth: boolean, line: number, along: number, side: number, out: Spot): boolean {
-  if (Math.abs(along) > HALF_EXTENT) return false;
-  // Clear of the crossing roads' boxes.
-  const cross = nearestLine(along);
-  if (Math.abs(along - cross) < CLEAR_OF_JUNCTION) return false;
-  if (northSouth) {
-    out.x = line + side * LANE_OFFSET;
-    out.z = along;
-    out.heading = side > 0 ? Math.PI : 0;
-  } else {
-    out.x = along;
-    out.z = line + side * LANE_OFFSET;
-    out.heading = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-  }
-  return true;
-}
-
-/** Shift a spot along a road out of the junction box it's in (toward `toward`'s side). */
-function outOfJunction(along: number, toward: number): number {
-  const cross = nearestLine(along);
-  if (Math.abs(along - cross) >= CLEAR_OF_JUNCTION) return along;
-  const dir = Math.sign(toward - cross) || Math.sign(along - cross) || 1;
-  const moved = cross + dir * CLEAR_OF_JUNCTION;
-  return Math.abs(moved) > HALF_EXTENT ? cross - dir * CLEAR_OF_JUNCTION : moved;
-}
-
-/**
  * With a car: the nearest lane to (x, z), facing the way that lane's traffic
  * goes, out of the junction boxes, clear for a car. Blocked, it tries along
  * the lane, then the other lane. Null if the road there is jammed.
  */
 export function snapToLane(x: number, z: number, free: Free, out: Spot = { x: 0, z: 0, heading: 0 }): Spot | null {
-  const g = kerbGraph();
-  if (g) return graphLane(g, x, z, free, out);
-  const lx = nearestLine(x);
-  const lz = nearestLine(z);
-  // The nearer road: a north–south one (x = lx) or an east–west one (z = lz).
-  const northSouth = Math.abs(x - lx) <= Math.abs(z - lz);
-  const line = northSouth ? lx : lz;
-  const across = northSouth ? x - lx : z - lz;
-  const along = outOfJunction(clamp(northSouth ? z : x, -HALF_EXTENT, HALF_EXTENT), northSouth ? z : x);
-  const near = across >= 0 ? 1 : -1;
-  for (const side of [near, -near]) {
-    for (const step of LANE_STEPS) {
-      if (!lanePoint(northSouth, line, along + step, side, out)) continue;
-      if (free(out.x, out.z, CAR_R)) return out;
-    }
-  }
-  return null;
+  return graphLane(kerbGraph(), x, z, free, out);
 }
 
 /**
@@ -205,8 +126,6 @@ export function snapToLane(x: number, z: number, free: Free, out: Spot = { x: 0,
  * `heading`. The nearest such spot wins. Null if nowhere is clear.
  */
 export function spawnBeside(x: number, z: number, heading: number, free: Free, min = 4.5, max = 16, out: Spot = { x: 0, z: 0, heading: 0 }): Spot | null {
-  const lx = nearestLine(x);
-  const lz = nearestLine(z);
   const p: Spot = { x: 0, z: 0, heading: 0 };
   const g = kerbGraph();
   let best = Infinity;
@@ -218,23 +137,14 @@ export function spawnBeside(x: number, z: number, heading: number, free: Free, m
     out.z = tz;
     out.heading = h;
   };
-  const hit = g?.nearest(x, z, max + 10, HIT);
-  if (g && hit) {
-    // On a map's roads: both lanes of the nearest road (out of the junction discs).
+  const hit = g.nearest(x, z, max + 10, HIT);
+  if (hit) {
+    // Both lanes of the nearest road (out of the junction discs).
     const e = hit.node >= 0 ? g.nodes[hit.node].edges[0] : hit.edge;
     for (const back of [0, 1] as const) {
       const lane = laneOf(e, back);
       const s0 = back === 0 ? hit.s : g.edges[e].length - hit.s;
       for (let step = -max; step <= max; step += 3) if (lanePoint2(g, lane, s0 + step, p)) consider(p.x, p.z, p.heading);
-    }
-  }
-  for (const northSouth of g ? [] : [true, false]) {
-    const line = northSouth ? lx : lz;
-    const along = northSouth ? z : x;
-    for (const side of [1, -1]) {
-      for (let step = -max; step <= max; step += 3) {
-        if (lanePoint(northSouth, line, along + step, side, p)) consider(p.x, p.z, p.heading);
-      }
     }
   }
   if (best < Infinity) return out;
@@ -251,25 +161,15 @@ export function spawnBeside(x: number, z: number, heading: number, free: Free, m
   return null;
 }
 
-/**
- * The middle of a district's blocks in the core city, where its story spots
- * are (a landmark for the quick teleports; snap it before use).
- */
+/** The middle of a district's buildings (a landmark for the quick teleports; snap it before use). */
 export function districtCentre(city: City, district: District): { x: number; z: number } {
   let x = 0;
   let z = 0;
   let n = 0;
-  // A map's city: the middle of the district's buildings.
-  for (const b of city.blocks.length ? [] : city.buildings) {
+  for (const b of city.buildings) {
     if (b.district !== district) continue;
     x += (b.minX + b.maxX) / 2;
     z += (b.minZ + b.maxZ) / 2;
-    n++;
-  }
-  for (const b of city.blocks) {
-    if (b.district !== district || !inCoreBlock(b.bx, b.bz)) continue;
-    x += (b.interior.minX + b.interior.maxX) / 2;
-    z += (b.interior.minZ + b.interior.maxZ) / 2;
     n++;
   }
   return n ? { x: x / n, z: z / n } : { x: 0, z: 0 };
@@ -278,7 +178,7 @@ export function districtCentre(city: City, district: District): { x: number; z: 
 const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
 const POSE: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 
-/** On a map's roads: the point `s` m along `lane` in its first lane, facing its way; false if it's not drivable there or within CLEAR_OF_JUNCTION of a junction's disc. */
+/** The point `s` m along `lane` in its first lane, facing its way; false if it's not drivable there or within 4 m of a junction's disc. */
 function lanePoint2(g: RoadGraph, lane: number, s: number, out: Spot): boolean {
   if (!g.drivable(lane) || s < g.laneStart(lane) + 4 || s > g.laneEnd(lane) - 4) return false;
   const p = g.lanePose(lane, s, g.laneOffset(lane >> 1), POSE);
@@ -288,7 +188,7 @@ function lanePoint2(g: RoadGraph, lane: number, s: number, out: Spot): boolean {
   return true;
 }
 
-/** snapToLane on a map's roads: the nearest road's lane on the near side, along it, then the other. */
+/** snapToLane: the nearest road's lane on the near side, along it, then the other. */
 function graphLane(g: RoadGraph, x: number, z: number, free: Free, out: Spot): Spot | null {
   const hit = g.nearest(x, z, 400, HIT);
   if (!hit) return null;

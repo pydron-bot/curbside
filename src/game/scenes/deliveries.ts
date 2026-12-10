@@ -47,7 +47,6 @@ import {
   type DeliverySense,
 } from '../../systems/deliveries';
 import { kerbOf, type Kerb } from '../../systems/incidents';
-import { routeToward } from '../../systems/pursuit';
 import { aimLanes, driveAi, rerouteAi, type Obstacle } from '../../systems/traffic';
 import type { VehicleControls } from '../../entities/vehicle';
 import { BUS_PULL_IN, pickParkingSpot, spotLane, type RoadSpot } from '../../world/streetSpots';
@@ -372,18 +371,15 @@ export class Deliveries implements Scene {
     }
     const ai = v.ai;
     // With food on board: through ambers and gaps; through a red only on a leg it's that late on (or every rider ends in a heap).
-    ai.urgent = r.food && (r.reds || ai.phase !== 'approach' || life.d.signals.at(ai.ix, ai.iz, ai.dir) !== 'red');
-    const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt, life.d.signals);
+    ai.urgent = r.food && (r.reds || ai.lanes!.turning || life.d.signals.light(ai.lanes!.lane) !== 'red');
+    const c = driveAi(ai, v.sim, obstacles, life.d.rand, dt);
     if (ai.honk > 0) {
       life.d.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;
     }
-    // On a map's roads the lanes steer for the stop; on the grid, the turn at each junction.
-    if (aimLanes(ai, r.gx, r.gz)) this.approach(r, v);
-    else if (ai.phase === 'approach') {
-      ai.next = routeToward(ai.ix, ai.iz, ai.dir, r.gx, r.gz);
-      this.approach(r, v);
-    }
+    // The lanes steer for the stop.
+    aimLanes(ai, r.gx, r.gz);
+    this.approach(r, v);
     return c;
   }
 

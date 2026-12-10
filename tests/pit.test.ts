@@ -161,7 +161,7 @@ describe('police PIT the player', () => {
     player.vz = 20;
     const cop = createVehicleState(2.8, -3, 0);
     cop.vz = 21;
-    const d = createPursuit(createDriver(0, 0, 2, () => 0.5), 1, 20, 34);
+    const d = createPursuit(createDriver(() => 0.5), 1, 20, 34);
     const t: PursuitTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, inCar: true, seen: true, known: true };
     const c = contact();
     let maxTurn = 0;

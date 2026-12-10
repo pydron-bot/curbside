@@ -1,26 +1,20 @@
 import { theCity } from './cityWorld';
 import { describe, expect, it } from 'vitest';
 import { createVehicleState } from '../src/entities/vehicle';
-import { blockAt, cornerPoint, cower, hurtPed, knockDown, scare, spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { cower, hurtPed, knockDown, scare, stepCrowdPed } from '../src/systems/crowd';
 import { collidePedStatic } from '../src/systems/physics';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH, SIDEWALK, core } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
 describe('crowd', () => {
-  it('corner points sit on the sidewalk, not the road or the lot', () => {
-    const p = cornerPoint(core(8), core(8), 0); // block whose NW corner is the origin intersection
-    expect(p.x).toBeCloseTo(ROAD_WIDTH / 2 + 1.5);
-    expect(p.z).toBeCloseTo(ROAD_WIDTH / 2 + 1.5);
-    expect(blockAt(p.x, p.z)).toEqual({ bx: core(8), bz: core(8) });
-  });
+  theCity();
 
-  it('walks between corners and crosses streets over time', () => {
+  it('walks the sidewalks and crosses streets over time', () => {
     const rand = random(5);
     const grid = new StaticGrid(theCity().obstacles);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     const blocks = new Set<string>();
     let stuckFrames = 0;
     for (let i = 0; i < 60 * 600; i++) {
@@ -29,7 +23,7 @@ describe('crowd', () => {
       collidePedStatic(p.s, grid);
       // Standing still on purpose (a pause, at the kerb) isn't stuck.
       if (Math.hypot(p.s.x - before.x, p.s.z - before.z) < 1e-4 && !p.pause && !p.kerb) stuckFrames++;
-      blocks.add(`${p.bx},${p.bz}`);
+      blocks.add(`${Math.floor(p.s.x / 64)},${Math.floor(p.s.z / 64)}`);
     }
     expect(blocks.size).toBeGreaterThan(2);
     expect(stuckFrames).toBeLessThan(60 * 12);
@@ -37,13 +31,13 @@ describe('crowd', () => {
 
   it('dodges a speeding car and gets knocked down if hit', () => {
     const rand = random(1);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     const car = createVehicleState(p.s.x, p.s.z + 12); // facing -Z, straight at the ped
     car.vz = -15;
     stepCrowdPed(p, [car], rand, DT);
     expect(p.mode).toBe('flee');
 
-    const q = spawnPed(8, 8, 0, 0.5, rand);
+    const q = pedOnBlock(8, 8, 0, 0.5, rand);
     const hitter = createVehicleState(q.s.x, q.s.z + 2);
     hitter.vz = -12;
     stepCrowdPed(q, [hitter], rand, DT);
@@ -54,7 +48,7 @@ describe('crowd', () => {
 
   it('reports which car knocked them down, not just any car nearby', () => {
     const rand = random(3);
-    const q = spawnPed(8, 8, 0, 0.5, rand);
+    const q = pedOnBlock(8, 8, 0, 0.5, rand);
     // A parked car right beside them (the player's, say) and another that runs them over.
     const parked = createVehicleState(q.s.x + 3.4, q.s.z);
     const hitter = createVehicleState(q.s.x, q.s.z + 2);
@@ -68,7 +62,7 @@ describe('crowd', () => {
 
   it('scare sends a ped running away from the source', () => {
     const rand = random(2);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     const x0 = p.s.x;
     scare(p, x0 - 1, p.s.z);
     for (let i = 0; i < 60; i++) stepCrowdPed(p, [], rand, DT);
@@ -83,7 +77,7 @@ describe('fighting back', () => {
   it('a provoked fighter closes in and throws punches', async () => {
     const { provoke } = await import('../src/systems/crowd');
     const rand = random(9);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     p.temper = 'fighter';
     const target = on(p.s.x + 8, p.s.z);
     provoke(p, target.x, target.z);
@@ -96,7 +90,7 @@ describe('fighting back', () => {
   it('an armed ped keeps distance and shoots toward the target', async () => {
     const { provoke } = await import('../src/systems/crowd');
     const rand = random(10);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     p.temper = 'armed';
     const target = on(p.s.x + 3, p.s.z);
     provoke(p, target.x, target.z);
@@ -113,12 +107,12 @@ describe('fighting back', () => {
   it('calm peds just run, and hostiles give up when you are far away', async () => {
     const { provoke } = await import('../src/systems/crowd');
     const rand = random(11);
-    const calm = spawnPed(8, 8, 0, 0.5, rand);
+    const calm = pedOnBlock(8, 8, 0, 0.5, rand);
     calm.temper = 'calm';
     provoke(calm, calm.s.x - 1, calm.s.z);
     expect(calm.mode).toBe('flee');
 
-    const angry = spawnPed(8, 8, 0, 0.5, rand);
+    const angry = pedOnBlock(8, 8, 0, 0.5, rand);
     angry.temper = 'fighter';
     provoke(angry, angry.s.x, angry.s.z);
     stepCrowdPed(angry, [], rand, DT2, on(angry.s.x + 100, angry.s.z));
@@ -128,7 +122,7 @@ describe('fighting back', () => {
   it('someone knocked down while provoked turns hostile on getting up', async () => {
     const { provoke, knockDown } = await import('../src/systems/crowd');
     const rand = random(12);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     p.temper = 'fighter';
     knockDown(p, p.s.x - 1, p.s.z);
     provoke(p, p.s.x - 1, p.s.z);
@@ -138,29 +132,12 @@ describe('fighting back', () => {
   });
 });
 
-describe('sidewalk corners', () => {
-  it('cornerPoint walks a block clockwise from (left, top) and writes into a reused point', () => {
-    const inset = ROAD_WIDTH / 2 + SIDEWALK / 2;
-    const x0 = -HALF_EXTENT + 3 * BLOCK_SIZE;
-    const z0 = -HALF_EXTENT + 5 * BLOCK_SIZE;
-    const lo = (v: number) => v + inset;
-    const hi = (v: number) => v + BLOCK_SIZE - inset;
-    const out = { x: 0, z: 0 };
-    const want = [
-      [lo(x0), lo(z0)],
-      [hi(x0), lo(z0)],
-      [hi(x0), hi(z0)],
-      [lo(x0), hi(z0)],
-    ];
-    for (let c = 0; c < 8; c++) {
-      expect(cornerPoint(3, 5, c, out)).toBe(out);
-      expect([out.x, out.z]).toEqual(want[c & 3]);
-    }
-  });
+describe('cowering', () => {
+  theCity();
 
   it('cowers in place when scared stiff, then runs; a car coming or a hit snaps them out of it', () => {
     const rand = random(2);
-    const p = spawnPed(8, 8, 0, 0.5, rand);
+    const p = pedOnBlock(8, 8, 0, 0.5, rand);
     const at = { x: p.s.x, z: p.s.z };
     cower(p, at.x + 3, at.z, 2);
     expect(p.cower).toBe(2);
@@ -171,25 +148,25 @@ describe('sidewalk corners', () => {
     expect(p.mode).toBe('flee');
     expect(p.s.x).toBeLessThan(at.x - 1); // ran away from the shot
 
-    const q = spawnPed(8, 8, 0, 0.5, rand);
+    const q = pedOnBlock(8, 8, 0, 0.5, rand);
     cower(q, q.s.x + 3, q.s.z, 2);
     const car = createVehicleState(q.s.x, q.s.z + 12);
     car.vz = -15;
     stepCrowdPed(q, [car], rand, DT);
     expect(q.cower).toBe(0);
 
-    const r = spawnPed(8, 8, 0, 0.5, rand);
+    const r = pedOnBlock(8, 8, 0, 0.5, rand);
     cower(r, r.s.x + 3, r.s.z, 2);
     hurtPed(r, 10, r.s.x + 1, r.s.z);
     expect(r.cower).toBe(0);
-    const cop = spawnPed(8, 8, 0, 0.5, rand);
+    const cop = pedOnBlock(8, 8, 0, 0.5, rand);
     cop.role = 'cop';
     cower(cop, cop.s.x + 3, cop.s.z, 2);
     expect(cop.cower).toBe(0);
   });
 
   it('knocked down, they face what hit them (so they fall on their back away from it)', () => {
-    const p = spawnPed(8, 8, 0, 0.5, random(3));
+    const p = pedOnBlock(8, 8, 0, 0.5, random(3));
     knockDown(p, p.s.x + 2, p.s.z, 3);
     expect(Math.sin(p.s.heading)).toBeCloseTo(1, 5); // facing +X, toward the hit
     expect(p.s.vx).toBeLessThan(0); // sliding away from it
@@ -203,7 +180,7 @@ describe('sidewalk corners', () => {
 describe('the injured', () => {
   it('stay down (the get-up clip never starts) until let go, then get up as usual', () => {
     const rand = random(5);
-    const p = spawnPed(3, 3, 0, 0.5, rand);
+    const p = pedOnBlock(3, 3, 0, 0.5, rand);
     expect(hurtPed(p, 200, p.s.x + 1, p.s.z)).toBe('ko');
     p.injured = true;
     for (let t = 0; t < 60; t += 1 / 30) {
@@ -221,7 +198,7 @@ describe('an officer running someone down', () => {
   it('goes round a building in the way rather than into its wall for good', () => {
     // A long wall square across the way, the goal behind it.
     const grid = new StaticGrid([{ minX: -15, maxX: 4, minZ: 10, maxZ: 12 }]);
-    const p = spawnPed(0, 0, 0, 0, random(2));
+    const p = pedOnBlock(0, 0, 0, 0, random(2));
     p.s.x = -2;
     p.s.z = 0;
     p.role = 'cop';

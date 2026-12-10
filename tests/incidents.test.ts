@@ -79,23 +79,6 @@ describe('cooldowns', () => {
 });
 
 describe('the kerb out from a shop', () => {
-  it('finds the road beyond the pavement, the lane pulled in to the kerb, the kerb on the lane’s right', () => {
-    // A shop at x = 52, its front facing +x: the road's centreline is x = 64.
-    const k = kerbOf(52, 10, 1, 0, kerb());
-    expect(k.x).toBeCloseTo(64 - ROAD_WIDTH / 2 - 0.7);
-    expect(k.z).toBe(10);
-    expect(k.laneX).toBeGreaterThan(k.x - 5);
-    expect(k.laneX).toBeLessThan(64);
-    // Right of the heading (-cos h, sin h) points back at the shop (-x).
-    expect(-Math.cos(k.heading)).toBeCloseTo(-1);
-    // Facing -z: the road is a block line below.
-    const k2 = kerbOf(5, -54, 0, -1, kerb());
-    expect(k2.z).toBeCloseTo(-64 + ROAD_WIDTH / 2 + 0.7);
-    // Its right, (-cos h, sin h), back up at the shop (+z).
-    expect(-Math.cos(k2.heading)).toBeCloseTo(0, 5);
-    expect(Math.sin(k2.heading)).toBeCloseTo(1, 5);
-  });
-
   it("every shopfront's kerb is a few metres out across its pavement", () => {
     const spots = shopSpots(theCity());
     for (const s of spots.slice(0, 400)) {

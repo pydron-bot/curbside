@@ -25,7 +25,7 @@ import { labelMembers, type LabelSink } from '../debugLabels';
 import type { Fights } from './fights';
 import { Gathering } from './gathering';
 import { ambientRoom } from './people';
-import { passer, route, saveRoute, standAt, walkOff, type Route } from './passersBy';
+import { passer, standAt, walkOff } from './passersBy';
 import { len2 } from '../../core/len';
 
 /** Chats start only this near the player, m (someone should see them). */
@@ -53,7 +53,6 @@ const BERTH_SPEED = 1.6;
 
 interface Chat {
   peds: CrowdPed[];
-  routes: Route[];
   mx: number;
   mz: number;
   ux: number;
@@ -133,7 +132,7 @@ export class Chats implements Scene {
   private start(a: CrowdPed, b: CrowdPed): void {
     const life = this.life;
     life.clock.start('chat', life.now);
-    const c = this.pool.pop() ?? { peds: [], routes: [route(), route(), route()], mx: 0, mz: 0, ux: 1, uz: 0, timer: 0, talk: 0, met: false, lookIn: 0 };
+    const c = this.pool.pop() ?? { peds: [], mx: 0, mz: 0, ux: 1, uz: 0, timer: 0, talk: 0, met: false, lookIn: 0 };
     c.peds.length = 0;
     const as = a.agent.s;
     const bs = b.agent.s;
@@ -152,8 +151,6 @@ export class Chats implements Scene {
   }
 
   private join(c: Chat, p: CrowdPed): void {
-    const i = c.peds.length;
-    saveRoute(p.agent, c.routes[i]);
     this.life.borrow(p);
     p.agent.march = true;
     // Phone away to talk (walkers.ts gets it out again once they walk on).
@@ -169,12 +166,9 @@ export class Chats implements Scene {
       const p = c.peds[i];
       const m = p.agent.mode;
       if (life.present(p) && p.agent.scene && m !== 'down' && m !== 'flee' && m !== 'fight' && m !== 'shoot') continue;
-      // Scared off, knocked over or taken by something else: out of it (routes stay paired with their people).
-      walkOff(life, p, null);
+      // Scared off, knocked over or taken by something else: out of it.
+      walkOff(life, p);
       c.peds.splice(i, 1);
-      const r = c.routes[i];
-      c.routes.splice(i, 1);
-      c.routes.push(r);
     }
     if (c.peds.length < 2) return false;
     let there = true;
@@ -217,7 +211,7 @@ export class Chats implements Scene {
   }
 
   private end(c: Chat): void {
-    for (let i = 0; i < c.peds.length; i++) walkOff(this.life, c.peds[i], c.routes[i]);
+    for (let i = 0; i < c.peds.length; i++) walkOff(this.life, c.peds[i]);
     c.peds.length = 0;
     this.pool.push(c);
   }
@@ -226,8 +220,6 @@ export class Chats implements Scene {
 interface Argument {
   a: CrowdPed;
   b: CrowdPed;
-  ra: Route;
-  rb: Route;
   mx: number;
   mz: number;
   ux: number;
@@ -329,8 +321,6 @@ export class Arguments implements Scene {
       ({
         a,
         b,
-        ra: route(),
-        rb: route(),
         mx: 0,
         mz: 0,
         ux: 1,
@@ -344,8 +334,6 @@ export class Arguments implements Scene {
       } satisfies Argument);
     g.a = a;
     g.b = b;
-    saveRoute(a.agent, g.ra);
-    saveRoute(b.agent, g.rb);
     const as = a.agent.s;
     const bs = b.agent.s;
     g.mx = (as.x + bs.x) / 2;
@@ -431,8 +419,8 @@ export class Arguments implements Scene {
   private end(g: Argument, blows: boolean): void {
     g.ring.close();
     if (!blows) {
-      walkOff(this.life, g.a, g.ra);
-      walkOff(this.life, g.b, g.rb);
+      walkOff(this.life, g.a);
+      walkOff(this.life, g.b);
     }
     this.pool.push(g);
   }

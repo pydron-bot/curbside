@@ -1,3 +1,4 @@
+import { pedOnBlock } from './helpers';
 /**
  * Low Key's people's crossings (world/crosswalks.ts, systems/sidewalks.ts
  * linkCorners / chooseAtEnd, crowd.ts atCrossing): where they are, which
@@ -8,7 +9,7 @@
 import { lowKeyIsland } from '../src/world/shippedMaps';
 import { describe, expect, it } from 'vitest';
 import { createVehicleState, stepVehicle, VEHICLE_SPECS, type VehicleState } from '../src/entities/vehicle';
-import { pedObstacleWidth, spawnPed, stepCrowdPed, useWalks, type PedAgent } from '../src/systems/crowd';
+import { pedObstacleWidth, stepCrowdPed, useWalks, type PedAgent } from '../src/systems/crowd';
 import { laneHooks } from '../src/systems/laneDriver';
 import { collideVehicles } from '../src/systems/physics';
 import { buildWalks, chooseAtEnd, linkCorners, nearestWalk, walkTarget, type WalkPlace, type Walks } from '../src/systems/sidewalks';
@@ -249,7 +250,7 @@ function soak(g: RoadGraph, signals: GraphSignals | null, seed: number, secs = 9
   for (let i = 0; i < 24; i++) {
     const a = rand() * Math.PI * 2;
     const r = 18 + rand() * 20;
-    const p = spawnPed(0, 0, 0, 0.5, rand);
+    const p = pedOnBlock(0, 0, 0, 0.5, rand);
     const at = nearestWalk(walks, Math.cos(a) * r, Math.sin(a) * r, 30, rand, { walk: 0, i: 0, dir: 1 })!;
     p.walk = at;
     p.s.x = walks.walks[at.walk].xs[at.i];
@@ -288,7 +289,7 @@ function soak(g: RoadGraph, signals: GraphSignals | null, seed: number, secs = 9
     const vs = cars.map((c) => c.car);
     for (let i = 0; i < peds.length; i++) {
       const p = peds[i];
-      const e = stepCrowdPed(p, vs, rand, DT, undefined, null);
+      const e = stepCrowdPed(p, vs, rand, DT);
       if (e?.kind === 'struck') {
         const v = e.car;
         rep.struck.push(`seed ${seed} t ${t.toFixed(1)}: ped ${i} at (${p.s.x.toFixed(1)}, ${p.s.z.toFixed(1)}) by a car at ${Math.hypot(v.vx, v.vz).toFixed(1)} m/s`);
@@ -310,7 +311,6 @@ function soak(g: RoadGraph, signals: GraphSignals | null, seed: number, secs = 9
       wasKerb[i] = p.kerb ?? 0;
     }
   }
-  useWalks(null);
   return rep;
 }
 

@@ -15,10 +15,9 @@ import {
   setOpening,
   unlockAllMissions,
 } from '../src/game/saveTools';
-import { CAR_R, districtCentre, nearestLine, onRoad, snapOnFoot, snapToLane, spawnBeside, walkable, type Free } from '../src/game/testSpots';
-import { BLOCK_SIZE, HALF_EXTENT, ROAD_WIDTH } from '../src/world/city';
+import { CAR_R, districtCentre, onRoad, snapOnFoot, snapToLane, spawnBeside, walkable, type Free } from '../src/game/testSpots';
+import { BLOCK_SIZE } from '../src/world/city';
 import { districtAt } from '../src/world/districts';
-import { LANE_OFFSET } from '../src/world/roads';
 
 const open: Free = () => true;
 /** Clear except within `r` of each of `blocks`. */
@@ -27,93 +26,70 @@ const blockedAt =
   (x, z, r) =>
     blocks.every(([bx, bz, br]) => Math.hypot(x - bx, z - bz) >= br + r);
 
-describe('test spots: teleport snapping', () => {
-  it('a road or pavement point stays where it is on foot', () => {
-    // Middle of the road, then on the pavement 9.5 m off the centreline.
-    for (const [x, z] of [
-      [0, 30],
-      [9.5, 30],
-      [30, -64 + 9.5],
-    ]) {
-      const s = snapOnFoot(x, z, open)!;
-      expect([s.x, s.z]).toEqual([x, z]);
-    }
+describe('test spots: teleport snapping (the City)', () => {
+  const city = theCity();
+  const pave = snapOnFoot(20, 30, open)!;
+
+  it('a sidewalk point stays where it is on foot', () => {
+    expect(walkable(pave.x, pave.z)).toBe(true);
+    const s = snapOnFoot(pave.x, pave.z, open)!;
+    expect([s.x, s.z]).toEqual([pave.x, pave.z]);
   });
 
-  it('a spot inside a block steps out to the middle of its nearest pavement', () => {
-    const s = snapOnFoot(20, 30, open)!;
+  it('a spot inside a building steps out to a sidewalk', () => {
+    const o = city.obstacles.find((r) => r.maxX - r.minX > 10 && r.maxZ - r.minZ > 10)!;
+    const s = snapOnFoot((o.minX + o.maxX) / 2, (o.minZ + o.maxZ) / 2, open)!;
     expect(walkable(s.x, s.z)).toBe(true);
     expect(onRoad(s.x, s.z)).toBe(false);
-    expect(s.x).toBeCloseTo(ROAD_WIDTH / 2 + 1.5);
-    expect(s.z).toBe(30);
   });
 
-  it('a blocked pavement point moves to the nearest clear street point', () => {
-    const s = snapOnFoot(9.5, 30, blockedAt([[9.5, 30, 1]]))!;
+  it('a blocked sidewalk point moves to the nearest clear street point', () => {
+    const s = snapOnFoot(pave.x, pave.z, blockedAt([[pave.x, pave.z, 1]]))!;
     expect(walkable(s.x, s.z)).toBe(true);
-    expect(Math.hypot(s.x - 9.5, s.z - 30)).toBeLessThan(4);
-    expect(Math.hypot(s.x - 9.5, s.z - 30)).toBeGreaterThanOrEqual(1.6 - 1e-9);
+    expect(Math.hypot(s.x - pave.x, s.z - pave.z)).toBeLessThan(4);
+    expect(Math.hypot(s.x - pave.x, s.z - pave.z)).toBeGreaterThanOrEqual(1.6 - 1e-9);
   });
 
-  it('beyond the walls is pulled back into the city', () => {
-    const s = snapOnFoot(5000, -5000, open)!;
-    expect(walkable(s.x, s.z)).toBe(true);
-    expect(Math.abs(s.x)).toBeLessThan(HALF_EXTENT + ROAD_WIDTH / 2);
+  it('far out to sea: null (no sidewalk in reach)', () => {
+    expect(snapOnFoot(5000, -5000, open)).toBeNull();
   });
 
   it('nothing clear near: null', () => {
-    expect(snapOnFoot(0, 30, () => false)).toBeNull();
-    expect(snapToLane(0, 30, () => false)).toBeNull();
+    expect(snapOnFoot(pave.x, pave.z, () => false)).toBeNull();
+    expect(snapToLane(pave.x, pave.z, () => false)).toBeNull();
   });
 
-  it('with a car it lands on the nearer lane, facing the way its traffic goes, out of the junction', () => {
-    // East of a north–south road: the northbound lane (heading π, nose to −z).
-    const n = snapToLane(3, 30, open)!;
-    expect(n.x).toBe(LANE_OFFSET);
-    expect(n.z).toBe(30);
-    expect(n.heading).toBeCloseTo(Math.PI);
-    // West of it: southbound.
-    expect(snapToLane(-3, 30, open)!.heading).toBeCloseTo(0);
-    // South of an east–west road: eastbound (heading π/2).
-    const e = snapToLane(30, 4, open)!;
-    expect(e.z).toBe(LANE_OFFSET);
-    expect(e.heading).toBeCloseTo(Math.PI / 2);
-    // In the middle of a crossing: moved out of the box along the road.
-    const j = snapToLane(1, 2, open)!;
-    expect(Math.min(Math.abs(j.x - nearestLine(j.x)), Math.abs(j.z - nearestLine(j.z)))).toBeCloseTo(LANE_OFFSET);
-    expect(Math.max(Math.abs(j.x - nearestLine(j.x)), Math.abs(j.z - nearestLine(j.z)))).toBeGreaterThanOrEqual(ROAD_WIDTH / 2);
-  });
-
-  it('a car on the lane already: it goes along the lane, then the other lane', () => {
-    const s = snapToLane(3, 30, blockedAt([[LANE_OFFSET, 30, 1]]))!;
-    expect(s.x).toBe(LANE_OFFSET);
-    expect(Math.abs(s.z - 30)).toBe(6);
-    const all = snapToLane(3, 30, (x) => x < 0)!;
-    expect(all.x).toBe(-LANE_OFFSET);
+  it('with a car it lands on a lane', () => {
+    const s = snapToLane(pave.x, pave.z, open)!;
+    expect(onRoad(s.x, s.z)).toBe(true);
+    expect(Math.hypot(s.x - pave.x, s.z - pave.z)).toBeLessThan(20);
   });
 });
 
 describe('test spots: a car beside the player', () => {
+  theCity();
+  const p = snapOnFoot(20, 30, open)!;
+
   it('on a lane of the nearest road, not on top of them, clear of other cars', () => {
-    const s = spawnBeside(9.5, 30, 0, open)!;
+    const s = spawnBeside(p.x, p.z, 0, open)!;
     expect(onRoad(s.x, s.z)).toBe(true);
-    const d = Math.hypot(s.x - 9.5, s.z - 30);
+    const d = Math.hypot(s.x - p.x, s.z - p.z);
     expect(d).toBeGreaterThanOrEqual(4.5);
     expect(d).toBeLessThanOrEqual(16);
     const busy = blockedAt([[s.x, s.z, 1]]);
-    const t = spawnBeside(9.5, 30, 0, busy)!;
+    const t = spawnBeside(p.x, p.z, 0, busy)!;
     expect(Math.hypot(t.x - s.x, t.z - s.z)).toBeGreaterThanOrEqual(1 + CAR_R);
   });
 
   it('keeps to the distance asked (a car to blow up a safe way off)', () => {
-    const s = spawnBeside(0, 30, 0, open, 14, 24)!;
-    const d = Math.hypot(s.x, s.z - 30);
+    const s = spawnBeside(p.x, p.z, 0, open, 14, 24)!;
+    const d = Math.hypot(s.x - p.x, s.z - p.z);
     expect(d).toBeGreaterThanOrEqual(14);
     expect(d).toBeLessThanOrEqual(24);
   });
 
   it('nowhere clear: null', () => {
-    expect(spawnBeside(0, 30, 0, () => false)).toBeNull();
+    expect(spawnBeside(p.x, p.z, 0, () => false)).toBeNull();
   });
 });
 

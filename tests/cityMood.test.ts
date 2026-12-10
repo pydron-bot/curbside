@@ -1,3 +1,4 @@
+import { theCity } from './cityWorld';
 import { describe, expect, it, vi } from 'vitest';
 import { CityMood, RAIN_THIN, densityFor, nightlifeAt, nightlifeFactor, rainPace } from '../src/game/cityMood';
 import { Population, type Vehicle } from '../src/game/population';
@@ -92,6 +93,7 @@ describe('city mood: CityMood', () => {
   });
 
   it('crowd upkeep keeps fewer spawns where the weight is low', () => {
+    theCity();
     const count = (weight?: (x: number, z: number) => number) => {
       const vehicles: Vehicle[] = [];
       const pop = new Population(

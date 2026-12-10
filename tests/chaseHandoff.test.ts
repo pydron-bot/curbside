@@ -1,4 +1,4 @@
-import { cityWorld, theCity } from './cityWorld';
+import { citySignals, cityWorld, theCity } from './cityWorld';
 /**
  * Joining a city police chase (V2-03): the pure handoff rules, then the
  * scene end to end on the real city with the heat loop and the city's life
@@ -193,7 +193,7 @@ function world(seed: number, x = 9.5, z = 9.5) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: viewInto,

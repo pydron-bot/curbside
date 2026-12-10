@@ -24,7 +24,6 @@ import {
   over,
   playerStrikes,
   runsFor,
-  turfBorders,
   graphTurfBorders,
   type Crew,
   type Side,
@@ -80,9 +79,8 @@ export class TurfWar implements Scene {
   private readonly standing: [number, number] = [0, 0];
 
   constructor(private readonly life: SceneCtx) {
-    // On a road graph (Low Key) the areas are the turfs: borders down its pavements where they change hands.
-    const g = kerbGraph();
-    this.borders = g ? graphTurfBorders(g, districtAt, SIDEWALK_W / 2, (x, z) => life.d.city.obstacles.some((o) => inRect(x, z, o, 0.4))) : turfBorders();
+    // The areas are the turfs: borders down the pavements where they change hands.
+    this.borders = graphTurfBorders(kerbGraph(), districtAt, SIDEWALK_W / 2, (x, z) => life.d.city.obstacles.some((o) => inRect(x, z, o, 0.4)));
     life.clock.define('turf', { every: [140, 260], cap: 1, first: 75, range: START_RING[1], hold: BUSY, pace: WANTED_PACE });
     const bus = life.d.bus;
     bus.on('punch', (e) => {

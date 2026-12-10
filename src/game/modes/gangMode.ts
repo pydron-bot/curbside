@@ -13,7 +13,7 @@
  */
 import type { GlowSprites } from '../../render/glowSprites';
 import type { ProgressProps } from '../../render/progressLook';
-import { provoke, spawnPed } from '../../systems/crowd';
+import { provoke, newPed } from '../../systems/crowd';
 import type { Rect } from '../../world/city';
 import { districtAt } from '../../world/districts';
 import {
@@ -146,7 +146,7 @@ export class GangMode implements Mode {
 
   private materialise(m: Member): CrowdPed {
     const ctx = this.ctx;
-    const agent = spawnPed(0, 0, 0, 0, ctx.deps.rand);
+    const agent = newPed(0, 0, ctx.deps.rand);
     Object.assign(agent.s, { x: m.homeX, z: m.homeZ, vx: 0, vz: 0, heading: ctx.deps.rand() * Math.PI * 2 });
     agent.temper = m.armed ? 'armed' : 'fighter';
     agent.gang = m.hangout.gang.id;

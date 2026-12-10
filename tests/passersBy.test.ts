@@ -24,7 +24,7 @@ import { Joggers, PhoneZombies } from '../src/game/scenes/walkers';
 import { LabelBoard } from '../src/game/debugLabels';
 import type { CarMesh } from '../src/render/carMesh';
 import type { CharacterModel } from '../src/render/characterModel';
-import { NPC_SPEC, provoke, spawnPed, stepCrowdPed } from '../src/systems/crowd';
+import { NPC_SPEC, provoke, resumeWalking, stepCrowdPed } from '../src/systems/crowd';
 import { createDamage } from '../src/systems/damage';
 import {
   CHAT_GAP,
@@ -50,7 +50,7 @@ import { Score } from '../src/systems/score';
 import { spawnAiAt, type Obstacle } from '../src/systems/traffic';
 import { type Rect } from '../src/world/city';
 import { StaticGrid } from '../src/world/collision';
-import { random } from './helpers';
+import { random, pedOnBlock } from './helpers';
 
 const DT = 1 / 60;
 
@@ -255,7 +255,7 @@ function world(seed = 4, px = 13, pz = 32) {
     population,
     player,
     city,
-    signals: { at: () => null },
+    signals: citySignals(),
     rand,
     now: () => now,
     view: viewInto,
@@ -289,14 +289,13 @@ function world(seed = 4, px = 13, pz = 32) {
   };
   /** A passer-by on block (8, 8)'s west pavement at z, walking north (or south). */
   const ped = (z: number, north = true, temper: 'calm' | 'fighter' = 'calm'): CrowdPed => {
-    const a = spawnPed(8, 8, 3, 0, rand);
+    const a = pedOnBlock(8, 8, 3, 0, rand);
     Object.assign(a.s, { x: WEST, z, vx: 0, vz: north ? -1.2 : 1.2, heading: north ? Math.PI : 0 });
     a.street = true;
     a.temper = temper;
     a.mode = 'walk';
     a.pace = 0.55;
-    a.corner = north ? 0 : 3;
-    a.clockwise = north;
+    resumeWalking(a);
     return population.addPed(a);
   };
   const obstacles: Obstacle[] = [];
@@ -360,6 +359,7 @@ describe('passers-by on the street', () => {
     const w = world();
     const a = w.ped(40, true);
     const b = w.ped(34, false);
+    const ways = [a.agent.walk?.walk, a.agent.walk?.dir, b.agent.walk?.walk, b.agent.walk?.dir];
     w.due('chat');
     const chats = w.scene(Chats);
     expect(w.run(3, () => chats.chats.length > 0)).toBe(true);
@@ -372,8 +372,8 @@ describe('passers-by on the street', () => {
     expect(w.run(14, () => chats.chats.length === 0)).toBe(true);
     // Walking on, round the block the way they were going.
     expect(a.agent.scene || b.agent.scene).toBe(false);
-    expect([a.agent.mode, a.agent.corner, a.agent.clockwise, a.agent.march]).toEqual(['walk', 0, true, false]);
-    expect([b.agent.mode, b.agent.corner, b.agent.clockwise]).toEqual(['walk', 3, false]);
+    expect([a.agent.mode, a.agent.march, b.agent.mode]).toEqual(['walk', false, 'walk']);
+    expect([a.agent.walk?.walk, a.agent.walk?.dir, b.agent.walk?.walk, b.agent.walk?.dir]).toEqual(ways);
   });
 
   it('someone the player hits mid-argument fights back rather than walking off', () => {

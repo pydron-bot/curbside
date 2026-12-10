@@ -60,9 +60,9 @@ export function useKerbs(k: Kerbs | null): void {
   kerbs = k;
 }
 
-/** The graph the scenes' kerbs are on, or null on the grid. */
-export function kerbGraph(): RoadGraph | null {
-  return kerbs ? kerbs.graph : null;
+/** The graph the scenes' kerbs are on (installed at boot). */
+export function kerbGraph(): RoadGraph {
+  return kerbs!.graph;
 }
 
 export const newKerb = (): KerbSpot => ({ lane: 0, s: 0, x: 0, z: 0, heading: 0 });
