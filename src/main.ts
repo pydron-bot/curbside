@@ -166,7 +166,7 @@ import { Knockables, type KnockableItem } from './systems/knockables';
 import { KnockFx } from './render/knockFx';
 import { Poles, poleDamage, type PoleItem } from './systems/poles';
 import { PoleFx } from './render/poleFx';
-import { WORLD, WORLD_ENTRY, switchWorld } from './world/mapChoice';
+import { WORLD, WORLD_ENTRY, switchWorld, worldEntry } from './world/mapChoice';
 import { worldMap } from './world/worldMap';
 import { useGraphWorld } from './game/graphWorldHooks';
 import { buildIslandWorld } from './world/islandWorld';
@@ -216,6 +216,9 @@ import { lookTuning } from './render/lookLive';
 import { LOOK_SPECS } from './render/lookTuning';
 import { editorLookAt } from './game/editorLook';
 import { DISTRICT_NAMES, districtAt } from './world/districts';
+import { crossingRoads } from './game/crossing';
+import { Crossing, waitingHandoff } from './game/crossingRuntime';
+import { CrossingMist } from './ui/crossingMist';
 
 const app = document.getElementById('app')!;
 
@@ -2130,6 +2133,56 @@ const myMaps = mountMyMaps(
 );
 /** MY MAPS: open() (resolves the sheet: kept(), importText(text, name)), sheet (null until first opened). */
 expose('myMaps', myMaps);
+// The bridge to the other map (game/crossingRuntime.ts): the mist at a linked road's end, the reload, and arriving.
+const handoffStores = {
+  session: (() => {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null;
+    }
+  })(),
+  local: (() => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })(),
+};
+const crossingView: Rect = { minX: 0, minZ: 0, maxX: 0, maxZ: 0 };
+const crossing = new Crossing({
+  world: WORLD,
+  roads: crossingRoads(worldMap(), world.island.graph),
+  name: (w) => worldEntry(w)?.name ?? w.toUpperCase(),
+  player,
+  population,
+  heat,
+  score,
+  nitro,
+  time: look.time,
+  weather: fx.weather,
+  night: () => worldUniforms.uNight.value,
+  progress,
+  mist: new CrossingMist(document.body),
+  playing: () => !attract.active && !paused && !(observe?.active ?? false),
+  swimming: () => playerSwimming(),
+  view: () => rig.visibleGround(crossingView),
+  loaded: () => look.props.loaded,
+  play: () => frontDoor.play(),
+  snapCamera: (x, z) => rig.snapTo(x, z),
+  refill: () => maintainPopulation(true),
+  leave: (to) => {
+    progress.progress.flush();
+    switchWorld(to);
+  },
+  notice: (text) => progress.notice(text),
+  stores: handoffStores,
+});
+frameSystems.add('crossing', 'real', (dt) => crossing.update(dt));
+expose('crossing', crossing);
+/** A crossing from the other map waiting for this page (read once): play starts on the bridge instead of the title. */
+const arrival = waitingHandoff(WORLD, handoffStores);
 events.on('draggedOut', (e) => progress.notice(e.stolen ? 'DRAGGED OUT · CAR STOLEN' : 'DRAGGED OUT', 'lost'));
 // The townsfolk remember the player across sessions (SaveData.town; each map saves apart).
 if (townMemory) {
@@ -2198,7 +2251,21 @@ hud.setScene('title');
 radar.visible = false;
 haptics.enabled = false;
 audio.setMusicMode('menu');
-frontDoor.showTitle(score.best);
+if (arrival) {
+  // Over the bridge: straight into play once the rest of this file has run (a run touches all of it).
+  queueMicrotask(() => {
+    if (!crossing.arrive(arrival)) {
+      document.getElementById('crossing-mist')?.setAttribute('hidden', '');
+      frontDoor.showTitle(score.best);
+      return;
+    }
+    // No title tap to unlock sound (iOS needs a gesture): the first touch, click or key in play does.
+    for (const type of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(type, () => audio.unlock(), { capture: true, once: true });
+  });
+} else {
+  document.getElementById('crossing-mist')?.setAttribute('hidden', '');
+  frontDoor.showTitle(score.best);
+}
 frontDoor.rotate.check();
 // Behind the title: compile everything, and load the destruction test's physics if it is on.
 requestAnimationFrame(() => {

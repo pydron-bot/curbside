@@ -202,6 +202,11 @@ export interface PoliceContext {
   station?: StationDoor | null;
   /** Is a car already on the road at (x, z)? (A unit waits to pull out.) */
   occupied?(x: number, z: number): boolean;
+  /**
+   * For now, units come in here instead (on the road, rolling in along
+   * `heading`): the far end of the bridge after a crossing (game/crossingRuntime.ts).
+   */
+  entry?: { x: number; z: number; heading: number } | null;
 }
 
 /** A station's door: on its pavement, `heading` pointing out to the road. */
@@ -515,10 +520,17 @@ export class PoliceForce {
     const t = this.target;
     const ahead = this.seen ? 0.3 : 0.65;
     const crowded = (x: number, z: number) => this.crowded(x, z) || (ctx.occupied?.(x, z) ?? false);
-    // With a station, every unit pulls out of it (the next try comes with the next spawn tick).
-    const spot = ctx.station ? stationSpawnPoint(ctx.station, ctx.rand, crowded) : policeSpawnPoint(t.x, t.z, t.vx, t.vz, ctx.view, ctx.rand, crowded, ahead);
+    // With a station, every unit pulls out of it (the next try comes with the next spawn tick); after a crossing, off the bridge.
+    const entry = ctx.entry ? spawnAiAt(ctx.entry.x, ctx.entry.z, ctx.entry.heading, ctx.rand) : null;
+    const spot = ctx.entry
+      ? entry && !crowded(entry.x, entry.z)
+        ? entry
+        : null
+      : ctx.station
+        ? stationSpawnPoint(ctx.station, ctx.rand, crowded)
+        : policeSpawnPoint(t.x, t.z, t.vx, t.vz, ctx.view, ctx.rand, crowded, ahead);
     if (!spot) return null;
-    const v = this.borrowCar(kind, spot.x, spot.z, spot.heading, ctx.station ? LEAVE_SPEED : SPAWN_SPEED, ctx.rand);
+    const v = this.borrowCar(kind, spot.x, spot.z, spot.heading, ctx.station && !ctx.entry ? LEAVE_SPEED : SPAWN_SPEED, ctx.rand);
     return this.addUnit(v, kind, 'pursuit', spot.driver);
   }
 

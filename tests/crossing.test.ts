@@ -110,6 +110,7 @@ describe('the hand-off', () => {
     from: 'lowkey',
     to: 'city',
     toName: 'THE CITY',
+    fromName: 'LOW KEY',
     lateral: 3,
     turn: 0.1,
     car: { archetype: 'sports', paint: 0x33cc99, health: 40, maxHealth: 100, burning: false, speed: 22, flat: 1 },
@@ -125,6 +126,7 @@ describe('the hand-off', () => {
     score: 1234,
     nitro: 0.5,
     hour: 21.5,
+    night: 0.8,
     weather: { raining: true, rain: 0.7, wetness: 0.6, target: 0.8, timer: 40 },
   };
 

@@ -186,8 +186,9 @@ export interface Handoff {
   at: number;
   from: WorldId;
   to: WorldId;
-  /** The far map's name, for the card the page shows before the game loads. */
+  /** The maps' names, for the card the page shows before the game loads (LEAVING <from> / <to>). */
   toName: string;
+  fromName: string;
   /** Off the centreline, + to the right of the way they were going. */
   lateral: number;
   /** Heading against the road, rad (+ clockwise from straight on). */
@@ -207,6 +208,8 @@ export interface Handoff {
   /** Nitro in the tank, 0..1. */
   nitro: number;
   hour: number;
+  /** How dark it was, 0..1 (the mist's colour on the far side before the game's up). */
+  night: number;
   weather: WeatherSave;
 }
 
@@ -276,6 +279,7 @@ export function readHandoff(
     from: raw.from,
     to: world,
     toName: typeof raw.toName === 'string' ? raw.toName.slice(0, 40) : '',
+    fromName: typeof raw.fromName === 'string' ? raw.fromName.slice(0, 40) : '',
     lateral: clamp(raw.lateral, -20, 20, 0),
     turn: clamp(raw.turn, -MAX_TURN, MAX_TURN, 0),
     car,
@@ -288,6 +292,7 @@ export function readHandoff(
     score: Math.floor(clamp(raw.score, 0, 1e12, 0)),
     nitro: clamp(raw.nitro, 0, 1, 0),
     hour: clamp(raw.hour, 0, 24, 12) % 24,
+    night: clamp(raw.night, 0, 1, 0),
     weather: {
       raining: w.raining === true,
       rain: clamp(w.rain, 0, 1, 0),

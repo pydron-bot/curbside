@@ -83,6 +83,8 @@ export class OpeningMode implements Mode {
   /** WRONG STOP started with the getaway (its end, before the player got in, ends the opening too). */
   private jobOn = false;
   private job: MissionDef | null;
+  /** Arrived over the bridge: no cold open this page (waive()). */
+  private waived = false;
 
   constructor(
     private readonly ctx: ModeCtx,
@@ -93,7 +95,7 @@ export class OpeningMode implements Mode {
     // PLAY, RESTART, the respawn after WASTED: the opening goes (again) if it hasn't run.
     // Not on a map without an opening job (it never steps there, and armed it would hold the busy scenes off).
     bus.on('respawn', () => {
-      if (this.job !== null && openingDue(ctx.progress.data) && this.phase !== 'done') this.arm();
+      if (this.job !== null && openingDue(ctx.progress.data) && this.phase !== 'done' && !this.waived) this.arm();
     });
     // Down before getting in: the respawn starts it over.
     bus.on('playerDied', () => {
@@ -111,8 +113,19 @@ export class OpeningMode implements Mode {
     return (this.phase === 'armed' || this.phase === 'chase' || this.phase === 'crashed') && this.ctx.deps.playing();
   }
 
+  /**
+   * Not this page: they came over the bridge from another map
+   * (game/crossingRuntime.ts), mid-drive. It stays due, so the map's own
+   * PLAY has it another time.
+   */
+  waive(): void {
+    this.waived = true;
+    if (this.phase !== 'done') this.drop();
+  }
+
   /** Settings → REPLAY OPENING: the next PLAY has it again. */
   forget(): void {
+    this.waived = false;
     const p = this.ctx.progress;
     p.data.opening = false;
     p.markDirty();

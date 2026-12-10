@@ -83,6 +83,8 @@ export class ProgressDirector implements ModeCtx {
   readonly ui: ProgressHud;
   busy: string | null = null;
   holdControls = false;
+  /** The world held still from outside (the crossing's mist while a map loads or the page leaves: game/crossingRuntime.ts). */
+  frozen = false;
   /** Cars population upkeep must not recycle (activities' cars). */
   readonly pinned: Vehicle[];
   readonly chaos: ChaosRunMode;
@@ -335,7 +337,7 @@ export class ProgressDirector implements ModeCtx {
 
   /** Multiplier on the time fed to the sim: 0 under a card, easing to 0 as a Chaos Run ends. */
   simScale(): number {
-    if (this.modals.length) return 0;
+    if (this.modals.length || this.frozen) return 0;
     return this.chaos.simScale();
   }
 

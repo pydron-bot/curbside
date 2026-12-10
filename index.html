@@ -32,6 +32,37 @@
   </head>
   <body data-scene="title">
     <div id="app"></div>
+    <!-- Over the bridge from the other map (src/game/crossing.ts): the mist and
+         its card stay up while this page loads; ui/crossingMist.ts takes it over. -->
+    <script>
+      (function () {
+        var t = null;
+        try {
+          t = sessionStorage.getItem('curbside.crossing');
+        } catch (e) {}
+        if (!t) {
+          try {
+            t = localStorage.getItem('curbside.crossing');
+          } catch (e) {}
+        }
+        var h;
+        try {
+          h = t && JSON.parse(t);
+        } catch (e) {}
+        if (!h || typeof h.at !== 'number' || Math.abs(Date.now() - h.at) > 60000) return;
+        var n = Math.max(0, Math.min(1, +h.night || 0));
+        var rgb = [214 + (44 - 214) * n, 224 + (54 - 224) * n, 230 + (70 - 230) * n].map(Math.round).join(',');
+        var ink = n > 0.5 ? '#e8eef2' : '#26313b';
+        var el = document.createElement('div');
+        el.id = 'crossing-mist';
+        el.className = 'card' + (n > 0.5 ? ' night' : '');
+        el.style.cssText = 'position:fixed;inset:0;z-index:5;pointer-events:none;background:rgb(' + rgb + ');font-family:system-ui,-apple-system,sans-serif';
+        el.innerHTML = '<div class="cm-card" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) skewX(-6deg);text-align:center;white-space:nowrap;color:' + ink + '"><small class="cm-sub" style="display:block;font-size:13px;font-weight:700;letter-spacing:.32em;opacity:.75"></small><b class="cm-name" style="display:block;font-size:48px;font-weight:900;font-style:italic"></b></div>';
+        el.querySelector('.cm-sub').textContent = 'LEAVING ' + String(h.fromName || '');
+        el.querySelector('.cm-name').textContent = String(h.toName || '');
+        document.body.appendChild(el);
+      })();
+    </script>
     <!-- HUD, touch controls, radar and menus are built by src/ui/*. -->
     <div id="paused" hidden></div>
     <script type="module" src="/src/main.ts"></script>

@@ -380,8 +380,18 @@ export class Heat {
     return this.police.adopt(v, aboard, this.wanted.level) !== null;
   }
 
+  /** Units come in here for now (the far end of a bridge after a crossing: game/crossingRuntime.ts), or null: from the station. */
+  set entry(e: { x: number; z: number; heading: number } | null) {
+    this.ctx.entry = e;
+  }
+
+  get entry(): { x: number; z: number; heading: number } | null {
+    return this.ctx.entry ?? null;
+  }
+
   /** A fresh run (or the title): nobody's wanted, the police clear the street. */
   reset(): void {
+    this.ctx.entry = null;
     this.wanted.clear('reset');
     this.police.reset();
     this.bust.reset();

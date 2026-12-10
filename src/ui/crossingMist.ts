@@ -1,0 +1,76 @@
+/**
+ * The sea mist at the end of a bridge to the other map (game/crossingRuntime.ts):
+ * a screen-wide bank that thickens as the player nears the crossing, goes
+ * solid with a card ("LEAVING LOW KEY" / "THE CITY") while the page reloads
+ * into the other world, and thins again as they drive out of it there.
+ * Under the HUD and the touch controls, over the 3D view. A DOM layer, no
+ * draw calls; hidden (display: none) whenever it's clear.
+ *
+ * index.html puts the same element up before the game loads, when a
+ * crossing is waiting (its inline script reads the hand-off): this takes
+ * it over, so the reload never shows the title or a bare page.
+ */
+import './crossingMist.css';
+
+const ID = 'crossing-mist';
+/** Day and night mist (sRGB), mixed by the night level. */
+const DAY = [214, 224, 230] as const;
+const NIGHT = [44, 54, 70] as const;
+
+export class CrossingMist {
+  private readonly el: HTMLElement;
+  private readonly sub: HTMLElement;
+  private readonly name: HTMLElement;
+  private level = -1;
+  private tint = -1;
+
+  constructor(parent: HTMLElement) {
+    let el = document.getElementById(ID);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = ID;
+      el.hidden = true;
+      el.innerHTML = '<div class="cm-card"><small class="cm-sub"></small><b class="cm-name"></b></div>';
+      parent.append(el);
+    }
+    // index.html's styled it inline to cover the load; the stylesheet's here now.
+    el.removeAttribute('style');
+    for (const n of el.querySelectorAll('[style]')) n.removeAttribute('style');
+    el.setAttribute('aria-hidden', 'true');
+    this.el = el;
+    this.sub = el.querySelector('.cm-sub') as HTMLElement;
+    this.name = el.querySelector('.cm-name') as HTMLElement;
+  }
+
+  /** Is it up now (index.html's cover, or the bank)? */
+  get up(): boolean {
+    return !this.el.hidden;
+  }
+
+  /** How thick, 0 (gone) to 1 (nothing seen through it). Cheap to call every frame: writes only on a change. */
+  set(level: number): void {
+    const l = Math.max(0, Math.min(1, level));
+    if (Math.abs(l - this.level) < 0.01 && (l > 0) === (this.level > 0)) return;
+    this.level = l;
+    this.el.hidden = l <= 0;
+    this.el.style.setProperty('--mist', l.toFixed(3));
+  }
+
+  /** Day (0) to night (1): the mist's colour. */
+  setNight(night: number): void {
+    const n = Math.round(Math.max(0, Math.min(1, night)) * 20) / 20;
+    if (n === this.tint) return;
+    this.tint = n;
+    const c = DAY.map((d, i) => Math.round(d + (NIGHT[i] - d) * n));
+    this.el.style.setProperty('--mist-rgb', c.join(' '));
+    this.el.classList.toggle('night', n > 0.5);
+  }
+
+  /** The card in the middle of a solid mist: a small line over a name; null hides it. */
+  card(sub: string | null, name = ''): void {
+    this.el.classList.toggle('card', sub !== null);
+    if (sub === null) return;
+    this.sub.textContent = sub;
+    this.name.textContent = name;
+  }
+}

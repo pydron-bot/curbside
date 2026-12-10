@@ -74,6 +74,20 @@ export class WeatherCycle {
     this.timer = seconds ?? this.between(raining ? this.opts.wet : this.opts.dry);
   }
 
+  /** The state as it is (a crossing carries it to the other map: game/crossing.ts). */
+  save(): { raining: boolean; rain: number; wetness: number; target: number; timer: number } {
+    return { raining: this.raining, rain: this.rain, wetness: this.wetness, target: this.target, timer: this.timer };
+  }
+
+  /** Pick up where `save()` left off. */
+  restore(w: { raining: boolean; rain: number; wetness: number; target: number; timer: number }): void {
+    this.raining = w.raining;
+    this.rain = w.rain;
+    this.wetness = w.wetness;
+    this.target = w.target;
+    this.timer = w.timer;
+  }
+
   private between([lo, hi]: readonly [number, number]): number {
     return lo + this.rand() * (hi - lo);
   }
