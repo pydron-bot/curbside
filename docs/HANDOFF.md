@@ -222,6 +222,16 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   after GC ~60 MB against main's 47 (the map engine's baked fields and
   textures, the paving, the City's file in the bundle); SwiftShader frame
   ~16% slower at 1280×720 (the paving is a second pass over the roads).
+  The owner then saw the iPhone drop to 30 fps at times: on the iPhone
+  profile the ground and paving shaded ~1.7 fragments a pixel (GPU +50%
+  over 0.64.0). Branch `claude/iphone-perf` (unreleased): the paving
+  draws first with the stencil and the ground fills only what it left,
+  one fragment a pixel (City back to 0.64.0's GPU cost within ~8%, Low
+  Key ~45% cheaper than before), and ~10 draw calls of empty batches gone
+  ([look.md](systems/look.md) *Ground and paving*). **Ask the owner**
+  to run Diagnostics → GPU BREAKDOWN downtown at night on the phone
+  (ground and roads should be well under half the frame) and say whether
+  the 30 fps dips are gone.
   **0.66.0**, stage 6: MY MAPS
   on the title ([ui.md](systems/ui.md) *MY MAPS*): the maps kept on this
   device with PLAY, RENAME, EXPORT (a phone shares the file), DELETE (its

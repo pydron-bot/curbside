@@ -175,6 +175,21 @@ medians rammer 9.0k / 5.3k, weaver 15.3k / 19.1k, drifter 7.5k / 10.2k.
   `--shots` saves the frames at those seconds (with `--fx auto`, each
   also from the same frame with smoke at full and at low resolution).
   JS ms is the median frame. Numbers under [*Effects and camera*](effects-and-camera.md).
+- **`framecost.mjs [--world city|lowkey] [--scenario day|night|chase|crash|observe] [--frames 60] [--gpu] [--overdraw] [--heap] [--scale 1] [--shot file]`**:
+  what a busy moment's frame costs on the iPhone profile (852×393, dpr 3,
+  touch, the tier `auto` gives a phone: medium at 1.5×), for comparing two
+  builds (point `URL` at each: a `vite preview` of each build gives JS
+  numbers without the dev server's overhead). Frames stepped and each
+  waited for (a 1-pixel readPixels): JS by section and in `look.render`,
+  the GPU's wait, draw calls, triangles, programs; `--gpu` what each part
+  of the frozen frame costs (Diagnostics' GPU breakdown's method; `street`
+  is the ground and paving); `--overdraw` the ground and paving's
+  fragments per pixel; `--heap` JS allocated per frame (V8's sampling
+  heap profiler, top sites) and the heap after a GC; `--scale 0.35` for
+  JS numbers without most of SwiftShader's load. SwiftShader times are
+  relative: compare on one machine. 2026-12-10 numbers (0.64.0 → 0.66.2 →
+  the stencil-ordered paving) under [*Ground and paving*](look.md) in
+  look.md; the street now 1.0 fragments a pixel (0.66.2: 1.7).
 - **`story.mjs [--job s4|s5|s6|all] [--shot dir]`**: KEEP IT LOUD's jobs
   4–6 from the ringing payphone (the TEST tools' jump, then the call and
   LET'S GO) to the debrief, with a bot driving and the police kept off (a

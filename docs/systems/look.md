@@ -62,6 +62,45 @@ the first time it comes into view.
   rooftop props, awnings, neon, lamps and trees; `world/districts.ts` and
   `world/buildingPlans.ts` (pure, tested) decide districts, heights,
   palettes, roof types, props and shopfronts.
+- **Ground and paving, one fragment a pixel** (after 0.66.2). Neither writes
+  depth (the iPhone's depth across the ground's one huge quad is
+  centimetres out, and marks a centimetre up must draw over the road), so
+  drawn in turn they shaded every street pixel twice or more: the ground,
+  then each of the paving's layers (fill, sidewalks, pads, roads,
+  junctions) over it, ~1.7 fragments a pixel on the City, the GPU's
+  biggest cost after 0.65.0 put the City on the map renderer. Now the
+  paving draws first (`PAVING_ORDER`), its triangles top layer first
+  (`Builder.build(true)`), each pixel taken by the first to reach it
+  (stencil `NotEqual` / `Replace` to `PAVED`: the same picture as drawing
+  them in order), and the ground after it only where the stencil is
+  clear; the renderer asks for a stencil buffer (`post.ts`). Neither
+  shader may `discard` (that would stop the GPU testing the stencil before
+  shading): the deck hole is the decks' material only. Same frame drawn
+  both ways: identical pixels, day and night, both maps, phone and desktop.
+  Empty batches hide (`visible = false`: Low Key's house kinds on the City,
+  power lines, the anglers' rods, the parked shark, grenades, stingers and
+  charges with none thrown); `Look.precompile` compiles hidden objects too.
+  Measured with `tools/tune/framecost.mjs` (SwiftShader, so relative; the
+  iPhone profile, medium at 1.5×; GPU ms a frame, draw calls; 0.64.0, the
+  last grid City → 0.66.2 → now):
+
+  | moment | GPU ms | calls |
+  |---|---|---|
+  | City, downtown driving, day | 122 → 188 → 132 | 47 → 54 → 49 |
+  | City, the same at night in the rain | 158 → 208 → 157 | 54 → 59 → 54 |
+  | City, four cars blown up, night | 164 → 236 → 171 | 61 → 66 → 61 |
+  | City, Observe's widest zoom | 192 → 215 → 186 | 66 → 71 → 66 |
+  | City, 3-star chase | (other moment) → 173 → 138 | 51 → 47 |
+  | Low Key, driving, day | 239 → 180 → 101 | 35 → 35 → 31 |
+  | Low Key, the same at night | 224 → 173 → 99 | 35 → 35 → 31 |
+
+  The ground and paving are now ~60% of the City's frame (`--gpu`'s
+  `street`: ~84 of 136 ms by day, the grid ground ~70 of 128); per
+  fragment the paving costs ~10% more than the grid's one ground did. JS
+  per frame and allocation (~250 KB a frame) are as 0.64.0's; the lane
+  drivers cost ~0.08 ms a frame more than the grid's. JS heap after GC
+  ~61 MB against 0.64.0's 49 (typed arrays +8 MB: the baked fields, the
+  paving's attributes; strings +3 MB: the City's file).
 - **City detail (0.44.0)**, all in existing batches and shaders (no new draw call):
   - *Rooftop kit* (`world/roofKit.ts`, its own stream; `BuildingPlan.roofKit`,
     `tests/roofKit.test.ts`): flat roofs get an access housing or hatch,

@@ -170,8 +170,8 @@ What makes a map a city (any map can have them):
   (`render/island/cityLotGlsl.ts`) and the
   buildings' contact shadows; the field keeps the zone per cell, with the
   area's paving and district, so the sidewalks take their district's
-  paving; cells the paving covers whole (`pavedCells`) aren't drawn at
-  all (a discard before the lighting). A ground that's a rectangle along
+  paving; the ground draws after the paving and skips every pixel it
+  covered (the stencil: [look.md](look.md) *Ground and paving*). A ground that's a rectangle along
   x and z also takes the paved cells its edge runs through (the shader
   cuts it at the exact edge; `islandField.ts` `claimRectEdges`), so no
   strip of yard shows along its far sides. Car park grounds (axis-aligned

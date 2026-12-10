@@ -124,7 +124,9 @@ birds, cars, glows, fire/smoke/rain, contact shadows, rubble, everything
 else; then half the pixels, then nothing at all), then everything again to
 show drift as the phone warms. 6 warm-up and 20 measured frames a step,
 about 15 s. Each part's cost is the full frame's median minus the median
-with it left out. Parts are found by their objects' names (`layerOf`) and
+with it left out (ground is the map's ground and paving together, which
+since 0.65.0 had fallen under everything else; buildings take a map's
+island group: Low Key's houses, the decks, the power lines). Parts are found by their objects' names (`layerOf`) and
 hidden with an empty layer mask (the batches rewrite `visible` every
 frame); lights are never touched, so nothing recompiles; half the pixels
 goes through `DynamicResolution.probeScale`. The result goes into the

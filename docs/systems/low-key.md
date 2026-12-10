@@ -64,7 +64,9 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
 - **Drawing** (`render/island/`, built by `Look` when given the island):
   `islandGround.ts` (grass, sand, the sea shallow to deep; it writes no
   depth: on the iPhone one quad's depth is centimetres out, enough for the
-  grass to break through the paving 8 mm up; a 6 km plane so
+  grass to break through the paving 8 mm up; drawn after the paving, only
+  where the paving left the stencil clear, so each pixel is shaded once:
+  [look.md](look.md) *Ground and paving*; a 6 km plane so
   the sea meets the sky; see *Beach water* below; well inland, past the
   waves' and the sand's reach, it skips the shore's work), `islandPaving.ts` (every
   road, junction, sidewalk, car park and driveway in one mesh: markings
