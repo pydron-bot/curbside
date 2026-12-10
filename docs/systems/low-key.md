@@ -21,7 +21,7 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   cached per goal). `nearest`/`onRoad` answer "where am I" from a spatial
   hash of the centreline segments. No allocation in the per-step queries.
 - **From a map file** (0.58.0): the game plays `maps/lowkey.json`
-  (`buildIslandWorld(LOW_KEY_MAP)`); the generator below wrote it, and
+  (`buildIslandWorld(lowKeyMap())`); the generator below wrote it, and
   `finishIsland` (lamp heads, collision, road ends, bounds) is shared by
   both. Format and loading: [map-files.md](map-files.md).
 - **Content** (stage 3): the file's `content` is the starter set: the
@@ -65,14 +65,17 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   `islandGround.ts` (grass, sand, the sea shallow to deep; it writes no
   depth: on the iPhone one quad's depth is centimetres out, enough for the
   grass to break through the paving 8 mm up; a 6 km plane so
-  the sea meets the sky; see *Beach water* below), `islandPaving.ts` (every
+  the sea meets the sky; see *Beach water* below; well inland, past the
+  waves' and the sand's reach, it skips the shore's work), `islandPaving.ts` (every
   road, junction, sidewalk, car park and driveway in one mesh: markings
   painted from road coordinates: lanes, stop lines and the crossings'
-  zebras), `islandBuildings.ts` (instanced boxes with
+  zebras; a straight road is just its two ends' rows of vertices), `islandBuildings.ts` (instanced boxes with
   facades painted per kind, gable and hip roofs, neon signs from a canvas atlas,
   piers, the lighthouse's beam; see *Buildings* below), `sky.ts` (a dome following
   the camera: sunset band, sun and moon, stars, clouds; its horizon is the
-  fog's colour). About seven draws for the whole island's scenery.
+  fog's colour; not drawn when every corner of the view looks down at the
+  ground, as play's camera does: it's a full-screen pass). About seven
+  draws for the whole island's scenery.
 - **Buildings** (islandBuildings.ts, 0.55.0), all painted in the shaders
   from each box's local coordinates: houses' pitched roofs are gables or
   (45%, `aBox.z` the inset) hips, the ridge pulled in by the vertex shader

@@ -15,19 +15,30 @@ content in `src/world/maps/cityContent.json` (the same `content` schema).
   "places": { "spawn": {"x":0,"z":0,"heading":1.43}, "police": {…, "bays": […]}, "fire": {…, "frontX", "frontZ"}, "hospital": {…, "bayX", "bayZ"} },
   "surfaces": [ {"id":"island","kind":"land","ground":"grass","poly":[[x,z],…]}, {"id":"beach","kind":"land","ground":"sand","poly":[…]} ],
   "roads": { "nodes": [{"id":"n0","x":…,"z":…,"control":"signal"}, {"id":"n9",…,"barrier":true}], "edges": [{"id":"e0","a":"n0","b":"n1","style":"boulevard","width":24,"median":4,"lanes":[2,2],"major":true,"speed":14,"via":[[x,z]]}] },
-  "lots": [{"id":"L0","kind":"shop","x","z","rot","w","d","h","wall","roof","sign":"LOW TIDE BAR","seed"}],
+  "lots": [{"id":"L0","kind":"shop","x","z","rot","w","d","h","wall","roof","sign":"LOW TIDE BAR","seed"}, {"id":"b0","kind":"building","x","z","rot","w","d","h","style":"oldtown","seed","box":[x,z,w,d,h]}],
   "pads": [{"x","z","rot","w","d","bays"}],
   "piers": [{"id":"pier0","x","z","rot","length","width","lamp"}],
   "boats": [{"x","z","rot","length","paint"}],
   "slips": [{"pier":"pier3","side":1,"x","z","rot"}],
   "parking": [{"x","z","heading"}],
-  "props": [{"kind":"palm","x","z","heading","scale"}],
+  "props": [{"kind":"palm","x","z","heading","scale"}, {"kind":"cafe_table","x","z","heading","tint":"#b8322e"}],
   "content": { "places": […], "payphones": […], "frenzies": […], "packages": […], "races": […], "gangs": […], "arcs": […], "contracts": {…}, "jobs": […] }
 }
 ```
 
 - World metres on the game's x/z; angles in radians (vehicle convention:
-  facing (sin, cos)). Written to the centimetre and 1e-4 rad.
+  facing (sin, cos)). Written to the centimetre and 1e-4 rad; a city
+  lot's numbers (`style`) to 1e-9, whole: its plan (roof kit, shopfronts,
+  signs) and its people are drawn from streams keyed on its exact
+  corners.
+- **City lots** may carry `box`, their stair hut or plant box: [x, z] in
+  from the footprint's −x −z corner, its size along x and z, its height;
+  `[]` for none; left out, one is seeded (the generator's odds).
+- **Props** may carry `tint` (`#rrggbb`), the colour of the model's
+  `paint` surfaces (a café umbrella's stripes, a vending machine). Food
+  carts (`food_cart_hotdog`, `food_cart_coffee`, `fruit_stand`) are
+  staffed (`islandSpots.ts` `mapCarts`: served from in front, the queue
+  along the road toward the middle of its stretch).
 - **Ids** (`[A-Za-z0-9_.-]`, ≤ 40) on whatever is referred to: nodes (by
   edges), piers (by slips), lots and surfaces (by content later). Entries
   keep file order: the lots' order is the islanders' roster order.
@@ -74,9 +85,11 @@ content in `src/world/maps/cityContent.json` (the same `content` schema).
   ≤ 40); the UI escapes them.
 - `serializeMapFile(map)` is canonical: fixed key order, one entry per line,
   rounded numbers. A committed file must equal its own rewrite (tested).
-- `world/shippedMaps.ts`: `LOW_KEY_MAP` (bundled, ~140 KB, 32 KB gzipped,
-  read at load; throws if a shipped file doesn't read) and
-  `lowKeyIsland()` (the island the game plays, for tests).
+- `world/shippedMaps.ts`: the shipped maps bundled as their text (Low Key
+  ~150 KB, the City ~900 KB), each read the first time it's asked for
+  (`shippedMap(id)`, `lowKeyMap()`, `testLakeMap()`, `cityMap()`; throws
+  if a shipped file doesn't read), and `lowKeyIsland()` (the island the
+  game plays, for tests). Reading keeps one copy of each kind's string.
 
 ## Loading (`world/mapIsland.ts`)
 
@@ -93,7 +106,7 @@ content in `src/world/maps/cityContent.json` (the same `content` schema).
   the line; drawn by islandDressing.ts), bounds (coast and junctions + 60 m).
   islandWater.ts counts a road as dry over the water if any of its
   centreline runs off the land (the causeways).
-- `buildIslandWorld(map = LOW_KEY_MAP)` (islandWorld.ts) dresses it as
+- `buildIslandWorld(map = lowKeyMap())` (islandWorld.ts) dresses it as
   before: field, lamp table, water, power lines, dressing, carts, extras,
   bus stops, clutter, parked cars, seaside.
 - `mapFromIsland(island, { id, name })` writes a generated island out
@@ -116,37 +129,65 @@ mattress or two); tests that count rare scatter look over a few seeds.
 the grid had them, stop signs elsewhere), every road an edge 16 m wide with
 a lane each way (the ring road `major`), every building a lot with a
 `style` (its district; civic lots `police` and `hospital` turned to face
-their street), the open blocks as `park`, `plaza`, `carpark` and `waste`
-surfaces over one `paved` square, the districts as areas, the street
-furniture as props, the spray shops as `places.sprays`, the six parked cars
-and the City's content (`cityContent.json`, snapped). Change it in the map
-editor now; the exporter needs the grid generator and goes with it.
+their street) at its exact footprint, height and roof box, the open blocks
+as `park`, `plaza`, `carpark` and `waste` surfaces over one `paved`
+square, the districts as areas, the street furniture (café umbrellas and
+vending machines with their colours, the food carts) as props, the spray
+shops as `places.sprays`, the six parked cars and the City's content
+(`cityContent.json`, snapped). So the buildings' plans, shop signs and
+people are the grid's, and a save from the grid City (packages by index,
+story, unlocks, City memory: its roster signature) carries over
+unchanged. Change it in the map editor now; the exporter needs the grid
+generator and goes with it.
 
 What makes a map a city (any map can have them):
 
 - **Styled lots** (`world/cityLots.ts`): a lot with a `style` (kind
   `building`, or a civic kind) is one of the City's buildings, its
   footprint a quarter-turned rectangle; `cityBuildings` gives them their
-  street fronts (from the road graph) and roof boxes, and they go through
+  street fronts (the grid's rule: a face within 2 m of the back of the
+  pavement of the road running along it in front) and roof boxes, and they go through
   `cityMesh.ts` (chunked over their extent: `graphLayout`) and the
   building plans: roof kit, shopfronts, awnings, neon, the breaches.
 - **Urban grounds** (`paved`, `park`, `plaza`, `carpark`, `waste`): the
   island ground's `URBAN` variant draws them with the City's lot shaders
   (`render/island/cityLotGlsl.ts`, shared with the grid ground) and the
   buildings' contact shadows; the field keeps the zone per cell, with the
-  area's paving, so the sidewalks take their district's paving.
+  area's paving and district, so the sidewalks take their district's
+  paving; cells the paving covers whole (`pavedCells`) aren't drawn at
+  all (a discard before the lighting). Car park grounds (axis-aligned
+  rectangles) get their bays (`City.carParks`, `streetSpots.ts`
+  `carParkBays`, as the ground paints them, none under a building), where
+  cars park as on the grid.
+- **City streets** (`RoadGraph.cityStreets`, set by `graphFromMap` on a
+  map with styled lots): drawn as the grid drew its roads
+  (`render/island/islandPaving.ts` `CITY_STREETS`): square junctions with
+  round kerb corners (`world/junctionShape.ts`: where each pair of arms'
+  kerbs meet, a 2.6 m round, the pavement round it to the outer corner),
+  crossings 8.8–11.3 m and stop lines 11.9 m off a 16 m junction's middle
+  (the box's edge plus 0.8 m; `crosswalks.ts`, so walkers and drivers
+  agree), no edge lines, the City's asphalt and paint
+  (`render/roadMarksGlsl.ts`, shared with the grid ground: patches,
+  manholes, oil, trenches, tar snakes; a quarter of crossings in the
+  district's colours), lane arrows for the ways the lane can go
+  (`laneLegend`: about 72% of arriving lanes, a word on every other one,
+  ONLY on a pure turn), the damp road at night with the lamps' streaks
+  (from the lamp table), rain puddles, and the contact shadows on the
+  pavements. Straight roads are two rows of vertices (`ribbonStations`).
 - **Living as the City** (main.ts `cityWays`): a map with styled lots gets
   the City's people (citizens, not islanders) and their lines, the
   district crowd density, kerbside parking (`streetSpots.ts`
   `graphParking`), and no island welcome sign.
 - **On any map's roads**: road works on streets with room at the kerb
   (`roadworks.ts` `placeGraphRoadworks`), bus stops at the content's
-  shelters first (`islandStops.ts`), the content's landmarks
+  shelters first (`islandStops.ts`; on city streets the equal lanes in a
+  shuffled order, and a stop's bay never in road works), the content's landmarks
   (`landmarkProps.ts` `placeMapLandmarks`: export bay, safehouse door,
   payphones, race gantries), and the features the grid had alone: smoke's
   wrong turns (`RoadGraph.stepAway`), delivery and job-car routing on the
   lanes, stingers across the road, fleeing suspects along it, the TEST
-  teleports (`testSpots.ts`), taxi fares and the Chaos Run.
+  teleports (`testSpots.ts`: the nearest point of the sidewalks; between
+  two as near, the grid's choice), taxi fares and the Chaos Run.
 
 ## Content (`world/mapContent.ts`, `game/content.ts`)
 

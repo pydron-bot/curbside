@@ -73,8 +73,11 @@ Each stage is its own branch and release, smoke-tested.
    the grid editor removed. *(On `claude/city-graph`: the exporter, the
    City's file and the urban renderer, the features ported, The City
    playing from its file and the grid editor removed are done
-   ([map-files.md](systems/map-files.md) *The City's file*); removing the
-   grid code is left.)*
+   ([map-files.md](systems/map-files.md) *The City's file*), and the City
+   looks as the grid's did (*City streets*: its junctions, crossings,
+   asphalt, arrows; its buildings' plans and people, umbrellas, carts and
+   car parks from the file), so a grid save carries over whole; removing
+   the grid code is left.)*
 6. **Player maps on the title screen.** MY MAPS, IMPORT, delete, rename.
 
 ## The inventory (0.57.0)
@@ -106,6 +109,7 @@ What depends on the map, found before stage 1:
   graph-map renderer. Island-specific: one coast ring, land always grass,
   the Keys building styles and sign list, the causeway kind. Missing for a
   graph city: tall buildings, roof kit, awnings, neon, plazas and parks.
+  *(Stage 5: all there, and city streets drawn as the grid's.)*
 - **Content.** The story (24 jobs), payphones, safehouse, frenzies, races,
   packages, gangs, docks are code tables in grid coordinates; until 0.57.1
   they ran on Low Key at the City's metres. The mission engine itself is

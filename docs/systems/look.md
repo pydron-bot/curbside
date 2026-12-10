@@ -69,7 +69,8 @@ the first time it comes into view.
     pipe runs, skylights (faintly lit at night), drains, paver paths, a
     safety rail on tall downtown roofs and crates, clear of the props, the
     pool deck and the roof sign.
-  - *Road legends* (`ground.ts` gWord / gArrow): lane arrows (straight,
+  - *Road legends* (`render/roadMarksGlsl.ts` gWord / gArrow, shared by the
+    grid ground and a map's city streets: map-files.md *City streets*): lane arrows (straight,
     turns, combos) and the odd STOP / SLOW / BUS / ONLY / XING on each
     junction approach, stretched along the lane and reading from the
     driver's seat (so southbound ones are upside down on screen), plus oil

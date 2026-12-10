@@ -693,7 +693,10 @@ if (Number(opt.jobs) > 1 && !opt.only) await runParallel(Number(opt.jobs));
 let browser = null;
 try {
   if (opt.build) await run('npx', ['vite', 'build']);
-  server = spawn('npx', ['vite', 'preview', '--port', String(opt.port), '--strictPort'], { env, stdio: 'ignore' });
+  // Its own process group: npx runs vite preview as a grandchild, which killing npx alone leaves serving.
+  server = spawn('npx', ['vite', 'preview', '--port', String(opt.port), '--strictPort'], { env, stdio: 'ignore', detached: process.platform !== 'win32' });
+  process.on('exit', stopServer);
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
   await waitForServer(URL);
   browser = await launch();
   const { devices } = await playwright();
@@ -736,7 +739,18 @@ try {
   console.error(e);
 } finally {
   await browser?.close();
-  server?.kill();
+  stopServer();
+}
+
+/** Stop vite preview: the whole process group (npx and the server it started). */
+function stopServer() {
+  if (!server || server.exitCode !== null || server.signalCode !== null) return;
+  try {
+    if (process.platform === 'win32') server.kill();
+    else process.kill(-server.pid, 'SIGTERM');
+  } catch {
+    server.kill();
+  }
 }
 
 /** Installable, then offline once the service worker has precached: the cold open still plays. */

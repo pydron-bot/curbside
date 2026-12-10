@@ -356,7 +356,7 @@ export function parseMapFile(input: unknown): MapRead {
     if (o.access !== undefined && !ROAD_ACCESS.includes(o.access as RoadAccess)) return void problems.push(`${where}: unknown access ${String(o.access)}`);
     const via = o.via === undefined ? undefined : pts(o.via, 1);
     if (via === null) return void problems.push(`${where}: via must be [x, z] points`);
-    const e: MapEdge = { id: eid, a: o.a, b: o.b, style: o.style as RoadKind, width: o.width as number, lanes };
+    const e: MapEdge = { id: eid, a: o.a, b: o.b, style: ROAD_STYLES[ROAD_STYLES.indexOf(o.style as RoadKind)], width: o.width as number, lanes };
     if (via) e.via = via;
     if (num(o.median) && o.median > 0) e.median = o.median;
     if (num(o.speed) && o.speed > 0) e.speed = o.speed;
@@ -407,9 +407,9 @@ export function parseMapFile(input: unknown): MapRead {
     const bad = nums(o, style ? ['x', 'z', 'rot', 'w', 'd', 'h', 'seed'] : ['x', 'z', 'rot', 'w', 'd', 'h', 'wall', 'roof', 'seed']);
     if (bad) return bad;
     if (!((o.w as number) > 0 && (o.d as number) > 0 && (o.h as number) > 0)) return 'w, d and h must be positive';
-    const l: MapLot = { id: lid, kind: o.kind as LotKind, x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, h: o.h as number, wall: num(o.wall) ? o.wall : 0, roof: num(o.roof) ? o.roof : 0, seed: o.seed as number };
+    const l: MapLot = { id: lid, kind: LOT_KINDS[LOT_KINDS.indexOf(o.kind as LotKind)], x: o.x as number, z: o.z as number, rot: o.rot as number, w: o.w as number, d: o.d as number, h: o.h as number, wall: num(o.wall) ? o.wall : 0, roof: num(o.roof) ? o.roof : 0, seed: o.seed as number };
     if (typeof o.sign === 'string' && o.sign.length > 0) l.sign = o.sign.slice(0, 24);
-    if (style) l.style = style;
+    if (style) l.style = DISTRICTS[DISTRICTS.indexOf(style)];
     const box = o.box;
     if (style && Array.isArray(box) && box.length === 0) l.box = [];
     else if (style && Array.isArray(box) && box.length === 5 && box.every((v) => num(v)) && box[2] > 0 && box[3] > 0 && box[4] > 0) l.box = box.slice() as RoofBoxSpec;
@@ -430,7 +430,8 @@ export function parseMapFile(input: unknown): MapRead {
   });
   const props = list<MapProp>('props', MAP_LIMITS.props, (o) => {
     if (!(STREET_PROP_KINDS as readonly string[]).includes(o.kind as string)) return `unknown kind ${String(o.kind)}`;
-    const prop: MapProp = { kind: o.kind as StreetPropKind, x: o.x as number, z: o.z as number, heading: o.heading as number, scale: num(o.scale) && o.scale > 0 ? o.scale : 1 };
+    // The kinds list's own string, not the file's copy (thousands of props share a few kinds).
+    const prop: MapProp = { kind: STREET_PROP_KINDS[STREET_PROP_KINDS.indexOf(o.kind as StreetPropKind)], x: o.x as number, z: o.z as number, heading: o.heading as number, scale: num(o.scale) && o.scale > 0 ? o.scale : 1 };
     if (typeof o.tint === 'string' && /^#[0-9a-f]{6}$/i.test(o.tint)) prop.tint = o.tint.toLowerCase();
     return nums(o, ['x', 'z', 'heading']) ?? prop;
   });

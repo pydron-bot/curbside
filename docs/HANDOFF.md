@@ -214,11 +214,18 @@ is in [`docs/systems/`](systems/) (index in the README); per-release notes in
   `world/roads.ts` paths, the grid ground and lamp lattice,
   `UB_HALF`/`UB_BLOCK`, the dual branches, the map edits and their tests:
   about 77 test files build the grid city), then rename the file
-  `maps/city.json`. Looks: no lane
-  arrows or skid marks, the roof boxes and road works are reseeded, cafe
-  umbrellas untinted, car parks without parked cars in their bays. **Ask
-  the owner** whether taxi fares and the Chaos Run should count toward
-  Low Key's 100% (they run there now; they count on the City only).
+  `maps/city.json`. The City looks as on main (side by side at the same
+  spots, day and night): junctions, crossings, stop lines, asphalt detail,
+  lane arrows and words, night glints (map-files.md *City streets*); the
+  buildings' plans, signs, roof boxes, umbrellas, food carts and their
+  vendors, parked cars in the car parks; a main save carries over whole
+  (City memory too). Different from main: which lanes get which arrow or
+  word, where the 16 road works stand, bus stops (on the graph's lanes),
+  the NEON MILE teleport's spot (the area's middle). Heap after GC on the
+  build: ~60 MB against main's 47 (the map engine's baked fields and
+  textures, the paving, the City's file in the bundle). **Ask the owner**
+  whether taxi fares and the Chaos Run should count toward Low Key's 100%
+  (they run there now; they count on the City only).
 - **0.36.1:** a try-out steep camera behind `?view=tilt` (`&pitch=`,
   `&fov=`; [effects-and-camera.md](systems/effects-and-camera.md)), from
   the owner's "what would it look like at a tilted angle, like a retro
