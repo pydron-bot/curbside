@@ -1099,3 +1099,273 @@ blades), `street_sign` 36 (two name blades crossed on a 3.1 m pole),
 `mailbox_post` 58 (box and roof are `paint`), `yard_sign` 40 (leant back
 40°), `garden_gnome` 62, `bird_bath` 99, `wishing_well` 76.
 
+## 17. Northridge, the forest (requested 2026-12-10)
+
+Northridge is the third map ([NORTHRIDGE.md](NORTHRIDGE.md)): a mountain
+valley about 2 × 2 km, evergreen forest with homes and businesses spread
+along gravel and dirt roads, a small town on the highway, a ring of
+mountains all round and a bridge north over a gorge. The look is a
+Pacific Northwest logging town under Curbside's neon: dark blue-green
+firs, warm cedar, orange-barked pines, grey granite with lichen, cabins
+in dark stain, barn red, tin roofs in green and rust, cream trim.
+
+**Another agent picks these up.** It checks in from time to time, builds
+whatever is next in the priority order and commits it on its own branch
+(e.g. `blender/northridge`, off `main`), keeping to `blender/`,
+`public/assets/` and this file. Add a *§17 notes* section below as roots
+land (tris, origins, anything the code needs to know), as §16 did. Add the
+budgets to `check_assets.py` (a `NORTHRIDGE` table, as `LOW_KEY_ISLAND`).
+
+**Same contracts as §3, §10 and §16** unless an entry says otherwise: one
+root per model, origin on the ground at the middle of the footprint (a
+tree: the foot of its trunk), game +Z is the front, Y up, metres, flat
+colours, no textures, no faces nobody sees (bottoms, the underside of a
+crown). Lit at night: `window_glow`, `lamp_glow` (already mapped), and two
+new names the code side will map: `fire_glow` (flickers: campfires, the
+burner) and `eye_glow` (animals' eyes, which shine in headlights).
+`paint` takes the instance's tint; `hazard` catches the light. Words are
+modelled in strokes, as FIRE on the firehouse's roof.
+
+**Files.** Everything new goes in **`forest.glb`** (new generator
+`blender/generators/forest.py`, added to `GENERATORS`), except the
+vehicles (`vehicles.glb`) and the crow (`crow.glb`, like `pigeon.glb`).
+forest.glb loads on Northridge only, beside props.glb (as island.glb does
+on Low Key), so it costs the other maps nothing.
+
+**Families** (one draw each, whatever the count; [world.md](systems/world.md)
+*Families*): trees in a new **`forest`** family (sways in the wind; leaves
+are found by colour, so keep crowns **green-dominant**, G above R × 1.1,
+and trunks, rock and wood not); undergrowth, rocks under 2 m, logs and
+kerbside in `street`; big rocks, cliffs, buildings and the junkyard's big
+pieces in `landmarks`; animals in `things`. Nothing that isn't a tree goes
+in `forest` (a sway bends anything tall, moss and all).
+
+**Heights are game scale, not real.** The camera is 20–24 m up on foot on
+the phone and 26–58 m driving, looking straight down; a 12 m tree near the
+player already reaches halfway to the lens and leans hard toward the
+screen's edge. Keep to the heights below (real firs are three times that).
+
+**Budget on the iPhone.** The forest family's share of a frame is
+**100k triangles** at the worst spot (dense forest, driving, about 900
+instances in view); the scatter keeps the mix under it, and swaps in the
+`_far` versions while the camera is high. Undergrowth, rocks, logs and
+kerbside together about 25k; landmarks about 10k; animals 2k. Each entry
+says how many are on screen at most.
+
+**Stand-ins.** The map is built before the models land: each entry names
+what draws until its root is in. A root swaps in by name with no code
+change once the code side has wired its hook.
+
+**Priority order**: 1 the evergreens (`fir`, `spruce`, `pine`,
+`fir_young`, `fir_stand` and the `_far` three); 2 rocks, logs, stumps and
+undergrowth; 3 deer; 4 the junkyard; 5 kerbside; 6 the mountain foot; 7
+the town's, mill's and farm's pieces; 8 the other animals and the crow;
+9 the other trees; 10 vehicles and the extras.
+
+### 17.1 Trees (`forest.glb`, `forest` family)
+
+Trunk at the origin; crowns in tiers or tufts with ragged edges, so they
+read as conifers from straight above (a star or a ragged disc, darker
+between the tiers) and from the angled view (a spire). Two tones per crown,
+a lighter top. Code hook: `world/forest.ts` (new) scatters them over the
+map's forest grounds at load; drawn by `FOREST_FAMILY`
+(`render/worldProps.ts`); trunks solid (0.8 m). Stand-ins: `tree_tall` at
+×1.7 for every conifer and stand (a stand as five of them), `tree_round`
+at ×1.4 for the aspen.
+
+| Root | Size W × H (m) | Look | Tris | On screen |
+|---|---|---|---|---|
+| `fir` | 4.5 × 9.5 | Douglas fir: 4 drooping tiers, dark blue-green, trunk showing below 1.5 m | ≤ 160 | 150 |
+| `spruce` | 2.8 × 8 | narrow spire: roadsides, the mountains' slopes | ≤ 100 | 80 |
+| `pine` | 5 × 10 | ponderosa: 3–4 clumpy tufts on a tall orange-brown trunk, bare below 4 m | ≤ 160 | 60 |
+| `fir_young` | 2 × 3.5 | sapling: verges, clearings, clear-cuts | ≤ 50 | 60 |
+| `fir_stand` | 13 × 6–10 | six firs of mixed heights on one footprint, origin in the middle, crowns overlapping into one ragged mass: the deep forest | ≤ 480 | 80 |
+| `fir_far` | as `fir` | one 8-sided double cone in the crown's colours and a trunk stub | ≤ 30 | (swaps) |
+| `pine_far` | as `pine` | the same for the pine | ≤ 30 | (swaps) |
+| `stand_far` | as `fir_stand` | its crowns as six low cones | ≤ 120 | (swaps) |
+| `cedar` | 5 × 9 | western red cedar: drooping yellow-green sprays, a flared red-brown trunk | ≤ 180 | 40 |
+| `fir_tall` | 5.5 × 12 | old growth, a broken top: set back from the roads | ≤ 200 | 30 |
+| `aspen` | 3.5 × 7 | white trunk with black marks, round yellow-green crown (the stands by the meadows) | ≤ 120 | 30 |
+| `snag` | 1 × 8 | dead standing tree, silver-grey, a few broken stubs, no crown | ≤ 60 | 10 |
+| `pine_stand` | 14 × 7–10 | four pines and saplings | ≤ 400 | 30 |
+| `spruce_stand` | 10 × 6–8 | five spires | ≤ 320 | 30 |
+
+A `_far` root keeps its near model's footprint and height, so the swap
+doesn't jump.
+
+### 17.2 Undergrowth, logs and stumps (`forest.glb`, `street` family)
+
+Drawn only, except the logs (solid boxes). Hook: `world/forest.ts`, round
+the trees and along the road edges. Stand-ins: `shrub`, `hedge` and
+`palmetto` from props.glb, a brown box for logs and stumps.
+
+| Root | Size (m) | Look | Tris | On screen |
+|---|---|---|---|---|
+| `fern` | 1.2 across, 0.6 | 6–8 fronds radiating, bright green: a star from above | ≤ 40 | 80 |
+| `salal` | 1.5 across, 0.9 | low glossy dark-green mound | ≤ 50 | 40 |
+| `tall_grass` | 1 across, 0.8 | a clump of pale seed heads (meadows, verges) | ≤ 24 | 60 |
+| `wildflowers` | 2 across, 0.5 | lupine purple and paintbrush red on stems over a green tuft | ≤ 40 | 20 |
+| `log_fallen` | 8 × 0.7 | along Z, mossy top, a root wad at one end | ≤ 80 | 15 |
+| `log_short` | 4 × 0.5 | a cut length, pale rings at the ends | ≤ 50 | 15 |
+| `stump` | 0.9 × 0.6 | jagged broken top | ≤ 40 | 25 |
+| `stump_cut` | 1 × 0.5 | flat saw-cut top, pale with rings (clear-cuts, the mill) | ≤ 30 | 25 |
+
+### 17.3 Rocks (`forest.glb`)
+
+Granite grey in two tones (lit tops lighter, so they read against the
+dark forest floor), pale lichen spots, olive moss on some tops. Faceted
+and irregular; no two sides alike so a turn makes a new rock. Hook:
+`world/forest.ts`, scattered and in clusters at the mountains' foot.
+Stand-in: a grey box.
+
+| Root | Size (m) | Family | Tris | On screen |
+|---|---|---|---|---|
+| `boulder_s` | 0.9 | `street`, drawn only | ≤ 24 | 40 |
+| `boulder_m` | 1.8 | `street`, solid | ≤ 40 | 25 |
+| `boulder_l` | 3.5 | `landmarks`, solid | ≤ 80 | 10 |
+| `rock_cluster` | 4 across, three boulders | `landmarks`, solid | ≤ 100 | 10 |
+| `rock_slab` | 6 × 4 × 0.8, a flat outcrop | `landmarks`, drawn only | ≤ 60 | 6 |
+
+### 17.4 The mountains' foot (`forest.glb`, `landmarks`)
+
+The mountain ring itself is drawn in code (a height-field skirt, shaded
+rock, scree, painted forest and snow by height and slope;
+[NORTHRIDGE.md](NORTHRIDGE.md) *The mountain ring*), with a solid wall
+along its foot. These dress the foot where the player comes close, so the
+edge reads as crags rather than a smooth slope. Hook: `world/mountains.ts`
+(new), every ~18 m along each mountain ground's edge, facing in. Stand-in:
+none needed (the skirt alone).
+
+| Root | Size W × D × H (m) | Look | Tris | On screen |
+|---|---|---|---|---|
+| `cliff_face` | 20 × 6 × 7 | a rock wall section along X, its face to +Z (the valley), a mossy ledge and broken top; ragged ends so neighbours overlap 2 m; back and bottom open | ≤ 300 | 8 |
+| `cliff_face_b` | 20 × 6 × 5 | the same, lower and more broken | ≤ 300 | 4 |
+| `talus` | 10 × 8 × 1.5 | a fan of boulders spilling from a cliff's foot | ≤ 160 | 6 |
+| `crag` | 6 × 6 × 12 | a rock spire, for spurs and the pass | ≤ 160 | 2 |
+
+Keep them low: within 40 m of the foot nothing in the ring stands over
+~12 m, or it fills the screen from the camera on foot.
+
+### 17.5 Town, mill and farm pieces (`forest.glb`, `landmarks`)
+
+The cabins, houses, the general store, diner, lodge, bar, police station,
+clinic, ranger station and school are the code's lots (the code side adds
+log siding, stone chimneys, porches, false fronts and steep tin roofs).
+Models only for shapes a box lot can't make. Hook: placed from the map
+file's props (a hand-laid list in the generator). Stand-in: a box in the
+model's main colour, or nothing.
+
+| Root | Size W × D × H (m) | Look | Tris | On screen |
+|---|---|---|---|---|
+| `gas_canopy` | 14 × 8 × 5 | flat canopy on four posts, white top with a coloured fascia (`stripe_gas`), underside `lamp_glow`; pumps not included | ≤ 160 | 1 |
+| `gas_pump` | 0.8 × 0.5 × 1.8 | pump with a `screen`, a hose loop | ≤ 40 | 4 |
+| `church_steeple` | 4 × 4 × 14 | white board tower, louvred belfry, a spire; stands against a church lot's front | ≤ 160 | 1 |
+| `water_tower` | 7 × 7 × 16 | tank on four braced legs, conical roof, NORTHRIDGE in strokes on the tank's front | ≤ 240 | 1 |
+| `welcome_sign` | 6 × 1 × 3 | routed board WELCOME TO NORTHRIDGE on two stone piers, leant back 40° (as `yard_sign`) | ≤ 200 | 1 |
+| `sawmill` | 30 × 14 × 8 | open-sided shed, rusty tin roof (`booth_roof`, so the code cuts it while you're inside), a saw line and conveyor out the −X end | ≤ 400 | 1 |
+| `wigwam_burner` | 9 × 9 × 14 | rusted steel cone, mesh dome cap, a `fire_glow` grille band near the foot | ≤ 160 | 1 |
+| `log_deck` | 12 × 6 × 3 | logs stacked along X, ends as pale discs | ≤ 160 | 6 |
+| `lumber_stack` | 6 × 2.4 × 2 | sawn planks in layers with stickers, pale yellow | ≤ 40 | 10 |
+| `barn` | 12 × 18 × 9 | red gambrel barn, white trim, X-braced doors at +Z, a hay-loft door, dark tin roof | ≤ 300 | 2 |
+| `silo` | 4 × 4 × 13 | galvanised, a domed cap, a ladder cage | ≤ 120 | 2 |
+| `hay_bale` | 1.6 × 1.6 × 1.4 | round bale, pale gold, lying along X (`street`) | ≤ 40 | 10 |
+
+### 17.6 The junkyard (`forest.glb`)
+
+The tow trucks' yard (the content's `yard` place) on the mill side: a
+fenced gravel lot of stacked and rusting cars and a crusher. Hook: placed
+round the yard place from the map file. Stand-ins: wrecked `sedan`s parked
+and charred, `tyres` and `old_fridge` from props.glb.
+
+| Root | Size W × D × H (m) | Family | Look | Tris | On screen |
+|---|---|---|---|---|---|
+| `car_stack` | 2 × 4.5 × 2.6 | `landmarks` | three flattened cars stacked, each a slab in a different faded colour with dark window bands and rust | ≤ 120 | 20 |
+| `car_wreck` | 1.9 × 4.5 × 1.3 | `landmarks` | a rusted shell on its rims, doors and bonnet missing; body `paint` (the instance's faded colour) | ≤ 150 | 10 |
+| `car_crusher` | 8 × 3 × 3.5 | `landmarks` | yellow press with its lid raised, a control cab, hydraulic rams | ≤ 200 | 1 |
+| `scrap_pile` | 6 × 5 × 2.5 | `landmarks` | heap of rusty panels, wheels and pipe | ≤ 120 | 3 |
+| `chainlink_fence` | 4 × 0.1 × 2.2 | `street` | a section along X: posts, top rail, the mesh as a mid-grey panel, two strands of barbed wire | ≤ 30 | 20 |
+| `yard_gate` | 8 × 0.3 × 2.6 | `street` | double gate with a board reading SALVAGE in strokes | ≤ 120 | 1 |
+
+### 17.7 Kerbside (`forest.glb`, `street` family)
+
+Along the gravel and dirt roads, the highway and the yards. Hook: placed at
+load along the roads (the clutter's way, `world/islandClutter.ts`), or from
+the map file. Front faces the road (+Z) unless said. Knockables are
+marked K. Stand-ins: `mailbox_post` for the mailboxes, `bollard` for the
+posts, `work_barrier` for the rails, nothing for the rest.
+
+| Root | Size W × D × H (m) | Look | Tris | On screen |
+|---|---|---|---|---|
+| `delineator` | 0.1 × 0.1 × 1.2 | white post, an amber reflector (`hazard`) | ≤ 12 | 30 |
+| `split_rail_fence` | 3 × 0.3 × 1.2 | weathered grey rails between posts, along X (K) | ≤ 30 | 40 |
+| `guard_rail` | 4 × 0.3 × 0.8 | galvanised W-beam on posts, along X (solid) | ≤ 40 | 30 |
+| `mailbox_rural` | 0.3 × 0.6 × 1.2 | round-topped box on a wooden post, red flag up; box `paint` (K) | ≤ 40 | 10 |
+| `mailbox_row` | 1.8 × 0.6 × 1.2 | four of them on a plank, where a dirt road meets the highway (K) | ≤ 100 | 3 |
+| `deer_sign` | 0.9 × 0.1 × 2.4 | yellow diamond, a leaping deer in black strokes, leant back 55° (as `stop_sign`) (K) | ≤ 40 | 3 |
+| `wood_sign` | 2 × 0.2 × 1.8 | routed board on two posts (trailheads, the campground); board leant back 40° | ≤ 40 | 6 |
+| `log_pile` | 2.4 × 0.8 × 1.2 | firewood stack, ends as pale discs | ≤ 50 | 15 |
+| `bear_bin` | 1.2 × 0.8 × 1.2 | brown steel bear-proof bin (K) | ≤ 40 | 6 |
+| `picnic_table` | 1.8 × 1.6 × 0.8 | weathered boards (K) | ≤ 40 | 6 |
+| `tent` | 2.2 × 2.4 × 1.4 | dome tent, fly in `paint` | ≤ 40 | 6 |
+| `campfire` | 1.4 across | ring of stones, crossed logs, `fire_glow` embers | ≤ 40 | 4 |
+| `outhouse` | 1.2 × 1.2 × 2.4 | board shack, a crescent moon cut in the door (solid) | ≤ 40 | 2 |
+| `chainsaw_bear` | 0.8 × 0.8 × 1.6 | a carved wooden bear standing on a stump (K) | ≤ 80 | 4 |
+
+### 17.8 Wildlife (`forest.glb`, `things` family; `crow.glb`)
+
+**Contract: the dog's (§8 item 8), not §1's.** Rigid, no rig: a standing
+root `<a>` and a mid-stride root `<a>_stride` (diagonal leg pairs swung
+~30° apart; the game swaps them every half stride), optional extra poses
+as named. Life size; origin on the ground between the feet; nose toward
++Z; coat in `paint` (the game tints it per animal), nose, eyes and hooves
+a fixed dark colour, and two small `eye_glow` faces at the eyes (they
+shine when headlights catch them at night). The silhouette must read from
+20–50 m up: antlers, ears, rumps and tails. The game tilts them (grazing,
+a startled look) and lays them on their side when a car knocks them over,
+so no lying pose. Hook: `systems/wildlife.ts` (new, pure) and
+`render/wildlifeLook.ts`, through `things` (no draw added). Stand-ins: the
+dog's stand-in from `critterModels.ts`, scaled and tinted (a deer is a dog
+at ×2.2 in tan).
+
+| Roots | Size L × H (m) | Look | Tris each | On screen |
+|---|---|---|---|---|
+| `deer`, `deer_stride`, `deer_graze` (head down) | 1.7 × 1.6 to the ears | doe: tan coat, white rump and tail, big ears | ≤ 150 | 8 |
+| `buck`, `buck_stride`, `buck_graze` | as the doe | the doe with a branched rack | ≤ 170 | 3 |
+| `elk`, `elk_stride`, `elk_graze` | 2.4 × 2.6 with antlers | dark brown neck and mane, pale body and rump, a wide rack | ≤ 180 | 5 |
+| `moose`, `moose_stride` | 3 × 2.6 | very dark brown, long legs, palmate antlers, a bell under the chin | ≤ 200 | 1 |
+| `bear`, `bear_stride`, `bear_up` (up on its hind legs, 2 m) | 1.8 × 1 | black bear, tan muzzle, small round ears | ≤ 180 | 1 |
+| `raccoon`, `raccoon_stride` | 0.8 × 0.35 | grey, black mask, ringed tail held up | ≤ 80 | 2 |
+| `rabbit`, `rabbit_hop` (stretched out mid-hop) | 0.4 × 0.3 | brown-grey, white tail, long ears | ≤ 50 | 6 |
+| `owl` (perched, origin at its feet), `owl_fly` (wings spread 1.1 m) | 0.5 tall | brown barred, a big round head, yellow `eye_glow` eyes | ≤ 60 | 1 |
+
+**`crow.glb`**: the pigeon's contract (§8 item 7): a rigid body under the
+armature `crow`, bones `wing.L` / `wing.R` with one wing each, folded at
+rest, a `Flap` 0.25 s loop; 0.5 m, glossy blue-black, a heavy beak; ≤ 50
+tris. Flocks of 3–8 (the town, the junkyard, the mill); a raven is the
+same model drawn bigger. Stand-in: the pigeon tinted near black. No hawk
+model: the code soars the gull's mesh in brown.
+
+### 17.9 Vehicles (`vehicles.glb`, the car contract of §5 and §9)
+
+Root name = archetype key, the usual material names (`paint`, `glass`,
+`headlight`, `taillight`, `tyre`, `trim`, `chrome`, `amber`), front wheels
+`<arch>_wheel_FL` / `_FR`, extra axles `_RL2` / `_RR2`, `decals` = 1 on
+the cars and trucks. Each needs a `VehicleArchetype` and handling on the
+code side.
+
+| Root | Length (m) | Look | Tris | Stand-in |
+|---|---|---|---|---|
+| `logging_truck` | 14 | cab and log bunks as one rigid body (the game sees it as a row of circles, like the bus), chrome stacks, an `amber` beacon; the logs a child node `logging_truck_load` the code can hide when the load is dropped; three rear axles (`_RL2`, `_RL3`) | ≤ 1,200 | `garbage_truck` |
+| `atv` | 2 | quad bike: the bike contract (§9) on four wheels (`atv_wheel_FL/FR/RL/RR`), an `atv_seat` empty at the rider's hips, racks front and back | ≤ 500 | `scooter` |
+| `wagon` | 5 | station wagon, wood-panel sides (fixed `wood`), roof rack | ≤ 900 | `sedan` |
+| `rv` | 8.5 | motorhome, cream with `stripe_*` bands, an overcab bunk | ≤ 1,000 | `van` |
+
+### 17.10 Extras (only if the owner picks the idea; NORTHRIDGE.md *Ideas*)
+
+`lookout_tower` (fire lookout: braced timber legs, stairs, a 4 × 4 m cab at
+12 m with `window_glow` all round and a catwalk; ≤ 300), `tunnel_portal`
+(concrete portal 16 × 9 m with a dark mouth, set into the cliff; ≤ 200),
+`drive_in_screen` (20 × 2 × 12 m on a frame, its face `screen`; ≤ 120),
+`chairlift_tower` (a 10 m pylon with a cross-arm, for a ski lift up the
+mountains; ≤ 80).
+
