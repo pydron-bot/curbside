@@ -25,7 +25,6 @@ import { SHOP_WORDS, SHOP_WORD_MAX, awningSign } from './shopSigns';
 import { pixelInkGlsl, pixelWordsGlsl } from '../render/pixelFont';
 import { AWNING_DEPTH, AWNING_HEIGHT, planBuildings, NEON_ANIM, type BuildingPlan, type NeonAnim, type RoofNeon, type RoofProp, type Side } from './buildingPlans';
 import { DISTRICTS, DISTRICT_STYLES, ROOF_TYPES, type District, type RoofType } from './districts';
-import { LAMP_HEIGHT } from './streetLamps';
 import { planSearchlights } from './searchlights';
 
 /** Blocks per render chunk along each axis (4 → 256 m chunks, 16 chunks). */
@@ -77,9 +76,6 @@ const PROP_COLOURS: Readonly<Record<RoofProp['kind'], readonly string[]>> = {
   housing: [],
 };
 const HOUSING_GREY = new Color('#8e8c88');
-/** A lamp's halo: its size across and its height (setLampHalo finds it by where it hangs). */
-const LAMP_HALO_SIZE = 2.8;
-const LAMP_HALO_Y = LAMP_HEIGHT - 0.12;
 
 /**
  * What a chunk is made of: one instanced mesh each. `standins`, `cylinders`
@@ -105,8 +101,6 @@ export interface CityMesh {
    * switching back reuses the original.
    */
   setBreaches(on: boolean): void;
-  /** Switch a street lamp's night halo (its head at x, z) off or back on: a car knocked its post down (render/poleFx.ts). */
-  setLampHalo(x: number, z: number, on: boolean): void;
 }
 
 /**
@@ -115,7 +109,7 @@ export interface CityMesh {
  * - buildings: one box per building, dressed entirely in the building shader
  *   (windows aligned to the corners, floor ledges, shopfronts, roofs);
  * - boxes: chimneys, solar panels, awnings and neon tubes;
- * - glows (night only): lamp halos and neon light spilling on the sidewalk;
+ * - glows (night only): neon light spilling on the sidewalk;
  * - stand-ins until props.glb is in: street-lamp posts and rooftop AC units,
  *   stair housings, dishes and antennas (boxes), vents, water tanks and tree
  *   trunks (cylinders), tree canopies.
@@ -175,24 +169,6 @@ export function createCityMesh(city: City, plans: readonly BuildingPlan[] = plan
         m.dispose();
       }
       standIns.clear();
-    },
-    setLampHalo(x: number, z: number, on: boolean) {
-      // Rare (a knock, a restore): find the halo by where it hangs and squash it flat to nothing, or back.
-      for (const mesh of glowMeshes) {
-        const sphere = mesh.boundingSphere;
-        if (sphere && (sphere.center.x - x) ** 2 + (sphere.center.z - z) ** 2 > (sphere.radius + 2) ** 2) continue;
-        const e = mesh.instanceMatrix.array;
-        for (let i = 0; i < mesh.count; i++) {
-          const o = i * 16;
-          if (Math.abs(e[o + 12] - x) > 0.05 || Math.abs(e[o + 14] - z) > 0.05 || Math.abs(e[o + 13] - LAMP_HALO_Y) > 0.05) continue;
-          e[o] = on ? LAMP_HALO_SIZE : 0;
-          e[o + 5] = on ? 1 : 0;
-          e[o + 10] = on ? LAMP_HALO_SIZE : 0;
-          mesh.instanceMatrix.addUpdateRange(o, 16);
-          mesh.instanceMatrix.needsUpdate = true;
-          return;
-        }
-      }
     },
     setBreaches(on: boolean) {
       if (on === (buildingMat.defines?.CURBSIDE_BREACH !== undefined)) return;

@@ -317,7 +317,7 @@ look.addGlowSource((_g, view) => knockFx.update(view));
 /** Lamp posts and signal poles: solid, but a car at speed knocks them down, lights out (they're back a minute later). */
 const poles = new Poles(dressing.poles, collision);
 expose('poles', poles);
-const poleFx = new PoleFx(look.props, effects, look);
+const poleFx = new PoleFx(look.props, effects);
 look.addGlowSource((_g, view) => poleFx.update(view));
 // Blown-up cars shed debris.glb's parts once it's in.
 look.props.onLoaded(() => (effects.debris.parts = look.props.debris));

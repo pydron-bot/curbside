@@ -34,8 +34,8 @@ interface Fallen {
  * with a puff of dust (a lamp's head popping in sparks) and lies there,
  * dark (PHASE_DARK: no lamp glow, no lit lenses), until the pole stands
  * back up. A lamp's light goes out with it: its head is put out in the
- * shaders' street light (setLampsOut, a uniform) and, in the city, its halo
- * squashed (Look.setLampHalo); a traffic light's lens glows go. The copies
+ * shaders' street light (setLampsOut, a uniform); a traffic light's lens
+ * glows go. The copies
  * are dynamic instances in their own family (no extra draw call).
  */
 export class PoleFx {
@@ -59,7 +59,6 @@ export class PoleFx {
   constructor(
     private readonly props: WorldProps,
     private readonly effects: Effects,
-    private readonly halo: { setLampHalo(x: number, z: number, on: boolean): void },
   ) {}
 
   /** `item` was knocked down, falling toward (dx, dz) (a unit vector). */
@@ -77,7 +76,6 @@ export class PoleFx {
     this.effects.sparks(item.x, 0.5, item.z, 10, 3, 9, dx, dz);
     this.effects.dustRing(item.x, item.z, 6, 0.4, 2);
     if (lamp) {
-      this.halo.setLampHalo(hx, hz, false);
       this.lamps++;
       this.lightsOut(item.x, item.z);
     } else if (item.kind === 'traffic_light') this.props.setSignalDown(item.id, true);
@@ -125,7 +123,6 @@ export class PoleFx {
 
   private relight(f: Fallen): void {
     if (f.lamp) {
-      this.halo.setLampHalo(f.hx, f.hz, true);
       this.lamps--;
       this.lightsOut(f.item.x, f.item.z);
     } else if (f.item.kind === 'traffic_light') this.props.setSignalDown(f.item.id, false);
