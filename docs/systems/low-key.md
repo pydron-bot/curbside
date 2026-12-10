@@ -217,7 +217,10 @@ grid's reach: [../LOW_KEY.md](../LOW_KEY.md).
   2.2 m/s on full lock, swinging toward the middle, forward until the
   nose nears the edge or barrier, back until the tail does, till it
   faces back down the road; then the lane the other way). Honks when the
-  player holds it up. Graph drivers run every step (no `holdAi` between
+  player holds it up; ordinary traffic drives by its driver's trait
+  (pace, following, ambers, a late start, impatient honks, a wander, a
+  speeder's pass: [city-drivers.md](city-drivers.md) *Driver traits*).
+  Graph drivers run every step (no `holdAi` between
   LOD ticks). **Lights**: a signal junction's arms in two groups by axis,
   11 s green, 3 s amber, 1.5 s all-red, an offset per junction; stepped in
   `simulate` with the city's; a `traffic_signal_island` head over each

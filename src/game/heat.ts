@@ -321,7 +321,7 @@ export class Heat {
       rerouteAi(ai, v.sim, rand);
     }
     // Ordinary traffic: driven the way its driver is (systems/driverTraits.ts).
-    const c = driveAi(ai, v.sim, obstacles, rand, dt);
+    const c = driveAi(ai, v.sim, obstacles, rand, dt, true);
     if (ai.honk > 0) {
       this.deps.bus.emit({ type: 'horn', x: v.sim.x, z: v.sim.z, duration: ai.honk });
       ai.honk = 0;

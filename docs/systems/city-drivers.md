@@ -7,37 +7,64 @@ scene); the other traffic scenes are in [city-incidents.md](city-incidents.md).
 
 ## Driver traits
 
-`systems/driverTraits.ts` (pure; `tests/driverTraits.test.ts`). Rolled
-once per driver when the population places a car (`rollTrait`, about
-55 / 12 / 12 / 10 / 11 %), kept when a scene hands the car back
-(`CityLife.release`). `AiDriver.trait` drives `driveAi` only when its
-caller passes `traits = true` (heat's ordinary traffic path) and the
-driver is calm and not urgent: police, pursuits, scene cars, panic and
-rage drive as before. Labels (playtest labels, `debugLabels.ts`
-`TRAIT_LABELS`) show on ordinary traffic.
+`systems/driverTraits.ts` (pure; `tests/driverTraits.test.ts`, on the
+City's lanes). Rolled once per driver when the population places a car
+(`rollTrait`, about 55 / 12 / 12 / 10 / 11 %), on every map, kept when
+a scene hands the car back (`CityLife.release`). The lane driver
+(`systems/laneDriver.ts` `driveLanes`) reads `AiDriver.trait` only when
+its caller passes `traits = true` (`driveAi(…, true)`: heat's ordinary
+traffic path) and the driver is calm and not urgent: police, pursuits,
+scene cars, panic and rage drive as a normal driver. Labels (playtest
+labels, `debugLabels.ts` `TRAIT_LABELS`) show on ordinary traffic.
 
-| Trait | Label | Cruise / turn | Gap | Runs the amber | Brakes | Off the line | Honks (you / dawdler / slow car) |
+| Trait | Label | Cruise / corners | Following | Runs the amber | Brakes for a light | Off the line | Honks (you / dawdler / slow car) |
 |---|---|---|---|---|---|---|---|
-| normal | (none) | ×1 / ×1 | ×1 | over 7 m from the line | ×1 | at once | 1.5 / 2.5 / 12 s |
-| speeder | SPEEDER | ×1.25 / ×1.15 | ×0.6 | over 4.5 m | ×1.3 | at once | 1 / 1.2 / 4 s |
-| cautious | SUNDAY DRIVER | ×0.7 / ×0.75 | ×1.5 | over 10 m | ×0.7 | 1.5–2.5 s late | 4 s / never / never |
-| hothead | HOTHEAD | ×1.1 / ×1.05 | ×0.55 | over 6 m | ×1.2 | at once | 0.5 / 0.7 / 2 s |
-| distracted | ON PHONE (driving) | ×0.95 / ×0.9 | ×1 | over 7 m | ×1 | 1–3 s late | 2.5 s / never / never |
+| normal | (none) | ×1 / ×1 | ×1 | judged at 7 m/s² | ×1 | its own beat | 1.5 / 2.5 / 12 s |
+| speeder | SPEEDER | ×1.25 / ×1.15 | ×0.6 | 4.5 m/s² | ×1.3 | its own beat | 1 / 1.2 / 4 s |
+| cautious | SUNDAY DRIVER | ×0.7 / ×0.75 | ×1.5 | 10 m/s² | ×0.7 | 1.5–2.5 s late | 4 s / never / never |
+| hothead | HOTHEAD | ×1.1 / ×1.05 | ×0.55 | 6 m/s² | ×1.2 | its own beat | 0.5 / 0.7 / 2 s |
+| distracted | ON PHONE (driving) | ×0.95 / ×0.9 | ×1 | 7 m/s² | ×1 | 1–3 s late | 2.5 s / never / never |
 
-- **Running the amber:** a driver who decides to go keeps going if it
-  turns red (`runLight`, cleared on green and once into the junction).
-- **Off the line:** a stopped car free to go waits its `react` beat
-  first (holds under `holdAi`, the sim's level of detail).
-- **Overtaking (speeders):** in a queue mid-block (over 35 m to the
-  junction, light green or none) behind a car under 60% of its speed,
-  when the oncoming lane is clear for 60 m (`oncomingClearOf`).
-- **Honking:** at the player in its way; at a car sat still at the front
-  of a queue near the junction (the dawdler, at a green); at a car
-  ahead holding it under 75% of its speed.
-- **Drifting (on the phone):** weaves up to 0.45 m in its lane, and is
-  the rammer an accident prefers (`accidents.ts`: it doesn't brake;
-  label `ACCIDENT (on phone)`). A cool screen glow flickers at its
-  windscreen (`render/driversLook.ts`, up to 8 in view).
+- **Pace:** cruise × the trait; corners (`TURN_SPEED`) and the bend
+  ahead (its grip speed) × the corner figure.
+- **Following:** the braking kept in hand for the car ahead is
+  `FOLLOW_DECEL / gap` (5 m/s² for most), so behind a car at 9 m/s a
+  hothead or a speeder sits about 11.5 m back (middle to middle), most
+  14 m; all stop 2.6 m behind. A queue moving off a green measured on
+  the City: 0.35 / 1.25 / 1.7 / 2.6 s, with a Sunday driver second
+  0.35 / 2.8 / 3.2 / 4.1 s.
+- **Running the amber:** it stops on an amber only if it could from its
+  speed at the trait's braking (`v² ≤ 2·amber·d`); one that goes keeps
+  going if it turns red (`runLight`, cleared on green, a missing light
+  and once into the junction; the 1.5 s all-red covers it).
+- **Brakes for a light:** the 3.5 m/s² it plans a stop at the line with,
+  × the figure (a Sunday driver starts braking earlier).
+- **Off the line:** after a stop a Sunday driver or someone on the phone
+  waits `reactDelay` (drawn from its rand as it's free to go: `halted`,
+  `react`); everyone else has the lane driver's own beat (`goBeat`,
+  0.25–1.15 s after standing 1.5 s, from its cruise speed: no draw). A
+  queue pulls away from a green in a ripple, with a gap behind a Sunday
+  driver.
+- **Overtaking (speeders):** on a one-lane two-way road, within 18 m of
+  a car going its way under 60% of the speeder's pace, not in a queue at
+  a light or near the junction, it pulls out at its own pace (no 6 m/s
+  crawl, `passFast`) when the oncoming lane is clear 60 m and the road
+  has room to get 3 m past (at the speed difference) and 8 m more before
+  the junction (35 m at least: on the City's 44 m blocks, a quick pass
+  past something slow early in a block). Then back in as any pass.
+- **Honking** (`ai.honk`, sounded as a `horn` event by whoever drives
+  the car): at the player in its way; at a car sat still near the
+  junction (22 m) at a green or no light (the dawdler); at a car ahead,
+  going its way, holding it under 75% of its pace. Not in a queue at a
+  light (70 m), giving way, passing, nor (the dawdler) in the junction.
+  Every driver also honks once at the end of an air-horn startle (honk
+  back), and a panicking one honks as it goes (0.2–0.45 s, every
+  0.8–1.8 s).
+- **Drifting (on the phone):** weaves up to 0.45 m either side of the
+  lane line (`wander`, 0.7 rad/s; not in a junction, passing or pulled
+  over), and is the rammer an accident prefers (`accidents.ts`: it
+  doesn't brake; label `ACCIDENT (on phone)`). A cool screen glow
+  flickers at its windscreen (`render/driversLook.ts`, up to 8 in view).
 - **Hit:** `reactToHit` odds of panic / rage by trait: normal 55 / 25 %,
   speeder 45 / 40 %, cautious 55 / 5 %, hothead 20 / 70 %, distracted
   50 / 10 %.
@@ -110,7 +137,7 @@ Both scenes are in the TEST menu (`ROAD RAGE`, `BREAKDOWN`: `force()`).
 ```ts
 // systems/driverTraits.ts
 rollTrait(r) · TRAITS[trait] · reactDelay(trait, r) · rageWeight(trait) · TRAIT_SHARES
-driveAi(ai, car, obstacles, rand, dt, signals?, traits = false) · oncomingClearOf(car, obstacles, range)
+driveAi(ai, car, obstacles, rand, dt, traits = false) · driveLanes(g, signals, ai, car, obstacles, rand, dt, traits = false)
 // systems/roadRage.ts · systems/breakdowns.ts
 rageOutcome(trait, r) · rageScore(trait, inView, r) · tailWant(gap, ahead) · chaseOver(age, limit, gap)
 breakdownStyle(r) · steamRate(age) · driverBeat(t, kicks)
@@ -123,6 +150,8 @@ new LaneBlock(life, passShare?) · effects.emitSteam(x, z, r, g, b, y?)
 
 **Budget.** No new mesh, program or draw call: the cars and drivers are
 the usual batches, hazards and phone glows go in the shared glow batch,
-steam in Effects' soft pool. Traits add no allocation to `driveAi`.
+steam in Effects' soft pool. Traits add no allocation to the lane
+driver: a table lookup and a few comparisons per driver per step (a
+`Math.sin` for someone on the phone, a `Math.cos` behind a car).
 Measured headless (desktop, SwiftShader): 70–71 calls before, 73–79 at
 most while a row or a breakdown ran, 70 after.
