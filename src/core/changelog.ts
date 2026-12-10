@@ -15,6 +15,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.74.0',
+    date: '2026-12-10',
+    title: 'Up the Valley',
+    notes: [
+      'New places in Northridge: a ski lodge with a chairlift up the slope, a covered bridge over a creek, a scenic overlook, a fire lookout tower over the campground, a drive-in that shows films from sunset, a quarry with ramps, an old mine (look inside) and a closed tunnel through the ridge.',
+      'New vehicles in the valley: logging trucks, station wagons, RVs, quad bikes, a snowplough that comes out when it snows, and snowmobiles at the lodge, quick on snow and slow off it.',
+      'Hunters in orange in the woods in season (distant shots scatter the animals), water-bombers among the planes overhead, morning fog in the valley, and more kinds of tree in the forest.',
+      'Something big has been seen at the forest edge at dusk. Get close enough for a SIGHTING.',
+      'Trees near you no longer shrink and grow as you move: the leaves over you fade out instead, and every tree keeps its size as the camera zooms.',
+    ],
+  },
+  {
     version: '0.73.0',
     date: '2026-12-10',
     title: 'Wild Country',

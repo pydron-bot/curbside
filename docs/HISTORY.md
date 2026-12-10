@@ -1088,3 +1088,19 @@ most this.
   up faces, crowns, roofs, the mountains' snow line down to ~6 m), grip
   0.82–0.66 for every car. Paving snow sits behind `COUNTRY_ROADS` (the
   0.70.1 Direct3D lesson). Northridge 35 calls at spawn, heap 60 MB.
+- **0.74.0, Northridge picks** (2026-12-10; BLENDER_TODO §17 priorities
+  9–10, [northridge.md](systems/northridge.md) *The owner's picks*): the
+  other trees (cedar, fir_tall, snag, aspen, pine and spruce stands) in the
+  scatter; six country vehicles (logging truck, wagon, RV, snowplough, ATV,
+  snowmobile), built only on country maps and fetched on demand elsewhere
+  (City and Low Key calls unchanged, ~0.9 MB more heap); the picks placed
+  by `tools/maps/northridge.py` on their own random stream (tunnel, mine,
+  lookout, overlook, drive-in, lodge and lift, covered bridge over a gorge
+  with its own depth, quarry, carving sign) and alive (the drive-in's film,
+  Bigfoot on 35% of dusks for a SIGHTING, the plough in snow, hunters in
+  season 3 days in 5, water-bombers 40% of flyovers); valley fog at dawn
+  inside the Northridge-only shader code. Also the forest's canopy cut
+  dithers the crowns over the player instead of drawing them in (the owner
+  saw trees shrink and grow near them) and the height cap is against the
+  lowest camera on foot, not the live one. The owner confirmed the 0.70.1
+  Direct3D fix on their Windows computer and phone.
