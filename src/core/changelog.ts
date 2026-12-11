@@ -15,6 +15,16 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.74.1',
+    date: '2026-12-11',
+    title: 'Lighter on its Feet',
+    notes: [
+      'Ground and road shaders run much faster across all three maps (texture-backed noise and skipped off-road/idle shader work) with the same look.',
+      'Faster loading and lower memory: only the map and dialogue you are playing load on boot, rare story character models load when needed, and boot shadow baking uses a quarter of the temporary memory.',
+      'Lighter traffic and crowd simulation: cached road lookups for buses, deliveries, crowds and loose-ground checks, faster road-graph routing and zero-allocation nearest-road queries.',
+    ],
+  },
+  {
     version: '0.74.0',
     date: '2026-12-10',
     title: 'Up the Valley',
