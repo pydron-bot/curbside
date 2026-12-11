@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildIslandWorld } from '../src/world/islandWorld';
+import { lowKeyMap } from '../src/world/shippedMaps';
 import { buildWalks } from '../src/systems/sidewalks';
 import { offRoad } from '../src/game/scenes/gathering';
 import { crowdSpot } from '../src/world/streetSpots';
 import { SIDEWALK_W } from '../src/world/lowKey';
 
 describe("A ring of onlookers on Low Key's 3 m sidewalks", () => {
-  const { island } = buildIslandWorld();
+  const { island } = buildIslandWorld(lowKeyMap());
   const g = island.graph;
   const walks = buildWalks(g, SIDEWALK_W / 2);
 

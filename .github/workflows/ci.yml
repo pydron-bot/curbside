@@ -31,9 +31,27 @@ jobs:
       - run: npm test
       - run: python3 blender/check_assets.py public/assets
 
+  # Build once for all four smoke profiles (avoids 4× redundant tsc + vite + workbox builds).
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: CURBSIDE_BASE=/curbside/ npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-pages
+          path: dist
+          retention-days: 1
+
   # One job per profile, in parallel: the whole run in software rendering took
   # ~20 min one after another once wave 2's checks were in.
   smoke:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -47,8 +65,25 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-pages
+          path: dist
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
       # Playwright isn't a game dependency: fetched for this job only.
-      - run: npx -y -p playwright@1.63.0 sh -c 'playwright install --with-deps chromium && node tools/smoke.mjs --only ${{ matrix.profile }}'
+      - run: |
+          npx -y -p playwright@1.63.0 sh -c '
+            if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+              playwright install-deps chromium
+            else
+              playwright install --with-deps chromium
+            fi
+            node tools/smoke.mjs --no-build --only ${{ matrix.profile }}
+          '
       - if: always()
         uses: actions/upload-artifact@v4
         with:

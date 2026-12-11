@@ -32,7 +32,7 @@ function buildId(): string {
  * missing from this list still works; it just isn't lazy.
  */
 const LAZY_SRC =
-  /[\\/]src[\\/](ui[\\/](mapEditor|graphEditor|testMenu|teleportMap|lookPanel)|game[\\/](graphEditor|graphEditorPick|graphEditorChecks|editHistory)|core[\\/]changelog|render[\\/]rubblePhysics)\.(ts|css)$/;
+  /[\\/]src[\\/](ui[\\/](mapEditor|graphEditor|testMenu|teleportMap|lookPanel)|game[\\/](graphEditor|graphEditorPick|graphEditorChecks|editHistory|barkLines|cityBarkLines|talkLines|cityTalkLines|ridgeLines)|world[\\/](shippedMaps|maps[\\/][^\\/]+)|core[\\/]changelog|render[\\/]rubblePhysics)\.(ts|css|json)(\?raw)?$/;
 
 function rapierFilesMeta(): Plugin {
   return {

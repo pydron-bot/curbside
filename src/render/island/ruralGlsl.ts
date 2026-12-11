@@ -25,13 +25,15 @@ vec3 forestFloor(vec2 w, float px) {
   vec3 c = mix(litter, moss, smoothstep(0.35, 0.72, big));
   // Fern fronds: a bright speckle in the mossy patches, gone by a pixel's size.
   float fine = 1.0 - smoothstep(0.06, 0.25, px);
-  float fern = smoothstep(0.62, 0.8, ubNoise(w * 3.1 + 17.0)) * smoothstep(0.5, 0.7, big);
-  c = mix(c, rRgb(0.2, 0.36, 0.12), fern * 0.7 * fine);
-  // Needles: fine streaks.
-  c *= 0.85 + 0.3 * mix(0.5, ubNoise(w * vec2(7.0, 2.3) + 3.0), fine);
-  // Roots and fallen twigs: thin dark wiggles, here and there.
-  float root = abs(ubNoise(w * 0.7 + 9.0) - 0.5);
-  c = mix(c, rRgb(0.12, 0.09, 0.06), (1.0 - smoothstep(0.0, 0.02, root)) * smoothstep(0.6, 0.8, ubNoise(w * 0.23 + 2.0)) * 0.45 * fine);
+  if (fine > 0.001) {
+    float fern = smoothstep(0.62, 0.8, ubNoise(w * 3.1 + 17.0)) * smoothstep(0.5, 0.7, big);
+    c = mix(c, rRgb(0.2, 0.36, 0.12), fern * 0.7 * fine);
+    // Needles: fine streaks.
+    c *= 0.85 + 0.3 * mix(0.5, ubNoise(w * vec2(7.0, 2.3) + 3.0), fine);
+    // Roots and fallen twigs: thin dark wiggles, here and there.
+    float root = abs(ubNoise(w * 0.7 + 9.0) - 0.5);
+    c = mix(c, rRgb(0.12, 0.09, 0.06), (1.0 - smoothstep(0.0, 0.02, root)) * smoothstep(0.6, 0.8, ubNoise(w * 0.23 + 2.0)) * 0.45 * fine);
+  }
   return c;
 }
 
@@ -42,10 +44,12 @@ vec3 meadow(vec2 w, float px, vec3 g) {
   // A cooler, deeper green than the island's lawns; the flowers small and in drifts.
   g *= vec3(0.86, 0.92, 0.84);
   float fine = 1.0 - smoothstep(0.03, 0.12, px);
-  float lupine = smoothstep(0.86, 0.9, ubNoise(w * 9.1 + 2.0)) * smoothstep(0.6, 0.78, ubNoise(w * 0.2 + 1.0));
-  float brush = smoothstep(0.87, 0.91, ubNoise(w * 8.3 + 31.0)) * smoothstep(0.62, 0.8, ubNoise(w * 0.17 + 8.0));
-  g = mix(g, rRgb(0.44, 0.36, 0.66), lupine * fine * 0.75);
-  g = mix(g, rRgb(0.72, 0.3, 0.2), brush * fine * 0.75);
+  if (fine > 0.001) {
+    float lupine = smoothstep(0.86, 0.9, ubNoise(w * 9.1 + 2.0)) * smoothstep(0.6, 0.78, ubNoise(w * 0.2 + 1.0));
+    float brush = smoothstep(0.87, 0.91, ubNoise(w * 8.3 + 31.0)) * smoothstep(0.62, 0.8, ubNoise(w * 0.17 + 8.0));
+    g = mix(g, rRgb(0.44, 0.36, 0.66), lupine * fine * 0.75);
+    g = mix(g, rRgb(0.72, 0.3, 0.2), brush * fine * 0.75);
+  }
   return g;
 }
 
@@ -53,8 +57,10 @@ vec3 meadow(vec2 w, float px, vec3 g) {
 vec3 gravel(vec2 w, float px) {
   float fine = 1.0 - smoothstep(0.04, 0.18, px);
   vec3 c = mix(rRgb(0.47, 0.44, 0.39), rRgb(0.55, 0.51, 0.44), ubNoise(w * 0.5));
-  float stones = ubNoise(w * 9.0) * 0.6 + ubNoise(w * 21.0) * 0.4;
-  c *= mix(1.0, 0.75 + 0.5 * stones, fine);
+  if (fine > 0.001) {
+    float stones = ubNoise(w * 9.0) * 0.6 + ubNoise(w * 21.0) * 0.4;
+    c *= mix(1.0, 0.75 + 0.5 * stones, fine);
+  }
   c = mix(c, rRgb(0.3, 0.33, 0.24), smoothstep(0.62, 0.8, ubFbm(w * 0.12 + 5.0)) * 0.5);
   return c;
 }

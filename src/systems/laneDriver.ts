@@ -66,6 +66,14 @@ export interface LaneRoute {
   stopped: number;
   /** Passing a slow car on the move at its own pace (a speeder), not crawling round something stopped. */
   passFast: boolean;
+  /** Last aimAt(x, z, y) inputs cached on this route (graph is static, so identical targets skip nearest()). */
+  aimX?: number;
+  aimZ?: number;
+  aimY?: number;
+  /** Cached turn curve length for (turnFrom → turnTo) so routeAhead doesn't sample the Bézier twice a step. */
+  turnFrom?: number;
+  turnTo?: number;
+  turnCache?: number;
 }
 
 /** Steer for a point this far ahead along the route, m (more at speed). */
@@ -246,9 +254,20 @@ export function routeFrom(g: RoadGraph, x: number, z: number, heading: number, r
   r.about = 0;
   r.pass = r.passWant = 0;
   r.stopped = -1;
+  r.aimX = NaN;
   r.k = rand() < 0.5 ? 0 : 1;
   chooseNext(g, r, rand);
   return true;
+}
+
+/** Length of the turn curve from `from` into `to`, m (cached on the route). */
+function cachedTurnLength(g: RoadGraph, r: LaneRoute): number {
+  if (r.turnFrom === r.lane && r.turnTo === r.next && r.turnCache !== undefined) return r.turnCache;
+  const len = turnLength(g, r.lane, r.next);
+  r.turnFrom = r.lane;
+  r.turnTo = r.next;
+  r.turnCache = len;
+  return len;
 }
 
 /** Length of the turn curve from `from` into `to`, m. */
@@ -283,7 +302,7 @@ export function trackRoute(g: RoadGraph, r: LaneRoute, x: number, z: number, ran
       if (r.s >= end - 0.05 && !r.deadEnd) {
         r.turning = true;
         r.u = 0;
-        r.turnLen = turnLength(g, r.lane, r.next);
+        r.turnLen = cachedTurnLength(g, r);
         continue;
       }
       g.lanePose(r.lane, r.s, offsetOf(g, r.lane, r.k), P);
@@ -313,7 +332,7 @@ export function routeAhead(g: RoadGraph, r: LaneRoute, ahead: number, out: Pose,
     const end = g.laneEnd(r.lane);
     if (r.s + ahead <= end || r.deadEnd) return g.lanePose(r.lane, Math.min(end, r.s + ahead), offsetOf(g, r.lane, r.k, shift), out);
     const into = r.s + ahead - end;
-    const len = turnLength(g, r.lane, r.next);
+    const len = cachedTurnLength(g, r);
     if (into < len) return g.turnPose(r.lane, r.next, into / len, out);
     const s = Math.min(g.laneEnd(r.next), g.laneStart(r.next) + into - len);
     return g.lanePose(r.next, s, offsetOf(g, r.next, r.k, shift), out);
@@ -809,6 +828,7 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
     reroute(ai, car, rand) {
       const r = (ai.lanes ??= newRoute());
       r.goal = r.goalEdge = -1;
+      r.aimX = NaN;
       routeFrom(g, car.x, car.z, car.heading, rand, r, 40, car.floor);
       ai.stuck = 0;
       ai.reversing = 0;
@@ -819,6 +839,11 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
     aimAt(ai, x, z, y) {
       const r = ai.lanes;
       if (!r) return;
+      const y0 = y ?? 0;
+      if (r.aimX === x && r.aimZ === z && r.aimY === y0 && (r.goal >= 0 || r.goalEdge >= 0)) return;
+      r.aimX = x;
+      r.aimZ = z;
+      r.aimY = y0;
       // The road the point is on (at its level: the deck, or the road under it), so it turns into it rather than passing the junction nearest it.
       const hit = g.nearest(x, z, AIM_REACH, HIT, y);
       if (hit && hit.node < 0) {
@@ -839,6 +864,7 @@ export function laneHooks(g: RoadGraph, signals: GraphSignals | null): LaneHooks
       const r = ai.lanes;
       if (!r || r.turning) return -1;
       r.goal = r.goalEdge = -1;
+      r.aimX = NaN;
       r.next = g.stepAway(r.lane, g.nearestNode(x, z), rand);
       r.deadEnd = laneEdge(r.next) === laneEdge(r.lane);
       return r.next;

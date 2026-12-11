@@ -189,9 +189,9 @@ export class Look {
     this.props = new WorldProps(streetProps, plans, files, islandWorld.forest);
     scene.add(...this.props.objects);
     // The models replace the city's box stand-ins for lamps, rooftop kit and trees.
+    // PropBatch swaps only its vertex texture (same compiled shaders), so no full-scene recompile is needed.
     this.props.onLoaded(() => {
       this.city?.hideStandIns();
-      this.warmedUp = false;
     });
     this.addGlowSource((g, view) => this.props.drawGlows(g, view));
     // Searchlights sweeping from downtown's tallest roofs at night (world/searchlights.ts).

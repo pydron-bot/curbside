@@ -669,7 +669,6 @@ vec3 cityStreet(vec2 w, float u, float v, float hw, float lanes, float oneWay, f
   float incoming = oneWay > 0.5 ? 1.0 : step(a * b, 0.0);
   vec3 c = asphalt(w, a, b, 1.0, incoming, laneB, px, seg);
 
-  float wear = 0.72 + 0.28 * ubNoise(w * 2.3 + 5.0);
   vec3 white = srgb(0.86, 0.85, 0.80);
   vec3 yellow = srgb(0.88, 0.66, 0.16);
   float edgeIn = hw - 0.4;
@@ -704,15 +703,19 @@ vec3 cityStreet(vec2 w, float u, float v, float hw, float lanes, float oneWay, f
     if (kind < 5) legend = gArrow(lu, 18.8 - aa, kind, px);
     if (word >= 0) legend = max(legend, gWord(lu, 25.6 - aa, word, px));
   }
-  float whiteCover = max(max(max(stop, zebra), legend * 0.9), dashes) * wear;
-  float yellowCover = centre * wear;
-  vec4 paint = vec4(whiteCover >= yellowCover ? white : yellow, max(whiteCover, yellowCover));
-  // About one crossing in four is painted in its part of town's style, faded; the rest stay white.
-  if (inBox > 0.0 && stop < 0.5 && yellowCover < 0.5 && ubHash(vec2(seg, sign(a) * 3.0 + 17.0)) < 0.26) {
-    float district = urbanDistrict(w);
-    if (district >= 0.0) paint = gStyledCrossing(district, floor((b + edgeIn) / 1.2), zebra, inBox, white, wear);
+  float rawWhite = max(max(max(stop, zebra), legend * 0.9), dashes);
+  if (rawWhite > 0.001 || centre > 0.001 || inBox > 0.0) {
+    float wear = 0.72 + 0.28 * ubNoise(w * 2.3 + 5.0);
+    float whiteCover = rawWhite * wear;
+    float yellowCover = centre * wear;
+    vec4 paint = vec4(whiteCover >= yellowCover ? white : yellow, max(whiteCover, yellowCover));
+    // About one crossing in four is painted in its part of town's style, faded; the rest stay white.
+    if (inBox > 0.0 && stop < 0.5 && yellowCover < 0.5 && ubHash(vec2(seg, sign(a) * 3.0 + 17.0)) < 0.26) {
+      float district = urbanDistrict(w);
+      if (district >= 0.0) paint = gStyledCrossing(district, floor((b + edgeIn) / 1.2), zebra, inBox, white, wear);
+    }
+    c = mix(c, paint.rgb, paint.a);
   }
-  c = mix(c, paint.rgb, paint.a);
   // Gutter: a darker, grimier strip along the kerb.
   float kerb = hw - abs(u);
   c *= 0.72 + 0.28 * smoothstep(0.0, 0.45, kerb);
@@ -753,48 +756,69 @@ vec3 asphaltAt(vec2 w) {
 vec3 countryRoad(vec2 w, float u, float v, float hw, float style, float wpx, float aa, float av) {
   float au = abs(u);
   float edgeWob = (ubNoise(w * 0.8) - 0.5) * 0.9 + (ubNoise(w * 3.1) - 0.5) * 0.3;
-  vec3 verge = islandGrass(w, -100.0) * vec3(0.95, 1.0, 0.8);
+  vec3 c;
+  float crownMix = 0.0;
+  float vergeMix = 0.0;
   if (style < 1.5) {
-    vec3 c = asphaltAt(w);
+    c = asphaltAt(w);
     float shoulder = smoothstep(-0.05, 0.05, au - (hw - 1.1) + edgeWob * 0.25);
-    vec3 grav = srgbP(0.5, 0.47, 0.42) * (0.8 + 0.35 * ubNoise(w * 7.0));
-    c = mix(c, grav, shoulder);
+    if (shoulder > 0.001) {
+      vec3 grav = srgbP(0.5, 0.47, 0.42) * (0.8 + 0.35 * ubNoise(w * 7.0));
+      c = mix(c, grav, shoulder);
+    }
     float paint = ubLine(au - (hw - 1.45), 0.08, aa) * (1.0 - shoulder);
     float y = max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa));
-    // Passing zones: the near line broken on long stretches.
-    float pass = step(0.6, ubNoise(vec2(v * 0.004, 3.0)));
-    y = mix(y, max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa) * step(0.5, fract(v / 9.0))), pass);
-    paint = max(paint, y);
-    vec3 ink = mix(srgbP(0.9, 0.9, 0.86), srgbP(0.93, 0.72, 0.2), y);
-    paint *= 0.7 + 0.3 * ubNoise(w * 1.3);
-    c = mix(c, ink, paint * 0.9);
-    return mix(c, verge, smoothstep(hw - 0.4, hw, au + edgeWob * 0.3));
+    if (y > 0.001) {
+      // Passing zones: the near line broken on long stretches.
+      float pass = step(0.6, ubNoise(vec2(v * 0.004, 3.0)));
+      y = mix(y, max(ubLine(u - 0.17, 0.065, aa), ubLine(u + 0.17, 0.065, aa) * step(0.5, fract(v / 9.0))), pass);
+      paint = max(paint, y);
+    }
+    if (paint > 0.001) {
+      vec3 ink = mix(srgbP(0.9, 0.9, 0.86), srgbP(0.93, 0.72, 0.2), y);
+      paint *= 0.7 + 0.3 * ubNoise(w * 1.3);
+      c = mix(c, ink, paint * 0.9);
+    }
+    vergeMix = smoothstep(hw - 0.4, hw, au + edgeWob * 0.3);
+  } else {
+    // The wheels' tracks: a lane each way, the tracks a car's width apart in each.
+    float lane = hw * 0.5;
+    float t1 = abs(au - (lane - 0.8)), t2 = abs(au - (lane + 0.8));
+    float track = 1.0 - smoothstep(0.25, 0.65, min(t1, t2));
+    if (style < 2.5) {
+      c = mix(srgbP(0.52, 0.49, 0.43), srgbP(0.6, 0.56, 0.48), ubNoise(w * 0.45));
+      float fine = 1.0 - smoothstep(0.04, 0.18, wpx);
+      if (fine > 0.001) c *= mix(1.0, 0.78 + 0.45 * (ubNoise(w * 11.0) * 0.6 + ubNoise(w * 23.0) * 0.4), fine * (1.0 - track * 0.6));
+      c = mix(c, srgbP(0.45, 0.42, 0.37), track * 0.45);
+      c = mix(c, c * 0.7, uWetness * 0.5);
+      // Loose stones spill into the verge.
+      float loose = smoothstep(hw - 1.6, hw - 0.1, au + edgeWob);
+      if (loose > 0.001) vergeMix = loose * (0.55 + 0.45 * smoothstep(0.4, 0.6, ubNoise(w * 2.2)));
+    } else {
+      c = mix(srgbP(0.42, 0.32, 0.21), srgbP(0.5, 0.39, 0.26), ubNoise(w * 0.5));
+      c *= 0.9 + 0.2 * ubNoise(w * 4.1);
+      c = mix(c, srgbP(0.32, 0.24, 0.16), track * 0.5);
+      // Mud and puddles in the ruts in the rain.
+      if (uWetness > 0.001) {
+        c = mix(c, srgbP(0.2, 0.15, 0.1), uWetness * (0.35 + 0.4 * track));
+        float puddle = uWetness * track * smoothstep(0.55, 0.7, ubNoise(w * 0.35 + vec2(0.0, 4.0)));
+        c = mix(c, srgbP(0.12, 0.13, 0.15), puddle * 0.8);
+      }
+      // The grass crown up the middle, and the verge creeping in at the edges.
+      if (au < 1.3) {
+        float crown = (1.0 - smoothstep(0.35, 0.9, au + (ubNoise(w * 1.7) - 0.5) * 0.5)) * step(au, 50.0);
+        crownMix = crown * 0.8;
+      }
+      vergeMix = smoothstep(hw - 1.2, hw, au + edgeWob);
+    }
   }
-  // The wheels' tracks: a lane each way, the tracks a car's width apart in each.
-  float lane = hw * 0.5;
-  float t1 = abs(au - (lane - 0.8)), t2 = abs(au - (lane + 0.8));
-  float track = 1.0 - smoothstep(0.25, 0.65, min(t1, t2));
-  if (style < 2.5) {
-    vec3 c = mix(srgbP(0.52, 0.49, 0.43), srgbP(0.6, 0.56, 0.48), ubNoise(w * 0.45));
-    float fine = 1.0 - smoothstep(0.04, 0.18, wpx);
-    c *= mix(1.0, 0.78 + 0.45 * (ubNoise(w * 11.0) * 0.6 + ubNoise(w * 23.0) * 0.4), fine * (1.0 - track * 0.6));
-    c = mix(c, srgbP(0.45, 0.42, 0.37), track * 0.45);
-    c = mix(c, c * 0.7, uWetness * 0.5);
-    // Loose stones spill into the verge.
-    float loose = smoothstep(hw - 1.6, hw - 0.1, au + edgeWob);
-    return mix(c, verge, loose * (0.55 + 0.45 * smoothstep(0.4, 0.6, ubNoise(w * 2.2))));
+  // One islandGrass call site (Direct3D inlines every call), skipped across the paved/gravel interior.
+  if (crownMix > 0.001 || vergeMix > 0.001) {
+    vec3 verge = islandGrass(w, -100.0) * vec3(0.95, 1.0, 0.8);
+    if (crownMix > 0.001) c = mix(c, verge * 0.85, crownMix);
+    if (vergeMix > 0.001) c = mix(c, verge, vergeMix);
   }
-  vec3 c = mix(srgbP(0.42, 0.32, 0.21), srgbP(0.5, 0.39, 0.26), ubNoise(w * 0.5));
-  c *= 0.9 + 0.2 * ubNoise(w * 4.1);
-  c = mix(c, srgbP(0.32, 0.24, 0.16), track * 0.5);
-  // Mud and puddles in the ruts in the rain.
-  c = mix(c, srgbP(0.2, 0.15, 0.1), uWetness * (0.35 + 0.4 * track));
-  float puddle = uWetness * track * smoothstep(0.55, 0.7, ubNoise(w * 0.35 + vec2(0.0, 4.0)));
-  c = mix(c, srgbP(0.12, 0.13, 0.15), puddle * 0.8);
-  // The grass crown up the middle, and the verge creeping in at the edges.
-  float crown = (1.0 - smoothstep(0.35, 0.9, au + (ubNoise(w * 1.7) - 0.5) * 0.5)) * step(au, 50.0);
-  c = mix(c, verge * 0.85, crown * 0.8);
-  return mix(c, verge, smoothstep(hw - 1.2, hw, au + edgeWob));
+  return c;
 }
 #endif
 
@@ -912,15 +936,19 @@ vec3 paving() {
   if (kind < 1.5) return asphaltAt(w);
 #endif
   if (kind < 2.5) {
-    // Sidewalk: pale concrete slabs, joints every 1.5 m, a kerb along the road.
-    vec3 c = srgbP(0.74, 0.73, 0.69) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
-    float joint = ubLine(fract(v / 1.5) - 0.5, 0.47, max(fwidth(v / 1.5), 0.01));
-    c *= 1.0 - 0.12 * (1.0 - joint);
+    // Sidewalk: in a city, the district's paving; elsewhere pale concrete slabs with 1.5 m joints.
+    vec3 c;
 #ifdef URBAN
-    // In a city, the district's paving (granite, brick, tiles, concrete, a verge), laid along the road.
     float style = urbanPaving(w);
-    if (style >= 0.0) c = cityPaving(w, vec2(v, u), style, -u, max(fwidth(v), 0.01));
+    if (style >= 0.0) {
+      c = cityPaving(w, vec2(v, u), style, -u, max(fwidth(v), 0.01));
+    } else
 #endif
+    {
+      c = srgbP(0.74, 0.73, 0.69) * (0.92 + 0.1 * ubNoise(w * 0.9) + 0.04 * ubHash(floor(w * 5.0)));
+      float joint = ubLine(fract(v / 1.5) - 0.5, 0.47, max(fwidth(v / 1.5), 0.01));
+      c *= 1.0 - 0.12 * (1.0 - joint);
+    }
     float kerb = 1.0 - smoothstep(0.18, 0.28, u);
     c = mix(c, srgbP(0.86, 0.85, 0.8), kerb);
 #ifdef CITY_STREETS

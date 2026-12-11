@@ -20,7 +20,6 @@ import { COUNTRY_KNOCK, COUNTRY_RAISED, COUNTRY_SOLIDS, type CountryPropKind } f
 import { areaLookup } from './areas';
 import type { MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
-import { lowKeyMap } from './shippedMaps';
 import { useAreas } from './districts';
 import { islandWater, type IslandWater } from './islandWater';
 import { inRect, placeIslandExtras, type IslandExtras } from './islandExtras';
@@ -116,8 +115,8 @@ const COUNTRY_PARKED: VehicleArchetype[] = ['pickup', 'pickup', 'pickup', 'sedan
 /** A food cart stands at least this far from any of the island's props (a palm's trunk, a lamp), m. */
 const CART_CLEAR = 3.5;
 
-/** The island world a map file describes (Low Key's, shipped, by default). */
-export function buildIslandWorld(map: MapFile = lowKeyMap()): IslandWorld {
+/** The island world a map file describes. */
+export function buildIslandWorld(map: MapFile): IslandWorld {
   const island = islandFromMap(map);
   const seed = map.seed;
   // The city's buildings stand in the collision grid as themselves (the breaches find their faces there).

@@ -35,7 +35,7 @@ vec3 islandGrass(vec2 w, float sand) {
   grass = mix(grass, grassRgb(0.17, 0.4, 0.2), clover * 0.6);
   // Sandy soil showing through between the tufts as the turf thins.
   float bare = smoothstep(0.55, 0.3, tuft + 0.45 - nearSand * 0.5 - dry * 0.2);
-  grass = mix(grass, grassRgb(0.7, 0.62, 0.45) * (0.85 + 0.15 * ubNoise(w * 9.0)), bare * 0.8);
+  if (bare > 0.001) grass = mix(grass, grassRgb(0.7, 0.62, 0.45) * (0.85 + 0.15 * ubNoise(w * 9.0)), bare * 0.8);
 
   // Blades in two sizes, each faded out by the pixel's size: coarse streaks
   // (gone at ~30 cm a pixel), fine ones over them (gone at ~12 cm).
@@ -62,7 +62,7 @@ vec3 islandGrass(vec2 w, float sand) {
     weight = max(coarse * 0.6, fine);
   }
   // A gust's sheen rolling across: the blades bend and their pale undersides catch the light.
-  float gust = smoothstep(0.55, 0.85, ubNoise(w * 0.07 - uTime * vec2(0.55, 0.22))) * (1.0 - uNight);
+  float gust = uNight < 0.99 ? smoothstep(0.55, 0.85, ubNoise(w * 0.07 - uTime * vec2(0.55, 0.22))) * (1.0 - uNight) : 0.0;
   vec3 tips = mix(grass * 1.25, grassRgb(0.7, 0.78, 0.45), 0.25 + gust * 0.35);
   grass = mix(grass * 0.72, tips, mix(0.42, smoothstep(0.25, 0.8, blades), weight * (1.0 - bare * 0.7)));
   // Flowers in the weedy bits: a dot per 0.8 m cell now and then, white, yellow or lilac.
@@ -116,7 +116,7 @@ vec3 cityLawn(vec2 w, float u, float mown) {
     blades = mix(0.5, big, coarse);
     if (fine > 0.0) blades = mix(blades, ubNoise(a * vec2(4.5, 32.0) + 7.0) * 0.65 + big * 0.35, fine);
   }
-  float gust = smoothstep(0.6, 0.88, ubNoise(w * 0.07 - uTime * vec2(0.5, 0.2))) * (1.0 - uNight);
+  float gust = uNight < 0.99 ? smoothstep(0.6, 0.88, ubNoise(w * 0.07 - uTime * vec2(0.5, 0.2))) * (1.0 - uNight) : 0.0;
   vec3 tips = mix(grass * 1.22, grassRgb(0.66, 0.78, 0.42), 0.18 + gust * 0.3);
   grass = mix(grass * 0.76, tips, mix(0.42, smoothstep(0.25, 0.8, blades), max(coarse * 0.55, fine) * (1.0 - worn * 0.5)));
   // Daisies and buttercups, more in the weedy bits and on verges.

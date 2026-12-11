@@ -1,4 +1,4 @@
-import { lowKeyIsland } from '../src/world/shippedMaps';
+import { lowKeyIsland, lowKeyMap } from '../src/world/shippedMaps';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RoadGraph, laneEdge, laneOf } from '../src/world/roadGraph';
 import { KERB_CAR, KERB_VAN, inLane, kerbAhead, kerbOffset, kerbPose, lotDoors, midBlock, nearestDoor, newKerb, pickKerb, useKerbs } from '../src/world/kerbside';
@@ -183,7 +183,7 @@ describe("Low Key's turf borders", () => {
 });
 
 describe("Low Key's bus stops", () => {
-  const world = buildIslandWorld();
+  const world = buildIslandWorld(lowKeyMap());
   const g = world.island.graph;
   const stops = world.dressing.street.busStops;
 

@@ -3,11 +3,12 @@ import { districtAt } from '../src/world/districts';
 import { inRect } from '../src/world/islandExtras';
 import { islandShopSpots } from '../src/world/islandSpots';
 import { buildIslandWorld } from '../src/world/islandWorld';
+import { lowKeyMap } from '../src/world/shippedMaps';
 import { SpotGrid, inFrontOf, shopSpots, useShopSpots, type ShopSpot } from '../src/world/shopSpots';
 
 describe('shop spots', () => {
   // A map's shop doors (Low Key's: world/islandSpots.ts), as the scenes get them.
-  const world = buildIslandWorld();
+  const world = buildIslandWorld(lowKeyMap());
   useShopSpots(islandShopSpots(world.island, districtAt));
   const spots = shopSpots();
 

@@ -203,7 +203,8 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
   vec2 uv = (w - uFieldOrigin) / uFieldSize;
   bool inField = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0;
   vec2 fd = inField ? texture(uField, uv).rg : vec2(-200.0, -200.0);
-  float sand = fd.g + (ubNoise(w * 0.12) - 0.5) * 6.0;
+  // Skip sand wobble well inland or on sandless maps (City, Northridge: fd.g == -200).
+  float sand = fd.g > -20.0 ? fd.g + (ubNoise(w * 0.12) - 0.5) * 6.0 : -100.0;
   vec2 dw = fwidth(w);
   float wpx = max(dw.x, dw.y);
 #ifdef URBAN
@@ -339,7 +340,9 @@ vec3 islandColour(vec2 w, inout vec3 glow, inout float water) {
  */
 export function contactShadows(rects: readonly Rect[], minX: number, minZ: number, size: number, n: number): DataTexture {
   const scale = n / size;
-  const a = new Float32Array(n * n).fill(1);
+  // Single Uint16Array (8 MB at 2048² vs 32 MB for two Float32Arrays) + 1D scratch line.
+  const MAX = 65280; // 255 * 256: exact 8-bit fixed-point with 8 fractional bits.
+  const a = new Uint16Array(n * n).fill(MAX);
   for (const b of rects) {
     const x0 = Math.max(0, Math.round((b.minX - minX) * scale));
     const x1 = Math.min(n, Math.round((b.maxX - minX) * scale));
@@ -347,13 +350,13 @@ export function contactShadows(rects: readonly Rect[], minX: number, minZ: numbe
     const z1 = Math.min(n, Math.round((b.maxZ - minZ) * scale));
     for (let z = z0; z < z1; z++) a.fill(0, z * n + x0, z * n + x1);
   }
-  const tmp = new Float32Array(n * n);
+  const line = new Uint16Array(n);
   for (let pass = 0; pass < 3; pass++) {
-    boxBlur(a, tmp, n, 1, n); // rows
-    boxBlur(tmp, a, n, n, 1); // columns
+    boxBlurInPlace(a, line, n, 1, n); // rows
+    boxBlurInPlace(a, line, n, n, 1); // columns
   }
   const data = new Uint8Array(n * n);
-  for (let i = 0; i < n * n; i++) data[i] = Math.round(a[i] * 255);
+  for (let i = 0; i < n * n; i++) data[i] = (a[i] + 128) >> 8;
   const tex = new DataTexture(data, n, n, RedFormat, UnsignedByteType);
   tex.minFilter = tex.magFilter = LinearFilter;
   tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
@@ -361,15 +364,16 @@ export function contactShadows(rects: readonly Rect[], minX: number, minZ: numbe
   return tex;
 }
 
-/** Radius-1 box blur along one axis: `step` between neighbours, `lineStep` between lines. */
-function boxBlur(src: Float32Array, dst: Float32Array, n: number, step: number, lineStep: number): void {
-  for (let line = 0; line < n; line++) {
-    const base = line * lineStep;
+/** Radius-1 box blur along one axis in-place using a 1D scratch line (`step` between neighbours, `lineStep` between lines). */
+function boxBlurInPlace(buf: Uint16Array, line: Uint16Array, n: number, step: number, lineStep: number): void {
+  const last = n - 1;
+  for (let k = 0; k < n; k++) {
+    const base = k * lineStep;
+    for (let i = 0; i < n; i++) line[i] = buf[base + i * step];
     for (let i = 0; i < n; i++) {
-      const at = base + i * step;
-      const l = i > 0 ? src[at - step] : src[at];
-      const r = i < n - 1 ? src[at + step] : src[at];
-      dst[at] = (l + src[at] + r) / 3;
+      const l = i > 0 ? line[i - 1] : line[0];
+      const r = i < last ? line[i + 1] : line[last];
+      buf[base + i * step] = ((l + line[i] + r + 1) / 3) | 0;
     }
   }
 }

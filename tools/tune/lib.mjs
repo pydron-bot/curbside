@@ -67,7 +67,7 @@ export async function openGame() {
     if (!localStorage.getItem('curbside.save')) localStorage.setItem('curbside.save', JSON.stringify(VETERAN_SAVE));
   }, VETERAN_SAVE);
   await page.goto(URL);
-  await page.waitForFunction(() => window.__ub, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ub?.startGame, null, { polling: 50, timeout: 60000 });
   await page.waitForTimeout(1500);
   // SIM_LOD=off: everyone thinks every step (A/B against the sim's level of detail).
   if (process.env.SIM_LOD === 'off') await page.evaluate(() => (window.__ub.simLod.enabled = false));

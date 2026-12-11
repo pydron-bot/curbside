@@ -51,8 +51,6 @@ import { Effects } from './render/effects';
 import { FxDirector } from './render/fxDirector';
 import { IslanderRoster, buildIslanders, islandPlaces } from './game/islanders';
 import { Barks } from './game/barks';
-import { BARK_LINES } from './game/barkLines';
-import { CITY_BARK_LINES } from './game/cityBarkLines';
 import { IslandBarks } from './game/islandBarks';
 import { TownNews, watchNews } from './game/townNews';
 import { NEWS_LINES } from './game/newsLines';
@@ -60,10 +58,7 @@ import { WelcomeSign } from './ui/welcomeSign';
 import { SpeechOverlay } from './ui/speechOverlay';
 import { TalkPanel } from './ui/talkPanel';
 import { IslandTalk } from './game/islandTalk';
-import { TALK_LINES } from './game/talkLines';
-import { CITY_TALK_LINES } from './game/cityTalkLines';
 import { CITY_PROMPTS, KEY_PROMPTS, RIDGE_PROMPTS } from './game/playerLines';
-import { RIDGE_BARK_LINES, RIDGE_TALK_LINES } from './game/ridgeLines';
 import { buildCitizens } from './game/citizens';
 import { TownsfolkView } from './game/townsfolk';
 import { IslanderMemory } from './game/islanderMemory';
@@ -222,7 +217,7 @@ import { DISTRICT_NAMES, districtAt } from './world/districts';
 import { crossingRoads } from './game/crossing';
 import { Crossing, waitingHandoff } from './game/crossingRuntime';
 import { CrossingMist } from './ui/crossingMist';
-import { crunchOf, rideGrip, surfaceSampler } from './world/looseGround';
+import { crunchOf, rideGrip, surfaceSampler, type Surface } from './world/looseGround';
 import { useLooseGround } from './render/fxDriving';
 import { walkerShare } from './systems/countryWalkers';
 import { activeWalks } from './systems/crowd';
@@ -258,7 +253,7 @@ const CAMERA_ATTRACT = [34, 46] as const;
 /** Passing this close (centre to centre) at speed without touching is a near miss. */
 const NEAR_MISS_DIST = 3.4;
 const NEAR_MISS_SPEED = 10;
-/** The map this page plays (The City, Low Key, a map file: docs/MAP_FORMAT.md), built into its world. */
+/** The map this page plays (The City, Low Key, Northridge, a map file: docs/MAP_FORMAT.md), built into its world. */
 const world = buildIslandWorld(worldMap());
 /** Its traffic lights: its drivers, walkers and scenes run on its road graph (game/graphWorldHooks.ts). */
 const signals = useGraphWorld(world);
@@ -297,6 +292,12 @@ const city = world.city;
 const cityWays = city.buildings.length > 0;
 /** A mountain map (Northridge: a forest or rural grounds) speaks and looks like a mountain town. */
 const ridgeWays = !cityWays && (world.forest !== null || world.field.rural !== null);
+// Fetch only this map's dialogue chunk before scheduling any rAF callbacks (so main.ts runs synchronously thereafter).
+const dialogueLines = await (cityWays
+  ? Promise.all([import('./game/cityBarkLines'), import('./game/cityTalkLines')]).then(([b, t]) => ({ barks: b.CITY_BARK_LINES, talk: t.CITY_TALK_LINES }))
+  : ridgeWays
+    ? import('./game/ridgeLines').then((m) => ({ barks: m.RIDGE_BARK_LINES, talk: m.RIDGE_TALK_LINES }))
+    : Promise.all([import('./game/barkLines'), import('./game/talkLines')]).then(([b, t]) => ({ barks: b.BARK_LINES, talk: t.TALK_LINES })));
 expose('city', city);
 expose('world', world);
 const pickups = world.extras.pickups;
@@ -1280,6 +1281,23 @@ function keepNearShore(p: { x: number; z: number; vx: number; vz: number }): voi
   p.z += (dz / d) * 0.05;
 }
 
+/** Cached loose-ground lookup per vehicle (avoids RoadGraph.nearest every step for parked or barely-moved cars). */
+function vehicleSurface(v: Vehicle): Surface {
+  const s = v.sim;
+  const y = s.floor ?? 0;
+  if (v.surface !== undefined && v.surfaceY === y) {
+    const dx = s.x - (v.surfaceX ?? 0);
+    const dz = s.z - (v.surfaceZ ?? 0);
+    if (dx * dx + dz * dz < 0.0625) return v.surface;
+  }
+  const surf = groundAt!(s.x, s.z, y);
+  v.surface = surf;
+  v.surfaceX = s.x;
+  v.surfaceZ = s.z;
+  v.surfaceY = y;
+  return surf;
+}
+
 function simulate(dt: number) {
   // Observing from a paused run: the run waits (the player, their car, the police on them, heat, score, the activity).
   const hold = observe?.holdsRun ?? false;
@@ -1334,7 +1352,7 @@ function simulate(dt: number) {
     }
     prof.begin(P_PHYSICS);
     // Rubbish tipped from a borrowed bin lorry beats the ground's own grip.
-    const ground = cityLife.tools.gripAt(v.sim.x, v.sim.z) ?? (groundAt ? rideGrip(v.archetype === 'snowmobile' ? 'sled' : v.archetype === 'atv' ? 'quad' : 'tyres', groundAt(v.sim.x, v.sim.z, v.sim.floor), fx.weather.wetness, fx.weather.cover) : undefined);
+    const ground = cityLife.tools.gripAt(v.sim.x, v.sim.z) ?? (groundAt ? rideGrip(v.archetype === 'snowmobile' ? 'sled' : v.archetype === 'atv' ? 'quad' : 'tyres', vehicleSurface(v), fx.weather.wetness, fx.weather.cover) : undefined);
     const landed = stepVehicle(v.sim, controls, VEHICLE_SPECS[v.archetype], dt, v.damage, ground);
     prof.end(P_PHYSICS);
     if (landed > 0) carLanded(v, landed, v === driving);
@@ -2122,7 +2140,7 @@ expose('labels', {
 });
 labels.bindKey(window);
 // The townsfolk's barks (game/islandBarks.ts; the city's or the island's lines) and their speech bubbles (ui/speechOverlay.ts).
-const barks = islanders ? new Barks(cityWays ? CITY_BARK_LINES : ridgeWays ? RIDGE_BARK_LINES : BARK_LINES, islanders.people, rand) : null;
+const barks = islanders ? new Barks(dialogueLines.barks, islanders.people, rand) : null;
 // What the town's talking about (game/townNews.ts): passed on in small talk and conversation.
 const townNews = barks ? new TownNews(NEWS_LINES, (x, z) => DISTRICT_NAMES[districtAt(x, z)]) : null;
 // Northridge: no town talk out on the country roads.
@@ -2167,7 +2185,7 @@ const islandTalk =
         crowd: population.crowd,
         people: islanders.people,
         places: islanders.places,
-        bank: cityWays ? CITY_TALK_LINES : ridgeWays ? RIDGE_TALK_LINES : TALK_LINES,
+        bank: dialogueLines.talk,
         barks,
         memory: townMemory!,
         bus: events,

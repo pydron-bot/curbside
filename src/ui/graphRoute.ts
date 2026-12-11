@@ -57,8 +57,8 @@ export function graphRoute(g: RoadGraph, px: number, pz: number, tx: number, tz:
 }
 
 // The goal's distances for cost(): module state, so a route per frame allocates nothing.
-let dA: Float64Array = new Float64Array(0);
-let dB: Float64Array = dA;
+let dA: Float32Array = new Float32Array(0);
+let dB: Float32Array = dA;
 let goalS = 0;
 let goalLen = 0;
 /** Road distance from `node` to the target point (via either end of its edge). */

@@ -11,7 +11,7 @@
  *   analytically from the lamp layout in world/streetLamps.ts. Ground, walls,
  *   cars and people all pick it up at night with no real lights at all.
  */
-import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat, Vector3, Vector4, type IUniform } from 'three';
+import { Color, DataTexture, FloatType, LinearFilter, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector3, Vector4, type IUniform } from 'three';
 import { SHADER_LOOK_FLOATS, shaderLookGlsl } from './lookTuning';
 import { SEE_THROUGH_STUB } from './seeThrough';
 import { LAMP_HEIGHT, LAMP_REACH2, lampsNear } from '../world/streetLamps';
@@ -20,7 +20,29 @@ import { LAMP_FAR, LAMP_FIELD_CELL, LAMP_FIELD_SLOTS, setLampField, type LampFie
 /** Knocked-down lamps whose light the shaders put out (render/poleFx.ts); past this many, the oldest come back on. */
 export const OUT_LAMP_SLOTS = 8;
 
+/** 256×256 tileable noise texture (one bilinear fetch replaces 4 PCG hashes in ubNoise). */
+const NOISE_SIZE = 256;
+function makeNoiseTexture(): DataTexture {
+  const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE);
+  for (let y = 0; y < NOISE_SIZE; y++) {
+    for (let x = 0; x < NOISE_SIZE; x++) {
+      let state = (Math.imul(x + 1048576, 1597334677) ^ Math.imul(y + 1048576, 3812015801)) >>> 0;
+      state = (Math.imul(state, 747796405) + 2891336453) >>> 0;
+      const word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737) >>> 0;
+      data[y * NOISE_SIZE + x] = (((word >>> 22) ^ word) >>> 24) & 255;
+    }
+  }
+  const tex = new DataTexture(data, NOISE_SIZE, NOISE_SIZE, RedFormat, UnsignedByteType);
+  tex.minFilter = tex.magFilter = LinearFilter;
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export const worldUniforms = {
+  /** Shared tileable value-noise texture read by ubNoise (one bilinear tap instead of 4 integer hashes). */
+  uNoiseTex: { value: makeNoiseTexture() },
   /** Seconds since start (animated water, blinking lights, neon flicker). */
   uTime: { value: 0 },
   /** 0 by day, 1 at night. */
@@ -160,6 +182,7 @@ void ubSeeThroughCut(vec3 p) {
 
 /** Declarations + helpers; include once per shader stage that needs them. */
 export const UB_COMMON = /* glsl */ `
+uniform sampler2D uNoiseTex;
 uniform float uTime;
 uniform float uNight;
 uniform float uLate;
@@ -193,16 +216,12 @@ float ubHash3(vec3 p) {
   uvec3 q = uvec3(ivec3(p) + 1048576);
   return float(ubPcg(q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u)) * (1.0 / 4294967296.0);
 }
-/** Smooth value noise, 0..1. */
+/** Smooth value noise, 0..1 (tileable 256×256 hardware bilinear fetch with cubic smoothstep). */
 float ubNoise(vec2 p) {
   vec2 i = floor(p);
-  vec2 u = fract(p);
-  u = u * u * (3.0 - 2.0 * u);
-  float a = ubHash(i);
-  float b = ubHash(i + vec2(1.0, 0.0));
-  float c = ubHash(i + vec2(0.0, 1.0));
-  float d = ubHash(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return texture2D(uNoiseTex, (i + u + 0.5) * ${(1 / NOISE_SIZE).toFixed(8)}).r;
 }
 float ubFbm(vec2 p) {
   return ubNoise(p) * 0.6 + ubNoise(p * 2.13 + 17.0) * 0.28 + ubNoise(p * 4.37 + 41.0) * 0.12;
@@ -351,6 +370,8 @@ float ubLampTerm(vec3 wp, vec3 n, vec2 lamp) {
  * second), fading out over about 20 m; brighter at night.
  */
 vec3 ubSirenWash(vec3 wp, vec3 n) {
+  // VehicleBatch fills sirens from slot 0: skip strobe math and loop when none are active.
+  if (uSirens[0].z <= 0.0) return vec3(0.0);
   vec3 sum = vec3(0.0);
   float phase = fract(uTime * 2.5);
   float half_ = fract(phase * 2.0);
@@ -370,6 +391,7 @@ vec3 ubSirenWash(vec3 wp, vec3 n) {
 
 /** An explosion's flash on what's round it (uBlasts): hot orange-white, out to about 30 m, gone in a fifth of a second. */
 vec3 ubBlastFlash(vec3 wp, vec3 n) {
+  if (uBlasts[0].z <= 0.0 && uBlasts[1].z <= 0.0) return vec3(0.0);
   float sum = 0.0;
   for (int i = 0; i < 2; i++) {
     vec4 b = uBlasts[i];

@@ -49,7 +49,7 @@ describe('the lived-in clutter', () => {
   });
 
   describe('on Low Key', () => {
-    const world = buildIslandWorld();
+    const world = buildIslandWorld(lowKeyMap());
     const clutter = world.island.props.filter((p) => CLUTTER_KINDS.has(p.kind));
 
     it('dresses the yards, shops, marina, beach and verges, the same every game', () => {
@@ -57,7 +57,7 @@ describe('the lived-in clutter', () => {
       for (const kind of ['palmetto', 'agave', 'shrub', 'potted_plant', 'lawn_flamingo', 'lawn_chairs', 'bicycle', 'trash_bags', 'pallets', 'lobster_traps', 'cooler', 'kayak', 'surfboards']) {
         expect(n[kind] ?? 0, kind).toBeGreaterThan(0);
       }
-      expect(buildIslandWorld().island.props.filter((p) => CLUTTER_KINDS.has(p.kind))).toEqual(clutter);
+      expect(buildIslandWorld(lowKeyMap()).island.props.filter((p) => CLUTTER_KINDS.has(p.kind))).toEqual(clutter);
     });
 
     it('keeps it dry, out of the buildings and off the roads', () => {

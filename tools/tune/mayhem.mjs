@@ -84,7 +84,7 @@ for (const tier of TIERS) {
       { tier, seed: opt.seed, save: VETERAN_SAVE },
     );
     await page.goto(URL);
-    await page.waitForFunction(() => window.__ub, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__ub?.startGame, null, { polling: 50, timeout: 90000 });
     await page.waitForTimeout(1500);
     const r = await page.evaluate(
       async ({ time, seconds, stepMs, cityFires, wantShot, shotsAt, single, drive, pursuit, smoke, fx, fxScale }) => {

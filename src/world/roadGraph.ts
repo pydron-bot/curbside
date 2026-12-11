@@ -166,8 +166,13 @@ export class RoadGraph {
   readonly raised: number[] = [];
   /** Drawn and crossed as the City's streets: square junctions with round kerbs, crossings just off them (world/junctionShape.ts). A map with city lots. */
   cityStreets = false;
-  private cells = new Map<number, number[]>();
-  private distCache = new Map<number, Float64Array>();
+  /** Flat 2D spatial grid for nearest-road lookups (clamped to [0..cellCols-1] × [0..cellRows-1]). */
+  private cellMinX = 0;
+  private cellMinZ = 0;
+  private cellCols = 0;
+  private cellRows = 0;
+  private cellLists: Array<Int32Array | null> = [];
+  private distCache = new Map<number, Float32Array>();
 
   constructor(nodes: readonly NodeSpec[], edges: readonly EdgeSpec[]) {
     this.specs = edges;
@@ -220,28 +225,48 @@ export class RoadGraph {
   }
 
   private index(): void {
+    // First pass: find bounds across all padded segments.
     for (let e = 0; e < this.edges.length; e++) {
       const E = this.edges[e];
       const pad = E.width / 2;
+      for (let i = 0; i < E.xs.length; i++) {
+        const x = E.xs[i], z = E.zs[i];
+        if (x - pad < this.minX) this.minX = x - pad;
+        if (x + pad > this.maxX) this.maxX = x + pad;
+        if (z - pad < this.minZ) this.minZ = z - pad;
+        if (z + pad > this.maxZ) this.maxZ = z + pad;
+      }
+    }
+    if (!Number.isFinite(this.minX)) return;
+    const minCx = (this.cellMinX = Math.floor(this.minX / CELL));
+    const minCz = (this.cellMinZ = Math.floor(this.minZ / CELL));
+    const cols = (this.cellCols = Math.floor(this.maxX / CELL) - minCx + 1);
+    const rows = (this.cellRows = Math.floor(this.maxZ / CELL) - minCz + 1);
+    const buckets: Array<number[] | null> = new Array(cols * rows).fill(null);
+    for (let e = 0; e < this.edges.length; e++) {
+      const E = this.edges[e];
+      const pad = E.width / 2;
+      const eHi = e << 16;
       for (let i = 0; i < E.xs.length - 1; i++) {
-        const x0 = Math.min(E.xs[i], E.xs[i + 1]) - pad;
-        const x1 = Math.max(E.xs[i], E.xs[i + 1]) + pad;
-        const z0 = Math.min(E.zs[i], E.zs[i + 1]) - pad;
-        const z1 = Math.max(E.zs[i], E.zs[i + 1]) + pad;
-        this.minX = Math.min(this.minX, x0);
-        this.maxX = Math.max(this.maxX, x1);
-        this.minZ = Math.min(this.minZ, z0);
-        this.maxZ = Math.max(this.maxZ, z1);
-        for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
-          for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
-            const k = cellKey(cx, cz);
-            let list = this.cells.get(k);
-            if (!list) this.cells.set(k, (list = []));
-            list.push(e * 65536 + i);
+        const ax = E.xs[i], bx = E.xs[i + 1];
+        const az = E.zs[i], bz = E.zs[i + 1];
+        const c0 = Math.floor((Math.min(ax, bx) - pad) / CELL) - minCx;
+        const c1 = Math.floor((Math.max(ax, bx) + pad) / CELL) - minCx;
+        const r0 = Math.floor((Math.min(az, bz) - pad) / CELL) - minCz;
+        const r1 = Math.floor((Math.max(az, bz) + pad) / CELL) - minCz;
+        const code = eHi | i;
+        for (let c = c0; c <= c1; c++) {
+          const colOff = c * rows;
+          for (let r = r0; r <= r1; r++) {
+            const idx = colOff + r;
+            let list = buckets[idx];
+            if (!list) buckets[idx] = list = [];
+            list.push(code);
           }
         }
       }
     }
+    this.cellLists = buckets.map((b) => (b ? Int32Array.from(b) : null));
   }
 
   /** Point and tangent on the centreline `s` metres along edge a→b (clamped). */
@@ -462,19 +487,36 @@ export class RoadGraph {
    * pass the deck's height.
    */
   nearest(x: number, z: number, maxDist: number, out: RoadHit, y = 0): RoadHit | null {
+    const cols = this.cellCols;
+    if (cols === 0) return null;
     let best = maxDist * maxDist;
-    let found = false;
+    let bestE = -1;
+    let bestI = 0;
+    let bestT = 0;
+    let bestH = 0;
     const r = Math.ceil(maxDist / CELL);
-    const cx0 = Math.floor(x / CELL);
-    const cz0 = Math.floor(z / CELL);
-    for (let cx = cx0 - r; cx <= cx0 + r; cx++) {
-      for (let cz = cz0 - r; cz <= cz0 + r; cz++) {
-        const list = this.cells.get(cellKey(cx, cz));
+    const cx0 = Math.floor(x / CELL) - this.cellMinX;
+    const cz0 = Math.floor(z / CELL) - this.cellMinZ;
+    const cMin = Math.max(0, cx0 - r);
+    const cMax = Math.min(cols - 1, cx0 + r);
+    const rows = this.cellRows;
+    const rMin = Math.max(0, cz0 - r);
+    const rMax = Math.min(rows - 1, cz0 + r);
+    const lists = this.cellLists;
+    const edges = this.edges;
+    const groundOk = y <= LEVEL_SLACK && y >= -LEVEL_SLACK;
+    // Column-major (cx outer, rz inner) preserves exact tie-breaking with the original hash grid.
+    for (let cx = cMin; cx <= cMax; cx++) {
+      const colOff = cx * rows;
+      for (let rz = rMin; rz <= rMax; rz++) {
+        const list = lists[colOff + rz];
         if (!list) continue;
         for (let k = 0; k < list.length; k++) {
-          const e = Math.floor(list[k] / 65536);
-          const i = list[k] - e * 65536;
-          const E = this.edges[e];
+          const code = list[k];
+          const e = code >>> 16;
+          const E = edges[e];
+          if (!E.deck && !groundOk) continue;
+          const i = code & 0xffff;
           const ax = E.xs[i], az = E.zs[i];
           const dx = E.xs[i + 1] - ax, dz = E.zs[i + 1] - az;
           const l2 = dx * dx + dz * dz || 1;
@@ -484,32 +526,41 @@ export class RoadGraph {
           const pz = az + dz * t - z;
           const d2 = px * px + pz * pz;
           if (d2 < best) {
-            const segL = Math.sqrt(l2);
-            const s = E.cum[i] + t * segL;
-            // Another level (a deck overhead, or the road under one): not this one's.
-            const h = E.deck ? this.heightAt(e, s) : 0;
-            if (h - y > LEVEL_SLACK || y - h > LEVEL_SLACK) continue;
+            let h = 0;
+            if (E.deck) {
+              h = this.heightAt(e, E.cum[i] + t * Math.sqrt(l2));
+              if (h - y > LEVEL_SLACK || y - h > LEVEL_SLACK) continue;
+            }
             best = d2;
-            found = true;
-            out.edge = e;
-            out.s = s;
-            out.height = h;
-            // + to the right of a→b: right of (dx, dz) is (−dz, dx).
-            out.lateral = ((x - ax) * -dz + (z - az) * dx) / segL;
-            out.dist = Math.sqrt(d2);
+            bestE = e;
+            bestI = i;
+            bestT = t;
+            bestH = h;
           }
         }
       }
     }
-    if (!found) return null;
+    if (bestE < 0) return null;
+    const E = edges[bestE];
+    const ax = E.xs[bestI], az = E.zs[bestI];
+    const dx = E.xs[bestI + 1] - ax, dz = E.zs[bestI + 1] - az;
+    const segL = Math.sqrt(dx * dx + dz * dz) || 1;
+    out.edge = bestE;
+    out.s = E.cum[bestI] + bestT * segL;
+    out.height = bestH;
+    // + to the right of a→b: right of (dx, dz) is (−dz, dx).
+    out.lateral = ((x - ax) * -dz + (z - az) * dx) / segL;
+    out.dist = Math.sqrt(best);
     out.node = -1;
-    const E = this.edges[out.edge];
-    for (const n of [E.a, E.b]) {
-      const N = this.nodes[n];
-      if (N.radius > 0 && len2(x - N.x, z - N.z) < N.radius) {
-        out.node = n;
-        out.dist = 0;
-      }
+    const Na = this.nodes[E.a];
+    if (Na.radius > 0 && len2(x - Na.x, z - Na.z) < Na.radius) {
+      out.node = E.a;
+      out.dist = 0;
+    }
+    const Nb = this.nodes[E.b];
+    if (Nb.radius > 0 && len2(x - Nb.x, z - Nb.z) < Nb.radius) {
+      out.node = E.b;
+      out.dist = 0;
     }
     return out;
   }
@@ -527,27 +578,78 @@ export class RoadGraph {
    * edges' lengths, the ways traffic may drive them), cached per goal.
    * Routers step to the neighbour that's nearest the goal.
    */
-  distancesTo(goal: number): Float64Array {
+  distancesTo(goal: number): Float32Array {
     const hit = this.distCache.get(goal);
-    if (hit) return hit;
+    if (hit) {
+      // Refresh LRU position without allocating.
+      this.distCache.delete(goal);
+      this.distCache.set(goal, hit);
+      return hit;
+    }
     const n = this.nodes.length;
-    const dist = new Float64Array(n).fill(Infinity);
-    const done = new Uint8Array(n);
+    const dist = new Float32Array(n).fill(Infinity);
     dist[goal] = 0;
-    for (let iter = 0; iter < n; iter++) {
-      let u = -1;
-      let du = Infinity;
-      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < du) ((u = i), (du = dist[i]));
-      if (u < 0) break;
-      done[u] = 1;
+    // Binary min-heap Dijkstra: O((V + E) log V) instead of O(V²).
+    const heapN: number[] = [goal];
+    const heapD: number[] = [0];
+    while (heapN.length > 0) {
+      const u = heapN[0];
+      const du = heapD[0];
+      const lastN = heapN.pop()!;
+      const lastD = heapD.pop()!;
+      if (heapN.length > 0) {
+        let idx = 0;
+        const len = heapN.length;
+        while (true) {
+          let s = idx;
+          const l = (idx << 1) + 1;
+          const r = l + 1;
+          if (l < len && heapD[l] < lastD) s = l;
+          if (r < len && heapD[r] < (s === idx ? lastD : heapD[s])) s = r;
+          if (s === idx) break;
+          heapN[idx] = heapN[s];
+          heapD[idx] = heapD[s];
+          idx = s;
+        }
+        heapN[idx] = lastN;
+        heapD[idx] = lastD;
+      }
+      if (du > dist[u]) continue;
       for (const e of this.nodes[u].edges) {
         const E = this.edges[e];
         // From the far end v to u: the lane a→b arrives at b, b→a at a.
-        if (E.b === u && this.drivable(laneOf(e, 0)) && du + E.length < dist[E.a]) dist[E.a] = du + E.length;
-        if (E.a === u && this.drivable(laneOf(e, 1)) && du + E.length < dist[E.b]) dist[E.b] = du + E.length;
+        let v = -1;
+        if (E.b === u && this.drivable(laneOf(e, 0))) v = E.a;
+        else if (E.a === u && this.drivable(laneOf(e, 1))) v = E.b;
+        if (v >= 0) {
+          const nd = Math.fround(du + E.length);
+          if (nd < dist[v]) {
+            dist[v] = nd;
+            let idx = heapN.length;
+            heapN.push(v);
+            heapD.push(nd);
+            while (idx > 0) {
+              const p = (idx - 1) >> 1;
+              if (heapD[p] <= nd) break;
+              heapN[idx] = heapN[p];
+              heapD[idx] = heapD[p];
+              idx = p;
+            }
+            heapN[idx] = v;
+            heapD[idx] = nd;
+          }
+        }
+        // Self-loop edge: check both directions when E.a === E.b === u.
+        if (E.a === u && E.b === u && this.drivable(laneOf(e, 1))) {
+          const nd = du + E.length;
+          if (nd < dist[u]) dist[u] = nd;
+        }
       }
     }
-    if (this.distCache.size > 64) this.distCache.clear();
+    if (this.distCache.size >= 64) {
+      const oldest = this.distCache.keys().next().value;
+      if (oldest !== undefined) this.distCache.delete(oldest);
+    }
     this.distCache.set(goal, dist);
     return dist;
   }
@@ -650,10 +752,6 @@ const TMP_A: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 const TMP_B: Pose = { x: 0, z: 0, tx: 0, tz: 1 };
 const HIT: RoadHit = { edge: 0, s: 0, lateral: 0, dist: 0, node: -1 };
 const LANES: number[] = [];
-
-function cellKey(cx: number, cz: number): number {
-  return (cx + 4096) * 8192 + (cz + 4096);
-}
 
 function segPose(E: GraphEdge, i: number, t: number, out: Pose): Pose {
   const ax = E.xs[i], az = E.zs[i];

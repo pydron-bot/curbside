@@ -48,7 +48,7 @@ vec3 cityPaving(vec2 w, vec2 p, float style, float d, float px) {
     c = srgb(0.62, 0.61, 0.57) * (0.95 + 0.06 * ubHash(floor(p / 1.5)));
     c *= 1.0 - (1.0 - slab) * 0.25 * jointFade;
     float verge = ubBand(-d, 0.32, 1.3, px);
-    c = mix(c, cityLawn(w, 0.0, 0.0), verge);
+    if (verge > 0.001) c = mix(c, cityLawn(w, 0.0, 0.0), verge);
   }
   // Grime and wear.
   return c * (0.92 + 0.12 * ubNoise(w * 0.35 + 9.0));
@@ -75,14 +75,20 @@ vec3 cityLot(vec2 w, vec2 lp, vec2 hl, float kind, float seed, vec3 fount, float
     vec3 c = cityLawn(w, lp.x, 1.0);
     float ring = ubBand(edge, -3.4, -1.8, px);
     float diag = ubLine(abs(lp.x) - abs(lp.y), 1.1, px) * step(edge, -2.0);
-    float path = max(ring, diag) * step(5.6, length(lp));
-    vec3 gravel = srgb(0.66, 0.6, 0.48) * (0.9 + 0.15 * ubNoise(w * 3.0));
-    c = mix(c, gravel, path);
     float bed = length(lp);
-    vec3 bloom = mix(srgb(0.85, 0.2, 0.3), srgb(0.95, 0.75, 0.2), step(0.5, ubHash(floor(w * 2.0))));
-    bloom = mix(srgb(0.25, 0.36, 0.14), bloom, step(0.55, ubHash(floor(w * 2.6) + 3.0)));
-    c = mix(c, bloom, ubBand(bed, 2.2, 5.0, px));
-    c = mix(c, gravel, ubBand(bed, 5.0, 5.6, px));
+    float path = max(ring, diag) * step(5.6, bed);
+    float bedEdge = ubBand(bed, 5.0, 5.6, px);
+    float gravelMix = max(path, bedEdge);
+    if (gravelMix > 0.001) {
+      vec3 gravel = srgb(0.66, 0.6, 0.48) * (0.9 + 0.15 * ubNoise(w * 3.0));
+      c = mix(c, gravel, gravelMix);
+    }
+    float bedFill = ubBand(bed, 2.2, 5.0, px);
+    if (bedFill > 0.001) {
+      vec3 bloom = mix(srgb(0.85, 0.2, 0.3), srgb(0.95, 0.75, 0.2), step(0.5, ubHash(floor(w * 2.0))));
+      bloom = mix(srgb(0.25, 0.36, 0.14), bloom, step(0.55, ubHash(floor(w * 2.6) + 3.0)));
+      c = mix(c, bloom, bedFill);
+    }
     if (fract(seed * 7.13) < 0.22) {
       // A basketball court across one half of the park: blue apron, terracotta court, white lines.
       vec2 cp = vec2(lp.x, lp.y - (fract(seed * 3.31) < 0.5 ? 15.0 : -15.0));

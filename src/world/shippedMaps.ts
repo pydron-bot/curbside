@@ -9,28 +9,28 @@ import testLakeText from './maps/testlake.json?raw';
 import cityText from './maps/city.json?raw';
 import northridgeText from './maps/northridge.json?raw';
 import type { LowKeyIsland } from './lowKey';
+import { getCachedMap, registerSyncMapReader, setCachedMap, SHIPPED_IDS } from './mapCache';
 import { parseMapFile, type MapFile } from './mapFile';
 import { islandFromMap } from './mapIsland';
 
 /** Each shipped map's text by its id (the id in the file: the tests check they agree). */
 const TEXTS: Readonly<Record<string, string>> = { lowkey: lowKeyText, testlake: testLakeText, city: cityText, northridge: northridgeText };
-/** The shipped maps' ids, in the editor's order: Low Key, the test lake, The City, Northridge. */
-export const SHIPPED_IDS: readonly string[] = Object.keys(TEXTS);
-const read = new Map<string, MapFile>();
+export { SHIPPED_IDS };
 
 /** A shipped map file by id (a graph world's id, world/mapChoice.ts), or null. */
 export function shippedMap(id: string): MapFile | null {
   const text = TEXTS[id];
   if (text === undefined) return null;
-  let map = read.get(id);
+  let map = getCachedMap(id);
   if (!map) {
     const r = parseMapFile(JSON.parse(text));
     if (!r.map) throw new Error(`a shipped map doesn't read: ${r.problems.join('; ')}`);
     map = r.map;
-    read.set(id, map);
+    setCachedMap(id, map);
   }
   return map;
 }
+registerSyncMapReader(shippedMap);
 
 /** Low Key, the island. */
 export const lowKeyMap = (): MapFile => shippedMap('lowkey')!;

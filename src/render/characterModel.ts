@@ -167,6 +167,8 @@ export class CharacterBatch {
   private readonly uniforms: Record<string, IUniform>;
   private readonly m = new Matrix4();
   private warned = false;
+  private readonly url: string;
+  private loadStarted = false;
 
   constructor(
     url: string,
@@ -174,7 +176,10 @@ export class CharacterBatch {
     capacity = START_CAPACITY,
     /** Never grows past this (a runaway would only cost memory). */
     private readonly maxCapacity = 128,
+    /** Delay fetching the GLB until the first character of this body is created (story NPCs). */
+    lazy = false,
   ) {
+    this.url = url;
     this.capacity = capacity;
     this.data = new Float32Array(this.rowTexels * capacity * 4);
     this.uniforms = { uCrowdTex: { value: this.makeTexture() }, uBoneCount: { value: 1 } };
@@ -197,16 +202,22 @@ export class CharacterBatch {
     this.mesh.customDepthMaterial = depth;
     this.mesh.name = `characters-${kind}`;
 
-    if (url) {
-      new GLTFLoader().loadAsync(url).then(
-        (gltf) => this.useModel(gltf.scene, gltf.animations),
-        (err) => console.error(`Failed to load ${url}`, err),
-      );
-    }
+    if (url && !lazy) this.ensureLoaded();
+  }
+
+  private ensureLoaded(): void {
+    if (this.loadStarted || !this.url) return;
+    this.loadStarted = true;
+    const url = this.url;
+    new GLTFLoader().loadAsync(url).then(
+      (gltf) => this.useModel(gltf.scene, gltf.animations),
+      (err) => console.error(`Failed to load ${url}`, err),
+    );
   }
 
   /** A new character (its root goes in the scene, positioned by the game). */
   create(outfit: Outfit = {}): CharacterModel {
+    this.ensureLoaded();
     const model = new CharacterModel(this, outfit);
     if (this.template) model.attach(this.template);
     this.models.push(model);
@@ -215,6 +226,7 @@ export class CharacterBatch {
 
   /** @internal A person moving over from another body (CharacterModel.moveTo). */
   adopt(model: CharacterModel): void {
+    this.ensureLoaded();
     this.models.push(model);
     if (this.template) model.attach(this.template);
   }

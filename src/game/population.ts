@@ -26,6 +26,7 @@ import { isHopeless, spawnAiAt, type AiDriver, type Obstacle } from '../systems/
 import { newSimClock, type SimClock } from '../systems/simLod';
 import { rollTrait } from '../systems/driverTraits';
 import { type Rect } from '../world/city';
+import type { Surface } from '../world/looseGround';
 import { len2 } from '../core/len';
 
 export interface Vehicle {
@@ -70,6 +71,11 @@ export interface Vehicle {
   towable?: boolean;
   /** Its driver's tick clock (systems/simLod.ts); without one it thinks every step. */
   lod?: SimClock;
+  /** Cached loose-ground surface at (surfaceX, surfaceZ, surfaceY) so stationary/slow cars skip nearest(). */
+  surface?: Surface;
+  surfaceX?: number;
+  surfaceZ?: number;
+  surfaceY?: number;
 }
 
 /** Something that drives a vehicle for a city scene (allocation-free: returns a reused object). */

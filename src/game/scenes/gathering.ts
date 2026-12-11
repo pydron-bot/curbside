@@ -63,6 +63,10 @@ export class Gathering {
   private z = 0;
   private heading = 0;
   private readonly spot = { x: 0, z: 0, heading: 0 };
+  /** Cached road lookup for the ring's anchor and each resolved spot by member index (invalidated when at() moves). */
+  private anchorGraph: RoadGraph | null = null;
+  private anchorHit: { edge: number; lateral: number } | null = null;
+  private readonly spotCache: Array<{ x: number; z: number; heading: number } | undefined> = [];
 
   constructor(
     private readonly life: SceneCtx,
@@ -73,9 +77,13 @@ export class Gathering {
 
   /** The anchor: a van's middle and heading, a busker's spot and the way they face. */
   at(x: number, z: number, heading = 0): void {
+    if (this.x === x && this.z === z && this.heading === heading) return;
     this.x = x;
     this.z = z;
     this.heading = heading;
+    this.anchorGraph = null;
+    this.anchorHit = null;
+    this.spotCache.length = 0;
   }
 
   get full(): boolean {
@@ -172,8 +180,23 @@ export class Gathering {
     const s = this.spec;
     if (s.place) return s.place(i, this.spot);
     if (this.queue) return queueSpot(this.x, this.z, this.heading, s.side ?? 2, i, this.spot);
-    crowdSpot(this.x, this.z, s.radius ?? 3, i, this.spot, this.heading, s.arc ?? Math.PI * 2);
-    offRoad(kerbGraph(), this.x, this.z, this.spot);
+    const g = kerbGraph();
+    if (this.anchorGraph !== g) {
+      this.anchorGraph = g;
+      this.spotCache.length = 0;
+      const at = g.nearest(this.x, this.z, 20, AT);
+      this.anchorHit = at && at.node < 0 && at.dist > g.edges[at.edge].width / 2 ? { edge: at.edge, lateral: at.lateral } : null;
+    }
+    let cached = this.spotCache[i];
+    if (!cached) {
+      cached = { x: 0, z: 0, heading: 0 };
+      crowdSpot(this.x, this.z, s.radius ?? 3, i, cached, this.heading, s.arc ?? Math.PI * 2);
+      if (this.anchorHit) offRoadWithAnchor(g, this.x, this.z, this.anchorHit.edge, this.anchorHit.lateral, cached);
+      this.spotCache[i] = cached;
+    }
+    this.spot.x = cached.x;
+    this.spot.z = cached.z;
+    this.spot.heading = cached.heading;
     return this.spot;
   }
 
@@ -202,11 +225,16 @@ export function offRoad(g: RoadGraph, x: number, z: number, spot: { x: number; z
   if (!at || at.node >= 0) return;
   const E = g.edges[at.edge];
   if (at.dist <= E.width / 2) return;
+  offRoadWithAnchor(g, x, z, at.edge, at.lateral, spot);
+}
+
+function offRoadWithAnchor(g: RoadGraph, x: number, z: number, anchorEdge: number, anchorLateral: number, spot: { x: number; z: number; heading: number }): void {
+  const E = g.edges[anchorEdge];
   const h = g.nearest(spot.x, spot.z, 20, HIT);
   if (!h || (h.node < 0 && h.dist > g.edges[h.edge].width / 2)) return;
-  if (h.node < 0 && h.edge === at.edge) {
+  if (h.node < 0 && h.edge === anchorEdge) {
     // Across the road to the ring's own side.
-    const side = at.lateral >= 0 ? 1 : -1;
+    const side = anchorLateral >= 0 ? 1 : -1;
     const push = side * (E.width / 2 + KERB_BACK) - h.lateral;
     g.centre(h.edge, h.s, P);
     // Right of a→b is (−tz, tx).

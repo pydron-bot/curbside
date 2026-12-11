@@ -65,7 +65,7 @@ await page.addInitScript(
 );
 const sep = URL.includes('?') ? '&' : '?';
 await page.goto(`${URL}${sep}world=${opt.world}${opt.scale < 1 ? `&renderScale=${opt.scale}` : ''}`);
-await page.waitForFunction(() => window.__ub?.startGame, null, { timeout: 180000 });
+await page.waitForFunction(() => window.__ub?.startGame, null, { polling: 50, timeout: 180000 });
 await page.waitForTimeout(1500);
 
 await page.evaluate(

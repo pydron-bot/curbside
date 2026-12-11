@@ -29,8 +29,8 @@ the first time it comes into view.
   15 Pro profile ('medium'): 40 draw calls on foot at spawn, 44–56 driving
   a busy street by day or night, rain included (each car model in view
   costs one call, plus one in the shadow pass); desktop ('high') is 55–69
-  including ~14 for bloom; 'low' (no shadow map) 22–27. Programs: 18 on
-  phones, 27 on desktop, none compiled after start-up over a full day.
+  including ~14 for bloom; 'low' (no shadow map) 22–27. Programs: 32–36 on
+  phones (by map), ~44 on desktop, none compiled after start-up over a full day.
   About 160–250k triangles on the phone (most at night), ~245k on desktop,
   most of it the instanced city in both passes. The destruction test (off
   by default, [*Destruction test*](destruction-test.md)) adds one rubble batch, +1 call

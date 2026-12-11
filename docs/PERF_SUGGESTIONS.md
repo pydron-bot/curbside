@@ -20,46 +20,58 @@ was measured and what the change would be.
 - `tools/tune/framecost.mjs` (added since) does most of this now
   (`--gpu`, `--overdraw`, `--heap`); use it for before/after numbers.
 
-## Already done (since the review)
+## Already done
 
-The biggest finding was that the ground and the paving shaded the same
-pixels. At the spawn the ground ran its full shader on 41% of the screen,
-and the paving then covered 39% of the screen. The paving also averaged
-1.35 fragments per paved pixel. 6e4e8af (0.67.1) fixed it: the paving
-marks the stencil and the ground skips paved pixels. That commit also
-fixed the GPU BREAKDOWN's layer names (the map's ground and paving had
-been counted as "everything else"). See *Ground and paving, one fragment
-a pixel* in [systems/look.md](systems/look.md).
+1. **Ground and paving, one fragment a pixel** (`6e4e8af`, 0.67.1): the
+   paving marks the stencil and the ground skips paved pixels. That commit
+   also fixed GPU BREAKDOWN's layer names. See *Ground and paving, one
+   fragment a pixel* in [systems/look.md](systems/look.md).
+2. **Texture-backed `ubNoise`, fragment shader guards & idle early-outs**
+   (`perf/optimizations`): replaced the 4× PCG integer hash in `ubNoise`
+   with a 256×256 tileable R8 `DataTexture` (`shaderLib.ts`), early-returned
+   `ubSirenWash`/`ubBlastFlash` when idle, and guarded unconditional
+   `islandGrass`/`cityLawn`/high-freq `fine`/`bare`/`sand` noise work in
+   `islandPaving.ts`, `cityLotGlsl.ts`, `islandGround.ts`, `ruralGlsl.ts`,
+   and `grassGlsl.ts`. Measured with `framecost.mjs --gpu` (iPhone 15 Pro
+   profile, 1.5× medium, SwiftShader relative GPU wait):
+   - City day: **1865.8 → 868.5 ms (-53.5%)**, `street` **1604.8 → 695.9 ms (-56.6%)**
+   - City night (rain): **2005.2 → 939.7 ms (-53.1%)**, `street` **1723.1 → 737.5 ms (-57.2%)**
+   - Low Key day: **1088.9 → 406.8 ms (-62.6%)**, `street` **1007.5 → 349.9 ms (-65.3%)**
+   - Northridge forest: **1018.7 → 395.2 ms (-61.2%)**, `street` **832.5 → 229.7 ms (-72.4%)**
+3. **CPU simulation hot paths** (`perf/optimizations`): cached `aimAt` road
+   lookups and junction `turnLength` on `LaneRoute` (`systems/laneDriver.ts`);
+   cached gathering anchor road lookup and per-index `offRoad` spots
+   (`game/scenes/gathering.ts`); replaced `RoadGraph.nearest`'s `Map` hash
+   with a flat column-major 2D grid, hoisted `sqrt`/`lateral` out of the
+   inner loop, inlined `[E.a, E.b]` node checks, and upgraded `distancesTo`
+   to binary-heap Dijkstra with LRU `Float32Array` caching
+   (`world/roadGraph.ts`); cached per-vehicle loose-ground surface on
+   Northridge (`main.ts`, `game/population.ts`).
+4. **Code-split maps & dialogue, lazy story GLBs, boot RAM & CI**
+   (`perf/optimizations`): split the 4 shipped maps and map-specific
+   dialogue banks out of `app.js` (**3,254 → 1,862 KB raw**, **928 → 653 KB
+   gzip**; JS heap after GC **-2.5 to -4 MB** across all maps); lazy-loaded
+   story-only character GLBs (`vex`, `tuna`, `pike`) on first use
+   (`characterBodies.ts`, `characterModel.ts`); cut `contactShadows()` peak
+   boot RAM 4× (`Uint16Array` + 1D scratch line, `islandGround.ts`); removed
+   redundant post-load full-scene `precompile` (`look.ts`); updated
+   `.github/workflows/ci.yml` to build once and cache Playwright.
+5. **Doc drift in [systems/look.md](systems/look.md):** updated phone/desktop
+   program counts to match measured values (32–36 on phones, ~44 on desktop).
 
 ## Open suggestions
 
-Ranked by value for effort. All are CPU-side and change no behaviour, so
-they don't affect the picture.
+All items from the 2026-12-10 review are complete. Larger follow-ups if
+ever needed:
 
-1. **Buses and delivery vans: cache `aimAt`'s road lookup**
-   (`systems/laneDriver.ts` `laneHooks().aimAt`). Called every step with
-   the same fixed destination, it runs `RoadGraph.nearest` (AIM_REACH 40
-   m: 5×5 cells of 24 m) and gets the same answer each time. That was
-   ~5% of sim time, the largest single item in the 30 s sim profile
-   (`nearest` was 7.8% of sim self time; most of it came from here, via
-   `deliveries.ts` and `buses.ts`). Keep the last (x, z, y) and its hit
-   on the route (`LaneRoute`) and skip the lookup when they match; the
-   graph doesn't change mid-run.
-2. **Gatherings: resolve their road once, not every step per member**
-   (`game/scenes/gathering.ts` `place` → `offRoad`). For each member,
-   every step, `offRoad` runs `nearest` for the ring's centre (the same
-   for every member and every step) and again for the member's spot
-   (fixed while their index doesn't change). That was ~2% of sim time.
-   Look the centre up once when the gathering starts, and cache each
-   spot by index.
-3. **`RoadGraph.nearest` allocates an array per call**
-   (`world/roadGraph.ts`, `for (const n of [E.a, E.b])`). It's a hot
-   function; check `E.a` and `E.b` inline instead. Small, but it is
-   garbage on a hot path, which the codebase's rules say to avoid.
-4. **Doc drift in [systems/look.md](systems/look.md):** it says 18
-   programs on phones and 27 on desktop; the review measured 35 and 44.
-   They're all precompiled, so it costs nothing at runtime, but the
-   budget line should match.
+1. **Deduplicate character GLB animations:** all 9 character GLBs (~1.8 MB
+   raw / 279 KB gzip) embed the same 24 clips; sharing one clip file and
+   stripping animations from body GLBs (plus meshopt/quantization in the
+   Blender pipeline) would shrink PWA storage and GLB parse time.
+2. **Spatial bucketing for dynamic obstacles:** if W3-A expands the city and
+   raises live traffic/crowd counts, splitting vehicle vs. pedestrian
+   obstacles or bucketing by cell will keep `clearDistance`/`crossingBusy`
+   sub-linear.
 
 ## Checked and fine (don't spend time here)
 

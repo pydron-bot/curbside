@@ -1,6 +1,6 @@
 import type { Object3D, Vector3 } from 'three';
 import { publicUrl } from '../core/paths';
-import { BODY_KINDS, bodyUrl, type BodyKind } from '../game/bodies';
+import { BODY_KINDS, STORY_BODIES, bodyUrl, type BodyKind } from '../game/bodies';
 import type { Rect } from '../world/city';
 import { CharacterBatch, type CharacterModel, type Outfit } from './characterModel';
 import type { ContactShadows } from './contactShadows';
@@ -33,7 +33,7 @@ export class CharacterBodies {
 
   constructor(load = true) {
     const byKind = {} as Record<BodyKind, CharacterBatch>;
-    for (const kind of BODY_KINDS) byKind[kind] = new CharacterBatch(load ? bodyUrl(kind) : '', kind, START_ROWS[kind]);
+    for (const kind of BODY_KINDS) byKind[kind] = new CharacterBatch(load ? bodyUrl(kind) : '', kind, START_ROWS[kind], 128, STORY_BODIES.includes(kind));
     this.byKind = byKind;
     this.batches = BODY_KINDS.map((k) => byKind[k]);
     this.weapons = new HeldWeapons(load ? publicUrl('assets/weapons.glb') : '');
