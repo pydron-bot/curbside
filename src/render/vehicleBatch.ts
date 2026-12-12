@@ -8,19 +8,25 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
   MeshDepthMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   PMREMGenerator,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
   WebGLRenderTarget,
   type BufferGeometry,
   type Camera,
   type ColorRepresentation,
+  type Material,
   type Object3D,
-  type Scene,
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VEHICLE_SPECS, type VehicleArchetype } from '../entities/vehicle';
 import type { Rect } from '../world/city';
 import { createCarMesh, placeholderCarGeometry, type CarMesh } from './carMesh';
@@ -125,6 +131,10 @@ export class CarBatch {
   private readonly placeholder = placeholderCarGeometry();
   private models: VehicleModels | null = null;
   private envMap: Texture | null = null;
+  private envDay: Texture | null = null;
+  private envSunset: Texture | null = null;
+  private envNight: Texture | null = null;
+  private envSlot: 'day' | 'sunset' | 'night' = 'day';
   /**
    * Draw every model's mesh next frame even with no cars (zero instances: no
    * GL draw call, but its geometry is uploaded), so a model's first
@@ -167,17 +177,71 @@ export class CarBatch {
     }
   }
 
-  /** (Re)build the reflection map, e.g. after the GL context was restored. */
+  /** (Re)build time-of-day sky+city PMREM reflection maps (Day, Sunset, Synthwave Night — replaces white studio RoomEnvironment). */
   buildEnvironment(): void {
     const pmrem = new PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    const env = pmrem.fromScene(room, 0.04).texture;
-    room.dispose();
+    const bake = (zenithHex: number, horHex: number, groundHex: number, keyHex: number, keyDir: [number, number, number], strips: [number, [number, number, number], number][]): Texture => {
+      const sc = new Scene();
+      const domeGeo = new SphereGeometry(18, 24, 14);
+      const domeMat = new ShaderMaterial({
+        side: BackSide,
+        uniforms: {
+          uZ: { value: new Color(zenithHex) },
+          uH: { value: new Color(horHex) },
+          uG: { value: new Color(groundHex) },
+          uK: { value: new Color(keyHex) },
+          uKD: { value: new Vector3(...keyDir).normalize() },
+        },
+        vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: 'uniform vec3 uZ,uH,uG,uK,uKD; varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c = d.y>=0.0 ? mix(uH,uZ,pow(clamp(d.y,0.0,1.0),0.55)) : mix(uH*0.5,uG,clamp(-d.y*2.2,0.0,1.0)); float kd=max(dot(d,uKD),0.0); c += uK*(pow(kd,48.0)*4.2 + pow(kd,6.0)*0.4); gl_FragColor=vec4(c,1.0); }',
+      });
+      sc.add(new Mesh(domeGeo, domeMat));
+      const cleanups: { g: BufferGeometry; m: Material }[] = [{ g: domeGeo, m: domeMat }];
+      for (const [hex, dir, mult] of strips) {
+        const g = new PlaneGeometry(6.5, 2.0);
+        const m = new MeshBasicMaterial({ color: new Color(hex).multiplyScalar(mult), side: DoubleSide });
+        const p = new Mesh(g, m);
+        p.position.set(...dir).normalize().multiplyScalar(12);
+        p.lookAt(0, 0, 0);
+        sc.add(p);
+        cleanups.push({ g, m });
+      }
+      const tex = pmrem.fromScene(sc, 0.035).texture;
+      for (const c of cleanups) { c.g.dispose(); c.m.dispose(); }
+      return tex;
+    };
+
+    this.envDay?.dispose();
+    this.envSunset?.dispose();
+    this.envNight?.dispose();
+    this.envDay = bake(0x4a82d4, 0xdcecff, 0x2a2e33, 0xfff3dc, [0.5, 0.72, 0.48], [[0xffffff, [-0.5, 0.55, -0.5], 1.3]]);
+    this.envSunset = bake(0x2d245c, 0xff7852, 0x1e1828, 0xffb366, [-0.7, 0.25, 0.65], [[0xff4ea8, [0.6, 0.35, -0.6], 2.2], [0xffaa44, [-0.6, 0.3, 0.6], 2.4]]);
+    this.envNight = bake(0x0b1029, 0x261d46, 0x0c0e14, 0x9ec0ff, [0.4, 0.65, -0.6], [
+      [0xff3d9a, [0.7, 0.22, 0.5], 3.4],
+      [0x28d6ff, [-0.7, 0.25, -0.5], 3.2],
+      [0xffb85c, [0.1, 0.45, -0.8], 2.8],
+      [0xffb85c, [-0.2, 0.42, 0.8], 2.6],
+    ]);
     pmrem.dispose();
-    this.envMap?.dispose();
-    this.envMap = env;
-    this.material.envMap = env;
+    this.envSlot = 'day';
+    this.envMap = this.envDay;
+    this.material.envMap = this.envMap;
     this.material.needsUpdate = true;
+  }
+
+  /** Switch car PMREM environment cleanly across Day, Golden Sunset & Synthwave Night. */
+  setTimeOfDay(hour: number, night: number, intensity: number): void {
+    this.material.envMapIntensity = intensity;
+    const isSunset = night > 0.12 && night < 0.78 && (hour > 16.5 || hour < 8.0);
+    const nextSlot: 'day' | 'sunset' | 'night' = night >= 0.72 ? 'night' : isSunset ? 'sunset' : 'day';
+    if (nextSlot !== this.envSlot) {
+      this.envSlot = nextSlot;
+      const nextTex = nextSlot === 'night' ? this.envNight : nextSlot === 'sunset' ? this.envSunset : this.envDay;
+      if (nextTex && this.material.envMap !== nextTex) {
+        this.envMap = nextTex;
+        this.material.envMap = nextTex;
+      }
+    }
   }
 
   /** How strongly paint and glass reflect (follows the time of day). */
@@ -643,8 +707,23 @@ function carMaterial(): MeshStandardMaterial {
     shader.fragmentShader = after(
       shader.fragmentShader,
       '#include <emissivemap_fragment>',
-      // Sun glints flicking across paint and glass as the car turns (not the tyres: little reflection).
-      'totalEmissiveRadiance = vCarEmissive + diffuseColor.rgb * ubStreetLight(vCarWorld, normalize(vCarNormal)) + vec3(1.0, 0.97, 0.9) * ubGlint(vCarWorld, normalize(vCarNormal), 60.0) * 3.5 * vCarSurf.z * (1.0 - vCarSurf.x);',
+      // Sun glints + Render Lab dual-lobe clearcoat / metallic micro-flake sheen & optical retroreflection on decals/taillights!
+      `vec3 cN = normalize(vCarNormal);
+      vec3 cV = normalize(cameraPosition - vCarWorld);
+      float cNdv = clamp(dot(cN, cV), 0.0, 1.0);
+      float cFres = pow(1.0 - cNdv, 3.0);
+      // Clean paint (vCarWear.w > 0.8 & low wear) gets subtle dual-lobe clearcoat, grazing photonic flop & 3D metallic micro-flakes
+      float cleanCoat = smoothstep(0.6, 0.95, vCarWear.w) * (1.0 - clamp(vCarWear.x * 1.1 + vCarWear.y * 0.9, 0.0, 0.92));
+      vec3 cH = normalize(cV + normalize(uSunDir));
+      vec3 fCell = floor(vCarLocal * 62.0);
+      float fHash = fract(sin(dot(fCell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+      float flake = smoothstep(0.68, 0.98, fHash) * pow(max(dot(cN, cH), 0.0), 36.0) * (1.0 - uNight * 0.55);
+      vec3 coatFlop = mix(uSkyTint, vec3(0.95, 0.45, 0.88), uNight * 0.55) * cFres * 0.22 * cleanCoat;
+      // Optical corner-cube retroreflection on emergency livery decals & rear reflectors (pops sharply at dusk/night)
+      float retroMask = vCarDecal.z > 0.5 ? smoothstep(0.45, 0.85, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) : 0.0;
+      float vdl = max(dot(cV, normalize(uSunDir)), 0.0);
+      float retro = retroMask * (pow(vdl, 42.0) * (1.0 - uNight) * 1.8 + smoothstep(0.22, 0.72, cNdv) * (0.14 + 0.55 * uNight));
+      totalEmissiveRadiance = vCarEmissive + diffuseColor.rgb * (ubStreetLight(vCarWorld, cN) + retro) + coatFlop + vec3(1.0, 0.97, 0.9) * (ubGlint(vCarWorld, cN, 60.0) * 3.5 + flake * 1.35 * cleanCoat) * vCarSurf.z * (1.0 - vCarSurf.x);`,
     );
     shader.fragmentShader = after(
       shader.fragmentShader,

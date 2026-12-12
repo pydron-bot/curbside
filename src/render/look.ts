@@ -265,7 +265,7 @@ export class Look {
     fog.near += this.fogPush;
     fog.far += this.fogPush;
     this.sunShadow.setStrength(Math.min(1, sky.shadowStrength * look.shadowDarkness * rainShadow(rain)));
-    this.cars.envIntensity = sky.envIntensity;
+    this.cars.setTimeOfDay(this.time.hour, sky.night, sky.envIntensity);
     this.post.setNight(sky.night, look.bloom);
     this.city?.update(sky.night);
   }

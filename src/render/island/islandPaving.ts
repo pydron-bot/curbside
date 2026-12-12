@@ -622,19 +622,31 @@ float pLampGlints(vec2 wp) {
   return sum;
 }
 
-/** Rain: everything darker, puddles (most along the gutters: gutter 1) darker still with a faint sheen and raindrops ringing out. */
+/** Rain: everything darker, puddles (most along the gutters: gutter 1) get Fresnel sky/sun reflection and Lagarde ripple normals. */
 vec3 pWet(vec2 w, vec3 c, float gutter) {
   if (uWetness <= 0.0) return c;
   float puddle = smoothstep(0.74 - 0.12 * uWetness, 0.82 - 0.12 * uWetness, ubFbm(w * 0.35 + 20.0)) * uWetness * gutter;
   c *= 1.0 - 0.35 * uWetness - 0.45 * puddle;
-  pGlow += puddle * (uSkyTint * 0.02 * (1.0 - uNight) + vec3(0.1, 0.12, 0.16) * 0.06 * uNight);
+  vec3 pv = normalize(cameraPosition - vPaveW);
+  vec2 ripSlope = vec2(0.0);
+  float rippleRing = 0.0;
   if (uRain > 0.02 && puddle > 0.01) {
     vec2 cell = floor(w / 0.9);
     vec2 at = (cell + 0.25 + 0.5 * vec2(ubHash(cell), ubHash(cell + 7.0))) * 0.9;
     float t = fract(uTime * 0.9 + ubHash(cell + 3.0));
-    float ring = 1.0 - smoothstep(0.0, 0.035, abs(length(w - at) - t * 0.42));
-    float ripple = ring * (1.0 - t) * step(ubHash(cell + 11.0), uRain);
-    pGlow += puddle * ripple * (uSkyTint * 0.06 * (1.0 - uNight) + (vec3(0.25, 0.3, 0.4) * 0.2 + uLampColor * 0.08) * uNight);
+    vec2 dVec = w - at;
+    float dLen = length(dVec) + 1e-4;
+    float ring = 1.0 - smoothstep(0.0, 0.04, abs(dLen - t * 0.42));
+    rippleRing = ring * (1.0 - t) * step(ubHash(cell + 11.0), uRain);
+    ripSlope = (dVec / dLen) * sin((dLen - t * 0.42) * 38.0) * rippleRing * 0.24;
+  }
+  vec3 pN = normalize(vec3(ripSlope.x, 1.0, ripSlope.y));
+  float pFres = 0.04 + 0.96 * pow(1.0 - clamp(dot(pN, pv), 0.0, 1.0), 4.0);
+  vec3 pHalf = normalize(pv + normalize(uSunDir));
+  float pSunSpec = pow(max(dot(pN, pHalf), 0.0), 72.0) * (1.0 - uNight) * max(uSunDir.y, 0.0);
+  pGlow += puddle * (uSkyTint * (0.04 + 0.22 * pFres) * (1.0 - uNight) + (vec3(0.10, 0.13, 0.20) * (0.08 + 0.28 * pFres) + uLampColor * 0.05 * pFres) * uNight + vec3(1.0, 0.95, 0.85) * pSunSpec * 0.45);
+  if (rippleRing > 0.001) {
+    pGlow += puddle * rippleRing * (uSkyTint * 0.08 * (1.0 - uNight) + (vec3(0.28, 0.34, 0.46) * 0.22 + uLampColor * 0.10) * uNight);
   }
   return c;
 }

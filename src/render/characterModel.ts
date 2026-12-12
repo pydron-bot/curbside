@@ -462,7 +462,11 @@ export class CharacterBatch {
       shader.fragmentShader = after(
         shader.fragmentShader,
         '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance += vec3(vFlash) + diffuseColor.rgb * ubStreetLight(vCrowdWorld, normalize(vCrowdNormal));',
+        `vec3 crN = normalize(vCrowdNormal);
+        vec3 crV = normalize(cameraPosition - vCrowdWorld);
+        float crRim = pow(1.0 - clamp(dot(crN, crV), 0.0, 1.0), 2.8) * clamp(crN.y * 0.5 + 0.5, 0.25, 1.0);
+        vec3 crRimCol = mix(uSkyTint * 0.12, mix(uSkyTint, uLampColor, 0.45) * 0.38, uNight);
+        totalEmissiveRadiance += vec3(vFlash) + diffuseColor.rgb * ubStreetLight(vCrowdWorld, crN) + crRimCol * crRim;`,
       );
     } else {
       shader.vertexShader = replace(
