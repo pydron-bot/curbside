@@ -707,23 +707,20 @@ function carMaterial(): MeshStandardMaterial {
     shader.fragmentShader = after(
       shader.fragmentShader,
       '#include <emissivemap_fragment>',
-      // Sun glints + Render Lab dual-lobe clearcoat / metallic micro-flake sheen & optical retroreflection on decals/taillights!
+      // Sun glints, a clearcoat sheen at grazing angles, and retroreflective livery.
       `vec3 cN = normalize(vCarNormal);
       vec3 cV = normalize(cameraPosition - vCarWorld);
       float cNdv = clamp(dot(cN, cV), 0.0, 1.0);
       float cFres = pow(1.0 - cNdv, 3.0);
-      // Clean paint (vCarWear.w > 0.8 & low wear) gets subtle dual-lobe clearcoat, grazing photonic flop & 3D metallic micro-flakes
+      // Clean paint (vCarWear.w > 0.8 & low wear) gets the clearcoat. No metallic flakes: from the street camera
+      // their cells were a pixel or two, read as grain on every car (0.74.2).
       float cleanCoat = smoothstep(0.6, 0.95, vCarWear.w) * (1.0 - clamp(vCarWear.x * 1.1 + vCarWear.y * 0.9, 0.0, 0.92));
-      vec3 cH = normalize(cV + normalize(uSunDir));
-      vec3 fCell = floor(vCarLocal * 62.0);
-      float fHash = fract(sin(dot(fCell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-      float flake = smoothstep(0.68, 0.98, fHash) * pow(max(dot(cN, cH), 0.0), 36.0) * (1.0 - uNight * 0.55);
       vec3 coatFlop = mix(uSkyTint, vec3(0.95, 0.45, 0.88), uNight * 0.55) * cFres * 0.22 * cleanCoat;
       // Optical corner-cube retroreflection on emergency livery decals & rear reflectors (pops sharply at dusk/night)
       float retroMask = vCarDecal.z > 0.5 ? smoothstep(0.45, 0.85, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) : 0.0;
       float vdl = max(dot(cV, normalize(uSunDir)), 0.0);
       float retro = retroMask * (pow(vdl, 42.0) * (1.0 - uNight) * 1.8 + smoothstep(0.22, 0.72, cNdv) * (0.14 + 0.55 * uNight));
-      totalEmissiveRadiance = vCarEmissive + diffuseColor.rgb * (ubStreetLight(vCarWorld, cN) + retro) + coatFlop + vec3(1.0, 0.97, 0.9) * (ubGlint(vCarWorld, cN, 60.0) * 3.5 + flake * 1.35 * cleanCoat) * vCarSurf.z * (1.0 - vCarSurf.x);`,
+      totalEmissiveRadiance = vCarEmissive + diffuseColor.rgb * (ubStreetLight(vCarWorld, cN) + retro) + coatFlop + vec3(1.0, 0.97, 0.9) * ubGlint(vCarWorld, cN, 60.0) * 3.5 * vCarSurf.z * (1.0 - vCarSurf.x);`,
     );
     shader.fragmentShader = after(
       shader.fragmentShader,

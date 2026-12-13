@@ -15,6 +15,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.74.2',
+    date: '2026-12-13',
+    title: 'Clean Paintwork',
+    notes: [
+      'Cars no longer look grainy: the speckle of tiny white dots over their paint, worst on fire engines and police cars and in the rain, is gone.',
+    ],
+  },
+  {
     version: '0.74.1',
     date: '2026-12-11',
     title: 'Lighter on its Feet',
